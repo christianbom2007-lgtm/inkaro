@@ -45,7 +45,7 @@ class DocumentDefaults {
     displayIcon: 'penNib',
     shapeDetectionEnabled: true,
     shapeDetectionTime: .6,
-    property: const PenProperty(strokeWidth: 2.6, thinning: .55),
+    property: const PenProperty(strokeWidth: 2.8, thinning: .55, nib: .8),
   );
 
   static PenTool get ballpointPen => PenTool(
@@ -139,6 +139,7 @@ class DocumentDefaults {
     ),
     'tape': Tool.tape(),
     'mindmap': Tool.mindmap(),
+    'er-model': Tool.diagram(),
     'ruler': Tool.ruler(),
     'set-square': Tool.ruler(shape: RulerShape.setSquare),
     'grid': Tool.grid(),

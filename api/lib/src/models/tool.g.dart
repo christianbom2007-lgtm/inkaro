@@ -726,3 +726,34 @@ const _$MindmapLayoutEnumMap = {
   MindmapLayout.right: 'right',
   MindmapLayout.down: 'down',
 };
+
+DiagramTool _$DiagramToolFromJson(Map json) => DiagramTool(
+  name: json['name'] as String? ?? '',
+  displayIcon: json['displayIcon'] as String? ?? '',
+  id: const IdJsonConverter().fromJson(json['id'] as String?),
+  shape:
+      $enumDecodeNullable(_$DiagramShapeEnumMap, json['shape']) ??
+      DiagramShape.entity,
+  $type: json['type'] as String?,
+);
+
+Map<String, dynamic> _$DiagramToolToJson(DiagramTool instance) =>
+    <String, dynamic>{
+      'name': instance.name,
+      'displayIcon': instance.displayIcon,
+      'id': const IdJsonConverter().toJson(instance.id),
+      'shape': _$DiagramShapeEnumMap[instance.shape]!,
+      'type': instance.$type,
+    };
+
+const _$DiagramShapeEnumMap = {
+  DiagramShape.entity: 'entity',
+  DiagramShape.weakEntity: 'weakEntity',
+  DiagramShape.relationship: 'relationship',
+  DiagramShape.weakRelationship: 'weakRelationship',
+  DiagramShape.attribute: 'attribute',
+  DiagramShape.keyAttribute: 'keyAttribute',
+  DiagramShape.multiAttribute: 'multiAttribute',
+  DiagramShape.derivedAttribute: 'derivedAttribute',
+  DiagramShape.generalization: 'generalization',
+};

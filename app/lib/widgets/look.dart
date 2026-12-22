@@ -24,10 +24,14 @@ const glassFlag = 'glas';
 class Look extends InheritedWidget {
   final Color accent;
   final bool glass;
+
+  /// How much shines through, from 0 to 1.
+  final double strength;
   const Look({
     super.key,
     this.accent = inkaroBlue,
     this.glass = false,
+    this.strength = .5,
     required super.child,
   });
 
@@ -36,7 +40,9 @@ class Look extends InheritedWidget {
 
   @override
   bool updateShouldNotify(Look oldWidget) =>
-      oldWidget.accent != accent || oldWidget.glass != glass;
+      oldWidget.accent != accent ||
+      oldWidget.glass != glass ||
+      oldWidget.strength != strength;
 }
 
 /// The crystal in the main colour of the app.
@@ -115,7 +121,8 @@ class GlassCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (Look.of(context)?.glass != true) {
+    final look = Look.of(context);
+    if (look == null || !look.glass) {
       return Card(
         margin: margin,
         elevation: elevation,
@@ -130,20 +137,63 @@ class GlassCard extends StatelessWidget {
       _ => RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     };
     final edge = colors.onSurface.withValues(alpha: .16);
+    final blur = 4 + 20 * look.strength;
     return Padding(
       padding:
           margin ?? CardTheme.of(context).margin ?? const EdgeInsets.all(4),
       child: ClipPath(
         clipper: ShapeBorderClipper(shape: outline),
         child: BackdropFilter(
-          filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+          filter: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
           child: Material(
-            color: colors.surfaceContainerLow.withValues(alpha: .62),
+            color: colors.surfaceContainerLow.withValues(
+              alpha: .92 - .6 * look.strength,
+            ),
             shape: outline.copyWith(side: BorderSide(color: edge)),
             child: child,
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Windows and menus of the glass look. Their text has to stay readable, so
+/// less shines through than in the bars.
+class GlassTheme extends StatelessWidget {
+  final Widget child;
+  const GlassTheme({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final look = Look.of(context);
+    if (look == null || !look.glass) return child;
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final edge = BorderSide(color: colors.onSurface.withValues(alpha: .16));
+    final ground = Color.alphaBlend(
+      look.accent.withValues(alpha: .06),
+      colors.surfaceContainerHigh,
+    );
+    final menu = ground.withValues(alpha: .97 - .15 * look.strength);
+    return Theme(
+      data: theme.copyWith(
+        dialogTheme: theme.dialogTheme.copyWith(
+          backgroundColor: ground.withValues(alpha: .97 - .2 * look.strength),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(28),
+            side: edge,
+          ),
+        ),
+        popupMenuTheme: theme.popupMenuTheme.copyWith(color: menu),
+        menuTheme: MenuThemeData(
+          style: (theme.menuTheme.style ?? const MenuStyle()).copyWith(
+            backgroundColor: WidgetStatePropertyAll(menu),
+            side: WidgetStatePropertyAll(edge),
+          ),
+        ),
+      ),
+      child: child,
     );
   }
 }
@@ -160,7 +210,7 @@ class GlassGround extends StatelessWidget {
     if (look?.glass != true) return child;
     return ColoredBox(
       color: Color.alphaBlend(
-        look!.accent.withValues(alpha: .11),
+        look!.accent.withValues(alpha: .04 + .14 * look.strength),
         ColorScheme.of(context).surface,
       ),
       child: child,
@@ -174,6 +224,8 @@ class LookPicker extends StatelessWidget {
   final bool glass;
   final ValueChanged<String> onDesign;
   final ValueChanged<bool> onGlass;
+  final double strength;
+  final ValueChanged<double> onStrength;
   final Future<Color?> Function() pickColor;
   const LookPicker({
     super.key,
@@ -181,6 +233,8 @@ class LookPicker extends StatelessWidget {
     required this.glass,
     required this.onDesign,
     required this.onGlass,
+    required this.strength,
+    required this.onStrength,
     required this.pickColor,
   });
 
@@ -255,6 +309,16 @@ class LookPicker extends StatelessWidget {
           value: glass,
           onChanged: onGlass,
         ),
+        if (glass)
+          ListTile(
+            title: const Text('Stärke'),
+            subtitle: Slider(
+              value: strength,
+              divisions: 10,
+              label: '${(strength * 100).round()} %',
+              onChanged: onStrength,
+            ),
+          ),
       ],
     );
   }

@@ -107,3 +107,34 @@ class MindmapToolSelection extends ToolSelection<MindmapTool> {
       ? MindmapToolSelection([...selected, element])
       : super.insert(element);
 }
+
+class DiagramToolSelection extends ToolSelection<DiagramTool> {
+  DiagramToolSelection(super.selected);
+
+  @override
+  List<Widget> buildProperties(BuildContext context) => [
+    ...super.buildProperties(context),
+    const ListTile(
+      title: Text('Wähle ein Zeichen und tippe auf die Seite.'),
+      subtitle: Text(
+        'Tippe ein Zeichen an, um etwas anzuhängen oder es mit einem anderen '
+        'zu verbinden. Ein Tipp auf eine Linie öffnet die Kardinalität.',
+      ),
+    ),
+    for (final shape in DiagramShape.values)
+      ListTile(
+        leading: DiagramSymbol(shape),
+        title: Text(diagramShapeName(shape)),
+        selected: selected.first.shape == shape,
+        onTap: () => update(
+          context,
+          selected.map((e) => e.copyWith(shape: shape)).toList(),
+        ),
+      ),
+  ];
+
+  @override
+  Selection insert(dynamic element) => element is DiagramTool
+      ? DiagramToolSelection([...selected, element])
+      : super.insert(element);
+}

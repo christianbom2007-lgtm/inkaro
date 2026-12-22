@@ -24,6 +24,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:synchronized/synchronized.dart';
 
 import '../view_painter.dart';
+import 'diagram.dart';
 import 'mindmap.dart';
 import 'note_links.dart';
 import 'tape.dart';

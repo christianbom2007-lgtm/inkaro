@@ -53,6 +53,7 @@ import '../models/label.dart';
 
 import 'package:butterfly/models/paper.dart' show unitsPerMm;
 import 'package:butterfly/models/writing_lines.dart';
+import 'package:butterfly/views/diagram.dart';
 import 'package:butterfly/views/mindmap.dart' show MindmapFocus, mindmapFocus;
 
 import '../models/viewport.dart';
@@ -95,6 +96,7 @@ part 'select.dart';
 part 'shape.dart';
 part 'table.dart';
 part 'spacer.dart';
+part 'diagram.dart';
 part 'mindmap.dart';
 part 'tape.dart';
 part 'stamp.dart';
@@ -353,6 +355,7 @@ abstract class Handler<T> {
       PolygonTool() => PolygonHandler(tool),
       TapeTool() => TapeHandler(tool),
       MindmapTool() => MindmapHandler(tool),
+      DiagramTool() => DiagramHandler(tool),
     } as Handler<T>;
   }
 

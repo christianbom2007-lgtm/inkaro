@@ -269,6 +269,9 @@ DocumentBackgroundsChanged _$DocumentBackgroundsChangedFromJson(Map json) =>
           .map((e) => Background.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList(),
       pageName: json['pageName'] as String?,
+      areas: (json['areas'] as List<dynamic>?)
+          ?.map((e) => Area.fromJson(e as Map))
+          .toList(),
       $type: json['type'] as String?,
     );
 
@@ -277,6 +280,7 @@ Map<String, dynamic> _$DocumentBackgroundsChangedToJson(
 ) => <String, dynamic>{
   'backgrounds': instance.backgrounds.map((e) => e.toJson()).toList(),
   'pageName': instance.pageName,
+  'areas': instance.areas?.map((e) => e.toJson()).toList(),
   'type': instance.$type,
 };
 

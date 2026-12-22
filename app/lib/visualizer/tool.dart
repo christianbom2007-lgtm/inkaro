@@ -128,6 +128,7 @@ extension ToolVisualizer on Tool {
       PolygonTool() => loc.polygon,
       TapeTool() => 'Klebeband',
       MindmapTool() => 'Mindmap',
+      DiagramTool() => 'ER-Modell',
     };
   }
 
@@ -215,6 +216,8 @@ extension ToolVisualizer on Tool {
       filled
           ? PhosphorIconsFill.treeStructure
           : PhosphorIconsLight.treeStructure,
+    DiagramTool() =>
+      filled ? PhosphorIconsFill.database : PhosphorIconsLight.database,
   };
 
   bool isAction() {

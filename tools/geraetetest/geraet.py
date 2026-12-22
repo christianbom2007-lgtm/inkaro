@@ -3,6 +3,7 @@ import hashlib
 import io
 import re
 import subprocess
+import sys
 import time
 import xml.etree.ElementTree as ET
 
@@ -14,18 +15,26 @@ APP = 'de.inkaro.app'
 DATA = f'/sdcard/Android/data/{APP}/files/Inkaro'
 
 
+def running():
+    return subprocess.run(['pgrep', '-f', 'qemu-system.*tablet'], capture_output=True).returncode == 0
+
+
 def adb(*args, binary=False, timeout=60):
     for attempt in range(3):
         try:
             done = subprocess.run(['adb', *args], capture_output=True, timeout=timeout)
-            if b'device offline' not in done.stderr:
+            if not re.search(b'device offline|no devices', done.stderr):
                 return done.stdout if binary else (done.stdout + done.stderr).decode(errors='replace')
         except subprocess.TimeoutExpired:
             pass
         print('Emulator antwortet nicht:', ' '.join(args)[:80], flush=True)
+        if not running():
+            break
         subprocess.run(['adb', 'reconnect', 'offline'], capture_output=True, timeout=30)
         time.sleep(10)
-    return b'' if binary else ''
+    # tablet.sh startet das Tablet neu und den Test von vorn.
+    print('Der Emulator ist', 'stumm' if running() else 'abgestürzt', flush=True)
+    sys.exit(75)
 
 
 def sh(command, **kw):
@@ -41,13 +50,13 @@ def capture():
             return Image.open(io.BytesIO(data[begin:]))
         print('kein Bild:', len(data), data[:300], flush=True)
         time.sleep(8)
-    raise RuntimeError('Bildschirm nicht lesbar')
+    sys.exit(75)
 
 
 def shot(name):
     try:
         picture(name, capture())
-    except Exception as error:
+    except OSError as error:
         print('kein Bild', name, error)
 
 
@@ -110,7 +119,7 @@ def errors(since=''):
         or re.search(r'Fatal signal|E/flutter|AndroidRuntime.*(inkaro|flutter)', line)
         or 'Force finishing activity' in line and APP in line
     ]
-    check(f'keine Abstürze {since}'.strip(), not bad)
+    check(f'keine Abstürze {since}'.strip(), log and not bad)
     for line in bad[:25]:
         print('   ', line[:300])
 

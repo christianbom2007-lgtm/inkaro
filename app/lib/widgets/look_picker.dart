@@ -16,6 +16,8 @@ class SettingsLookPicker extends StatelessWidget {
     return LookPicker(
       design: state.design,
       glass: state.hasFlag(glassFlag),
+      strength: state.glassStrength,
+      onStrength: cubit.changeGlassStrength,
       onDesign: cubit.changeDesign,
       onGlass: (glass) =>
           glass ? cubit.addFlag(glassFlag) : cubit.removeFlag(glassFlag),

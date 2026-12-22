@@ -101,7 +101,7 @@ jobs:
           path: x64.apk
           key: ${{ steps.paket.outputs.cache-primary-key }}
       - name: Tablet starten
-        timeout-minutes: 8
+        timeout-minutes: 14
         run: |
           pkill java || true; free -m | sed -n 2p
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY/CodeQL"
@@ -115,26 +115,14 @@ jobs:
           echo no | "$tools/avdmanager" create avd -n tablet -k "$image" -d pixel_tablet
           # Gleiche Fläche wie das Tablet, aber weniger Pixel: Hier rechnet kein Grafikchip.
           printf '%s\n' hw.lcd.width=1600 hw.lcd.height=1000 hw.lcd.density=200 hw.gpu.enabled=yes >> "$ANDROID_AVD_HOME/tablet.avd/config.ini"
-          nohup "$ANDROID_HOME/emulator/emulator" -avd tablet -no-window -no-audio -no-boot-anim -no-snapshot \
-            -camera-back none -camera-front none \
-            -gpu swiftshader_indirect -memory 4096 -cores 3 > emulator.log 2>&1 &
-          sleep 25; tail -15 emulator.log
-          timeout 120 "$ANDROID_HOME/platform-tools/adb" wait-for-device || { tail -40 emulator.log; exit 1; }
-          for i in $(seq 120); do
-            [ "$("$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && sleep 60 && exit 0
-            sleep 2
-          done
-          tail -20 emulator.log; exit 1
+          tools/geraetetest/tablet.sh start
       - name: Bedienen
         run: |
           set +e
-          export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          export ADB_BURST_MODE=0 ADB_DELAYED_ACK=0
-          adb shell 'settings put global window_animation_scale 0; settings put global package_verifier_enable 0; uptime; free -m' | head -4
           pip install --quiet pillow websocket-client
-          python3 -u tools/geraetetest/google.py; google=$?
+          tools/geraetetest/tablet.sh test google.py; google=$?
           curl -sSL -o echt.apk "https://github.com/$GITHUB_REPOSITORY/releases/download/aktuell/Inkaro.apk"
-          python3 -u tools/geraetetest/android.py || { e=$?; tail -15 emulator.log; exit $e; }
+          tools/geraetetest/tablet.sh test android.py || exit $?
           exit $google
 
   windows:

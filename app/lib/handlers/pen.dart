@@ -316,6 +316,8 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
         collection: state.currentCollection,
         property: data.property.copyWith(
           strokeWidth: data.property.strokeWidth / zoom,
+          // Fountain pens of older versions have no nib yet.
+          nib: data.property.nib ?? (data.displayIcon == 'penNib' ? .8 : null),
         ),
         points: points,
       );

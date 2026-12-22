@@ -1,3 +1,4 @@
+import 'package:butterfly/views/diagram.dart';
 import 'package:butterfly/models/paper.dart';
 import 'package:butterfly/services/page_strip.dart';
 import 'package:butterfly/models/label.dart';
@@ -22,6 +23,7 @@ import 'package:butterfly/settings/home.dart';
 import 'package:butterfly/embed/embedding.dart';
 import 'package:butterfly/embed/view_state.dart';
 import 'package:butterfly/handlers/handler.dart';
+import 'package:butterfly/dialogs/paper.dart';
 import 'package:butterfly/models/defaults.dart';
 import 'package:butterfly/renderers/cursors/label.dart';
 import 'package:butterfly/renderers/renderer.dart';
@@ -275,6 +277,7 @@ void main() {
     WidgetTester tester, {
     NoteData? document,
     SettingsCubit? preferences,
+    bool lockRotation = true,
   }) async {
     await tester.pumpWidget(
       buildApp(embedDocument: document, preferences: preferences),
@@ -286,7 +289,13 @@ void main() {
       'document open',
     );
     await tester.pumpAndSettle();
-    return observer.lastDocumentBloc!.editorController;
+    final editor = observer.lastDocumentBloc!.editorController;
+    if (!lockRotation) {
+      editor.viewCubit.updateLocks(
+        locks: const PersistentLockState(lockRotation: false),
+      );
+    }
+    return editor;
   }
 
   Future<SettingsCubit> loadCalibrationSettings({
@@ -320,6 +329,76 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('an ER model grows with taps on the page', (tester) async {
+    final editor = await openEditor(tester);
+    final bloc = observer.lastDocumentBloc!;
+    DocumentLoadSuccess state() => bloc.state as DocumentLoadSuccess;
+    DiagramContent content() =>
+        state().page.content.whereType<DiagramElement>().single.content;
+    bloc.add(ToolCreated(Tool.diagram(id: 'er')));
+    await tester.pumpAndSettle();
+    await editor.toolCubit.changeTool(
+      editor,
+      bloc,
+      index: state().info.tools.indexWhere((tool) => tool is DiagramTool),
+      allowBake: false,
+    );
+    await tester.pumpAndSettle();
+    final center = tester.getCenter(find.byType(MainViewViewport));
+    final field = find.descendant(
+      of: find.byType(DiagramLayer),
+      matching: find.byType(TextField),
+    );
+
+    await tester.tapAt(center);
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    await tester.enterText(field, 'Kunde');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    expect(content().nodes.single.text, 'Kunde');
+
+    await tester.tap(find.byTooltip('Beziehung anhängen'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    await tester.enterText(field, 'bestellt');
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pumpAndSettle();
+    // Already kept, in case the app is closed now.
+    expect(content().nodes.last.text, 'bestellt');
+    expect(field, findsOneWidget);
+    // This tap only ends the typing.
+    await tester.tapAt(center - const Offset(0, 160));
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    expect(content().nodes.map((e) => e.text), ['Kunde', 'bestellt']);
+    expect(content().edges, hasLength(1));
+
+    final edge = content().edges.single;
+    diagramFocus.value = DiagramFocus(
+      state().page.content.single.id!,
+      edge.from,
+      other: edge.to,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Kardinalität n'));
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    expect(content().edges.single.text, 'n');
+
+    final before = content().nodes.first.center;
+    await tester.dragFrom(center, const Offset(0, -90));
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    expect(content().nodes.first.center.y, lessThan(before.y - 30));
+
+    await tester.tap(find.byTooltip('Löschen').last);
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    expect(content().nodes.single.text, 'bestellt');
+    expect(content().edges, isEmpty);
+    await pressControlKey(tester, LogicalKeyboardKey.keyZ);
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    expect(content().nodes, hasLength(2));
+    diagramFocus.value = null;
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 4));
+  });
 
   testWidgets('a notebook scrolls from sheet to sheet', (tester) async {
     tester.view.physicalSize = const Size(1200, 900);
@@ -751,81 +830,163 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('getippter Text steht auf der angetippten Linie', (tester) async {
-    tester.view.physicalSize = const Size(1200, 800);
+  for (final tilt in [0.0, .03]) {
+    testWidgets(
+      'getippter Text steht auf der angetippten Linie, Blatt $tilt gedreht',
+      (tester) async {
+        tester.view.physicalSize = const Size(1200, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        when(() => settingsCubit.state).thenReturn(
+          const ButterflySettings(
+            navigationRail: true,
+            toolbarPosition: ToolbarPosition.inline,
+            defaultTemplate: 'default',
+            delayedAutosave: false,
+          ),
+        );
+        final page = DocumentPage(backgrounds: [Paper.standard.toBackground()]);
+        final lines = WritingLines.of(page)!;
+        final editor = await openEditor(
+          tester,
+          document: DocumentDefaults.createDocument(name: 'Linien', page: page)
+              .setInfo(
+                DocumentInfo(
+                  tools: [
+                    LabelTool(id: 'label'),
+                    HandTool(id: 'hand'),
+                  ],
+                ),
+              ),
+        );
+        final bloc = observer.lastDocumentBloc!;
+        if (tilt != 0) {
+          editor.viewCubit.updateLocks(
+            locks: const PersistentLockState(lockRotation: false),
+          );
+          editor.transformCubit.rotate(tilt, const Offset(600, 400));
+          await tester.pump();
+        }
+        TextElement? written() => (bloc.state as DocumentLoadSuccess)
+            .page
+            .content
+            .whereType<TextElement>()
+            .singleOrNull;
+        final viewport = tester.getRect(find.byType(MainViewViewport));
+        final tap = viewport.center;
+        final onPage = editor.transformCubit.state.localToGlobal(
+          tap - viewport.topLeft,
+        );
+        await tester.tapAt(tap);
+        final label = editor.toolCubit.getHandler() as LabelHandler;
+        await pumpUntil(
+          tester,
+          () => label.isCurrentlyEditing && tester.testTextInput.hasAnyClients,
+          'label text input',
+        );
+        double baseline(TextElement element) {
+          final painter = TextPainter();
+          addTearDown(painter.dispose);
+          TextRenderer(
+            element,
+            null,
+            LabelContext.text(
+              tool: LabelTool(),
+              textPainter: painter,
+              element: element,
+            ) as TextContext,
+          ).layoutForEditing(
+            (bloc.state as DocumentLoadSuccess).data,
+            (bloc.state as DocumentLoadSuccess).page,
+          );
+          return element.position.y +
+              painter.computeDistanceToActualBaseline(TextBaseline.alphabetic) *
+                  painter.stretch;
+        }
+
+        for (final text in ['a', 'ab\ncd', 'ab\ncd\nund noch mehr Text']) {
+          tester.testTextInput.enterText(text);
+          await tester.pumpAndSettle();
+          final element = written()!;
+          expect(element.text, text);
+          expect(element.extra[kLineSpacingKey], lines.spacing);
+          expect(
+            baseline(element),
+            closeTo(lines.baselineAt(onPage.dy), 1e-4),
+            reason: text,
+          );
+        }
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets('das Papier lässt sich im Notizbuch wechseln', (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
     tester.view.devicePixelRatio = 1;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.reset);
     when(() => settingsCubit.state).thenReturn(
       const ButterflySettings(
-        navigationRail: true,
-        toolbarPosition: ToolbarPosition.inline,
         defaultTemplate: 'default',
         delayedAutosave: false,
       ),
     );
-    final page = DocumentPage(backgrounds: [Paper.standard.toBackground()]);
-    final lines = WritingLines.of(page)!;
-    final editor = await openEditor(
-      tester,
-      document: DocumentDefaults.createDocument(name: 'Linien', page: page)
-          .setInfo(
-            DocumentInfo(
-              tools: [
-                LabelTool(id: 'label'),
-                HandTool(id: 'hand'),
-              ],
-            ),
-          ),
+    final light = Paper.all.firstWhere((e) => !e.dark);
+    final dark = Paper.all.lastWhere((e) => e.dark && e.size != light.size);
+    PadElement line(String id, SRGBColor color) => PadElement.shape(
+      id: id,
+      secondPosition: const Point(100, 100),
+      property: ShapeProperty(
+        shape: const PathShape.line(),
+        paint: ElementPaint.solid(color: color),
+      ),
     );
+    final sheet = DocumentPage(
+      backgrounds: [light.toBackground()],
+      areas: [light.toArea('Blatt')],
+      layers: [
+        DocumentLayer(
+          id: 'ebene',
+          content: [
+            line('schwarz', SRGBColor.black),
+            line('rot', const SRGBColor(0xFFE53935)),
+          ],
+        ),
+      ],
+    );
+    final data = DocumentDefaults.createDocument(
+      name: 'Heft',
+      page: sheet,
+    ).addPage(sheet, 'Seite').$1;
+    await openEditor(tester, document: data);
     final bloc = observer.lastDocumentBloc!;
-    TextElement? written() => (bloc.state as DocumentLoadSuccess).page.content
-        .whereType<TextElement>()
-        .singleOrNull;
-    final viewport = tester.getRect(find.byType(MainViewViewport));
-    final tap = viewport.center;
-    final onPage = editor.transformCubit.state.localToGlobal(
-      tap - viewport.topLeft,
-    );
-    await tester.tapAt(tap);
-    final label = editor.toolCubit.getHandler() as LabelHandler;
-    await pumpUntil(
-      tester,
-      () => label.isCurrentlyEditing && tester.testTextInput.hasAnyClients,
-      'label text input',
-    );
-    double baseline(TextElement element) {
-      final painter = TextPainter();
-      addTearDown(painter.dispose);
-      TextRenderer(
-        element,
-        null,
-        LabelContext.text(
-          tool: LabelTool(),
-          textPainter: painter,
-          element: element,
-        ) as TextContext,
-      ).layoutForEditing(
-        (bloc.state as DocumentLoadSuccess).data,
-        (bloc.state as DocumentLoadSuccess).page,
-      );
-      return element.position.y +
-          painter.computeDistanceToActualBaseline(TextBaseline.alphabetic) *
-              painter.stretch;
+    DocumentLoadSuccess state() => bloc.state as DocumentLoadSuccess;
+    final names = state().data.getPages(true);
+    expect(names, hasLength(2));
+    for (final name in names) {
+      changePaper(bloc, dark, name);
     }
-
-    for (final text in ['a', 'ab\ncd', 'ab\ncd\nund noch mehr Text']) {
-      tester.testTextInput.enterText(text);
-      await tester.pumpAndSettle();
-      final element = written()!;
-      expect(element.text, text);
-      expect(element.extra[kLineSpacingKey], lines.spacing);
+    await tester.pumpAndSettle();
+    for (final name in names) {
+      final page = name == state().pageName
+          ? state().page
+          : state().data.getPage(name)!;
+      expect(isDarkPaper(page.backgrounds), isTrue);
+      expect(page.areas.single.name, 'Blatt');
+      expect(page.areas.single.width, dark.toArea('').width);
       expect(
-        baseline(element),
-        closeTo(lines.baselineAt(onPage.dy), 1e-4),
-        reason: text,
+        [
+          for (final element in page.content.cast<ShapeElement>())
+            element.property.paint.previewColor.value,
+        ],
+        [0xFFFFFFFF, 0xFFE53935],
       );
     }
+    expect(state().data.getPages(true), names);
+    // Neighbours are drawn anew a little later.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
 
@@ -847,7 +1008,7 @@ void main() {
 
     final menu = find.descendant(
       of: find.byType(PadAppBar),
-      matching: find.byType(MainPopupMenu),
+      matching: find.byType(HomeButton),
     );
     final card = find.ancestor(of: menu, matching: find.byType(Card));
     final ink = find.descendant(of: menu, matching: find.byType(InkWell));
@@ -884,7 +1045,7 @@ void main() {
 
     const label = 'Change document path';
     expect(find.byTooltip(label), findsNothing);
-    await tester.tap(find.byTooltip('Actions'));
+    await tester.tap(find.byTooltip('Menü der Notiz'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(MenuItemButton, label));
     final dialog = find.byType(FileSystemAssetMoveDialog);
@@ -989,7 +1150,7 @@ void main() {
 
     final header = find.byType(PadAppBar);
     final actions = find.ancestor(
-      of: find.descendant(of: header, matching: find.byType(MainPopupMenu)),
+      of: find.descendant(of: header, matching: find.byType(HomeButton)),
       matching: find.byType(Card),
     );
     final title = find.ancestor(
@@ -2452,7 +2613,7 @@ void main() {
         );
       });
       addTearDown(() => keybinder.resetBinding(rotateDragShortcut.id));
-      final editor = await openEditor(tester);
+      final editor = await openEditor(tester, lockRotation: false);
       await useSelection(tester);
       final center = tester.getCenter(find.byType(MainViewViewport));
 
@@ -2486,7 +2647,7 @@ void main() {
   testWidgets(
     'Shift+Space drag rotates without drawing and restores normal input',
     (tester) async {
-      final editor = await openEditor(tester);
+      final editor = await openEditor(tester, lockRotation: false);
       final bloc = observer.lastDocumentBloc!;
       await editor.toolCubit.changeTool(
         editor,
@@ -2563,7 +2724,7 @@ void main() {
                 ),
               ),
             );
-            final editor = await openEditor(tester);
+            final editor = await openEditor(tester, lockRotation: false);
             final bloc = observer.lastDocumentBloc!;
             await editor.toolCubit.changeTool(
               editor,
@@ -3336,7 +3497,9 @@ void main() {
       'toggleable embed open',
     );
 
-    await tester.tap(find.byTooltip('Actions').hitTestable().first);
+    await tester.tap(find.byTooltip('Menü der Notiz').hitTestable().first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ansicht'));
     await tester.pumpAndSettle();
     final fullScreenItem = find.widgetWithText(MenuItemButton, 'Full Screen');
     expect(fullScreenItem, findsOneWidget);
@@ -3373,8 +3536,12 @@ void main() {
       'locked normal embed open',
     );
 
-    await tester.tap(find.byTooltip('Actions').hitTestable().first);
+    await tester.tap(find.byTooltip('Menü der Notiz').hitTestable().first);
     await tester.pumpAndSettle();
+    if (find.text('Ansicht').evaluate().isNotEmpty) {
+      await tester.tap(find.text('Ansicht'));
+      await tester.pumpAndSettle();
+    }
     expect(find.widgetWithText(MenuItemButton, 'Full Screen'), findsNothing);
 
     router.go('/');
@@ -3483,7 +3650,7 @@ void main() {
     );
     expect(find.text('Host file.bfly'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Actions'));
+    await tester.tap(find.byTooltip('Menü der Notiz'));
     await tester.pumpAndSettle();
     expect(find.text('Templates'), findsNothing);
     expect(find.text('Files'), findsNothing);
@@ -4146,7 +4313,9 @@ void main() {
       'Components',
       'Files',
     ]) {
-      await tester.tap(find.byTooltip('Actions'));
+      await tester.tap(find.byTooltip('Menü der Notiz'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ansicht'));
       await tester.pumpAndSettle();
       await tester.tap(find.text(page));
       await tester.pumpAndSettle();
@@ -4186,7 +4355,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     await openEditor(tester);
     for (final dark in [true, false]) {
-      await tester.tap(find.byTooltip('Actions').hitTestable().first);
+      await tester.tap(find.byTooltip('Menü der Notiz').hitTestable().first);
       await tester.pumpAndSettle();
       await tester.tap(find.text('Importe dunkel'));
       await tester.pumpAndSettle();
@@ -4224,11 +4393,13 @@ void main() {
         find
             .descendant(
               of: find.byType(MainPopupMenu),
-              matching: find.byTooltip('Actions'),
+              matching: find.byTooltip('Menü der Notiz'),
             )
             .hitTestable()
             .first,
       );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Ansicht'));
       await tester.pumpAndSettle();
       await tester.tap(
         find.widgetWithText(
@@ -4289,11 +4460,13 @@ void main() {
           find
               .descendant(
                 of: find.byType(MainPopupMenu),
-                matching: find.byTooltip('Actions'),
+                matching: find.byTooltip('Menü der Notiz'),
               )
               .hitTestable()
               .first,
         );
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Ansicht'));
         await tester.pumpAndSettle();
         await tester.tap(
           find.widgetWithText(

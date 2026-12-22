@@ -192,6 +192,12 @@ class _LoadedViewport extends StatelessWidget {
               handler: getHandler(),
               penOnly: cubit.inputCubit.effectivePenOnlyInput,
             ),
+          if (state is DocumentLoadSuccess)
+            DiagramLayer(
+              viewport: rendererState.cameraViewport,
+              handler: getHandler(),
+              penOnly: cubit.inputCubit.effectivePenOnlyInput,
+            ),
         ],
         PageBar(state: state),
       ],

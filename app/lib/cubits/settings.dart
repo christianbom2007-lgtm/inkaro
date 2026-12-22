@@ -728,6 +728,9 @@ sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
     @Default(1) double zoomGestureSensitivity,
     @Default(1) double rotationGestureSensitivity,
     @Default(kDefaultTouchRotationDeadzone) double touchRotationDeadzone,
+
+    /// How much shines through the bars in the glass look, from 0 to 1.
+    @Default(.5) double glassStrength,
     @Default(1) double touchSensitivity,
     @Default(1) double selectSensitivity,
     @Default(1) double scrollPanSensitivity,
@@ -902,6 +905,7 @@ sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
       touchRotationDeadzone:
           prefs.getDouble('touch_rotation_deadzone') ??
           kDefaultTouchRotationDeadzone,
+      glassStrength: (prefs.getDouble('glass_strength') ?? .5).clamp(0, 1),
       scrollPanSensitivity: prefs.getDouble('scroll_pan_sensitivity') ?? 1,
       selectSensitivity: prefs.getDouble('select_sensitivity') ?? 1,
       rotationStep: prefs.getDouble('rotation_step') ?? kDefaultRotationStep,
@@ -1205,6 +1209,7 @@ sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
       rotationGestureSensitivity,
     );
     await prefs.setDouble('touch_rotation_deadzone', touchRotationDeadzone);
+    await prefs.setDouble('glass_strength', glassStrength);
     await prefs.setDouble('scroll_pan_sensitivity', scrollPanSensitivity);
     await prefs.setDouble('select_sensitivity', selectSensitivity);
     await prefs.setDouble('rotation_step', rotationStep);
@@ -1547,6 +1552,11 @@ class SettingsCubit(SharedPreferences prefs)
 
   Future<void> changeRotationGestureSensitivity(double sensitivity) {
     emit(state.copyWith(rotationGestureSensitivity: sensitivity));
+    return save();
+  }
+
+  Future<void> changeGlassStrength(double strength) {
+    emit(state.copyWith(glassStrength: strength));
     return save();
   }
 

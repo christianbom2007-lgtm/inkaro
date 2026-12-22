@@ -645,6 +645,7 @@ void main() {
     testWidgets('pinch rotation respects a ${deadzone.toInt()}° deadzone', (
       tester,
     ) async {
+      view.updateLocks(locks: const PersistentLockState(lockRotation: false));
       await pumpViewport(tester, touchRotationDeadzone: deadzone);
       const origin = Offset(300, 300);
       final first = await tester.startGesture(origin);

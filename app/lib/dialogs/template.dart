@@ -6,6 +6,7 @@ import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/api/save.dart';
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/models/defaults.dart';
+import 'package:butterfly/models/paper.dart';
 import 'package:butterfly/visualizer/tool.dart';
 import 'package:butterfly/widgets/connection_button.dart';
 import 'package:butterfly/widgets/file_name_pattern_field.dart';
@@ -23,6 +24,7 @@ import '../bloc/document_bloc.dart';
 import '../widgets/editable_list_tile.dart';
 import 'area/init.dart';
 import 'delete.dart';
+import 'paper.dart';
 import 'pages.dart';
 
 Future<void> _overrideTools(
@@ -41,6 +43,9 @@ Future<void> _overrideTools(
     await templateSystem.updateFile(template.path, data);
   }
 }
+
+bool _isSheet(NoteData template) =>
+    isPaper(template.getFirstPage()?.backgrounds ?? const []);
 
 class TemplateDialog extends StatefulWidget {
   final DocumentBloc? bloc;
@@ -117,6 +122,15 @@ class _TemplateDialogState extends State<TemplateDialog> {
         tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
       ),
       headerActions: [
+        if (bloc != null && canChangePaper(bloc.state))
+          TextButton.icon(
+            icon: const Icon(PhosphorIconsLight.file),
+            label: const Text('Papier wechseln'),
+            onPressed: () {
+              final navigator = Navigator.of(context)..pop();
+              showPaperDialog(navigator.context, bloc);
+            },
+          ),
         ConnectionButton(
           currentRemote: _templateSystem.storage?.identifier ?? '',
           onChanged: (value) {
@@ -217,21 +231,25 @@ class _TemplateDialogState extends State<TemplateDialog> {
                         )
                       : _TemplateDetailsView(
                           template: detailsTemplate,
-                          onOpen: (area) {
-                            openNewDocument(
-                              context,
-                              widget.bloc != null,
-                              template: detailsTemplate,
-                              remote: _templateSystem.storage?.identifier,
-                              initialArea: area,
-                            );
-                          },
+                          onOpen: (area) => _open(detailsTemplate, area),
                         ),
                 ),
             ],
           );
         },
       ),
+    );
+  }
+
+  /// Closes this window first. Otherwise it would lie over the new document.
+  void _open(NoteData template, Area? area) {
+    final navigator = Navigator.of(context)..pop();
+    openNewDocument(
+      navigator.context,
+      widget.bloc != null,
+      template: template,
+      remote: _templateSystem.storage?.identifier,
+      initialArea: area,
     );
   }
 
@@ -314,13 +332,7 @@ class _TemplateDialogState extends State<TemplateDialog> {
                 scrollable: false,
                 onOpen: (area) {
                   Navigator.of(context).pop();
-                  openNewDocument(
-                    context,
-                    widget.bloc != null,
-                    template: template.data!,
-                    remote: _templateSystem.storage?.identifier,
-                    initialArea: area,
-                  );
+                  _open(template.data!, area);
                 },
               ),
             ],
@@ -386,11 +398,16 @@ class _TemplateDialogState extends State<TemplateDialog> {
       if (bKey == null) return 1;
       return aKey.compareTo(bKey);
     });
-    if (filteredCoreTemplates.isNotEmpty) {
+    final (sheets, surfaces) = (
+      filteredCoreTemplates.where(_isSheet).toList(),
+      filteredCoreTemplates.whereNot(_isSheet).toList(),
+    );
+    for (final templates in [sheets, surfaces]) {
+      if (templates.isEmpty) continue;
       groupedTemplates.add(
         MapEntry(
           null,
-          filteredCoreTemplates
+          templates
               .map(
                 (e) =>
                     FileSystemFile(AssetLocation.local(e.name ?? ''), data: e),
@@ -407,7 +424,13 @@ class _TemplateDialogState extends State<TemplateDialog> {
             const SizedBox(height: 64),
             for (final entry in groupedTemplates) ...[
               if (entry.key == null || entry.key != '/')
-                _buildHeader(context, entry.key),
+                _buildHeader(
+                  context,
+                  entry.key ??
+                      (_isSheet(entry.value.first.data!)
+                          ? 'Blätter für Notizbücher'
+                          : 'Endlose Flächen für Whiteboards'),
+                ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: isMobile
@@ -626,14 +649,14 @@ class _TemplateDialogState extends State<TemplateDialog> {
     );
   }
 
-  Widget _buildHeader(BuildContext context, String? title) {
+  Widget _buildHeader(BuildContext context, String title) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
       child: Row(
         children: [
           Expanded(
             child: Text(
-              title ?? 'Core',
+              title,
               style: Theme.of(context).textTheme.titleMedium
                   ?.copyWith(color: Theme.of(context).colorScheme.primary),
             ),

@@ -1316,7 +1316,9 @@ class _MainBody extends StatelessWidget {
                   edgeAttached: edgeAttached,
                 )
               : toolbar,
-        if (optPos == .top && inputState.hideUi == .visible)
+        if (optPos == .top &&
+            inputState.hideUi == .visible &&
+            (fullScreen || !optionsInHeader(context, settings)))
           ToolbarView(edgeAttached: edgeAttached),
       ],
       overlays: Stack(

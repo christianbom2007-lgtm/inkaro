@@ -132,6 +132,9 @@ sealed class DocumentEvent extends ReplayEvent with _$DocumentEvent {
   const factory DocumentEvent.documentBackgroundsChanged(
     List<Background> backgrounds, {
     String? pageName,
+
+    /// The new sheet when the paper changes its size.
+    List<Area>? areas,
   }) = DocumentBackgroundsChanged;
 
   const factory DocumentEvent.waypointCreated(

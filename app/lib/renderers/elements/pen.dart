@@ -296,6 +296,36 @@ class PenRenderer extends Renderer<PenElement> {
     final currentZoom = element.zoom ?? kMaxZoom;
     final property = element.property;
     final center = _pointRect.center;
+    final nib = even ? 0.0 : (property.nib ?? 0).clamp(0.0, 1.0);
+    if (nib > 0 && source.length > 1) {
+      final points = fillGaps(source, property.strokeWidth * .4);
+      final widths = nibWidths(
+        points,
+        strokeWidth: property.strokeWidth,
+        nib: nib,
+        thinning: property.thinning,
+        pressure: !shouldSimulatePressure(),
+      );
+      // The widest line is 1.4 times as wide as the pen. With full thinning the
+      // pressure is the radius as a share of the size.
+      final outline = freehand.getStroke(
+        [
+          for (final (i, point) in points.indexed)
+            PathPoint.fromPoint(
+              ((point.toOffset() - center) * currentZoom).toPoint(),
+              widths[i] / 2.8,
+            ).toFreehandPoint(),
+        ],
+        options: freehand.StrokeOptions(
+          size: property.strokeWidth * currentZoom * 1.4,
+          thinning: 1,
+          smoothing: property.smoothing.clamp(0, 1),
+          streamline: property.streamline.clamp(.1, 1),
+          simulatePressure: false,
+        ),
+      );
+      return [for (final point in outline) point / currentZoom];
+    }
     var outlinePoints = freehand.getStroke(
       [
         for (final point in source)

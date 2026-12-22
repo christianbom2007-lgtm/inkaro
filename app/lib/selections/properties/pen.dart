@@ -20,6 +20,16 @@ class PenPropertySelection extends PropertySelection<PenProperty> {
           onChanged((current) => current.copyWith(strokeWidth: value)),
     ),
     ExactSlider(
+      header: const Text('Feder: Breite je nach Richtung'),
+      value: property.nib ?? 0,
+      min: 0,
+      max: 1,
+      sliderStep: 0.1,
+      defaultValue: 0,
+      onChangeEnd: (value) =>
+          onChanged((current) => current.copyWith(nib: value)),
+    ),
+    ExactSlider(
       header: Text(AppLocalizations.of(context).thinning),
       value: property.thinning,
       min: 0,

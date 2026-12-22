@@ -750,6 +750,18 @@ class TableHandler extends PastingHandler<TableTool> with ColoredHandler {
     final element = _activeRenderer?.element;
     if (element == null) {
       return [
+        for (final (name, columns, rows) in const [
+          ('Klein', 3, 3),
+          ('Groß', 5, 8),
+        ])
+          TableSize(
+            name: name,
+            columns: columns,
+            rows: rows,
+            selected: data.columns == columns && data.rows == rows,
+            onPressed: () =>
+                changeTool(bloc, data.copyWith(columns: columns, rows: rows)),
+          ),
         TableCount(
           label: 'Spalten',
           value: data.columns,

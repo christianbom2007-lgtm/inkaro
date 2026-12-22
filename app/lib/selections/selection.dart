@@ -1,5 +1,7 @@
 import 'dart:math';
 
+import 'package:butterfly/renderers/diagram_layout.dart';
+import 'package:butterfly/views/diagram.dart';
 import 'package:butterfly/helpers/brightness.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/cubits/editor_controller.dart';

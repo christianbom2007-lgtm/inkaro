@@ -45,7 +45,7 @@ PadElement createNoteLink(
           text.InlineSpan.text(
             text: '→ $name',
             property: text.SpanProperty.defined(
-              size: 24,
+              size: 16,
               color: color,
               underline: true,
             ),

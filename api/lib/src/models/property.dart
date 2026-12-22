@@ -156,6 +156,10 @@ sealed class Property with _$Property {
     @Default(0.5) double smoothing,
     @Default(0.3) double streamline,
     @Default(StrokeStyle.solid) StrokeStyle strokeStyle,
+
+    /// How much the line looks written with a broad nib: thin to the upper
+    /// right, wide downwards, with thin ends. From 0 to 1, null if never set.
+    @JsonKey(includeIfNull: false) double? nib,
   }) = PenProperty;
 
   const factory Property.shape({

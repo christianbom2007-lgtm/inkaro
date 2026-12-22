@@ -1,5 +1,5 @@
 import 'package:butterfly/bloc/document_bloc.dart';
-import 'package:butterfly/dialogs/background/dialog.dart';
+import 'package:butterfly/dialogs/paper.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -22,12 +22,6 @@ class BackgroundAction extends Action<BackgroundIntent> {
 
   @override
   Future<void> invoke(BackgroundIntent intent) {
-    return showDialog<void>(
-      context: context,
-      builder: (context) => BlocProvider.value(
-        value: this.context.read<DocumentBloc>(),
-        child: const BackgroundDialog(),
-      ),
-    );
+    return showPaperDialog(context, context.read<DocumentBloc>());
   }
 }

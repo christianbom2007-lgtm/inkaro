@@ -19,6 +19,7 @@ extension ElementVisualizer on PadElement {
       TextureElement _ => loc.texture,
       PolygonElement _ => loc.polygon,
       MindmapElement _ => 'Mindmap',
+      DiagramElement _ => 'ER-Modell',
     };
   }
 
@@ -44,6 +45,8 @@ extension ElementVisualizer on PadElement {
       filled
           ? PhosphorIconsFill.treeStructure
           : PhosphorIconsLight.treeStructure,
+    DiagramElement _ =>
+      filled ? PhosphorIconsFill.database : PhosphorIconsLight.database,
   };
 }
 

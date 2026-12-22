@@ -884,7 +884,7 @@ $ElementPaintCopyWith<$Res> get paint {
 @JsonSerializable()
 
 class PenProperty implements Property, PathProperty {
-  const PenProperty({this.strokeWidth = 5, this.thinning = 0.4, this.paint = const ElementPaint.solid(), this.fillPaint = const ElementPaint.solid(color: SRGBColor.transparent), this.smoothing = 0.5, this.streamline = 0.3, this.strokeStyle = StrokeStyle.solid,  String? $type}): $type = $type ?? 'pen';
+  const PenProperty({this.strokeWidth = 5, this.thinning = 0.4, this.paint = const ElementPaint.solid(), this.fillPaint = const ElementPaint.solid(color: SRGBColor.transparent), this.smoothing = 0.5, this.streamline = 0.3, this.strokeStyle = StrokeStyle.solid, @JsonKey(includeIfNull: false) this.nib,  String? $type}): $type = $type ?? 'pen';
   factory PenProperty.fromJson(Map<String, dynamic> json) => _$PenPropertyFromJson(json);
 
 @override@JsonKey() final  double strokeWidth;
@@ -894,6 +894,9 @@ class PenProperty implements Property, PathProperty {
 @JsonKey() final  double smoothing;
 @JsonKey() final  double streamline;
 @JsonKey() final  StrokeStyle strokeStyle;
+/// How much the line looks written with a broad nib: thin to the upper
+/// right, wide downwards, with thin ends. From 0 to 1, null if never set.
+@JsonKey(includeIfNull: false) final  double? nib;
 
 @JsonKey(name: 'type')
 final String $type;
@@ -912,18 +915,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is PenProperty&&(identical(other.strokeWidth, strokeWidth) || other.strokeWidth == strokeWidth)&&(identical(other.thinning, thinning) || other.thinning == thinning)&&(identical(other.paint, paint) || other.paint == paint)&&(identical(other.fillPaint, fillPaint) || other.fillPaint == fillPaint)&&(identical(other.smoothing, smoothing) || other.smoothing == smoothing)&&(identical(other.streamline, streamline) || other.streamline == streamline)&&(identical(other.strokeStyle, strokeStyle) || other.strokeStyle == strokeStyle));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PenProperty&&(identical(other.strokeWidth, strokeWidth) || other.strokeWidth == strokeWidth)&&(identical(other.thinning, thinning) || other.thinning == thinning)&&(identical(other.paint, paint) || other.paint == paint)&&(identical(other.fillPaint, fillPaint) || other.fillPaint == fillPaint)&&(identical(other.smoothing, smoothing) || other.smoothing == smoothing)&&(identical(other.streamline, streamline) || other.streamline == streamline)&&(identical(other.strokeStyle, strokeStyle) || other.strokeStyle == strokeStyle)&&(identical(other.nib, nib) || other.nib == nib));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,strokeWidth,thinning,paint,fillPaint,smoothing,streamline,strokeStyle);
+    return Object.hash(runtimeType,strokeWidth,thinning,paint,fillPaint,smoothing,streamline,strokeStyle,nib);
 }
 
 @override
 String toString() {
-    return 'Property.pen(strokeWidth: $strokeWidth, thinning: $thinning, paint: $paint, fillPaint: $fillPaint, smoothing: $smoothing, streamline: $streamline, strokeStyle: $strokeStyle)';
+    return 'Property.pen(strokeWidth: $strokeWidth, thinning: $thinning, paint: $paint, fillPaint: $fillPaint, smoothing: $smoothing, streamline: $streamline, strokeStyle: $strokeStyle, nib: $nib)';
 }
 
 
@@ -934,7 +937,7 @@ abstract mixin class $PenPropertyCopyWith<$Res> implements $PropertyCopyWith<$Re
   factory $PenPropertyCopyWith(PenProperty value, $Res Function(PenProperty) _then) = _$PenPropertyCopyWithImpl;
 @override @useResult
 $Res call({
- double strokeWidth, double thinning, ElementPaint paint, ElementPaint fillPaint, double smoothing, double streamline, StrokeStyle strokeStyle
+ double strokeWidth, double thinning, ElementPaint paint, ElementPaint fillPaint, double smoothing, double streamline, StrokeStyle strokeStyle,@JsonKey(includeIfNull: false) double? nib
 });
 
 
@@ -951,7 +954,7 @@ class _$PenPropertyCopyWithImpl<$Res>
 
 /// Create a copy of Property
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? strokeWidth = null,Object? thinning = null,Object? paint = null,Object? fillPaint = null,Object? smoothing = null,Object? streamline = null,Object? strokeStyle = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? strokeWidth = null,Object? thinning = null,Object? paint = null,Object? fillPaint = null,Object? smoothing = null,Object? streamline = null,Object? strokeStyle = null,Object? nib = freezed,}) {
   return _then(PenProperty(
 strokeWidth: null == strokeWidth ? _self.strokeWidth : strokeWidth // ignore: cast_nullable_to_non_nullable
 as double,thinning: null == thinning ? _self.thinning : thinning // ignore: cast_nullable_to_non_nullable
@@ -960,7 +963,8 @@ as ElementPaint,fillPaint: null == fillPaint ? _self.fillPaint : fillPaint // ig
 as ElementPaint,smoothing: null == smoothing ? _self.smoothing : smoothing // ignore: cast_nullable_to_non_nullable
 as double,streamline: null == streamline ? _self.streamline : streamline // ignore: cast_nullable_to_non_nullable
 as double,strokeStyle: null == strokeStyle ? _self.strokeStyle : strokeStyle // ignore: cast_nullable_to_non_nullable
-as StrokeStyle,
+as StrokeStyle,nib: freezed == nib ? _self.nib : nib // ignore: cast_nullable_to_non_nullable
+as double?,
   ));
 }
 

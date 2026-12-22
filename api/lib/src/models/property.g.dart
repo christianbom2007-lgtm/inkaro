@@ -177,6 +177,7 @@ PenProperty _$PenPropertyFromJson(Map json) => PenProperty(
   strokeStyle:
       $enumDecodeNullable(_$StrokeStyleEnumMap, json['strokeStyle']) ??
       StrokeStyle.solid,
+  nib: (json['nib'] as num?)?.toDouble(),
   $type: json['type'] as String?,
 );
 
@@ -189,6 +190,7 @@ Map<String, dynamic> _$PenPropertyToJson(PenProperty instance) =>
       'smoothing': instance.smoothing,
       'streamline': instance.streamline,
       'strokeStyle': _$StrokeStyleEnumMap[instance.strokeStyle]!,
+      'nib': ?instance.nib,
       'type': instance.$type,
     };
 

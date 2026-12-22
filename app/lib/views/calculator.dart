@@ -1,4 +1,6 @@
 import 'package:butterfly/services/calculator.dart';
+import 'package:butterfly/services/calculator_tools.dart';
+import 'package:butterfly/views/calculator_tools.dart';
 import 'package:butterfly/widgets/look.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -17,12 +19,20 @@ class _CalculatorMemory {
   final lines = <_Line>[];
   String text = '';
   Offset? position;
-  bool degrees = true;
+  AngleUnit unit = .degrees;
   bool loaded = false;
+
+  /// Whether everything a scientific calculator knows is open.
+  bool expanded = false;
+  CalculatorMode mode = .basic;
+  final inputs = CalculatorInputs();
 }
 
 const _degreesKey = 'rechner_grad';
+const _unitKey = 'rechner_winkel';
+const _expandedKey = 'rechner_erweitert';
 const _width = 316.0;
+const _expandedWidth = 640.0;
 
 /// A calculator that can be dragged anywhere above the page.
 class CalculatorLayer extends StatelessWidget {
@@ -55,9 +65,12 @@ class _CalculatorWindowState extends State<_CalculatorWindow> {
   @override
   Widget build(BuildContext context) {
     final room = widget.room;
+    final width = (_memory.expanded ? _expandedWidth : _width)
+        .clamp(0, room.width)
+        .toDouble();
     // Stays reachable when the window gets smaller.
     final position = Offset(
-      _position.dx.clamp(0, (room.width - _width).clamp(0, double.infinity)),
+      _position.dx.clamp(0, (room.width - width).clamp(0, double.infinity)),
       _position.dy.clamp(0, (room.height - 120).clamp(0, double.infinity)),
     );
     return Stack(
@@ -65,13 +78,14 @@ class _CalculatorWindowState extends State<_CalculatorWindow> {
         Positioned(
           left: position.dx,
           top: position.dy,
-          width: _width.clamp(0, room.width),
+          width: width,
           child: ConstrainedBox(
             constraints: BoxConstraints(maxHeight: room.height - position.dy),
             child: Calculator(
               onDrag: (delta) => setState(
                 () => _memory.position = _position = position + delta,
               ),
+              onResize: () => setState(() {}),
               onClose: () => calculatorOpen.value = false,
             ),
           ),
@@ -84,7 +98,10 @@ class _CalculatorWindowState extends State<_CalculatorWindow> {
 class Calculator extends StatefulWidget {
   final ValueChanged<Offset>? onDrag;
   final VoidCallback? onClose;
-  const Calculator({super.key, this.onDrag, this.onClose});
+
+  /// Called when more or less room is needed.
+  final VoidCallback? onResize;
+  const Calculator({super.key, this.onDrag, this.onClose, this.onResize});
 
   @override
   State<Calculator> createState() => _CalculatorState();
@@ -107,7 +124,11 @@ class _CalculatorState extends State<Calculator> {
     if (!_memory.loaded) {
       SharedPreferences.getInstance().then((prefs) {
         _memory.loaded = true;
-        _memory.degrees = prefs.getBool(_degreesKey) ?? true;
+        _memory.expanded = prefs.getBool(_expandedKey) ?? false;
+        _memory.unit =
+            AngleUnit.values.asNameMap()[prefs.getString(_unitKey)] ??
+            (prefs.getBool(_degreesKey) ?? true ? .degrees : .radians);
+        if (_memory.expanded) widget.onResize?.call();
         if (mounted) setState(() {});
       });
     }
@@ -139,7 +160,12 @@ class _CalculatorState extends State<Calculator> {
     final text = _controller.text.trim();
     if (text.isEmpty || RegExp(r'^[.,\d]+$').hasMatch(text)) return null;
     try {
-      return calculate(text, answer: _answer, degrees: _memory.degrees);
+      return calculate(
+        text,
+        answer: _answer,
+        unit: _memory.unit,
+        variables: _memory.inputs.variables,
+      );
     } on CalculatorException {
       return null;
     }
@@ -153,7 +179,18 @@ class _CalculatorState extends State<Calculator> {
     // Going on after a result works with the result.
     if (value.text.isEmpty &&
         _answer != null &&
-        const {'+', '−', '×', '÷', '^', '²', '!', '%'}.contains(text)) {
+        const {
+          '+',
+          '−',
+          '×',
+          '÷',
+          '^',
+          '²',
+          '³',
+          '⁻¹',
+          '!',
+          '%',
+        }.contains(text)) {
       text = 'Ans$text';
     }
     _controller.value = TextEditingValue(
@@ -163,7 +200,9 @@ class _CalculatorState extends State<Calculator> {
     _focus.requestFocus();
   }
 
-  static final _wordBefore = RegExp(r'(?:sin⁻¹|cos⁻¹|tan⁻¹|[A-Za-z]+)\(?$');
+  static final _wordBefore = RegExp(
+    r'(?:sin⁻¹|cos⁻¹|tan⁻¹|logₐ|ʸ√|d/dx|Ran#|⁻¹|[A-Za-z]{2,}|[∫ΣΠ](?=\()|[A-Za-z])\(?$',
+  );
 
   void _backspace() {
     final value = _controller.value;
@@ -191,7 +230,12 @@ class _CalculatorState extends State<Calculator> {
     final text = _controller.text.trim();
     if (text.isEmpty) return;
     try {
-      final value = calculate(text, answer: _answer, degrees: _memory.degrees);
+      final value = calculate(
+        text,
+        answer: _answer,
+        unit: _memory.unit,
+        variables: _memory.inputs.variables,
+      );
       _memory.lines.add((text: text, value: value));
       if (_memory.lines.length > 50) _memory.lines.removeAt(0);
       _controller.clear();
@@ -206,10 +250,38 @@ class _CalculatorState extends State<Calculator> {
     _focus.requestFocus();
   }
 
-  Future<void> _toggleDegrees() async {
-    setState(() => _memory.degrees = !_memory.degrees);
+  Future<void> _nextUnit() async {
+    setState(
+      () => _memory.unit =
+          AngleUnit.values[(_memory.unit.index + 1) % AngleUnit.values.length],
+    );
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_degreesKey, _memory.degrees);
+    await prefs.setString(_unitKey, _memory.unit.name);
+  }
+
+  Future<void> _toggleExpanded() async {
+    setState(() {
+      _memory.expanded = !_memory.expanded;
+      _memory.mode = .basic;
+    });
+    widget.onResize?.call();
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_expandedKey, _memory.expanded);
+  }
+
+  void _setMode(CalculatorMode mode) {
+    setState(() => _memory.mode = mode);
+    if (mode == .basic) _focus.requestFocus();
+  }
+
+  /// Adds the result to M, or takes it away.
+  void _addToMemory(int sign) {
+    final value = _preview ?? _answer;
+    if (value == null) return;
+    final variables = _memory.inputs.variables;
+    final old = variables['M'] ?? CalculatorValue.zero;
+    setState(() => variables['M'] = sign > 0 ? old + value : old - value);
+    _focus.requestFocus();
   }
 
   String _show(CalculatorValue value) =>
@@ -271,6 +343,86 @@ class _CalculatorState extends State<Calculator> {
     padding: const EdgeInsets.only(top: 6),
     child: Row(spacing: 6, children: keys),
   );
+
+  Widget _buildModes() => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    child: Row(
+      spacing: 6,
+      children: [
+        for (final mode in CalculatorMode.values)
+          ChoiceChip(
+            avatar: PhosphorIcon(mode.icon, size: 16),
+            label: Text(mode.title),
+            showCheckmark: false,
+            selected: _memory.mode == mode,
+            onSelected: (_) => _setMode(mode),
+          ),
+      ],
+    ),
+  );
+
+  List<List<Widget>> _moreKeys(
+    Widget Function(String label, [String? text]) type,
+  ) {
+    Widget letter(String name) => Expanded(
+      child: _LetterKey(
+        name: name,
+        value: _memory.inputs.variables[name],
+        onTap: () => _insert(name),
+        onStore: () {
+          final value = _preview ?? _answer;
+          if (value == null) return;
+          setState(() => _memory.inputs.variables[name] = value);
+        },
+      ),
+    );
+    return [
+      [
+        type('∫', '∫('),
+        type('d/dx', 'd/dx('),
+        type('Σ', 'Σ('),
+        type('Π', 'Π('),
+        type(';'),
+      ],
+      [
+        type('logₐ', 'logₐ('),
+        type('ʸ√', 'ʸ√('),
+        type('x⁻¹', '⁻¹'),
+        type('×10ˣ', 'ᴇ'),
+        type('° \' "', '°'),
+      ],
+      [
+        type('sinh', 'sinh('),
+        type('cosh', 'cosh('),
+        type('tanh', 'tanh('),
+        type('|x|', 'abs('),
+        type("'"),
+      ],
+      [
+        type('sinh⁻¹', 'asinh('),
+        type('cosh⁻¹', 'acosh('),
+        type('tanh⁻¹', 'atanh('),
+        type('Int', 'Int('),
+        type('Intg', 'Intg('),
+      ],
+      [
+        type('ggT', 'ggT('),
+        type('kgV', 'kgV('),
+        type('Rnd', 'Rnd('),
+        type('Ran#'),
+        type('RanInt', 'RanInt('),
+      ],
+      [
+        for (final name in const ['A', 'B', 'C', 'D', 'E']) letter(name),
+      ],
+      [
+        for (final name in const ['F', 'x', 'y', 'M']) letter(name),
+        _key('M+', () => _addToMemory(1), tooltip: 'Zu M dazuzählen'),
+        _key('M−', () => _addToMemory(-1), tooltip: 'Von M abziehen'),
+        Expanded(child: _FormsKey(_preview ?? _answer)),
+      ],
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -382,8 +534,21 @@ class _CalculatorState extends State<Calculator> {
                     const SizedBox(width: 6),
                     const Expanded(child: Text('Taschenrechner')),
                     TextButton(
-                      onPressed: _toggleDegrees,
-                      child: Text(_memory.degrees ? 'Grad' : 'Bogenmaß'),
+                      onPressed: _nextUnit,
+                      child: Text(_memory.unit.title),
+                    ),
+                    IconButton(
+                      tooltip: _memory.expanded
+                          ? 'Einfacher Taschenrechner'
+                          : 'Alle Funktionen',
+                      isSelected: _memory.expanded,
+                      onPressed: _toggleExpanded,
+                      icon: Icon(
+                        _memory.expanded
+                            ? PhosphorIconsLight.arrowsInSimple
+                            : PhosphorIconsLight.arrowsOutSimple,
+                        size: 18,
+                      ),
                     ),
                     IconButton(
                       tooltip: 'Taschenrechner schließen',
@@ -394,102 +559,248 @@ class _CalculatorState extends State<Calculator> {
                 ),
               ),
             ),
-            SizedBox(
-              height: 76,
-              child: _memory.lines.isEmpty
-                  ? Center(
-                      child: Text(
-                        'Fertige Rechnungen stehen hier.',
-                        style: TextTheme.of(context).bodySmall,
-                      ),
-                    )
-                  : ListView(
-                      controller: _scroll,
-                      children: [
-                        for (final line in _memory.lines)
-                          InkWell(
-                            canRequestFocus: false,
-                            onTap: () => _insert(line.text),
-                            onLongPress: () => _copy(line),
-                            child: Tooltip(
-                              message:
-                                  'Tippen zum Einsetzen, halten zum Kopieren',
-                              waitDuration: const Duration(seconds: 1),
-                              triggerMode: TooltipTriggerMode.manual,
-                              child: Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 3,
-                                ),
-                                child: Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        line.text,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextTheme.of(context).bodySmall,
+            if (_memory.expanded) _buildModes(),
+            if (_memory.mode != .basic)
+              Padding(
+                padding: const EdgeInsets.only(top: 12),
+                child: CalculatorPanel(
+                  key: ValueKey(_memory.mode),
+                  mode: _memory.mode,
+                  inputs: _memory.inputs,
+                  unit: _memory.unit,
+                  answer: _answer,
+                  onInsert: (text) {
+                    _setMode(.basic);
+                    _insert(text);
+                  },
+                ),
+              )
+            else ...[
+              SizedBox(
+                height: 76,
+                child: _memory.lines.isEmpty
+                    ? Center(
+                        child: Text(
+                          'Fertige Rechnungen stehen hier.',
+                          style: TextTheme.of(context).bodySmall,
+                        ),
+                      )
+                    : ListView(
+                        controller: _scroll,
+                        children: [
+                          for (final line in _memory.lines)
+                            InkWell(
+                              canRequestFocus: false,
+                              onTap: () => _insert(line.text),
+                              onLongPress: () => _copy(line),
+                              child: Tooltip(
+                                message:
+                                    'Tippen zum Einsetzen, halten zum Kopieren',
+                                waitDuration: const Duration(seconds: 1),
+                                triggerMode: TooltipTriggerMode.manual,
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 3,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          line.text,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: TextTheme.of(context)
+                                              .bodySmall,
+                                        ),
                                       ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Text('= ${_show(line.value)}'),
-                                  ],
+                                      const SizedBox(width: 8),
+                                      Text('= ${_show(line.value)}'),
+                                    ],
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                      ],
-                    ),
-            ),
-            CallbackShortcuts(
-              bindings: {
-                const SingleActivator(LogicalKeyboardKey.escape): () =>
-                    widget.onClose?.call(),
-                const SingleActivator(LogicalKeyboardKey.enter): _finish,
-                const SingleActivator(LogicalKeyboardKey.numpadEnter): _finish,
-                const SingleActivator(LogicalKeyboardKey.equal): _finish,
-              },
-              child: TextField(
-                controller: _controller,
-                focusNode: _focus,
-                // Its own keys are enough; a real keyboard works as well.
-                keyboardType: TextInputType.none,
-                autocorrect: false,
-                enableSuggestions: false,
-                textAlign: TextAlign.end,
-                style: const TextStyle(fontSize: 22),
-                decoration: InputDecoration(
-                  isDense: true,
-                  // The last result stays in view until the next key.
-                  hintText: _answer == null ? '0' : _show(_answer!),
-                  hintStyle: _answer == null
-                      ? null
-                      : TextStyle(fontSize: 22, color: colors.onSurface),
-                  filled: false,
-                  border: InputBorder.none,
-                  enabledBorder: InputBorder.none,
-                  focusedBorder: InputBorder.none,
-                ),
-                onSubmitted: (_) => _finish(),
+                        ],
+                      ),
               ),
-            ),
-            SizedBox(
-              height: 20,
-              child: Text(
-                _error ?? (preview == null ? '' : '= ${_show(preview)}'),
-                textAlign: TextAlign.end,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: _error != null
-                      ? colors.error
-                      : colors.onSurfaceVariant,
+              CallbackShortcuts(
+                bindings: {
+                  const SingleActivator(LogicalKeyboardKey.escape): () =>
+                      widget.onClose?.call(),
+                  const SingleActivator(LogicalKeyboardKey.enter): _finish,
+                  const SingleActivator(LogicalKeyboardKey.numpadEnter):
+                      _finish,
+                  const SingleActivator(LogicalKeyboardKey.equal): _finish,
+                },
+                child: TextField(
+                  controller: _controller,
+                  focusNode: _focus,
+                  // Its own keys are enough; a real keyboard works as well.
+                  keyboardType: TextInputType.none,
+                  autocorrect: false,
+                  enableSuggestions: false,
+                  textAlign: TextAlign.end,
+                  style: const TextStyle(fontSize: 22),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    // The last result stays in view until the next key.
+                    hintText: _answer == null ? '0' : _show(_answer!),
+                    hintStyle: _answer == null
+                        ? null
+                        : TextStyle(fontSize: 22, color: colors.onSurface),
+                    filled: false,
+                    border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                  ),
+                  onSubmitted: (_) => _finish(),
                 ),
               ),
-            ),
-            for (final row in keys) _row(row),
+              SizedBox(
+                height: 20,
+                child: Text(
+                  _error ?? (preview == null ? '' : '= ${_show(preview)}'),
+                  textAlign: TextAlign.end,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: _error != null
+                        ? colors.error
+                        : colors.onSurfaceVariant,
+                  ),
+                ),
+              ),
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final simple = Column(
+                    children: [for (final row in keys) _row(row)],
+                  );
+                  if (!_memory.expanded) return simple;
+                  final more = Column(
+                    children: [for (final row in _moreKeys(type)) _row(row)],
+                  );
+                  return constraints.maxWidth < 520
+                      ? Column(children: [more, simple])
+                      : Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 10,
+                          children: [
+                            Expanded(child: more),
+                            Expanded(child: simple),
+                          ],
+                        );
+                },
+              ),
+            ],
           ],
         ),
       ),
     );
   }
+}
+
+/// Holds a number: a tap uses it, holding keeps the result in it.
+class _LetterKey extends StatelessWidget {
+  final String name;
+  final CalculatorValue? value;
+  final VoidCallback onTap, onStore;
+
+  const _LetterKey({
+    required this.name,
+    required this.value,
+    required this.onTap,
+    required this.onStore,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = ColorScheme.of(context);
+    return Tooltip(
+      message: value == null
+          ? '$name: halten zum Ablegen'
+          : '$name = ${value!.decimal}, halten zum Ablegen',
+      triggerMode: TooltipTriggerMode.manual,
+      child: Material(
+        color: value == null
+            ? colors.surfaceContainerHighest.withValues(alpha: .6)
+            : colors.tertiaryContainer,
+        borderRadius: BorderRadius.circular(10),
+        child: InkWell(
+          canRequestFocus: false,
+          borderRadius: BorderRadius.circular(10),
+          onTap: onTap,
+          onLongPress: onStore,
+          child: SizedBox(
+            height: 40,
+            child: Center(
+              child: Text(
+                name,
+                style: TextStyle(
+                  fontSize: 17,
+                  fontStyle: FontStyle.italic,
+                  color: value == null
+                      ? colors.onSurface
+                      : colors.onTertiaryContainer,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Shows the result as fraction, root, with powers of ten and so on.
+class _FormsKey extends StatelessWidget {
+  final CalculatorValue? value;
+  const _FormsKey(this.value);
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = ColorScheme.of(context);
+    final value = this.value;
+    return MenuAnchor(
+      menuChildren: [
+        if (value == null)
+          const MenuItemButton(child: Text('Noch kein Ergebnis'))
+        else
+          for (final (name, text) in [...value.forms, ..._factors(value)])
+            MenuItemButton(
+              onPressed: () => Clipboard.setData(ClipboardData(text: text)),
+              trailingIcon: Text(text),
+              child: Text(name),
+            ),
+      ],
+      builder: (context, menu, _) => Tooltip(
+        message: 'Ergebnis anders schreiben',
+        child: Material(
+          color: colors.surfaceContainerHighest.withValues(alpha: .6),
+          borderRadius: BorderRadius.circular(10),
+          child: InkWell(
+            canRequestFocus: false,
+            borderRadius: BorderRadius.circular(10),
+            onTap: () => menu.isOpen ? menu.close() : menu.open(),
+            child: const SizedBox(
+              height: 40,
+              child: Center(child: Icon(PhosphorIconsLight.swap, size: 20)),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  static List<(String, String)> _factors(CalculatorValue value) =>
+      !value.isInteger || value.value < 2 || value.value > 1e12
+      ? const []
+      : [
+          (
+            'Primfaktoren',
+            [
+              for (final (prime, count) in primeFactors(value.value.toInt()))
+                count == 1 ? '$prime' : '$prime^$count',
+            ].join(' × '),
+          ),
+        ];
 }

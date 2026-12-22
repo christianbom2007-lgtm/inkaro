@@ -359,7 +359,8 @@ class ButterflyApp extends StatelessWidget {
           previous.design != current.design ||
           previous.density != current.density ||
           previous.highContrast != current.highContrast ||
-          previous.hasFlag(glassFlag) != current.hasFlag(glassFlag),
+          previous.hasFlag(glassFlag) != current.hasFlag(glassFlag) ||
+          previous.glassStrength != current.glassStrength,
       builder: (context, state) => MaterialApp.router(
         debugShowCheckedModeBanner: debugShowCheckedModeBanner,
         locale: state.locale,
@@ -414,7 +415,8 @@ class ButterflyApp extends StatelessWidget {
                     child: Look(
                       accent: accentOfDesign(state.design),
                       glass: state.hasFlag(glassFlag),
-                      child: ThemeReveal(child: child),
+                      strength: state.glassStrength,
+                      child: ThemeReveal(child: GlassTheme(child: child)),
                     ),
                   ),
                 ),

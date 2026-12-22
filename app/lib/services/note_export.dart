@@ -232,6 +232,7 @@ List<(String, String)> typedText(NoteData note) => [
             TextElement e => e.area.paragraph.text,
             MarkdownElement e => e.text,
             MindmapElement e => e.root.toOutline(),
+            DiagramElement e => e.content.toOutline(),
             _ => '',
           },
       ].where((e) => e.trim().isNotEmpty).join('\n\n'),

@@ -35,7 +35,8 @@ enum _Group {
     AssetTool() ||
     LabelTool() ||
     TableTool() ||
-    MindmapTool() => insert,
+    MindmapTool() ||
+    DiagramTool() => insert,
     SelectTool() ||
     RulerTool() ||
     GridTool() ||

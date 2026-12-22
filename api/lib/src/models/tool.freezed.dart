@@ -124,6 +124,10 @@ Tool _$ToolFromJson(
           return MindmapTool.fromJson(
             json
           );
+                case 'diagram':
+          return DiagramTool.fromJson(
+            json
+          );
         
           default:
             throw CheckedFromJsonException(
@@ -2307,6 +2311,78 @@ as String,displayIcon: null == displayIcon ? _self.displayIcon : displayIcon // 
 as String,id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String?,layout: null == layout ? _self.layout : layout // ignore: cast_nullable_to_non_nullable
 as MindmapLayout,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class DiagramTool extends Tool {
+   DiagramTool({this.name = '', this.displayIcon = '', @IdJsonConverter() this.id, this.shape = DiagramShape.entity,  String? $type}): $type = $type ?? 'diagram',super._();
+  factory DiagramTool.fromJson(Map<String, dynamic> json) => _$DiagramToolFromJson(json);
+
+@override@JsonKey() final  String name;
+@override@JsonKey() final  String displayIcon;
+@override@IdJsonConverter() final  String? id;
+@JsonKey() final  DiagramShape shape;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of Tool
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$DiagramToolCopyWith<DiagramTool> get copyWith => _$DiagramToolCopyWithImpl<DiagramTool>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$DiagramToolToJson(this, );
+}
+
+
+
+@override
+String toString() {
+    return 'Tool.diagram(name: $name, displayIcon: $displayIcon, id: $id, shape: $shape)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $DiagramToolCopyWith<$Res> implements $ToolCopyWith<$Res> {
+  factory $DiagramToolCopyWith(DiagramTool value, $Res Function(DiagramTool) _then) = _$DiagramToolCopyWithImpl;
+@override @useResult
+$Res call({
+ String name, String displayIcon,@IdJsonConverter() String? id, DiagramShape shape
+});
+
+
+
+
+}
+/// @nodoc
+class _$DiagramToolCopyWithImpl<$Res>
+    implements $DiagramToolCopyWith<$Res> {
+  _$DiagramToolCopyWithImpl(this._self, this._then);
+
+  final DiagramTool _self;
+  final $Res Function(DiagramTool) _then;
+
+/// Create a copy of Tool
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? displayIcon = null,Object? id = freezed,Object? shape = null,}) {
+  return _then(DiagramTool(
+name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,displayIcon: null == displayIcon ? _self.displayIcon : displayIcon // ignore: cast_nullable_to_non_nullable
+as String,id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String?,shape: null == shape ? _self.shape : shape // ignore: cast_nullable_to_non_nullable
+as DiagramShape,
   ));
 }
 

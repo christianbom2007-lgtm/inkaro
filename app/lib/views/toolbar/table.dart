@@ -61,3 +61,31 @@ class TableActions extends StatelessWidget {
     ],
   );
 }
+
+/// One of the two usual sizes. A tap on the page sets it, dragging gives it
+/// any other size.
+class TableSize extends StatelessWidget {
+  final String name;
+  final int columns, rows;
+  final bool selected;
+  final VoidCallback onPressed;
+  const TableSize({
+    super.key,
+    required this.name,
+    required this.columns,
+    required this.rows,
+    required this.selected,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 4),
+    child: ChoiceChip(
+      label: Text('$name $columns × $rows'),
+      selected: selected,
+      showCheckmark: false,
+      onSelected: (_) => onPressed(),
+    ),
+  );
+}

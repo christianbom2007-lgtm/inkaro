@@ -10,6 +10,7 @@ import 'area.dart';
 import 'colors.dart';
 import 'element.dart';
 import 'export.dart';
+import 'diagram.dart';
 import 'mindmap.dart';
 import 'pack.dart';
 import 'property.dart';
@@ -326,6 +327,13 @@ sealed class Tool extends PackAsset with _$Tool {
     @Default(MindmapLayout.both) MindmapLayout layout,
   }) = MindmapTool;
 
+  factory Tool.diagram({
+    @Default('') String name,
+    @Default('') String displayIcon,
+    @IdJsonConverter() String? id,
+    @Default(DiagramShape.entity) DiagramShape shape,
+  }) = DiagramTool;
+
   factory Tool.fromJson(Map<String, dynamic> json) => _$ToolFromJson(json);
 
   /// Asset sources referenced by this tool.
@@ -367,5 +375,6 @@ sealed class Tool extends PackAsset with _$Tool {
     PolygonTool() => .surface,
     TapeTool() => .surface,
     MindmapTool() => .surface,
+    DiagramTool() => .surface,
   };
 }

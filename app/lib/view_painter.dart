@@ -330,7 +330,13 @@ class ViewPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     if (renderBackground) {
-      canvas.drawColor(Colors.white, BlendMode.src);
+      // Shines through at the edges of a sheet, where pixels are only half
+      // covered. White would be a bright line around dark paper.
+      final ground = page.backgrounds.firstOrNull?.defaultColor.toColor();
+      canvas.drawColor(
+        ground != null && ground.a == 1 ? ground : Colors.white,
+        BlendMode.src,
+      );
     }
     canvas.save();
     transform.applyToCanvas(canvas);

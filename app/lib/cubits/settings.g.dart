@@ -222,6 +222,7 @@ _ButterflySettings _$ButterflySettingsFromJson(Map json) => _ButterflySettings(
   touchRotationDeadzone:
       (json['touchRotationDeadzone'] as num?)?.toDouble() ??
       kDefaultTouchRotationDeadzone,
+  glassStrength: (json['glassStrength'] as num?)?.toDouble() ?? .5,
   touchSensitivity: (json['touchSensitivity'] as num?)?.toDouble() ?? 1,
   selectSensitivity: (json['selectSensitivity'] as num?)?.toDouble() ?? 1,
   scrollPanSensitivity: (json['scrollPanSensitivity'] as num?)?.toDouble() ?? 1,
@@ -414,6 +415,7 @@ Map<String, dynamic> _$ButterflySettingsToJson(
   'zoomGestureSensitivity': instance.zoomGestureSensitivity,
   'rotationGestureSensitivity': instance.rotationGestureSensitivity,
   'touchRotationDeadzone': instance.touchRotationDeadzone,
+  'glassStrength': instance.glassStrength,
   'touchSensitivity': instance.touchSensitivity,
   'selectSensitivity': instance.selectSensitivity,
   'scrollPanSensitivity': instance.scrollPanSensitivity,

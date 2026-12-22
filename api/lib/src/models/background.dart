@@ -41,6 +41,10 @@ sealed class Background with _$Background {
 
   SRGBColor get defaultColor => switch (this) {
     TextureBackground e => e.texture.boxColor,
+    // Dark sheets and covers of the app say so themselves.
+    SvgBackground(:final extra)
+        when extra['papier'] == 'dunkel' || extra['dunkel'] == true =>
+      const SRGBColor(0xFF1F2126),
     _ => SRGBColor.white,
   };
 }

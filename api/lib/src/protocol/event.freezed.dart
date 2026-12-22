@@ -1817,7 +1817,7 @@ as int,
 @JsonSerializable()
 
 class DocumentBackgroundsChanged extends DocumentEvent {
-  const DocumentBackgroundsChanged( List<Background> backgrounds, {this.pageName,  String? $type}): _backgrounds = backgrounds,$type = $type ?? 'documentBackgroundsChanged',super._();
+  const DocumentBackgroundsChanged( List<Background> backgrounds, {this.pageName,  List<Area>? areas,  String? $type}): _backgrounds = backgrounds,_areas = areas,$type = $type ?? 'documentBackgroundsChanged',super._();
   factory DocumentBackgroundsChanged.fromJson(Map<String, dynamic> json) => _$DocumentBackgroundsChangedFromJson(json);
 
  final  List<Background> _backgrounds;
@@ -1828,6 +1828,17 @@ class DocumentBackgroundsChanged extends DocumentEvent {
 }
 
  final  String? pageName;
+/// The new sheet when the paper changes its size.
+ final  List<Area>? _areas;
+/// The new sheet when the paper changes its size.
+ List<Area>? get areas {
+  final value = _areas;
+  if (value == null) return null;
+  if (_areas is EqualUnmodifiableListView) return _areas;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableListView(value);
+}
+
 
 @JsonKey(name: 'type')
 final String $type;
@@ -1846,18 +1857,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is DocumentBackgroundsChanged&&const DeepCollectionEquality().equals(other.backgrounds, _backgrounds)&&(identical(other.pageName, pageName) || other.pageName == pageName));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is DocumentBackgroundsChanged&&const DeepCollectionEquality().equals(other.backgrounds, _backgrounds)&&(identical(other.pageName, pageName) || other.pageName == pageName)&&const DeepCollectionEquality().equals(other.areas, _areas));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_backgrounds),pageName);
+    return Object.hash(runtimeType,const DeepCollectionEquality().hash(_backgrounds),pageName,const DeepCollectionEquality().hash(_areas));
 }
 
 @override
 String toString() {
-    return 'DocumentEvent.documentBackgroundsChanged(backgrounds: $backgrounds, pageName: $pageName)';
+    return 'DocumentEvent.documentBackgroundsChanged(backgrounds: $backgrounds, pageName: $pageName, areas: $areas)';
 }
 
 
@@ -1868,7 +1879,7 @@ abstract mixin class $DocumentBackgroundsChangedCopyWith<$Res> implements $Docum
   factory $DocumentBackgroundsChangedCopyWith(DocumentBackgroundsChanged value, $Res Function(DocumentBackgroundsChanged) _then) = _$DocumentBackgroundsChangedCopyWithImpl;
 @useResult
 $Res call({
- List<Background> backgrounds, String? pageName
+ List<Background> backgrounds, String? pageName, List<Area>? areas
 });
 
 
@@ -1885,11 +1896,12 @@ class _$DocumentBackgroundsChangedCopyWithImpl<$Res>
 
 /// Create a copy of DocumentEvent
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? backgrounds = null,Object? pageName = freezed,}) {
+@pragma('vm:prefer-inline') $Res call({Object? backgrounds = null,Object? pageName = freezed,Object? areas = freezed,}) {
   return _then(DocumentBackgroundsChanged(
 null == backgrounds ? _self._backgrounds : backgrounds // ignore: cast_nullable_to_non_nullable
 as List<Background>,pageName: freezed == pageName ? _self.pageName : pageName // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,areas: freezed == areas ? _self._areas : areas // ignore: cast_nullable_to_non_nullable
+as List<Area>?,
   ));
 }
 

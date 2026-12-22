@@ -113,6 +113,7 @@ class _MindmapLayerState extends State<MindmapLayer> {
   /// Whether the open field takes the keys itself.
   bool _typing = false;
   bool _adding = false;
+  Timer? _saving;
   Future<void> _queue = Future.value();
 
   ({String map, String node, Offset start, Offset now})? _drag;
@@ -129,6 +130,7 @@ class _MindmapLayerState extends State<MindmapLayer> {
   @override
   void dispose() {
     mindmapFocus.removeListener(_onFocus);
+    _saving?.cancel();
     _nodeFocus.dispose();
     super.dispose();
   }
@@ -185,6 +187,22 @@ class _MindmapLayerState extends State<MindmapLayer> {
       extentOffset: _text.text.length,
     );
     mindmapFocus.draft = (node: focus.node, text: _text);
+  }
+
+  /// Keeps the text during a pause already, in case the app is closed.
+  void _onTyped() {
+    _saving?.cancel();
+    _saving = Timer(const Duration(milliseconds: 700), () {
+      final editing = _editing, text = _text.text.trim();
+      if (!mounted || editing == null || _adding || text.isEmpty) return;
+      unawaited(
+        _apply(
+          editing.map,
+          (root) =>
+              root.update(editing.node, (node) => node.copyWith(text: text)),
+        ),
+      );
+    });
   }
 
   MindmapElement? _find(String id) {
@@ -696,6 +714,7 @@ class _MindmapLayerState extends State<MindmapLayer> {
                 textInputAction: TextInputAction.done,
                 textCapitalization: TextCapitalization.sentences,
                 textAlign: TextAlign.center,
+                onChanged: (_) => _onTyped(),
                 onSubmitted: (_) => finish(),
                 style: TextStyle(
                   color: scheme.onSurface,

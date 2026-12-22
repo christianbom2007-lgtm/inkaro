@@ -46,7 +46,9 @@ import '../bloc/document_bloc.dart';
 import '../cubits/settings.dart';
 import '../embed/action.dart';
 import '../embed/embedding.dart';
+import '../dialogs/paper.dart';
 import 'floating_style.dart';
+import 'toolbar/view.dart';
 import 'navigator/view.dart';
 
 import 'package:lw_file_system/lw_file_system.dart';
@@ -409,7 +411,7 @@ class _AppBarTitleState extends State<_AppBarTitle> {
                         constraints: BoxConstraints(
                           maxWidth: (constraints.maxWidth - 16).clamp(
                             100.0,
-                            380.0,
+                            440.0,
                           ),
                         ),
                         child: widget.floating
@@ -463,7 +465,9 @@ class _AppBarTitleState extends State<_AppBarTitle> {
                             buildWhen: (previous, current) =>
                                 previous.toolbarPosition !=
                                     current.toolbarPosition ||
-                                previous.toolbarRows != current.toolbarRows,
+                                previous.toolbarRows != current.toolbarRows ||
+                                previous.optionsPanelPosition !=
+                                    current.optionsPanelPosition,
                             builder: (context, settings) => Stack(
                               children: [
                                 const WindowFreeSpace<
@@ -481,6 +485,15 @@ class _AppBarTitleState extends State<_AppBarTitle> {
                                           edgeAttached: widget.floating,
                                           floatingRowExtent:
                                               widget.floatingExtent,
+                                        ),
+                                      )
+                                    : widget.floating &&
+                                          optionsInHeader(context, settings)
+                                    ? OverflowBox(
+                                        alignment: Alignment.topCenter,
+                                        maxHeight: 96,
+                                        child: const ToolbarView(
+                                          edgeAttached: true,
                                         ),
                                       )
                                     : const SizedBox.shrink(),
@@ -589,9 +602,10 @@ class _AppBarTitleState extends State<_AppBarTitle> {
                                 _nameFocusNode.hasFocus &&
                                 currentNameFilePath !=
                                     currentIndex.location.path;
-                            if (currentIndex.location.isEmpty &&
-                                area == null &&
-                                !showCurrentNameFilePath) {
+                            if (!showCurrentNameFilePath &&
+                                (widget.floating ||
+                                    currentIndex.location.isEmpty &&
+                                        area == null)) {
                               return SizedBox();
                             }
                             return Tooltip(
@@ -680,26 +694,7 @@ class _AppBarTitleState extends State<_AppBarTitle> {
                 },
               ),
             ),
-          if (!state.absolute && widget.isMobile)
-            PopupMenuButton<void>(
-              icon: const PhosphorIcon(PhosphorIconsLight.plusCircle),
-              tooltip: 'Scannen, verknüpfen oder rechnen',
-              itemBuilder: (_) => [
-                PopupMenuItem(
-                  onTap: () => calculatorOpen.value = !calculatorOpen.value,
-                  child: const Text('Taschenrechner'),
-                ),
-                PopupMenuItem(
-                  onTap: () => scanIntoNote(context),
-                  child: const Text('Scannen'),
-                ),
-                PopupMenuItem(
-                  onTap: () => insertNoteLink(context),
-                  child: const Text('Notiz oder Whiteboard verknüpfen'),
-                ),
-              ],
-            )
-          else if (!state.absolute) ...[
+          if (!state.absolute && !widget.isMobile) ...[
             IconButton(
               icon: const PhosphorIcon(PhosphorIconsLight.link),
               tooltip: 'Notiz oder Whiteboard verknüpfen',
@@ -745,6 +740,7 @@ class _AppBarTitleState extends State<_AppBarTitle> {
             viewportKey: widget.viewportKey,
             padding: widget.padding,
             floating: widget.floating,
+            compact: widget.isMobile,
           ),
       ],
     );
@@ -772,12 +768,18 @@ class HomeButton extends StatelessWidget {
   const HomeButton({super.key, this.floating = false});
 
   @override
-  Widget build(BuildContext context) => IconButton(
-    icon: const AppLogo(size: 24),
-    style: IconButton.styleFrom(shape: floating ? kFloatingEditorShape : null),
-    tooltip: 'Zur Startseite',
-    onPressed: () => leaveNote(context),
-  );
+  Widget build(BuildContext context) {
+    final button = IconButton(
+      icon: const AppLogo(size: 24),
+      style: IconButton.styleFrom(
+        shape: floating ? kFloatingEditorShape : null,
+      ),
+      tooltip: 'Zur Startseite',
+      onPressed: () => leaveNote(context),
+    );
+    // The whole card can be tapped, not just the picture.
+    return floating ? SizedBox.expand(child: button) : button;
+  }
 }
 
 class MainPopupMenu extends StatelessWidget {
@@ -785,15 +787,20 @@ class MainPopupMenu extends StatelessWidget {
   final EdgeInsets? padding;
   final bool floating;
 
+  /// On narrow screens the menu also holds what has no room in the title row.
+  final bool compact;
+
   const MainPopupMenu({
     super.key,
     required this.viewportKey,
     this.padding,
     this.floating = false,
+    this.compact = false,
   });
 
   @override
   Widget build(BuildContext context) {
+    final page = context;
     final cubit = context.read<EditorController>();
     final windowCubit = context.read<WindowCubit>();
     final loaded = context.select<DocumentBloc, bool>(
@@ -858,6 +865,34 @@ class MainPopupMenu extends StatelessWidget {
                           : Offset.zero,
                       menuChildren: [
                         ...[
+                          // The context of a menu item is gone when it is
+                          // chosen, so these use the one of the menu.
+                          if (compact && loaded) ...[
+                            for (final (icon, label, action) in [
+                              (
+                                PhosphorIconsLight.scan,
+                                'Scannen',
+                                () => scanIntoNote(page),
+                              ),
+                              (
+                                PhosphorIconsLight.link,
+                                'Notiz oder Whiteboard verknüpfen',
+                                () => insertNoteLink(page),
+                              ),
+                              (
+                                PhosphorIconsLight.calculator,
+                                'Taschenrechner',
+                                () => calculatorOpen.value =
+                                    !calculatorOpen.value,
+                              ),
+                            ])
+                              MenuItemButton(
+                                leadingIcon: PhosphorIcon(icon),
+                                onPressed: action,
+                                child: Text(label),
+                              ),
+                            const Divider(),
+                          ],
                           if (loaded &&
                               saveState.hasPath &&
                               saveState.embedding == null)
@@ -903,7 +938,9 @@ class MainPopupMenu extends StatelessWidget {
                               );
                             },
                             child: Text(
-                              AppLocalizations.of(context).background,
+                              canChangePaper(context.read<DocumentBloc>().state)
+                                  ? 'Papier wechseln'
+                                  : AppLocalizations.of(context).background,
                             ),
                           ),
                           if (loaded)
@@ -1360,8 +1397,9 @@ class MainPopupMenu extends StatelessWidget {
                         ),
                       ),
                       builder: (context, controller, child) => Align(
-                        child: AspectRatio(
-                          aspectRatio: 1,
+                        widthFactor: 1,
+                        child: SizedBox.square(
+                          dimension: kMinInteractiveDimension,
                           child: IconButton(
                             icon: PhosphorIcon(
                               PhosphorIconsLight.dotsThreeCircle,

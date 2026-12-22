@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:butterfly/widgets/look.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/services/page_strip.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
@@ -139,7 +140,7 @@ class _NavigatorViewState extends State<NavigatorView>
                       animation: _animation,
                       child: SizedBox(
                         width: kNavigatorDrawerWidth,
-                        child: Card(
+                        child: GlassCard(
                           margin: widget.floating
                               ? EdgeInsets.only(
                                   left: settings.navigatorPosition == .left
@@ -165,7 +166,7 @@ class _NavigatorViewState extends State<NavigatorView>
                     ),
                   ),
                   if (widget.floating)
-                    Card(
+                    GlassCard(
                       elevation: 6,
                       margin: const EdgeInsets.all(kFloatingEditorInset),
                       shape: kFloatingEditorShape,

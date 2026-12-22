@@ -13,6 +13,7 @@ export 'src/models/element.dart';
 export 'src/models/export.dart';
 export 'src/models/info.dart';
 export 'src/models/meta.dart';
+export 'src/models/diagram.dart';
 export 'src/models/mindmap.dart';
 export 'src/models/pack.dart';
 export 'src/models/page.dart';

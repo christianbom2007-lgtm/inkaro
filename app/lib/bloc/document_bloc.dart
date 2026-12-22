@@ -1049,7 +1049,10 @@ class DocumentBloc extends HistoryBloc<DocumentEvent, DocumentState> {
       final List<Renderer<Background>> backgrounds = isOffscreen
           ? []
           : event.backgrounds.map(Renderer.fromInstance).toList();
-      final newPage = current.page.copyWith(backgrounds: event.backgrounds);
+      final newPage = current.page.copyWith(
+        backgrounds: event.backgrounds,
+        areas: event.areas ?? current.page.areas,
+      );
       final data = _removeUnusedAssets(
         current.data,
         newPage,

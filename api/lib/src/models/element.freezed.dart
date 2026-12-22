@@ -563,6 +563,10 @@ PadElement _$PadElementFromJson(
           return MindmapElement.fromJson(
             json
           );
+                case 'diagram':
+          return DiagramElement.fromJson(
+            json
+          );
         
           default:
             throw CheckedFromJsonException(
@@ -1906,6 +1910,112 @@ $MindmapNodeCopyWith<$Res> get root {
   
   return $MindmapNodeCopyWith<$Res>(_self.root, (value) {
     return _then(_self.copyWith(root: value));
+  });
+}
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class DiagramElement extends PadElement {
+   DiagramElement({this.rotation = 0, this.shear = 0, this.collection = '', @IdJsonConverter() this.id, @DoublePointJsonConverter() this.position = const Point(0.0, 0.0), this.scale = 1.0, this.content = const DiagramContent(), @ColorJsonConverter() this.foreground = SRGBColor.black,  Map<String, dynamic> extra = const {},  String? $type}): _extra = extra,$type = $type ?? 'diagram',super._();
+  factory DiagramElement.fromJson(Map<String, dynamic> json) => _$DiagramElementFromJson(json);
+
+@override@JsonKey() final  double rotation;
+@override@JsonKey() final  double shear;
+@override@JsonKey() final  String collection;
+@override@IdJsonConverter() final  String? id;
+@JsonKey()@DoublePointJsonConverter() final  Point<double> position;
+@JsonKey() final  double scale;
+@JsonKey() final  DiagramContent content;
+@JsonKey()@ColorJsonConverter() final  SRGBColor foreground;
+ final  Map<String, dynamic> _extra;
+@override@JsonKey() Map<String, dynamic> get extra {
+  if (_extra is EqualUnmodifiableMapView) return _extra;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableMapView(_extra);
+}
+
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of PadElement
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$DiagramElementCopyWith<DiagramElement> get copyWith => _$DiagramElementCopyWithImpl<DiagramElement>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$DiagramElementToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is DiagramElement&&(identical(other.rotation, rotation) || other.rotation == rotation)&&(identical(other.shear, shear) || other.shear == shear)&&(identical(other.collection, collection) || other.collection == collection)&&(identical(other.id, id) || other.id == id)&&(identical(other.position, position) || other.position == position)&&(identical(other.scale, scale) || other.scale == scale)&&(identical(other.content, content) || other.content == content)&&(identical(other.foreground, foreground) || other.foreground == foreground)&&const DeepCollectionEquality().equals(other.extra, _extra));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,rotation,shear,collection,id,position,scale,content,foreground,const DeepCollectionEquality().hash(_extra));
+}
+
+@override
+String toString() {
+    return 'PadElement.diagram(rotation: $rotation, shear: $shear, collection: $collection, id: $id, position: $position, scale: $scale, content: $content, foreground: $foreground, extra: $extra)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $DiagramElementCopyWith<$Res> implements $PadElementCopyWith<$Res> {
+  factory $DiagramElementCopyWith(DiagramElement value, $Res Function(DiagramElement) _then) = _$DiagramElementCopyWithImpl;
+@override @useResult
+$Res call({
+ double rotation, double shear, String collection,@IdJsonConverter() String? id,@DoublePointJsonConverter() Point<double> position, double scale, DiagramContent content,@ColorJsonConverter() SRGBColor foreground, Map<String, dynamic> extra
+});
+
+
+$DiagramContentCopyWith<$Res> get content;
+
+}
+/// @nodoc
+class _$DiagramElementCopyWithImpl<$Res>
+    implements $DiagramElementCopyWith<$Res> {
+  _$DiagramElementCopyWithImpl(this._self, this._then);
+
+  final DiagramElement _self;
+  final $Res Function(DiagramElement) _then;
+
+/// Create a copy of PadElement
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? rotation = null,Object? shear = null,Object? collection = null,Object? id = freezed,Object? position = null,Object? scale = null,Object? content = null,Object? foreground = null,Object? extra = null,}) {
+  return _then(DiagramElement(
+rotation: null == rotation ? _self.rotation : rotation // ignore: cast_nullable_to_non_nullable
+as double,shear: null == shear ? _self.shear : shear // ignore: cast_nullable_to_non_nullable
+as double,collection: null == collection ? _self.collection : collection // ignore: cast_nullable_to_non_nullable
+as String,id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String?,position: null == position ? _self.position : position // ignore: cast_nullable_to_non_nullable
+as Point<double>,scale: null == scale ? _self.scale : scale // ignore: cast_nullable_to_non_nullable
+as double,content: null == content ? _self.content : content // ignore: cast_nullable_to_non_nullable
+as DiagramContent,foreground: null == foreground ? _self.foreground : foreground // ignore: cast_nullable_to_non_nullable
+as SRGBColor,extra: null == extra ? _self._extra : extra // ignore: cast_nullable_to_non_nullable
+as Map<String, dynamic>,
+  ));
+}
+
+/// Create a copy of PadElement
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$DiagramContentCopyWith<$Res> get content {
+  
+  return $DiagramContentCopyWith<$Res>(_self.content, (value) {
+    return _then(_self.copyWith(content: value));
   });
 }
 }

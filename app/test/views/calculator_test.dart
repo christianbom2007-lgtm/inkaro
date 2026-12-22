@@ -1,3 +1,4 @@
+import 'package:butterfly/views/calculator_tools.dart';
 import 'package:butterfly/views/calculator.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -52,4 +53,73 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(Calculator), findsNothing);
   });
+
+  for (final width in const [380.0, 1200.0]) {
+    testWidgets('alle Funktionen bei $width', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      tester.view.physicalSize = Size(width, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      calculatorOpen.value = true;
+      await tester.pumpWidget(
+        const MaterialApp(home: Scaffold(body: CalculatorLayer())),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(ChoiceChip), findsNothing);
+      await tester.tap(find.byTooltip('Alle Funktionen'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      await tester.enterText(find.byType(TextField), 'Σ(x;1;10)');
+      await tester.pump();
+      expect(find.text('= 55'), findsOneWidget);
+      await tester.ensureVisible(find.text('A'));
+      await tester.longPress(find.text('A'));
+      await tester.enterText(find.byType(TextField), '2A');
+      await tester.pump();
+      expect(find.text('= 110'), findsOneWidget);
+
+      Future<void> open(CalculatorMode mode) async {
+        final chip = find.widgetWithText(ChoiceChip, mode.title).first;
+        await tester.ensureVisible(chip);
+        await tester.pumpAndSettle();
+        await tester.tap(chip);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: mode.title);
+      }
+
+      for (final mode in CalculatorMode.values) {
+        await open(mode);
+      }
+      await open(.equation);
+      await tester.tap(find.text('Gleichungssystem'));
+      await tester.pumpAndSettle();
+      final fields = find.byType(TextField);
+      for (final (i, text) in const ['1', '1', '5', '1', '-1', '1'].indexed) {
+        await tester.enterText(fields.at(i), text);
+      }
+      await tester.pumpAndSettle();
+      expect(find.text('3'), findsOneWidget);
+      expect(find.text('2'), findsOneWidget);
+      await tester.tap(find.text('Freie Gleichung'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).first, 'x³ = 27');
+      await tester.pumpAndSettle();
+      expect(find.text('3'), findsOneWidget);
+
+      await open(.constants);
+      final light = find.text('Lichtgeschwindigkeit');
+      await tester.ensureVisible(light);
+      await tester.tap(light);
+      await tester.pumpAndSettle();
+      expect(find.text('2A299792458'), findsOneWidget);
+
+      await tester.ensureVisible(find.byTooltip('Einfacher Taschenrechner'));
+      await tester.tap(find.byTooltip('Einfacher Taschenrechner'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ChoiceChip), findsNothing);
+      await tester.tap(find.byTooltip('Taschenrechner schließen'));
+      await tester.pumpAndSettle();
+    });
+  }
 }

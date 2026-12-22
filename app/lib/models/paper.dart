@@ -113,6 +113,13 @@ class Paper {
     if (dark) 'dunkel',
   ].join(' ');
 
+  /// The name in a list that is sorted by size and tone already.
+  String get shortName => [
+    ruling.label,
+    if (landscape) 'quer',
+    if (marginLeft != null || marginRight != null) 'mit Rand',
+  ].join(' ');
+
   SRGBColor get color => SRGBColor(dark ? 0xFF1F2126 : 0xFFFFFFFF);
 
   String toSvg() {
@@ -306,6 +313,10 @@ class Paper {
 /// Whether a page shows a sheet of paper rather than an endless surface.
 bool isPaper(Iterable<Background> backgrounds) =>
     backgrounds.any((e) => e is SvgBackground && e.extra.containsKey('papier'));
+
+/// Whether the sheet is dark. Other backgrounds count as light.
+bool isDarkPaper(Iterable<Background> backgrounds) =>
+    backgrounds.any((e) => e is SvgBackground && e.extra['papier'] == 'dunkel');
 
 String _n(double value) {
   final text = value.toStringAsFixed(3);

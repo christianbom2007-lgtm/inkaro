@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:butterfly/widgets/look.dart';
 import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
@@ -265,7 +266,7 @@ class _PropertyCardState extends State<_PropertyCard> {
               ],
             ),
           );
-    return Card(
+    return GlassCard(
       elevation: 6,
       margin: widget.edgeAttached ? const EdgeInsets.all(8) : null,
       child: Padding(

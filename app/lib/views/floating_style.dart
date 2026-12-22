@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:butterfly/cubits/settings.dart';
 import 'package:material_ui/material_ui.dart';
 
 const kFloatingEditorInset = 6.0;
@@ -25,3 +26,11 @@ double floatingEditorHeaderExtent(BuildContext context, double toolSize) {
         2 * kFloatingEditorTitleVerticalInset,
   );
 }
+
+/// The options of the tool stand in the middle of the top row if there is room
+/// for them beside the title.
+bool optionsInHeader(BuildContext context, ButterflySettings settings) =>
+    settings.hasFlag('floatingEditor') &&
+    settings.optionsPanelPosition == .top &&
+    !settings.isInline &&
+    MediaQuery.sizeOf(context).width >= 1180;

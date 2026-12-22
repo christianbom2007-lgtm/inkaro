@@ -189,7 +189,7 @@ abstract mixin class $PersistentLockStateCopyWith<$Res>  {
   factory $PersistentLockStateCopyWith(PersistentLockState value, $Res Function(PersistentLockState) _then) = _$PersistentLockStateCopyWithImpl;
 @useResult
 $Res call({
- bool lockCollection, bool lockLayer, bool lockZoom, bool lockHorizontal, bool lockVertical, bool lockRotation
+ bool lockCollection, bool lockLayer, bool lockZoom, bool lockHorizontal, bool lockVertical,@JsonKey(name: 'rotationLocked') bool lockRotation
 });
 
 
