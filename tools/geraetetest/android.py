@@ -32,9 +32,21 @@ def sh(command, **kw):
     return adb('shell', command, **kw)
 
 
+def capture():
+    for attempt in range(6):
+        data = adb('exec-out', 'screencap', '-p', binary=True)
+        # Vor dem Bild kann eine Warnung stehen.
+        begin = data.find(b'\x89PNG')
+        if begin >= 0:
+            return Image.open(io.BytesIO(data[begin:]))
+        print('kein Bild:', len(data), data[:300], flush=True)
+        time.sleep(8)
+    raise RuntimeError('Bildschirm nicht lesbar')
+
+
 def shot(name):
     try:
-        picture(name, Image.open(io.BytesIO(adb('exec-out', 'screencap', '-p', binary=True))))
+        picture(name, capture())
     except Exception as error:
         print('kein Bild', name, error)
 
@@ -148,11 +160,7 @@ out = adb('install', 'x64.apk', timeout=300)
 check('Installation', 'Success' in out, out.strip()[-200:])
 adb('logcat', '-c')
 start(12)
-for _ in range(6):
-    if adb('exec-out', 'screencap', '-p', binary=True)[:4] == b'\x89PNG':
-        break
-    time.sleep(10)
-W, H = Image.open(io.BytesIO(adb('exec-out', 'screencap', '-p', binary=True))).size
+W, H = capture().size
 print('Bildschirm', W, H)
 check('App startet', bool(pid()))
 nodes()
