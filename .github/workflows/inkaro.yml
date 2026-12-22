@@ -110,6 +110,24 @@ jobs:
           else
             echo "::warning::Ohne festen Schlüssel (KEY_JKS, KEY_PROPERTIES) lässt sich diese App später nicht aktualisieren, nur neu installieren."
           fi
+      - name: Google-Zugang prüfen
+        run: |
+          if [[ -z "$GOOGLE_CLIENT_ID$GOOGLE_CLIENT_SECRET" ]]; then
+            echo "::warning::Ohne GOOGLE_CLIENT_ID und GOOGLE_CLIENT_SECRET gibt es keine einfache Anmeldung bei Google."
+          else
+            [[ "$GOOGLE_CLIENT_ID" =~ ^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$ ]] || echo "::warning::GOOGLE_CLIENT_ID ist keine Client-ID. Sie beginnt mit Ziffern und endet auf .apps.googleusercontent.com."
+            [[ "$GOOGLE_CLIENT_SECRET" == GOCSPX-* ]] || echo "::warning::GOOGLE_CLIENT_SECRET fehlt oder ist kein Clientschlüssel. Er beginnt mit GOCSPX-."
+            # Ein erfundener Code genügt, um zu sehen, ob Google beide Werte kennt.
+            answer=$(curl -sS https://oauth2.googleapis.com/token \
+              --data-urlencode "client_id=$GOOGLE_CLIENT_ID" \
+              --data-urlencode "client_secret=$GOOGLE_CLIENT_SECRET" \
+              -d grant_type=authorization_code -d code=pruefung \
+              -d redirect_uri=http://127.0.0.1:1 | jq -r .error || true)
+            case "$answer" in
+              invalid_grant) echo "::notice::Google erkennt Client-ID und Clientschlüssel." ;;
+              *) echo "::warning::Google lehnt die Werte ab: $answer" ;;
+            esac
+          fi
       - run: flutter pub get
       - name: App bauen
         run: |
