@@ -1,4 +1,5 @@
 import 'package:butterfly/actions/settings.dart';
+import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/settings/home.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
@@ -122,14 +123,18 @@ void main() {
   });
 
   testWidgets('input subpages open inside the settings dialog', (tester) async {
+    final fileSystem = MockButterflyFileSystem(settingsCubit: settingsCubit);
     tester.view.physicalSize = const Size(400, 800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await tester.pumpWidget(
-      BlocProvider<SettingsCubit>.value(
-        value: settingsCubit,
+      MultiRepositoryProvider(
+        providers: [
+          BlocProvider<SettingsCubit>.value(value: settingsCubit),
+          RepositoryProvider<ButterflyFileSystem>.value(value: fileSystem),
+        ],
         child: MaterialApp.router(
           routerConfig: router,
           localizationsDelegates: const [

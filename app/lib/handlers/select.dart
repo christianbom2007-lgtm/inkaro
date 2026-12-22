@@ -1,13 +1,27 @@
 part of 'handler.dart';
 
 class SelectHandler extends Handler<SelectTool> {
-  final _selectionManager = RectSelectionForegroundManager();
+  final _manager = RectSelectionForegroundManager();
+
+  /// Many elements often change at once. The frame around them is worked out
+  /// when somebody asks for it, not after each of them.
+  bool _outdated = false;
+
+  RectSelectionForegroundManager get _selectionManager {
+    if (_outdated) _updateSelectionRect();
+    return _manager;
+  }
+
   List<Renderer<PadElement>> _selected = [];
   bool _duplicate = false;
   Offset? _rectangleFreeSelectionStart;
   RectSelectionForegroundRenderer? _rectangleFreeSelection;
   double _rectangleSelectionRotation = 0;
   List<Offset>? _lassoFreeSelection;
+
+  /// Where the pen touched down. The gesture is only recognised after some
+  /// movement, and the selection must not lose that part.
+  Offset? _down;
   ({Offset position, SelectionTransformCorner? corner})? _pendingTransform;
   final _submittedTransforms =
       <String, List<Renderer<PadElement> Function()>>{};
@@ -59,18 +73,18 @@ class SelectHandler extends Handler<SelectTool> {
 
   @override
   bool onRenderersCreated(DocumentPage page, List<Renderer> renderers) {
+    if (_selected.isEmpty) return false;
+    final created = {
+      for (final renderer in renderers.whereType<Renderer<PadElement>>())
+        renderer.element.id: renderer,
+    };
     var changed = false;
-    _selected = _selected
-        .map((e) {
-          final renderer = renderers.firstWhereOrNull(
-            (element) => element.element == e.element,
-          );
-          if (renderer is! Renderer<PadElement>) return e;
-          changed = true;
-          return renderer;
-        })
-        .nonNulls
-        .toList();
+    _selected = _selected.map((e) {
+      final renderer = created[e.element.id];
+      if (renderer == null || renderer.element != e.element) return e;
+      changed = true;
+      return renderer;
+    }).toList();
     _updateSelectionRect();
     return changed;
   }
@@ -111,9 +125,9 @@ class SelectHandler extends Handler<SelectTool> {
         !_selected.any((e) => e.id == id)) {
       return submitted != null;
     }
-    _selected.removeWhere((e) => e.id == id);
-    _selected.addAll(updated);
-    _updateSelectionRect();
+    final index = _selected.indexWhere((e) => e.id == id);
+    _selected.replaceRange(index, index + 1, updated);
+    _outdated = true;
     return true;
   }
 
@@ -129,6 +143,7 @@ class SelectHandler extends Handler<SelectTool> {
   }
 
   void _updateSelectionRect([double? rotation]) {
+    _outdated = false;
     final angle = rotation ?? _selectionManager.rotation;
     Rect? bounds;
     for (final renderer in _selected) {
@@ -190,6 +205,16 @@ class SelectHandler extends Handler<SelectTool> {
     if (transform == null) return null;
 
     final angle = _selectionManager.rotation;
+    if (forForeground &&
+        transform.scaleX == 1 &&
+        transform.scaleY == 1 &&
+        transform.rotation == 0) {
+      final offset = transform.position.rotate(Offset.zero, angle);
+      return [
+        for (final renderer in _selected)
+          () => MovedElementRenderer(renderer, offset),
+      ];
+    }
     final transformedPivot = transform.scalePoint(pivot, selectionRect);
     return _selected.map((renderer) {
       final center = (renderer.rect?.center ?? Offset.zero).rotate(
@@ -258,6 +283,7 @@ class SelectHandler extends Handler<SelectTool> {
     final state = bloc.state;
     if (state is! DocumentLoadSuccess) return null;
     final previews = _getTransformPreviews();
+    final shown = _getTransformPreviews(forForeground: true);
     _selectionManager.deselect();
     if (previews == null || bloc.embedding?.editable == false) return null;
     final current = previews.map((build) => build()).toList();
@@ -291,7 +317,7 @@ class SelectHandler extends Handler<SelectTool> {
       if (id == null || original == renderer.element) continue;
       changes[id] = [renderer.element];
       // Keep drawing the moved element until its replacement is ready.
-      (_submittedTransforms[id] ??= []).add(previews[index]);
+      (_submittedTransforms[id] ??= []).add(shown![index]);
     }
     if (changes.isNotEmpty) {
       bloc.add(ElementsChanged(changes, pageName: bloc.state.pageName));
@@ -310,6 +336,13 @@ class SelectHandler extends Handler<SelectTool> {
       _updateSelectionRect();
       context.refreshForegrounds();
       return;
+    }
+    // With a mouse the menu belongs to the right button. Pen and finger have
+    // none, so a tap on what is selected offers what can be done with it.
+    if (details.kind != .mouse &&
+        !context.isCtrlPressed &&
+        _selectionManager.contains(globalPos)) {
+      return _onSelectionContext(context, details.localPosition);
     }
     await _onSelectionAdd(context, details.localPosition, false);
   }
@@ -342,11 +375,6 @@ class SelectHandler extends Handler<SelectTool> {
     final transform = context.getCameraTransform();
     _syncSelectionRotation(transform);
     final globalPos = transform.localToGlobal(localPosition);
-    if (_selectionManager.contains(globalPos)) {
-      _selectionManager.toggleMovementMode();
-      context.refresh();
-      return;
-    }
     _selectionManager.resetTransform();
     final settings = context.getSettings();
     final radius = settings.selectSensitivity / transform.size;
@@ -408,7 +436,7 @@ class SelectHandler extends Handler<SelectTool> {
     final locks = context.getViewState().locks;
     final hits = await bloc.rayCast(
       position,
-      0.0,
+      context.getSettings().selectSensitivity / camera.size,
       useCollection: locks.lockCollection,
       useLayer: locks.lockLayer,
     );
@@ -422,6 +450,7 @@ class SelectHandler extends Handler<SelectTool> {
     if ((rect != null && !hitSelection) && !context.isCtrlPressed) {
       _selected.clear();
       if (hit != null) _selected.add(hit);
+      _updateSelectionRect();
     }
     context.refresh();
     final buildContext = context.buildContext;
@@ -437,7 +466,7 @@ class SelectHandler extends Handler<SelectTool> {
           context.getClipboardManager(),
           position,
           camera.rotation,
-          _selected,
+          List.of(_selected),
           getSelectionRect(),
         ),
       );
@@ -448,6 +477,10 @@ class SelectHandler extends Handler<SelectTool> {
     }
     context.refresh();
   }
+
+  @override
+  void onPointerDown(PointerDownEvent event, EventContext context) =>
+      _down = context.getCameraTransform().localToGlobal(event.localPosition);
 
   @override
   bool onScaleStart(ScaleStartDetails details, EventContext context) {
@@ -482,13 +515,21 @@ class SelectHandler extends Handler<SelectTool> {
       return true;
     }
     _rectangleSelectionRotation = cameraTransform.rotation;
-    _rectangleFreeSelectionStart = data.mode == .rectangle ? globalPos : null;
+    final start = details.pointerCount == 1 ? _down ?? globalPos : globalPos;
+    _down = null;
+    _rectangleFreeSelectionStart = data.mode == .rectangle ? start : null;
+    _lassoFreeSelection = data.mode == .lasso ? [start, globalPos] : null;
     context.refresh();
     return true;
   }
 
   @override
   bool canChange(PointerDownEvent event, EventContext context) {
+    // This tool has the menu itself, together with what is selected.
+    if (event.kind == .mouse && event.buttons == kSecondaryMouseButton) {
+      _pendingTransform = null;
+      return false;
+    }
     final cameraTransform = context.getCameraTransform();
     _syncSelectionRotation(cameraTransform);
     final globalPos = cameraTransform.localToGlobal(event.localPosition);
@@ -550,8 +591,8 @@ class SelectHandler extends Handler<SelectTool> {
       context.refreshForegrounds();
       return;
     }
-    final start = _rectangleFreeSelectionStart ?? globalPos;
     if (data.mode == .rectangle) {
+      final start = _rectangleFreeSelectionStart ?? globalPos;
       final angle = _rectangleSelectionRotation;
       final rect = Rect.fromPoints(start, globalPos.rotate(start, angle));
       _rectangleFreeSelection = RectSelectionForegroundRenderer(

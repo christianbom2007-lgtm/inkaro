@@ -181,10 +181,13 @@ Future<T?> showContextMenu<T>({
 }) async {
   final RenderBox box = context.findRenderObject() as RenderBox;
   final Offset globalPos = box.localToGlobal(position);
-  AdaptiveTextSelectionToolbar;
   return showModal<T>(
     context: context,
     useRootNavigator: true,
+    // A menu does not take over the page, so the page stays as bright as it is.
+    configuration: const FadeScaleTransitionConfiguration(
+      barrierColor: Colors.transparent,
+    ),
     builder: (context) {
       return ContextMenu(
         position: globalPos,

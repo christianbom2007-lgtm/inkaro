@@ -230,7 +230,9 @@ sealed class FavoriteLocation with _$FavoriteLocation {
 class const InputMappingDefault._() {
   static const InputMapping leftMouse = .new(InputMapping.activeToolValue);
   static const InputMapping middleMouse = .new(InputMapping.handToolValue);
-  static const InputMapping rightMouse = .new(1);
+
+  /// Selects what is under the mouse and opens its menu.
+  static const InputMapping rightMouse = secondPenButton;
   static const InputMapping pen = .new(InputMapping.activeToolValue);
   static const eraserPreset = PackAssetLocation(
     kCorePackFileName,
@@ -831,6 +833,19 @@ sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
                 : RotationDisplay.whenRotated.name),
       });
 
+  static InputConfiguration _inputConfiguration(SharedPreferences prefs) {
+    final stored = InputConfiguration.fromJson(
+      _decodeJsonMapOrEmpty(prefs.getString('input_configuration')),
+    );
+    // The right button used to mean the second tool, which was the selection.
+    // Since the tools have another order it would draw.
+    if (prefs.getBool('rechtsklick_geordnet') != true &&
+        stored.rightMouse == const InputMapping(1)) {
+      return stored.copyWith(rightMouse: InputMappingDefault.rightMouse);
+    }
+    return stored;
+  }
+
   factory ButterflySettings.fromPrefs(SharedPreferences prefs) {
     final storedDefaultFileName = prefs.getString('default_file_name')?.trim();
     final connections =
@@ -966,9 +981,7 @@ sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
       backupRemote: prefs.getString('backup_remote') ?? '',
       backupIntervalMinutes: _readBackupIntervalMinutes(prefs),
       lastBackup: DateTime.tryParse(prefs.getString('last_backup') ?? ''),
-      inputConfiguration: InputConfiguration.fromJson(
-        _decodeJsonMapOrEmpty(prefs.getString('input_configuration')),
-      ),
+      inputConfiguration: _inputConfiguration(prefs),
       collaboration: CollaborationSettings.fromJson(
         _decodeJsonMapOrEmpty(prefs.getString('collaboration')),
       ),
@@ -1255,6 +1268,7 @@ sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
     await prefs.setString('toolbar_position', toolbarPosition.name);
     await prefs.setBool('navigation_rail', navigationRail);
     await prefs.setBool('leisten_geordnet', true);
+    await prefs.setBool('rechtsklick_geordnet', true);
     await prefs.setString('sort_by', sortBy.name);
     await prefs.setString('sort_order', sortOrder.name);
     await prefs.setDouble('image_scale', imageScale);

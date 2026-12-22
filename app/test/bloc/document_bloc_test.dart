@@ -527,7 +527,7 @@ void main() {
           controller,
           size,
           foregrounds: toolCubit.state.foregrounds
-              .whereType<ShapeRenderer>()
+              .whereType<MovedElementRenderer>()
               .toList(),
         );
         final point = transform.globalToLocal(position);
@@ -572,7 +572,10 @@ void main() {
       });
       await cubit.bakeLock.synchronized(() async {});
       expect(cubit.state.cameraViewport.baked, isTrue);
-      expect(toolCubit.state.foregrounds.whereType<ShapeRenderer>(), isEmpty);
+      expect(
+        toolCubit.state.foregrounds.whereType<MovedElementRenderer>(),
+        isEmpty,
+      );
       expect(await pixelAt(destination), red);
       expect(await pixelAt(stationaryCenter), red);
     },

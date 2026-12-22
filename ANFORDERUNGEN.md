@@ -64,6 +64,9 @@
 - [x] Tablet startet mit dem Stift, Computer mit der Hand zum Lesen und dem Textwerkzeug vorn
 - [x] Mit aufliegender Hand auswählen und schreiben; ein Finger scrollt, sobald ein Stift benutzt wird
 - [x] Einstellungen und Verweise entfernt, die nur zu Butterfly gehörten
+- [x] Auswahl ruckelt weniger; Tipp auf die Auswahl öffnet das Menü
+- [x] Scanner: antippen zum Scharfstellen, Lichtknopf nur bei vorhandenem Licht
+- [x] Datenschutz, rechtliche Hinweise, Lizenzen aller mitgelieferten Teile
 - [ ] Jede verbliebene Einstellung einzeln prüfen
 - [ ] Flüssigkeit auf dem echten Tablet messen
 - [ ] Stift, Stifttaste und Kamera auf dem echten Tablet prüfen

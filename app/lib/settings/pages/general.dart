@@ -65,6 +65,17 @@ final _generalSettingsPage = SettingsLeapPage<ButterflySettings>(
     'legal': SettingsLeapSection(
       settings: [
         SettingsLeapActionSetting(
+          displayName: (context) => 'Datenschutz',
+          icon: PhosphorIconsLight.shieldCheck,
+          onTap: (context) => openPrivacyPolicy(),
+        ),
+        SettingsLeapActionSetting(
+          displayName: (context) => 'Rechtliche Hinweise',
+          icon: PhosphorIconsLight.scales,
+          onTap: (context) =>
+              _openUrl(Uri.parse('$projectUrl/blob/main/RECHTLICHES.md')),
+        ),
+        SettingsLeapActionSetting(
           displayName: (context) => AppLocalizations.of(context).license,
           icon: PhosphorIconsLight.stack,
           onTap: (context) =>

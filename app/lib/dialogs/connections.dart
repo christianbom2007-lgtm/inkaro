@@ -1,3 +1,4 @@
+import 'package:butterfly/api/open.dart';
 import 'package:butterfly/services/drive_sync.dart';
 import 'package:butterfly/services/google_auth.dart';
 import 'package:butterfly/services/logger.dart';
@@ -175,6 +176,17 @@ class _ConnectionsDialogState extends State<ConnectionsDialog> {
             onPressed: _busy ? null : _signIn,
             icon: const Icon(PhosphorIconsLight.googleLogo),
             label: Text(_busy ? 'Weiter im Browser …' : 'Mit Google anmelden'),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Deine Notizbücher gehen direkt an dein eigenes Google Drive. '
+            'Inkaro sieht dort nur Dateien, die es selbst angelegt hat oder '
+            'die du damit öffnest.',
+            style: TextTheme.of(context).bodySmall,
+          ),
+          const TextButton(
+            onPressed: openPrivacyPolicy,
+            child: Text('Datenschutz'),
           ),
         ],
       ],

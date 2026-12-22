@@ -101,6 +101,11 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
   String? _message;
   bool _busy = true, _light = false, _starting = false;
 
+  /// Turned off for good once the device turned out to have no light.
+  bool _hasLight = true;
+  Offset? _focus;
+  Timer? _focusTimer;
+
   @override
   void initState() {
     super.initState();
@@ -111,6 +116,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _focusTimer?.cancel();
     _controller?.dispose();
     super.dispose();
   }
@@ -176,7 +182,9 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
       if (!mounted) return;
     }
     setState(() {
-      _controller = message == null ? controller : null;
+      _controller = message == null
+          ? (controller..addListener(_cameraChanged))
+          : null;
       _message = message;
       _busy = false;
     });
@@ -186,10 +194,77 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     try {
       await controller.setFlashMode(on ? FlashMode.torch : FlashMode.off);
     } catch (_) {
-      // Many tablets have no light.
-      if (mounted) setState(() => _light = false);
+      _noLight();
     }
   }
+
+  void _noLight() {
+    if (!mounted) return;
+    setState(() {
+      _light = false;
+      _hasLight = false;
+      _message = 'Dieses Gerät hat kein Licht.';
+    });
+  }
+
+  /// Android reports a missing light only afterwards, as an error of the
+  /// camera, which itself goes on working.
+  void _cameraChanged() {
+    final controller = _controller;
+    if (controller != null && controller.value.hasError && _light) _noLight();
+  }
+
+  /// Sharpens and exposes for the tapped place.
+  Future<void> _focusOn(CameraController controller, Offset place) async {
+    _focusTimer?.cancel();
+    _focusTimer = Timer(const Duration(seconds: 1), () {
+      if (mounted) setState(() => _focus = null);
+    });
+    setState(() => _focus = place);
+    try {
+      if (controller.value.focusPointSupported) {
+        await controller.setFocusPoint(place);
+      }
+      if (controller.value.exposurePointSupported) {
+        await controller.setExposurePoint(place);
+      }
+    } catch (error) {
+      talker.info('Scharfstellen: $error');
+    }
+  }
+
+  Widget _buildPreview(CameraController controller) => CameraPreview(
+    controller,
+    child: LayoutBuilder(
+      builder: (context, box) => GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapUp: (details) => _focusOn(
+          controller,
+          Offset(
+            (details.localPosition.dx / box.maxWidth).clamp(0, 1),
+            (details.localPosition.dy / box.maxHeight).clamp(0, 1),
+          ),
+        ),
+        child: Stack(
+          children: [
+            if (_focus case final focus?)
+              Positioned(
+                left: focus.dx * box.maxWidth - 32,
+                top: focus.dy * box.maxHeight - 32,
+                child: Container(
+                  width: 64,
+                  height: 64,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 2),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
 
   Future<void> _shoot() async {
     final controller = _controller;
@@ -282,6 +357,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
   @override
   Widget build(BuildContext context) {
     final controller = _controller;
+    final narrow = MediaQuery.sizeOf(context).width < 600;
     return PopScope(
       canPop: _sheets.isEmpty,
       onPopInvokedWithResult: (didPop, _) {
@@ -303,7 +379,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
                             _cameras.length],
                       ),
               ),
-            if (controller != null)
+            if (controller != null && _hasLight)
               IconButton(
                 tooltip: 'Licht',
                 icon: PhosphorIcon(
@@ -320,7 +396,8 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
           ],
         ),
         body: SafeArea(
-          child: Row(
+          child: Flex(
+            direction: narrow ? Axis.vertical : Axis.horizontal,
             children: [
               Expanded(
                 child: Column(
@@ -328,7 +405,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
                     Expanded(
                       child: Center(
                         child: controller != null
-                            ? CameraPreview(controller)
+                            ? _buildPreview(controller)
                             : _busy
                             ? const CircularProgressIndicator()
                             : Text(_message ?? ''),
@@ -344,10 +421,11 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
                 ),
               ),
               SizedBox(
-                width: 200,
+                width: narrow ? double.infinity : 200,
                 child: Padding(
                   padding: const EdgeInsets.all(12),
                   child: Column(
+                    mainAxisSize: narrow ? MainAxisSize.min : MainAxisSize.max,
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     mainAxisAlignment: MainAxisAlignment.center,
                     spacing: 12,

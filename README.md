@@ -27,7 +27,8 @@ Die aktuellen Dateien liegen auf der [Download-Seite](https://github.com/christi
 
 5. Ein Notizbuch läuft von oben nach unten durch. Hinter dem letzten Blatt wartet ein leeres: antippen, weiterschreiben.
 6. Sobald ein Stift benutzt wird, schreibt nur noch er. Der Finger scrollt, die aufliegende Hand zählt nicht. Zweimal auf den Radierer tippen wechselt zwischen ganzem Strich und einzelner Stelle.
-7. Unten links auf der Startseite verbindet man Google Drive und den Obsidian-Vault.
+7. Mit dem Lasso wählt man aus. Ein Tipp auf die Auswahl zeigt Kopieren, Duplizieren, Löschen und mehr.
+8. Unten links auf der Startseite verbindet man Google Drive und den Obsidian-Vault.
 
 Ohne Anmeldung bleiben alle Notizen auf dem Gerät.
 
@@ -102,6 +103,12 @@ flutter run
 
 Für die Anmeldung bei Google braucht ein eigener Bau eine eigene Client-ID vom Typ „Desktop-App“. Sie wird mit `--dart-define=GOOGLE_CLIENT_ID=…` und `--dart-define=GOOGLE_CLIENT_SECRET=…` übergeben. Alles andere läuft ohne.
 
-## Lizenz
+## Datenschutz
 
-Der Quelltext steht wie der von Butterfly unter der [GNU AGPL 3.0](LICENSE). Man darf ihn benutzen, ändern und weitergeben, solange Änderungen unter derselben Lizenz offenliegen. Für Bilder und Logos von Butterfly gilt [CC BY-SA 4.0](BRANDING_LICENSE).
+Inkaro hat keinen eigenen Server, keine Werbung und keine Statistik. Ins Internet geht die App nur für das, was man selbst einschaltet, etwa den Abgleich mit dem eigenen Google Drive. Alle Einzelheiten stehen unter [DATENSCHUTZ.md](DATENSCHUTZ.md).
+
+## Lizenz und Rechtliches
+
+Der Quelltext steht wie der von Butterfly unter der [GNU AGPL 3.0](LICENSE). Man darf ihn benutzen, ändern und weitergeben, solange Änderungen unter derselben Lizenz offenliegen. Das Dateiformat im Ordner `api` steht unter [Apache 2.0](api/LICENSE), die Bilder und Logos von Butterfly unter [CC BY-SA 4.0](BRANDING_LICENSE).
+
+Inkaro kommt ohne Gewähr. Hinweise zu Herkunft, Marken und Haftung stehen in [RECHTLICHES.md](RECHTLICHES.md), Sicherheitslücken meldet man nach [SECURITY.md](SECURITY.md).

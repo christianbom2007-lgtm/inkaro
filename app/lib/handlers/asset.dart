@@ -91,12 +91,7 @@ Future<void> showImportAssetWizard(
     case .image:
       return importWithDialog([AssetFileType.image], multiple: true);
     case .camera:
-      final content = await showDialog<Uint8List>(
-        context: context,
-        builder: (context) => const CameraDialog(),
-      );
-      if (content == null) return;
-      return importAsset(AssetFileType.image, content);
+      return scanIntoNote(context);
     case .svg:
       return importWithDialog([AssetFileType.svg]);
     case .svgText:

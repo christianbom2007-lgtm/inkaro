@@ -148,7 +148,10 @@ jobs:
           text="Immer der neueste Stand, bei dem alle Tests bestanden sind.
 
           Windows: Inkaro-Setup.exe
-          Android: Inkaro.apk"
+          Android: Inkaro.apk
+
+          Quelltext genau zu diesem Bau: https://github.com/$GH_REPO/tree/$GITHUB_SHA
+          Lizenz: AGPL-3.0, ohne Gewähr. Datenschutz und Hinweise: https://github.com/$GH_REPO/blob/main/DATENSCHUTZ.md, https://github.com/$GH_REPO/blob/main/RECHTLICHES.md"
           text="$(sed 's/^ *//' <<< "$text")"
           if gh release view aktuell > /dev/null 2>&1; then
             gh api -X PATCH "repos/$GH_REPO/git/refs/tags/aktuell" -f sha="$GITHUB_SHA" -F force=true > /dev/null

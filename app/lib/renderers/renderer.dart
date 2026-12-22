@@ -580,6 +580,20 @@ typedef RendererOperationCallback = void Function(
 );
 
 /// Lets a foreground paint a canvas element without owning its resources.
+/// An element while it is being dragged. The stroke itself stays as it is, only
+/// the canvas moves. Building every stroke anew for each step is far too slow.
+class MovedElementRenderer extends BorrowedElementRenderer {
+  final Offset offset;
+
+  MovedElementRenderer(super.source, this.offset);
+
+  @override
+  Rect? get rect => source.rect?.shift(offset);
+
+  @override
+  Rect? get expandedRect => source.expandedRect?.shift(offset);
+}
+
 class BorrowedElementRenderer extends Renderer<PadElement> {
   final Renderer<PadElement> source;
 

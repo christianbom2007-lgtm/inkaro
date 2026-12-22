@@ -586,6 +586,12 @@ class DocumentBloc extends ReplayBloc<DocumentEvent, DocumentState> {
           final updatedRenderers = <Renderer<PadElement>>[];
           for (var element in updated) {
             final newRenderer = Renderer.fromInstance(element, renderer.layer);
+            if ((newRenderer, renderer) case (
+              final PenRenderer moved,
+              final PenRenderer old,
+            )) {
+              moved.adoptOutline(old);
+            }
             updatedRenderers.add(newRenderer);
             final exists = selected?.remove(renderer);
             if (exists == true) {

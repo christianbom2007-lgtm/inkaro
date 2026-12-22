@@ -5,7 +5,6 @@ import 'package:butterfly/renderers/renderer.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:material_leap/material_leap.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 const cornerSize = 40.0;
 const visibleSize = cornerSize / 2.5;
@@ -69,7 +68,6 @@ extension TransformResultGeometry on TransformResult {
 class RectSelectionForegroundManager {
   final bool enableRotation;
   Rect _selection = .zero;
-  SelectionMovementMode _movementMode = .unconstrained;
   bool _shiftModifier = false;
   bool _centeredModifier = false;
   bool _keepAspectRatio = false;
@@ -123,10 +121,7 @@ class RectSelectionForegroundManager {
     );
   }
 
-  void reset() {
-    resetTransform();
-    _movementMode = SelectionMovementMode.unconstrained;
-  }
+  void reset() => resetTransform();
 
   void resetTransform() {
     _shiftModifier = false;
@@ -181,12 +176,6 @@ class RectSelectionForegroundManager {
     );
   }
 
-  void toggleMovementMode() {
-    _movementMode = _movementMode == SelectionMovementMode.unconstrained
-        ? SelectionMovementMode.constrained
-        : SelectionMovementMode.unconstrained;
-  }
-
   void setKeepAspectRatio(bool value) => _keepAspectRatio = value;
 
   void updateModifiers({
@@ -200,11 +189,6 @@ class RectSelectionForegroundManager {
     _centeredModifier = centered;
     if (keepAspectRatio != null) _keepAspectRatio = keepAspectRatio;
   }
-
-  SelectionMovementMode get _effectiveMovementMode =>
-      ((_movementMode == .constrained) != _shiftModifier)
-      ? SelectionMovementMode.constrained
-      : SelectionMovementMode.unconstrained;
 
   bool get _shouldKeepAspectRatio => _keepAspectRatio || _shiftModifier;
 
@@ -331,8 +315,7 @@ class RectSelectionForegroundManager {
       };
     }
 
-    if (_corner == null &&
-        _effectiveMovementMode == SelectionMovementMode.constrained) {
+    if (_corner == null && _shiftModifier) {
       final direction = (moved.direction / (pi / 4)).round() * pi / 4;
       final axis = Offset(cos(direction), sin(direction));
       moved = axis * (moved.dx * axis.dx + moved.dy * axis.dy);
@@ -367,14 +350,14 @@ class RectSelectionForegroundManager {
     return RectSelectionForegroundRenderer(
       rect.shift(rect.center.rotate(Offset.zero, rotation) - rect.center),
       rotation: rotation * 180 / pi,
-      movementMode: _effectiveMovementMode,
+      showHandles: true,
       transformCorner: _corner,
       enableRotation: enableRotation,
       isTransforming: isTransforming,
       movementGuide:
           showMovementGuide &&
               isMoving &&
-              _effectiveMovementMode == SelectionMovementMode.constrained &&
+              _shiftModifier &&
               movement != Offset.zero
           ? movement
           : null,
@@ -383,7 +366,7 @@ class RectSelectionForegroundManager {
 }
 
 class RectSelectionForegroundRenderer extends Renderer<Rect> {
-  final SelectionMovementMode? movementMode;
+  final bool showHandles;
   final SelectionTransformCorner? transformCorner;
   final bool enableRotation, isTransforming;
   final Offset? movementGuide;
@@ -403,7 +386,7 @@ class RectSelectionForegroundRenderer extends Renderer<Rect> {
 
   RectSelectionForegroundRenderer(
     super.element, {
-    this.movementMode,
+    this.showHandles = false,
     this.transformCorner,
     this.enableRotation = true,
     this.isTransforming = false,
@@ -484,7 +467,7 @@ class RectSelectionForegroundRenderer extends Renderer<Rect> {
       ..strokeJoin = StrokeJoin.round
       ..isAntiAlias = true;
     canvas.drawRect(rect, paint);
-    if (movementMode == null) return;
+    if (!showHandles) return;
     final realSize = visibleSize / transform.size;
     if (enableRotation) {
       canvas.drawLine(
@@ -496,69 +479,33 @@ class RectSelectionForegroundRenderer extends Renderer<Rect> {
         paint,
       );
     }
-    final color = movementMode == .constrained ? Colors.red : Colors.blue;
     final transformPaint = Paint()
-      ..color = color
+      ..color = Colors.blue
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2 / transform.size
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round
       ..isAntiAlias = true;
-    final showCenter =
-        element.width > 3 * realSize && element.height > 3 * realSize;
-    SelectionTransformCorner.values
-        .where((element) => !element.isCenter() || showCenter)
-        .forEach((corner) {
-          final position = corner.getFromRect(element, scale: transform.size);
-          if (corner == .center) {
-            if (!enableRotation) return;
-            canvas.drawCircle(
-              position,
-              realSize / 1.5,
-              transformPaint
-                ..style = corner == transformCorner
-                    ? PaintingStyle.fill
-                    : .stroke,
-            );
-          } else {
-            canvas.drawRect(
-              Rect.fromCenter(
-                center: position,
-                width: realSize,
-                height: realSize,
-              ),
-              transformPaint
-                ..style = corner == transformCorner
-                    ? PaintingStyle.fill
-                    : .stroke,
-            );
-          }
-        });
-
-    final icon = movementMode == .constrained
-        ? PhosphorIconsFill.lock
-        : PhosphorIconsLight.lockOpen;
-    final textPainter = TextPainter(
-      textDirection: .ltr,
-      text: TextSpan(
-        text: String.fromCharCode(icon.codePoint),
-        style: TextStyle(
-          fontFamily: icon.fontFamily,
-          package: icon.fontPackage,
-          fontSize: realSize * 2,
-          color: color,
-        ),
-      ),
-    );
-    textPainter.layout();
-    textPainter.paint(
-      canvas,
-      element.center - Offset(textPainter.width / 2, textPainter.height / 2),
-    );
+    for (final corner in SelectionTransformCorner.values) {
+      final position = corner.getFromRect(element, scale: transform.size);
+      if (corner == .center) {
+        if (!enableRotation) continue;
+        canvas.drawCircle(
+          position,
+          realSize / 1.5,
+          transformPaint
+            ..style = corner == transformCorner ? PaintingStyle.fill : .stroke,
+        );
+      } else {
+        canvas.drawRect(
+          Rect.fromCenter(center: position, width: realSize, height: realSize),
+          transformPaint
+            ..style = corner == transformCorner ? PaintingStyle.fill : .stroke,
+        );
+      }
+    }
   }
 }
-
-enum SelectionMovementMode { unconstrained, constrained }
 
 enum SelectionTransformCorner {
   // For rotating
@@ -575,11 +522,6 @@ enum SelectionTransformCorner {
 }
 
 extension SelectionTransformCornerExtension on SelectionTransformCorner? {
-  bool isCenter() => switch (this) {
-    .topCenter || .centerLeft || .centerRight || .bottomCenter => true,
-    _ => false,
-  };
-
   Offset getFromRect(Rect rect, {double? scale}) {
     if (scale == null) {
       return switch (this) {

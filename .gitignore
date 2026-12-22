@@ -12,3 +12,6 @@ docs_old/
 .offline-build/
 
 .dart_tool/
+
+# Erzeugte Dateien
+/api/build/

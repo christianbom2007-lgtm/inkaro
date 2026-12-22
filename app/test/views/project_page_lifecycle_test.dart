@@ -564,6 +564,28 @@ void main() {
       await tester.pumpAndSettle();
       final handler = editor.toolCubit.state.handler as SelectHandler;
       expect(handler.selected, hasLength(2));
+
+      // A tap on the selection offers what can be done with it.
+      final selected = editor.transformCubit.state.globalToLocal(
+        handler.getSelectionRect()!.center,
+      );
+      await tester.tapAt(
+        tester.getTopLeft(find.byType(MainViewViewport)) + selected,
+        kind: PointerDeviceKind.stylus,
+      );
+      await tester.pumpAndSettle();
+      // On Android it is a row of buttons, on Windows a list.
+      final delete = find.byWidgetPredicate(
+        (widget) => widget is IconButton && widget.tooltip == 'Delete',
+      );
+      expect(delete, findsOneWidget);
+      await tester.tap(delete);
+      await pumpUntil(
+        tester,
+        () => state().page.content.isEmpty,
+        'selection deleted',
+      );
+      await tester.pumpAndSettle();
       expect(editor.inputCubit.state.pointers, isEmpty);
       await tester.pump(const Duration(seconds: 4));
     });

@@ -96,6 +96,7 @@ void _paintRenderers(
   Iterable<Renderer> renderers, {
   bool foreground = false,
   Iterable<Renderer>? ground,
+  Offset offset = Offset.zero,
 }) {
   final rendererList = orderHighlighters(
     renderers is List<Renderer> ? renderers : renderers.toList(),
@@ -103,7 +104,7 @@ void _paintRenderers(
   for (final renderer in rendererList) {
     if (renderer is! PenRenderer || !renderer.isHighlighter) continue;
     renderer.onDarkGround = isDarkBelow(
-      renderer.expandedRect,
+      renderer.expandedRect.shift(offset),
       ground ?? rendererList,
       page,
     );
@@ -221,21 +222,42 @@ class ForegroundPainter extends CustomPainter {
     final sel = selection;
     if (renderers.isEmpty && sel == null) return;
     transform.applyToCanvas(canvas);
-    _paintRenderers(
-      canvas,
-      size,
-      document,
-      page,
-      info,
-      transform,
-      colorScheme,
-      renderers.map(
-        (renderer) =>
-            renderer is BorrowedElementRenderer ? renderer.source : renderer,
-      ),
-      foreground: true,
-      ground: ground,
-    );
+    void paintAll(List<Renderer> renderers, [Offset offset = Offset.zero]) {
+      if (renderers.isEmpty) return;
+      canvas.save();
+      canvas.translate(offset.dx, offset.dy);
+      _paintRenderers(
+        canvas,
+        size,
+        document,
+        page,
+        info,
+        transform,
+        colorScheme,
+        renderers,
+        foreground: true,
+        ground: ground,
+        offset: offset,
+      );
+      canvas.restore();
+    }
+
+    final moved = <Offset, List<Renderer>>{};
+    final others = <Renderer>[];
+    for (final renderer in renderers) {
+      switch (renderer) {
+        case MovedElementRenderer(:final offset, :final source):
+          (moved[offset] ??= []).add(source);
+        case BorrowedElementRenderer(:final source):
+          others.add(source);
+        default:
+          others.add(renderer);
+      }
+    }
+    for (final entry in moved.entries) {
+      paintAll(entry.value, entry.key);
+    }
+    paintAll(others);
     if (sel is ElementSelection) {
       _drawSelection(canvas, size, sel);
     }

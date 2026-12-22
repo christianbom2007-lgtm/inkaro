@@ -93,7 +93,7 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "LinwoodDev" "\0"
+            VALUE "CompanyName", "Inkaro" "\0"
 #ifdef BUTTERFLY_NIGHTLY
             VALUE "FileDescription", "Inkaro Test" "\0"
 #else
@@ -105,7 +105,7 @@ BEGIN
 #else
             VALUE "InternalName", "Inkaro" "\0"
 #endif
-            VALUE "LegalCopyright", "Copyright (C) 2022 Linwood. Licensed under AGPL-3.0-only." "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2022 Linwood (Butterfly), 2026 Inkaro. Licensed under AGPL-3.0-only." "\0"
             VALUE "OriginalFilename", "inkaro.exe" "\0"
 #ifdef BUTTERFLY_NIGHTLY
             VALUE "ProductName", "Inkaro Test" "\0"

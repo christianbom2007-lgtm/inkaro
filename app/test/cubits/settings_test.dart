@@ -103,6 +103,31 @@ void main() {
       );
     });
 
+    test('the right button selects, also after older versions', () async {
+      final lasso = InputMappingDefault.rightMouse;
+      expect(const InputConfiguration().rightMouse, lasso);
+      SharedPreferences.setMockInitialValues({
+        'input_configuration': '{"rightMouse":1}',
+        'leisten_geordnet': true,
+      });
+      final prefs = await SharedPreferences.getInstance();
+      final cubit = SettingsCubit(prefs);
+      addTearDown(cubit.close);
+      expect(cubit.state.inputConfiguration.rightMouse, lasso);
+
+      // Chosen on purpose afterwards, it stays.
+      await cubit.state
+          .copyWith(
+            inputConfiguration: const InputConfiguration(
+              rightMouse: InputMapping(1),
+            ),
+          )
+          .save();
+      final again = SettingsCubit(prefs);
+      addTearDown(again.close);
+      expect(again.state.inputConfiguration.rightMouse, const InputMapping(1));
+    });
+
     test('defaults inverted stylus to a preset', () {
       final config = InputConfiguration.fromJson({});
       expect(config.invertedPen, InputMappingDefault.invertedPen);

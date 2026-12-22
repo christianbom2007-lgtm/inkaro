@@ -164,54 +164,29 @@ void main() {
     expect(transform.scaleY, 1);
   });
 
-  test(
-    'Shift and movement lock constrain movement independently of resizing',
-    () {
-      for (final (target, expected) in [
-        (const Offset(90, 57), const Offset(40, 0)),
-        (const Offset(47, 10), const Offset(0, -40)),
-        (const Offset(80, 76), const Offset(28, 28)),
-      ]) {
-        final manager = RectSelectionForegroundManager()
-          ..select(const Rect.fromLTWH(0, 0, 100, 100))
-          ..startTransformWithCorner(null, const Offset(50, 50))
-          ..updateCurrentPosition(target);
-        expect(manager.getTransform()!.position, target - const Offset(50, 50));
-        manager.updateModifiers(proportional: true, centered: false);
-        expect(manager.getTransform()!.position, offsetCloseTo(expected));
-        expect(
-          manager.createRenderer(showMovementGuide: true).movementGuide,
-          offsetCloseTo(expected),
-        );
-        manager.toggleMovementMode();
-        expect(manager.getTransform()!.position, target - const Offset(50, 50));
-        expect(
-          manager.createRenderer(showMovementGuide: true).movementGuide,
-          isNull,
-        );
-        manager.updateModifiers(proportional: false, centered: false);
-        expect(manager.getTransform()!.position, offsetCloseTo(expected));
-      }
-    },
-  );
-
-  test('movement lock does not constrain resizing', () {
-    for (final movementLocked in [false, true]) {
+  test('Shift constrains movement to an axis', () {
+    for (final (target, expected) in [
+      (const Offset(90, 57), const Offset(40, 0)),
+      (const Offset(47, 10), const Offset(0, -40)),
+      (const Offset(80, 76), const Offset(28, 28)),
+    ]) {
       final manager = RectSelectionForegroundManager()
-        ..select(const Rect.fromLTWH(0, 0, 100, 50));
-      if (movementLocked) manager.toggleMovementMode();
-      manager
-        ..updateModifiers(proportional: false, centered: false)
-        ..startTransformWithCorner(
-          SelectionTransformCorner.bottomRight,
-          const Offset(100, 50),
-        )
-        ..updateCurrentPosition(const Offset(140, 60));
-
-      final transform = manager.getTransform()!;
-      expect(transform.scaleX, closeTo(1.4, 1e-9));
-      expect(transform.scaleY, closeTo(1.2, 1e-9));
-      expect(transform.position, Offset.zero);
+        ..select(const Rect.fromLTWH(0, 0, 100, 100))
+        ..startTransformWithCorner(null, const Offset(50, 50))
+        ..updateCurrentPosition(target);
+      expect(manager.getTransform()!.position, target - const Offset(50, 50));
+      manager.updateModifiers(proportional: true, centered: false);
+      expect(manager.getTransform()!.position, offsetCloseTo(expected));
+      expect(
+        manager.createRenderer(showMovementGuide: true).movementGuide,
+        offsetCloseTo(expected),
+      );
+      manager.updateModifiers(proportional: false, centered: false);
+      expect(manager.getTransform()!.position, target - const Offset(50, 50));
+      expect(
+        manager.createRenderer(showMovementGuide: true).movementGuide,
+        isNull,
+      );
     }
   });
 
@@ -276,7 +251,7 @@ void main() {
       const start = Offset(50, 50);
       final manager = RectSelectionForegroundManager()
         ..select(const Rect.fromLTWH(0, 0, 100, 100))
-        ..toggleMovementMode()
+        ..updateModifiers(proportional: true, centered: false)
         ..startTransformWithCorner(null, start);
 
       RectSelectionForegroundRenderer renderer() =>
@@ -291,7 +266,9 @@ void main() {
       expect(renderer().movementGuide, isNull);
 
       manager.updateCurrentPosition(start + const Offset(40, 18));
-      manager.resetTransform();
+      manager
+        ..resetTransform()
+        ..updateModifiers(proportional: true, centered: false);
       expect(renderer().movementGuide, isNull);
 
       manager
@@ -363,7 +340,7 @@ void main() {
       const camera = CameraTransform(1, Offset.zero, 2, pi / 2);
       final manager = RectSelectionForegroundManager()
         ..select(const Rect.fromLTWH(20, 40, 100, 100), rotation: -pi / 2)
-        ..toggleMovementMode()
+        ..updateModifiers(proportional: true, centered: false)
         ..startTransformWithCorner(null, const Offset(90, -70))
         ..updateCurrentPosition(const Offset(128, -110));
       final renderer = manager.createRenderer(showMovementGuide: true);

@@ -68,6 +68,32 @@ class PenRenderer extends Renderer<PenElement> {
     _cachedHitCalculator = null;
   }
 
+  /// Takes over the outline of [other] if this is the same stroke at another
+  /// place. Working out the outline is the most expensive part of a stroke.
+  void adoptOutline(PenRenderer other) {
+    final bounds = other._paintBounds;
+    final points = element.points, old = other.element.points;
+    if (bounds == null ||
+        points.isEmpty ||
+        points.length != old.length ||
+        other._cachedFillPath == null && other._cachedStrokePath == null ||
+        element.zoom != other.element.zoom ||
+        element.property != other.element.property) {
+      return;
+    }
+    final offset = points.first.toOffset() - old.first.toOffset();
+    for (var i = 0; i < points.length; i++) {
+      if (points[i].pressure != old[i].pressure ||
+          (points[i].x - old[i].x - offset.dx).abs() > 1e-6 ||
+          (points[i].y - old[i].y - offset.dy).abs() > 1e-6) {
+        return;
+      }
+    }
+    _cachedFillPath = other._cachedFillPath?.shift(offset);
+    _cachedStrokePath = other._cachedStrokePath?.shift(offset);
+    _paintBounds = bounds.shift(offset);
+  }
+
   Rect _computePaths() {
     final points = element.points;
     if (points.isEmpty) return Rect.zero;
@@ -368,17 +394,21 @@ class PenRenderer extends Renderer<PenElement> {
     double scaleX = 1,
     double scaleY = 1,
     double strokeWidthFactor = 1,
-  }) => PenRenderer(
-    element.copyWith(
-      rotation: rotation,
-      shear: shear,
-      points: movePoints(position, scaleX, scaleY),
-      property: element.property.copyWith(
-        strokeWidth: element.property.strokeWidth * strokeWidthFactor,
+  }) {
+    final moved = PenRenderer(
+      element.copyWith(
+        rotation: rotation,
+        shear: shear,
+        points: movePoints(position, scaleX, scaleY),
+        property: element.property.copyWith(
+          strokeWidth: element.property.strokeWidth * strokeWidthFactor,
+        ),
       ),
-    ),
-    layer,
-  );
+      layer,
+    );
+    if (scaleX == 1 && scaleY == 1) moved.adoptOutline(this);
+    return moved;
+  }
 
   @override
   PathHitCalculator createHitCalculator() {

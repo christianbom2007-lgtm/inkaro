@@ -157,3 +157,8 @@ Future<void> openFile(
     );
   }
 }
+
+Future<bool> openPrivacyPolicy() => launchUrl(
+  Uri.parse('$projectUrl/blob/main/DATENSCHUTZ.md'),
+  mode: LaunchMode.externalApplication,
+);

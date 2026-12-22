@@ -36,5 +36,11 @@ void setupLicenses() {
     yield LicenseEntryWithLineBreaks([
       'Noto Sans Arabic',
     ], await rootBundle.loadString('fonts/NotoSansArabic-LICENSE.txt'));
+    yield LicenseEntryWithLineBreaks([
+      'PDFium',
+    ], await rootBundle.loadString('fonts/PDFium-LICENSES.txt'));
+    yield LicenseEntryWithLineBreaks([
+      'onenote_parser (Rust)',
+    ], await rootBundle.loadString('fonts/Rust-LICENSES.txt'));
   });
 }

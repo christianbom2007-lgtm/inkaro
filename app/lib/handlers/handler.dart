@@ -46,7 +46,7 @@ import '../actions/select.dart';
 import '../actions/full_screen.dart';
 import '../api/save.dart';
 import '../cubits/editor_controller.dart';
-import '../dialogs/import/camera.dart';
+import '../views/scanner.dart';
 import '../models/label.dart';
 
 import 'package:butterfly/models/writing_lines.dart';

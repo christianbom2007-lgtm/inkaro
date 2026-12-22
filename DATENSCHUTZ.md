@@ -1,0 +1,54 @@
+# Datenschutz
+
+Stand: 22. Dezember 2026. Diese Seite beschreibt die Inkaro-App für Android und Windows, wie sie auf der [Download-Seite](https://github.com/christianbom2007-lgtm/inkaro/releases/tag/aktuell) liegt.
+
+**Kurz gesagt:** Inkaro hat keinen eigenen Server. Das Projekt bekommt weder deine Notizen noch Angaben über dich oder deine Nutzung. Es gibt kein Konto bei Inkaro, keine Werbung, keine Statistik und keine automatischen Fehlerberichte.
+
+## Was auf deinem Gerät bleibt
+
+- Notizbücher, Bilder, Scans und Einstellungen liegen im Speicher der App oder in dem Ordner, den du ausgewählt hast.
+- Das Fehlerprotokoll entsteht nur auf dem Gerät. Es kann Dateinamen enthalten. Weitergegeben wird es erst, wenn du es selbst kopierst oder teilst.
+- Die Kamera läuft nur, solange der Scanner offen ist. Ton nimmt die App nicht auf.
+- Zugänge zu Google und zu eigenen Servern liegen im geschützten Speicher des Betriebssystems.
+- Ist die Sicherung von Android eingeschaltet, kann Android App-Daten in deinem Google-Konto sichern. Das steuerst du in den Einstellungen des Geräts.
+
+## Wann die App ins Internet geht
+
+Nur in diesen Fällen, und immer erst, nachdem du es eingeschaltet oder angetippt hast:
+
+| Anlass | Empfänger | Was übertragen wird |
+|---|---|---|
+| Google Drive verbinden | Google | Anmeldung, danach deine Notizbücher und ihre Dateinamen |
+| Google Tasks verbinden | Google | Anmeldung, danach deine Aufgaben |
+| Eigenen Server als Ort für Sicherungen eintragen | der Server, den du einträgst | Zugangsdaten und Notizen |
+| Gemeinsam an einem Dokument arbeiten (nur vorhanden, wenn als Versuchsfunktion eingeschaltet) | die verbundenen Geräte und der Server, den du wählst | das geöffnete Dokument und deine Änderungen |
+| Nach Updates suchen | GitHub | eine Anfrage nach der neuesten Fassung |
+| Links antippen | die jeweilige Seite | öffnet sich im Browser |
+
+Bei jeder Verbindung erfährt die Gegenseite technisch bedingt deine IP-Adresse. Für die Verarbeitung dort gelten die Regeln von [Google](https://policies.google.com/privacy), [GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) oder deinem Serverbetreiber. Google und GitHub können Daten auch außerhalb der EU verarbeiten.
+
+Schreibst du Notizen in einen Obsidian-Ordner, liegen dort gewöhnliche Dateien. Gleicht Obsidian oder ein anderes Programm diesen Ordner ab, geschieht das außerhalb von Inkaro.
+
+## Google-Daten im Einzelnen
+
+- **Drive:** Inkaro bittet nur um das Recht `drive.file`. Damit sieht die App ausschließlich Dateien, die sie selbst angelegt hat oder die du mit ihr öffnest, nicht den Rest deines Drive.
+- **Tasks:** Das Recht `tasks` erlaubt, Aufgaben zu lesen und zu ändern. Es wird gebraucht, um sie anzuzeigen und abzuhaken.
+- **E-Mail-Adresse:** Sie wird auf dem Gerät gespeichert, damit die App anzeigen kann, welches Konto verbunden ist.
+
+Die Daten wandern direkt zwischen deinem Gerät und Google. Sie werden für nichts anderes verwendet, nicht verkauft, nicht für Werbung oder das Training von KI benutzt und von niemandem aus dem Projekt gelesen. Die Nutzung von Daten aus Google-Schnittstellen hält sich an die [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy) einschließlich der Anforderungen zur eingeschränkten Nutzung (Limited Use).
+
+## Löschen und abmelden
+
+- **Abmelden** entfernt den Zugang von diesem Gerät. Die Freigabe selbst gilt für alle deine Geräte und bleibt deshalb bei Google bestehen. Ganz entfernen lässt sie sich unter [myaccount.google.com/connections](https://myaccount.google.com/connections).
+- **Notizen** landen zuerst im Papierkorb der App und verschwinden beim Leeren. Dateien in Google Drive bleiben nach dem Abmelden dort, bis du den Ordner „Inkaro“ in deinem Drive löschst.
+- **Alles auf dem Gerät** entfernst du unter Android mit „Daten löschen“ oder durch Deinstallieren. Unter Windows können ausgewählte Ordner und Einstellungen nach dem Deinstallieren übrig bleiben. Sie lassen sich von Hand löschen.
+
+Da das Projekt keine Daten von dir hat, kann es auch keine herausgeben oder löschen.
+
+## GitHub
+
+Quelltext und Downloads liegen bei GitHub. Dort verarbeitet GitHub Daten nach eigenen Regeln. Was du in einem Issue schreibst, ist öffentlich. Bitte keine privaten Notizen oder Protokolle mit persönlichen Dateinamen anhängen.
+
+## Fragen und Änderungen
+
+Fragen bitte als [Issue](https://github.com/christianbom2007-lgtm/inkaro/issues) stellen, ohne persönliche Daten. Ändert sich etwas daran, was die App überträgt, wird diese Seite angepasst. Alle früheren Fassungen stehen im Verlauf der Datei.
