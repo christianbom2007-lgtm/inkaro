@@ -128,6 +128,66 @@ void main() {
     });
   }
 
+  /// Draws over a photographed sheet.
+  Future<Pixels> covered(void Function(Canvas) draw, {Color? table}) async {
+    final under = await (await photo(
+      cases['gerade']!.$1,
+      table: table ?? const Color(0xFF6B4A2F),
+    )).toImage();
+    final recorder = PictureRecorder();
+    final canvas = Canvas(recorder)..drawImage(under, Offset.zero, Paint());
+    draw(canvas);
+    return Pixels.fromImage(await recorder.endRecording().toImage(1200, 900));
+  }
+
+  void expectSheet(Corners? found, List<Offset> quad, double within) {
+    expect(found, isNotNull);
+    for (var i = 0; i < 4; i++) {
+      final e = found!.points[i];
+      expect(
+        (Offset(e.dx * 1200, e.dy * 900) - quad[i]).distance,
+        lessThan(within),
+        reason: 'Ecke $i',
+      );
+    }
+  }
+
+  test('findet ein Blatt mit verdeckter Ecke', () async {
+    final source = await covered(
+      (canvas) => canvas.drawOval(
+        const Rect.fromLTWH(870, 20, 260, 130),
+        Paint()..color = const Color(0xFFC08A6A),
+      ),
+    );
+    expectSheet(await findSheet(source), cases['gerade']!.$1, 14);
+  });
+
+  test('nimmt das Blatt und nicht das Bild darauf', () async {
+    final source = await covered(
+      (canvas) => canvas.drawRect(
+        const Rect.fromLTWH(270, 420, 650, 330),
+        Paint()..color = const Color(0xFF2F6FA8),
+      ),
+    );
+    expectSheet(await findSheet(source), cases['gerade']!.$1, 10);
+  });
+
+  test('findet auch Dunkles auf hellem Tisch', () async {
+    final recorder = PictureRecorder();
+    Canvas(recorder)
+      ..drawColor(const Color(0xFFD9D2C4), BlendMode.src)
+      ..drawPath(
+        Path()..addPolygon(cases['gedreht']!.$1, true),
+        Paint()..color = const Color(0xFF23262C),
+      );
+    final source = await Pixels.fromImage(
+      await recorder.endRecording().toImage(1200, 900),
+    );
+    final found = await searchSheet(source);
+    expectSheet(found?.corners, cases['gedreht']!.$1, 8);
+    expect(found!.sure, isTrue);
+  });
+
   test('erfindet kein Blatt, wo keines liegt', () async {
     final quad = cases['gerade']!.$1;
     expect(detectSheet(await photo(quad, sheet: false)), isNull);

@@ -32,14 +32,14 @@ class EraserCursor extends Renderer<ToolCursorData<EraserInfo>> {
     // even when the document is zoomed out.
     final paint = Paint()
       ..style = PaintingStyle.stroke
-      ..color = Colors.white
-      ..strokeWidth = 4 / transform.size;
+      ..color = const Color(0x80FFFFFF)
+      ..strokeWidth = 2.5 / transform.size;
     canvas.drawCircle(position, radius, paint);
     canvas.drawCircle(
       position,
       radius,
       paint
-        ..color = Colors.black
+        ..color = const Color(0xCC1F222B)
         ..strokeWidth = 1 / transform.size,
     );
   }

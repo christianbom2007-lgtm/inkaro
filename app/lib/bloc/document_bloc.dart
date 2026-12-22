@@ -470,7 +470,9 @@ class DocumentBloc extends HistoryBloc<DocumentEvent, DocumentState> {
         pageChanged = true;
         final remainingPages = newData.getPages(true);
         if (remainingPages.isNotEmpty) {
-          newPageName = remainingPages.first;
+          // The sheet that takes its place, or the one before the end.
+          final at = current.data.getPages(true).indexOf(event.page);
+          newPageName = remainingPages[at.clamp(0, remainingPages.length - 1)];
           newPage = newData.getPage(newPageName);
           currentAreaName = getInitialArea(newPage);
         } else {

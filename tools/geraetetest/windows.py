@@ -2,6 +2,8 @@
 import glob
 import hashlib
 import os
+import random
+import statistics
 import subprocess
 import time
 import zipfile
@@ -82,6 +84,66 @@ def notes():
     return found
 
 
+def process():
+    """Rechenzeit in Sekunden und Arbeitsspeicher in MB."""
+    done = subprocess.run(
+        ['powershell', '-NoProfile', '-Command',
+         '[Console]::Out.Write((Get-Process inkaro | ForEach-Object '
+         '{ "$([int]($_.CPU*1000)) $([int]($_.WorkingSet64/1MB))" }))'],
+        capture_output=True, text=True, errors='replace').stdout.split()
+    return (int(done[0]) / 1000, int(done[1])) if len(done) >= 2 else (0, 0)
+
+
+def reaction(rect):
+    """Zeit vom Strich bis er auf dem Bildschirm steht. Enthält das Abfotografieren."""
+    times = []
+    for i in range(8):
+        x = int(rect.left + rect.width() * (.25 + .05 * i))
+        y = int(rect.top + rect.height() * .75)
+        box = (x - 4, y - 14, x + 60, y + 24)
+        mouse.move(coords=(x, y))
+        time.sleep(.4)
+        mouse.press(coords=(x, y))
+        before = ImageGrab.grab(box).tobytes()
+        start = time.perf_counter()
+        for k in range(1, 5):
+            mouse.move(coords=(x + 10 * k, y + (9 if k % 2 else -9)))
+        while time.perf_counter() - start < 2 and ImageGrab.grab(box).tobytes() == before:
+            pass
+        times.append((time.perf_counter() - start) * 1000)
+        mouse.release(coords=(x + 40, y))
+    return statistics.median(times)
+
+
+def monkey(rect, count):
+    """Klickt, zieht, rollt und tippt wild in der App herum."""
+    dice = random.Random(7)
+    keys = ['a', 'b', '1', '{SPACE}', '{ESC}', '{DELETE}', '^z', '^y', '^a', '^c', '^v', '{TAB}', '{ENTER}',
+            '{PGDN}', '{PGUP}']
+    for _ in range(count):
+        if not running():
+            return False
+        # Nicht auf Minimieren und Schließen, sonst prüft der Rest nichts.
+        x = dice.randint(rect.left + 12, rect.right - 12)
+        y = dice.randint(rect.top + 60, rect.bottom - 60)
+        what = dice.random()
+        try:
+            if what < .5:
+                mouse.click(coords=(x, y))
+            elif what < .7:
+                mouse.press(coords=(x, y))
+                mouse.move(coords=(min(rect.right - 12, x + dice.randint(10, 200)), y + dice.randint(-40, 40)))
+                mouse.release(coords=(x, y))
+            elif what < .85:
+                mouse.scroll(coords=(x, y), wheel_dist=dice.randint(-4, 4))
+            else:
+                send_keys(dice.choice(keys))
+        except Exception as error:
+            print('Zufall', error)
+        time.sleep(.03)
+    return running()
+
+
 def install():
     done = subprocess.run(['Inkaro-Setup.exe', '/VERYSILENT', '/SUPPRESSMSGBOXES', '/NORESTART', '/CURRENTUSER',
                            '/LOG=setup.log'], timeout=300)
@@ -103,7 +165,10 @@ def draw(rect, count, top):
 check('Installation ohne Administrator', install() == 0)
 exe = find_exe()
 check('Programm ist da', bool(exe), str(exe))
+began = time.perf_counter()
 app = subprocess.Popen([exe])
+window()
+print(f'MESSUNG Fenster nach {time.perf_counter() - began:.1f} s')
 time.sleep(12)
 check('Programm läuft', app.poll() is None)
 w = window()
@@ -140,6 +205,15 @@ time.sleep(7)
 saved = notes()
 print('gespeichert:', saved)
 check('Notizbuch ist gespeichert', bool(saved))
+ms = reaction(rect)
+check('Striche erscheinen sofort', ms < 250, f'{ms:.0f} ms, ohne Grafikkarte gemessen')
+time.sleep(6)
+cpu, memory = process()
+time.sleep(20)
+later, memory = process()
+check('im Leerlauf kaum Rechenzeit', later - cpu < 2, f'{(later - cpu) * 1000:.0f} ms in 20 s')
+check('Arbeitsspeicher bleibt klein', 0 < memory < 900, f'{memory} MB')
+saved = notes()
 draw(rect, 5, .6)
 # Sofort schließen: Der letzte Strich darf nicht fehlen.
 
@@ -158,6 +232,15 @@ new = window()
 check('Fenster kommt so groß wieder, wie es war', new is not None and new.is_maximized())
 check('startet wieder', running() and set(changed) <= set(notes()))
 shot('zweiter-start')
+before = process()[1]
+check('600 zufällige Eingaben überstanden', monkey(window().rectangle(), 600))
+shot('zufall')
+send_keys('{ESC}{ESC}')
+time.sleep(5)
+print('MESSUNG Speicher vor und nach dem Zufall', before, process()[1], 'MB')
+for path in notes():
+    check('Datei nach dem Zufall heil', zipfile.ZipFile(path).testzip() is None)
+changed = notes() or changed
 
 # Zweiter Start darf nichts beschädigen, Update bei laufendem Programm auch nicht.
 check('Update über die vorhandene App', install() == 0)

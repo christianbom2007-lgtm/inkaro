@@ -169,6 +169,10 @@ class EraserHandler extends Handler<EraserTool> {
   @override
   void onPointerHover(PointerHoverEvent event, EventContext context) {
     if (_disposed) return;
+    // A pen points at the place by itself. Only the mouse has no cursor here.
+    if (event.kind != .mouse) {
+      return onPointerExit(const PointerExitEvent(), context);
+    }
     _currentPos = event.localPosition;
     context.refreshForegrounds();
   }
@@ -345,6 +349,10 @@ class EraserHandler extends Handler<EraserTool> {
   @override
   Future<void> onPointerUp(PointerUpEvent event, EventContext context) async {
     final gesture = _gesture;
+    if (event.kind != .mouse && _currentPos != null) {
+      _currentPos = null;
+      context.refreshForegrounds();
+    }
     await _erase(event.localPosition, context, force: true);
     if (_disposed || gesture.cancelled) return;
     switch (data.mode) {

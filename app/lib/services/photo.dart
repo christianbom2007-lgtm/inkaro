@@ -3,6 +3,7 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:butterfly/services/sheet_finder.dart';
 import 'package:flutter/painting.dart' show Offset;
 import 'package:image/image.dart' as img;
 
@@ -147,10 +148,49 @@ Future<Pixels> straighten(
   return result;
 });
 
-Future<Corners?> findSheet(Pixels source) => Isolate.run(() {
-  final rough = detectSheet(source);
-  return rough == null ? null : refineSheet(source, rough);
+/// The sheet on a photo, and whether it is safe to cut it out without asking.
+typedef SheetOnPhoto = ({Corners corners, bool sure});
+
+Future<SheetOnPhoto?> searchSheet(Pixels source) => Isolate.run(() {
+  final rough = _search(source);
+  if (rough == null) return null;
+  return (
+    // What is found from a bad start is a good start for the second time.
+    corners: refineSheet(source, refineSheet(source, rough.corners)),
+    sure: rough.score >= SheetFinder.sure,
+  );
 });
+
+Future<Corners?> findSheet(Pixels source) async =>
+    (await searchSheet(source))?.corners;
+
+/// Looks for the sheet of paper on a photo. Null if none is clearly visible.
+Corners? detectSheet(Pixels source) => _search(source)?.corners;
+
+({Corners corners, double score})? _search(Pixels source) {
+  final finder = SheetFinder.rgba(source.rgba, source.width, source.height);
+  final found = finder.find();
+  if (found == null) return null;
+  return (corners: found.within(finder), score: found.score);
+}
+
+extension FoundSheetCorners on FoundSheet {
+  Corners within(SheetFinder finder) => Corners([
+    for (final e in corners)
+      Offset((e.dx / finder.w).clamp(0, 1), (e.dy / finder.h).clamp(0, 1)),
+  ]);
+}
+
+/// Mean brightness from 0 to 255.
+double brightnessOf(Pixels source) {
+  final step = max(1, source.rgba.length ~/ 4 ~/ 5000) * 4;
+  var sum = 0, count = 0;
+  for (var i = 0; i + 2 < source.rgba.length; i += step) {
+    sum += source.rgba[i] * 3 + source.rgba[i + 1] * 6 + source.rgba[i + 2];
+    count++;
+  }
+  return count == 0 ? 0 : sum / count / 10;
+}
 
 /// Measures the four edges again on a larger copy. The rough search is off by
 /// a pixel or two of a small picture, which shows as a rim of the table.
@@ -171,12 +211,21 @@ Corners refineSheet(Pixels source, Corners rough) {
   }
 
   final corners = [for (final e in rough.points) Offset(e.dx * w, e.dy * h)];
-  final reach = max(w, h) * .014;
+  final reach = max(w, h) * .018;
   final lines = <(Offset, Offset)>[];
   for (var side = 0; side < 4; side++) {
     final a = corners[side], b = corners[(side + 1) % 4];
     final along = (b - a) / (b - a).distance;
     final inward = Offset(-along.dy, along.dx);
+    // Paper is mostly brighter than the table, a screen or a cover darker.
+    var turn = 0.0;
+    for (var t = .1; t < .95; t += .05) {
+      final base = Offset.lerp(a, b, t)!;
+      final step =
+          at(base + inward * (reach + 4)) - at(base - inward * (reach + 4));
+      if (!step.isNaN) turn += step;
+    }
+    final sign = turn < 0 ? -1 : 1;
     // Where along each cut the picture turns from table to paper.
     var points = <(double, double)>[];
     for (var s = 0; s < 80; s++) {
@@ -184,7 +233,8 @@ Corners refineSheet(Pixels source, Corners rough) {
       final base = Offset.lerp(a, b, t)!;
       var best = 0.0, where = double.nan;
       for (var d = -reach; d <= reach; d++) {
-        final jump = at(base + inward * (d + 2)) - at(base + inward * (d - 2));
+        final jump =
+            (at(base + inward * (d + 2)) - at(base + inward * (d - 2))) * sign;
         if (jump > best) {
           best = jump;
           where = d;
@@ -445,186 +495,6 @@ double _around(Float32List m, int cols, int rows, int c, int r) {
   }
   values.sort();
   return values[(values.length * .7).floor()];
-}
-
-/// Looks for the sheet of paper on a photo. Null if none is clearly visible.
-Corners? detectSheet(Pixels source) {
-  final scale = min(1.0, 320 / max(source.width, source.height));
-  final small = warp(source, Corners.full, longest: 320);
-  final w = small.width, h = small.height;
-  if (min(w, h) < 40 || scale <= 0) return null;
-  var grey = Float32List(w * h);
-  for (var i = 0; i < grey.length; i++) {
-    final p = i * 4;
-    grey[i] =
-        small.rgba[p] * .3 + small.rgba[p + 1] * .59 + small.rgba[p + 2] * .11;
-  }
-  for (var pass = 0; pass < 2; pass++) {
-    grey = _blur(grey, w, h);
-  }
-  final gx = Float32List(w * h), gy = Float32List(w * h);
-  final strength = Float32List(w * h);
-  for (var y = 1; y < h - 1; y++) {
-    for (var x = 1; x < w - 1; x++) {
-      final i = y * w + x;
-      gx[i] =
-          grey[i - w + 1] +
-          2 * grey[i + 1] +
-          grey[i + w + 1] -
-          grey[i - w - 1] -
-          2 * grey[i - 1] -
-          grey[i + w - 1];
-      gy[i] =
-          grey[i + w - 1] +
-          2 * grey[i + w] +
-          grey[i + w + 1] -
-          grey[i - w - 1] -
-          2 * grey[i - w] -
-          grey[i - w + 1];
-      strength[i] = sqrt(gx[i] * gx[i] + gy[i] * gy[i]);
-    }
-  }
-  final sorted = Float32List.fromList(strength)..sort();
-  final threshold = max(14.0, sorted[(sorted.length * .85).floor()]);
-
-  // Each edge point votes for the line through it.
-  const angles = 180;
-  final reach = sqrt(w * w + h * h).ceil(), span = 2 * reach + 1;
-  final votes = Float32List(angles * span);
-  final cosines = [for (var t = 0; t < angles; t++) cos(t * pi / angles)];
-  final sines = [for (var t = 0; t < angles; t++) sin(t * pi / angles)];
-  for (var y = 1; y < h - 1; y++) {
-    for (var x = 1; x < w - 1; x++) {
-      final i = y * w + x;
-      if (strength[i] < threshold) continue;
-      final angle = (atan2(gy[i], gx[i]) * angles / pi).round();
-      for (var d = -3; d <= 3; d++) {
-        final t = (angle + d) % angles;
-        final rho = (x * cosines[t] + y * sines[t]).round() + reach;
-        votes[t * span + rho] += 1;
-      }
-    }
-  }
-  List<(double, double)> strongest(bool upright) {
-    final found = <(double, int, int)>[];
-    for (var t = 0; t < angles; t++) {
-      // The normal of an upright line points sideways.
-      if ((t < 45 || t >= 135) != upright) continue;
-      for (var r = 0; r < span; r++) {
-        final value = votes[t * span + r];
-        if (value > min(w, h) * .15) found.add((value, t, r));
-      }
-    }
-    found.sort((a, b) => b.$1.compareTo(a.$1));
-    final result = <(double, double)>[];
-    final taken = <(int, int)>[];
-    for (final (_, t, r) in found) {
-      final near = taken.any((e) {
-        var dt = (e.$1 - t).abs(), other = e.$2;
-        if (dt > 90) {
-          dt = 180 - dt;
-          other = 2 * reach - other;
-        }
-        return dt < 9 && (other - r).abs() < 9;
-      });
-      if (near) continue;
-      taken.add((t, r));
-      result.add((t * pi / angles, (r - reach).toDouble()));
-      if (result.length == 12) break;
-    }
-    return result;
-  }
-
-  Offset? cross((double, double) a, (double, double) b) {
-    final det = sin(b.$1 - a.$1);
-    if (det.abs() < .3) return null;
-    return Offset(
-      (a.$2 * sin(b.$1) - b.$2 * sin(a.$1)) / det,
-      (b.$2 * cos(a.$1) - a.$2 * cos(b.$1)) / det,
-    );
-  }
-
-  // How much of a side lies on an edge that turns bright towards the inside.
-  double support(Offset a, Offset b) {
-    final length = (b - a).distance;
-    if (length < 10) return 0;
-    final along = (b - a) / length;
-    final inward = Offset(-along.dy, along.dx);
-    final count = max(12, length ~/ 2);
-    var hits = 0;
-    for (var s = 0; s < count; s++) {
-      final p = Offset.lerp(a, b, (s + .5) / count)!;
-      for (var d = -2; d <= 2; d++) {
-        final x = (p.dx + inward.dx * d).round();
-        final y = (p.dy + inward.dy * d).round();
-        if (x < 1 || y < 1 || x >= w - 1 || y >= h - 1) continue;
-        final i = y * w + x;
-        if (strength[i] < threshold * .7) continue;
-        final facing = gx[i] * inward.dx + gy[i] * inward.dy;
-        if (facing > strength[i] * .85) {
-          hits++;
-          break;
-        }
-      }
-    }
-    return hits / count;
-  }
-
-  final upright = strongest(true), level = strongest(false);
-  Corners? best;
-  var bestScore = 0.0;
-  for (var i = 0; i < upright.length; i++) {
-    for (var j = i + 1; j < upright.length; j++) {
-      double at((double, double) l) => (l.$2 - h / 2 * sin(l.$1)) / cos(l.$1);
-      final swap = at(upright[i]) > at(upright[j]);
-      final left = upright[swap ? j : i], right = upright[swap ? i : j];
-      if (at(right) - at(left) < w * .2) continue;
-      for (var k = 0; k < level.length; k++) {
-        for (var l = k + 1; l < level.length; l++) {
-          double on((double, double) e) =>
-              (e.$2 - w / 2 * cos(e.$1)) / sin(e.$1);
-          final flip = on(level[k]) > on(level[l]);
-          final top = level[flip ? l : k], low = level[flip ? k : l];
-          if (on(low) - on(top) < h * .2) continue;
-          final quad = [
-            cross(top, left),
-            cross(top, right),
-            cross(low, right),
-            cross(low, left),
-          ].nonNulls.toList();
-          if (quad.length < 4 ||
-              quad.any(
-                (e) => e.dx < -4 || e.dy < -4 || e.dx > w + 4 || e.dy > h + 4,
-              )) {
-            continue;
-          }
-          final corners = Corners([
-            for (final e in quad)
-              Offset((e.dx / w).clamp(0, 1), (e.dy / h).clamp(0, 1)),
-          ]);
-          if (!corners.isConvex) continue;
-          var area = 0.0;
-          for (var s = 0; s < 4; s++) {
-            final a = corners.points[s], b = corners.points[(s + 1) % 4];
-            area += (a.dx * b.dy - b.dx * a.dy) / 2;
-          }
-          if (area < .12) continue;
-          final sides = [
-            for (var s = 0; s < 4; s++) support(quad[s], quad[(s + 1) % 4]),
-          ];
-          final weakest = sides.reduce(min);
-          if (weakest < .45) continue;
-          final mean = sides.reduce((a, b) => a + b) / 4;
-          final score = mean + weakest * .5 + area * .4;
-          if (score > bestScore) {
-            bestScore = score;
-            best = corners;
-          }
-        }
-      }
-    }
-  }
-  return best;
 }
 
 Float32List _blur(Float32List s, int w, int h) {

@@ -717,7 +717,7 @@ class _PageEntityListTile extends StatelessWidget {
                 ),
                 MenuItemButton(
                   leadingIcon: const PhosphorIcon(PhosphorIconsLight.trash),
-                  onPressed: selected
+                  onPressed: data.getPages(true).length < 2
                       ? null
                       : () async {
                           final result = await showDialog<bool>(

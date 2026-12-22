@@ -29,10 +29,8 @@ class _ViewportInputCoordinator {
   int? _rulerPointer;
   ({int pointer, Offset center, Offset previous})? _rotationDrag;
   bool _cameraRotationGesture = false;
-  (int, Offset)? _newSheetTap;
 
   /// The finger is on the sheet that adds a page, which no tool may use.
-  bool _ignoreGestures = false;
 
   bool _rotationShortcutPressed(HardwareKeyboard keyboard) {
     final activator = keybinder.getActivator(rotateDragShortcut.id);
@@ -147,7 +145,6 @@ class _ViewportInputCoordinator {
   }
 
   Future<void> handleGesture(VoidCallback callback) => _withInputLock(() {
-    if (_ignoreGestures) return;
     if (_cameraRotationGesture) return;
     callback();
   });
@@ -233,7 +230,6 @@ class _ViewportInputCoordinator {
     final getHandler = input.getHandler;
     final getEventContext = input.getEventContext;
     final strip = cubit.transformCubit.strip;
-    if (cubit.inputCubit.state.pointers.isEmpty) _ignoreGestures = false;
     if (strip != null &&
         strip.active &&
         cubit.inputCubit.state.pointers.isEmpty) {
@@ -242,13 +238,7 @@ class _ViewportInputCoordinator {
         event.localPosition,
       );
       final scrolls = event.kind == .touch && cubit.inputCubit.moveEnabled;
-      _newSheetTap = strip.isNewSheet(place)
-          ? (event.pointer, event.localPosition)
-          : null;
-      if (_newSheetTap != null) {
-        _ignoreGestures = true;
-        if (!scrolls && getHandler() is! GeneralHandHandler) return;
-      } else if (!scrolls && !cubit.isEditingText) {
+      if (!scrolls && !cubit.isEditingText) {
         // Write on the sheet the pen touches, not on the one that was current.
         await strip.makeCurrent(strip.indexAt(place));
         if (!_isCurrentInput(generation)) return;
@@ -393,13 +383,6 @@ class _ViewportInputCoordinator {
   }) async {
     final generation = _inputGeneration;
     final cubit = input.cubit;
-    final tap = _newSheetTap;
-    if (tap != null && tap.$1 == event.pointer) {
-      _newSheetTap = null;
-      if ((event.localPosition - tap.$2).distance < 16) {
-        addSheet(input.context);
-      }
-    }
     if (_cameraRotationGesture) {
       if (_rotationDrag?.pointer != event.pointer) return;
       _rotationDrag = null;

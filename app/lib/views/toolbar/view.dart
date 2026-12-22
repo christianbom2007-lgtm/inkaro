@@ -12,7 +12,10 @@ const kToolbarLarge = Size.fromHeight(75.0);
 class ToolbarView extends StatefulWidget {
   final bool edgeAttached;
 
-  const ToolbarView({super.key, this.edgeAttached = false});
+  /// Height of the bars beside it in the top row, which it then matches.
+  final double? headerExtent;
+
+  const ToolbarView({super.key, this.edgeAttached = false, this.headerExtent});
 
   @override
   State<ToolbarView> createState() => _ToolbarViewState();
@@ -28,7 +31,9 @@ class _ToolbarViewState extends State<ToolbarView> {
       buildWhen: (previous, current) =>
           previous.toolbarPosition != current.toolbarPosition,
       builder: (context, state) {
+        final extent = widget.headerExtent;
         return Align(
+          alignment: extent == null ? Alignment.center : Alignment.topCenter,
           child: BlocBuilder<ToolCubit, ToolRuntimeState>(
             buildWhen: (previous, current) =>
                 previous.temporaryToolbar != current.temporaryToolbar ||
@@ -38,11 +43,20 @@ class _ToolbarViewState extends State<ToolbarView> {
               var height = 0.0;
               final toolbar = toolState.temporaryToolbar ?? toolState.toolbar;
               if (toolbar != null) {
-                height = toolbar.preferredSize.height;
+                final own = height = toolbar.preferredSize.height;
                 child = toolbar;
+                if (extent != null && extent > own) {
+                  height = extent;
+                  child = Center(
+                    widthFactor: 1,
+                    child: SizedBox(height: own, child: toolbar),
+                  );
+                }
               }
               return GlassCard(
-                margin: widget.edgeAttached
+                margin: extent != null
+                    ? EdgeInsets.zero
+                    : widget.edgeAttached
                     ? toolbar == null
                           ? EdgeInsets.zero
                           : const EdgeInsets.all(kFloatingEditorInset)

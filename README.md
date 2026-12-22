@@ -21,11 +21,11 @@ Die aktuellen Dateien liegen auf der [Download-Seite](https://github.com/christi
 1. Beim ersten Start fragt eine kurze Einführung nach Schreibhand, Stift, Papier und Titelblatt. Sie lässt sich über den Zauberstab auf der Startseite wiederholen.
 2. Oben rechts auf „Notizbuch“ tippen, Titelblatt und Papier wählen, losschreiben.
 3. Verschreiber kritzelt man einfach durch. Hält man den Stift am Ende eines Strichs kurz still, wird daraus eine gerade Linie oder eine saubere Form.
-4. Zum Scannen dient das Symbol mit dem Rahmen neben dem Titel. Die App sucht den Blattrand, zieht das Blatt gerade und gleicht Schatten aus.
+4. Zum Scannen dient das Symbol mit dem Rahmen neben dem Titel. Die App zeigt den Blattrand schon im Kamerabild, löst aus, sobald das Blatt ruhig liegt, zieht es gerade und gleicht Schatten aus. Ein Tipp auf das kleine Bild öffnet die Ecken zum Nachziehen.
 
    ![Ein Foto vor und nach dem Scannen](docs/bilder/scannen.png)
 
-5. Ein Notizbuch läuft von oben nach unten durch. Hinter dem letzten Blatt wartet ein leeres: antippen, weiterschreiben.
+5. Ein Notizbuch läuft von oben nach unten durch. Der Knopf unten links legt ein neues Blatt hinter das aktuelle.
 6. Sobald ein Stift benutzt wird, schreibt nur noch er. Der Finger scrollt, die aufliegende Hand zählt nicht. Zweimal auf den Radierer tippen wechselt zwischen ganzem Strich und einzelner Stelle.
 7. Mit dem Lasso wählt man aus. Ein Tipp auf die Auswahl zeigt Kopieren, Duplizieren, Löschen und mehr.
 8. Unten links auf der Startseite verbindet man den Abgleich und den Obsidian-Vault. Zur Wahl stehen Google Drive, Nextcloud, WebDAV und unter Windows ein eigener Ordner.

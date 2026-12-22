@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/cubits/transform.dart';
+import 'package:butterfly/renderers/cursors/eraser.dart';
 import 'package:butterfly/handlers/handler.dart';
+import 'package:butterfly/models/defaults.dart';
 import 'package:butterfly/renderers/renderer.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter/gestures.dart';
@@ -296,6 +298,32 @@ void main() {
         },
       );
     }
+
+    test('the circle is only there while a pen erases', () async {
+      bool circle() => handler
+          .createForegrounds(
+            _MockController(),
+            DocumentDefaults.createDocument(),
+            const DocumentPage(),
+            const DocumentInfo(),
+          )
+          .whereType<EraserCursor>()
+          .isNotEmpty;
+      void hover(PointerDeviceKind kind) =>
+          handler.onPointerHover(PointerHoverEvent(kind: kind), context);
+
+      hover(PointerDeviceKind.stylus);
+      expect(circle(), isFalse);
+      await down();
+      expect(circle(), isTrue);
+      await up(1);
+      expect(circle(), isFalse);
+      hover(PointerDeviceKind.stylus);
+      expect(circle(), isFalse);
+      // The mouse has no other cursor.
+      hover(PointerDeviceKind.mouse);
+      expect(circle(), isTrue);
+    });
 
     test('repeated hits do not refresh the canvas again', () async {
       hit = (_) async => element('same');

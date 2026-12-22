@@ -28,7 +28,7 @@
 ## Reihenfolge der nächsten Punkte
 
 - [x] Bilder zuschneiden und entzerren
-- [ ] Scannen: Blatt finden, entzerren, Weißabgleich, mehrere Seiten (eingebaut, noch nicht mit echter Kamera geprüft)
+- [ ] Scannen: Rahmen schon im Kamerabild, löst von selbst aus, schneidet ohne Antippen aus, sagt, was fehlt (noch nicht mit echter Kamera geprüft)
 - [x] Aus Bildern und PDFs Ausschnitte kopieren, aus PDFs auch Text
 - [ ] Google Tasks (eingebaut, noch nie mit einem echten Konto geprüft)
 - [x] Tippen genau auf den Linien
@@ -59,7 +59,7 @@
 - [x] Radierer schnell umschalten: zweimal antippen
 - [ ] Sparsam mit Speicher und Akku, auch bei sehr dicken Notizbüchern (gemessen am Rechner, noch nicht am Tablet)
 - [x] Notizbuch durchgehend von oben nach unten scrollen
-- [x] Neue Seite mit einem Tipp hinter dem letzten Blatt
+- [x] Neue Seite über den Knopf unten links, zählt nach dem Titelblatt richtig weiter
 - [x] Werkzeuge rechts, Seitenübersicht nur bei Bedarf
 - [x] „Hinzufügen“ nach Gruppen geordnet
 - [x] Tablet startet mit dem Stift, Computer mit der Hand zum Lesen und dem Textwerkzeug vorn

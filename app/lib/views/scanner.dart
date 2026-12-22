@@ -8,6 +8,7 @@ import 'package:butterfly/dialogs/photo_editor.dart';
 import 'package:butterfly/models/paper.dart';
 import 'package:butterfly/services/logger.dart';
 import 'package:butterfly/services/photo.dart';
+import 'package:butterfly/views/scanner_live.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:camera/camera.dart';
 import 'package:flutter/foundation.dart';
@@ -20,15 +21,23 @@ class ScannedSheet {
   final String extension;
   final int width, height;
   final ScanLook look;
+
+  /// The photo it was cut from, to change that later.
+  final Uint8List? photo;
+  final Corners corners;
+  final int quarterTurns;
   const ScannedSheet(
     this.bytes,
     this.extension,
     this.width,
     this.height,
-    this.look,
-  );
+    this.look, {
+    this.photo,
+    this.corners = Corners.full,
+    this.quarterTurns = 0,
+  });
 
-  static Future<ScannedSheet> of(PhotoEdit edit) async {
+  static Future<ScannedSheet> of(PhotoEdit edit, {Uint8List? photo}) async {
     final file = await compute(_encode, edit.result);
     return ScannedSheet(
       file.bytes,
@@ -36,6 +45,9 @@ class ScannedSheet {
       edit.result.width,
       edit.result.height,
       edit.look,
+      photo: photo,
+      corners: edit.corners,
+      quarterTurns: edit.quarterTurns,
     );
   }
 
@@ -101,15 +113,25 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
   String? _message;
   bool _busy = true, _light = false, _starting = false;
 
+  /// The message says that a sheet was cut out.
+  bool _cut = false;
+
   /// Turned off for good once the device turned out to have no light.
   bool _hasLight = true;
   Offset? _focus;
+  final _picture = GlobalKey();
+  late final _live = LiveSheet(boundary: _picture, onSteady: _shoot);
+
+  /// Kept until the app is closed, like the look of the last sheet.
+  static bool _automatic = true;
+  static ScanLook _look = ScanLook.document;
   Timer? _focusTimer;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _live.automatic = _automatic;
     _findCamera();
   }
 
@@ -117,6 +139,8 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _focusTimer?.cancel();
+    _noteTimer?.cancel();
+    _live.dispose();
     _controller?.dispose();
     super.dispose();
   }
@@ -127,6 +151,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) {
       if (controller == null && _cameras.isNotEmpty) _start(_cameras.first);
     } else if (state == AppLifecycleState.paused && controller != null) {
+      _live.stop();
       setState(() => _controller = null);
       controller.dispose();
     }
@@ -157,6 +182,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     if (_starting) return;
     _starting = true;
     setState(() => _busy = true);
+    _live.stop();
     final old = _controller;
     _controller = null;
     await old?.dispose();
@@ -188,6 +214,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
       _message = message;
       _busy = false;
     });
+    if (message == null) _live.start();
   }
 
   Future<void> _setLight(CameraController controller, bool on) async {
@@ -233,43 +260,78 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
     }
   }
 
-  Widget _buildPreview(CameraController controller) => CameraPreview(
-    controller,
-    child: LayoutBuilder(
-      builder: (context, box) => GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapUp: (details) => _focusOn(
-          controller,
-          Offset(
-            (details.localPosition.dx / box.maxWidth).clamp(0, 1),
-            (details.localPosition.dy / box.maxHeight).clamp(0, 1),
+  Widget _buildPreview(CameraController controller) => Stack(
+    children: [
+      RepaintBoundary(key: _picture, child: CameraPreview(controller)),
+      Positioned.fill(child: LiveFrame(_live)),
+      Positioned.fill(
+        child: LayoutBuilder(
+          builder: (context, box) => GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTapUp: (details) => _focusOn(
+              controller,
+              Offset(
+                (details.localPosition.dx / box.maxWidth).clamp(0, 1),
+                (details.localPosition.dy / box.maxHeight).clamp(0, 1),
+              ),
+            ),
+            child: Stack(
+              children: [
+                if (_focus case final focus?)
+                  Positioned(
+                    left: focus.dx * box.maxWidth - 32,
+                    top: focus.dy * box.maxHeight - 32,
+                    child: Container(
+                      width: 64,
+                      height: 64,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 2),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ),
-        child: Stack(
-          children: [
-            if (_focus case final focus?)
-              Positioned(
-                left: focus.dx * box.maxWidth - 32,
-                top: focus.dy * box.maxHeight - 32,
-                child: Container(
-                  width: 64,
-                  height: 64,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(color: Colors.white, width: 2),
+      ),
+      Positioned(
+        left: 12,
+        right: 12,
+        bottom: 12,
+        child: Center(
+          child: ListenableBuilder(
+            listenable: _live,
+            builder: (context, _) => _busy
+                ? const ScanNote('Schneide das Blatt aus …', busy: true)
+                : ScanNote(
+                    _message ??
+                        (_live.state == LiveState.found && !_automatic
+                            ? 'Blatt erkannt. Jetzt auslösen.'
+                            : _live.state.text),
+                    good:
+                        _cut ||
+                        _message == null &&
+                            (_live.state == LiveState.found ||
+                                _live.state == LiveState.taken),
                   ),
-                ),
-              ),
-          ],
+          ),
         ),
       ),
-    ),
+    ],
   );
 
   Future<void> _shoot() async {
     final controller = _controller;
-    if (controller == null || _busy) return;
-    setState(() => _busy = true);
+    if (controller == null || _busy || !mounted) return;
+    // Neither while another page lies on top nor for the same sheet again.
+    if (ModalRoute.of(context)?.isCurrent == false) return;
+    _live.taken();
+    setState(() {
+      _busy = true;
+      _message = null;
+      _cut = false;
+    });
     Uint8List? bytes;
     try {
       bytes = await (await controller.takePicture()).readAsBytes();
@@ -303,26 +365,96 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         if (mounted) setState(() => _message = 'Ein Foto ist nicht lesbar.');
         continue;
       }
+      SheetOnPhoto? found;
+      try {
+        found = await searchSheet(pixels);
+      } catch (error, stackTrace) {
+        talker.warning('Blattsuche', error, stackTrace);
+      }
+      if (!mounted) return;
+      PhotoEdit? edit;
+      final cut = found != null && found.sure;
+      if (cut) {
+        // Clear enough. A tap on the small picture still changes everything.
+        edit = PhotoEdit(
+          PhotoAction.done,
+          found.corners,
+          0,
+          _look,
+          await straighten(pixels, found.corners, look: _look, sheet: true),
+        );
+      } else {
+        edit = await showPhotoEditor(
+          context,
+          PhotoEditor(
+            source: pixels,
+            scan: true,
+            title: photos.length > 1
+                ? 'Foto ${index + 1} von ${photos.length}'
+                : 'Blatt anpassen',
+            doneLabel: 'Übernehmen',
+            corners: found?.corners ?? Corners.full,
+            look: _look,
+            hint: scanHint(pixels, found),
+          ),
+        );
+      }
+      if (edit == null) continue;
+      _look = edit.look;
+      final sheet = await ScannedSheet.of(edit, photo: bytes);
+      if (!mounted) return;
+      setState(() {
+        _sheets.add(sheet);
+        _cut = cut;
+        _message = cut
+            ? 'Ausgeschnitten. Tippe unten auf das Bild, um es zu ändern.'
+            : null;
+      });
+      _noteTimer?.cancel();
+      _noteTimer = Timer(const Duration(seconds: 4), () {
+        if (mounted && _cut) {
+          setState(() {
+            _cut = false;
+            _message = null;
+          });
+        }
+      });
+    }
+  }
+
+  Timer? _noteTimer;
+
+  /// Opens a sheet again with the photo it came from.
+  Future<void> _change(int index) async {
+    final old = _sheets[index], photo = old.photo;
+    if (photo == null) return;
+    setState(() => _busy = true);
+    try {
+      final pixels = await Pixels.decode(photo);
       if (!mounted) return;
       final edit = await showPhotoEditor(
         context,
         PhotoEditor(
           source: pixels,
           scan: true,
-          title: photos.length > 1
-              ? 'Foto ${index + 1} von ${photos.length}'
-              : 'Blatt anpassen',
+          title: 'Blatt anpassen',
           doneLabel: 'Übernehmen',
+          corners: old.corners,
+          quarterTurns: old.quarterTurns,
+          look: old.look,
         ),
       );
-      if (edit == null) continue;
-      final sheet = await ScannedSheet.of(edit);
-      if (!mounted) return;
-      setState(() {
-        _sheets.add(sheet);
-        _message = null;
-      });
+      if (edit != null) {
+        _look = edit.look;
+        final sheet = await ScannedSheet.of(edit, photo: photo);
+        final at = _sheets.indexOf(old);
+        if (at >= 0) _sheets[at] = sheet;
+      }
+    } catch (error, stackTrace) {
+      talker.error('Scan ändern', error, stackTrace);
+      _message = 'Das Blatt ließ sich nicht öffnen.';
     }
+    if (mounted) setState(() => _busy = false);
   }
 
   void _finish(bool asPages) =>
@@ -379,6 +511,20 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
                             _cameras.length],
                       ),
               ),
+            if (controller != null)
+              IconButton(
+                tooltip: _automatic
+                    ? 'Löst von selbst aus, sobald das Blatt ruhig liegt'
+                    : 'Löst nur auf Knopfdruck aus',
+                isSelected: _automatic,
+                icon: PhosphorIcon(
+                  _automatic
+                      ? PhosphorIconsFill.lightning
+                      : PhosphorIconsLight.lightningSlash,
+                ),
+                onPressed: () =>
+                    setState(() => _live.automatic = _automatic = !_automatic),
+              ),
             if (controller != null && _hasLight)
               IconButton(
                 tooltip: 'Licht',
@@ -411,11 +557,6 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
                             : Text(_message ?? ''),
                       ),
                     ),
-                    if (controller != null && _message != null)
-                      Padding(
-                        padding: const EdgeInsets.all(8),
-                        child: Text(_message!),
-                      ),
                     if (_sheets.isNotEmpty) _buildSheets(),
                   ],
                 ),
@@ -481,7 +622,17 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
         padding: const EdgeInsets.all(6),
         child: Stack(
           children: [
-            Image.memory(_sheets[index].bytes, height: 108, cacheHeight: 216),
+            Tooltip(
+              message: 'Ändern',
+              child: InkWell(
+                onTap: _busy ? null : () => _change(index),
+                child: Image.memory(
+                  _sheets[index].bytes,
+                  height: 108,
+                  cacheHeight: 216,
+                ),
+              ),
+            ),
             Positioned(
               right: 0,
               top: 0,

@@ -37,6 +37,12 @@ class PhotoEditor extends StatefulWidget {
   /// Copies the writing in a part of the picture, where it is known.
   final Future<bool> Function(Rect part)? copyText;
 
+  /// Where to start instead of searching, and what to say about it.
+  final Corners? corners;
+  final int quarterTurns;
+  final ScanLook? look;
+  final String? hint;
+
   const PhotoEditor({
     super.key,
     required this.source,
@@ -46,6 +52,10 @@ class PhotoEditor extends StatefulWidget {
     this.canReplace = true,
     this.canCopy = false,
     this.copyText,
+    this.corners,
+    this.quarterTurns = 0,
+    this.look,
+    this.hint,
   });
 
   @override
@@ -54,13 +64,15 @@ class PhotoEditor extends StatefulWidget {
 
 class _PhotoEditorState extends State<PhotoEditor> {
   ui.Image? _image, _preview;
-  Corners _corners = Corners.full;
+  late Corners _corners = widget.corners ?? Corners.full;
   late bool _free = widget.scan;
-  late ScanLook _look = widget.scan ? ScanLook.document : ScanLook.photo;
-  int _turns = 0, _previewRun = 0;
+  late ScanLook _look =
+      widget.look ?? (widget.scan ? ScanLook.document : ScanLook.photo);
+  late int _turns = widget.quarterTurns;
+  int _previewRun = 0;
   bool _busy = false, _searching = false, _showPreview = false;
   int? _dragged;
-  String? _hint;
+  late String? _hint = widget.hint;
 
   @override
   void initState() {
@@ -79,25 +91,23 @@ class _PhotoEditorState extends State<PhotoEditor> {
     final image = await widget.source.toImage();
     if (!mounted) return image.dispose();
     setState(() => _image = image);
-    if (widget.scan) await _search();
+    if (widget.scan && widget.corners == null) await _search();
   }
 
   Future<void> _search() async {
     setState(() => _searching = true);
-    Corners? found;
+    SheetOnPhoto? found;
     try {
-      found = await findSheet(widget.source);
+      found = await searchSheet(widget.source);
     } catch (error, stackTrace) {
       talker.warning('Blattsuche', error, stackTrace);
     }
     if (!mounted) return;
     setState(() {
       _searching = false;
-      _corners = found ?? Corners.full;
+      _corners = found?.corners ?? Corners.full;
       _free = true;
-      _hint = found == null
-          ? 'Kein Blattrand gefunden. Zieh die Ecken auf das Papier.'
-          : null;
+      _hint = scanHint(widget.source, found) ?? 'Blatt gefunden.';
     });
   }
 
@@ -254,17 +264,31 @@ class _PhotoEditorState extends State<PhotoEditor> {
         child: Row(
           children: [
             Expanded(
-              child: Padding(
-                padding: const EdgeInsets.all(28),
-                child: _busy || _image == null
-                    ? const Center(child: CircularProgressIndicator())
-                    : _showPreview
-                    ? Center(
-                        child: _preview == null
-                            ? const CircularProgressIndicator()
-                            : RawImage(image: _preview),
-                      )
-                    : _buildCanvas(colors),
+              child: Column(
+                children: [
+                  if (_searching || _hint != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(28, 12, 28, 0),
+                      child: ScanNote(
+                        _searching ? 'Suche das Blatt …' : _hint!,
+                        busy: _searching,
+                      ),
+                    ),
+                  Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.all(28),
+                      child: _busy || _image == null
+                          ? const Center(child: CircularProgressIndicator())
+                          : _showPreview
+                          ? Center(
+                              child: _preview == null
+                                  ? const CircularProgressIndicator()
+                                  : RawImage(image: _preview),
+                            )
+                          : _buildCanvas(colors),
+                    ),
+                  ),
+                ],
               ),
             ),
             SizedBox(width: 220, child: _buildControls(ready)),
@@ -346,8 +370,6 @@ class _PhotoEditorState extends State<PhotoEditor> {
         icon: const PhosphorIcon(PhosphorIconsLight.cornersOut),
         label: const Text('Ganzes Bild'),
       ),
-      if (_hint != null)
-        Padding(padding: const EdgeInsets.all(8), child: Text(_hint!)),
     ],
   );
 
@@ -411,6 +433,69 @@ class _PhotoEditorState extends State<PhotoEditor> {
       );
     },
   );
+}
+
+/// What went wrong with looking for the sheet, and what helps. Null if nothing.
+String? scanHint(Pixels photo, SheetOnPhoto? found) {
+  if (found != null) {
+    return found.sure
+        ? null
+        : 'Stimmt der Rahmen? Sonst zieh die Ecken zurecht.';
+  }
+  return brightnessOf(photo) < 45
+      ? 'Zu dunkel, um das Blatt zu erkennen. Mach Licht an, oder zieh die '
+            'vier Ecken selbst auf den Rand.'
+      : 'Kein Blatt erkannt. Zieh die vier Ecken auf den Rand, oder nimm das '
+            'ganze Bild. Am besten klappt es, wenn das ganze Blatt zu sehen '
+            'ist und der Untergrund eine andere Farbe hat.';
+}
+
+/// One line that says what the scanner is doing.
+class ScanNote extends StatelessWidget {
+  final String text;
+  final bool busy, good;
+  const ScanNote(this.text, {super.key, this.busy = false, this.good = false});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = ColorScheme.of(context);
+    return Semantics(
+      liveRegion: true,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        decoration: BoxDecoration(
+          color: good ? colors.primaryContainer : colors.surfaceContainerHigh,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 10,
+          children: [
+            if (busy)
+              const SizedBox.square(
+                dimension: 16,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            else
+              PhosphorIcon(
+                good ? PhosphorIconsLight.check : PhosphorIconsLight.info,
+                size: 18,
+                color: good ? colors.onPrimaryContainer : colors.onSurface,
+              ),
+            Flexible(
+              child: Text(
+                text,
+                style: TextStyle(
+                  color: good ? colors.onPrimaryContainer : colors.onSurface,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _CropPainter extends CustomPainter {

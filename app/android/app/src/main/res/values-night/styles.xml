@@ -17,6 +17,7 @@
 
          This Theme is only used starting with V2 of Flutter's Android embedding. -->
     <style name="NormalTheme" parent="@android:style/Theme.Black.NoTitleBar">
-        <item name="android:windowBackground">?android:colorBackground</item>
+        <!-- Seen for a moment while the keyboard or a rotation changes the size. Inkaro is dark by default. -->
+        <item name="android:windowBackground">@color/window</item>
     </style>
 </resources>

@@ -478,21 +478,31 @@ void main() {
     expect(state().pageName, pages.first);
     expect(state().page.content, hasLength(1));
 
-    // Behind the last sheet waits an empty one.
+    // The small bar at the lower left puts an empty sheet behind this one.
     bloc.add(PageChanged(pages.last));
     await settle();
-    transform.moveConstrained(
-      Offset(0, sheetHeight * 2),
-      runtime: bloc.editorController,
-    );
-    await tester.pump();
-    final place = transform.state.globalToLocal(strip.newSheet!.center);
-    await tester.tapAt(tester.getTopLeft(viewport) + place);
+    await tester.tap(find.byTooltip('Neue Seite dahinter'));
     await settle();
     expect(state().data.getPages(true), hasLength(4));
     expect(state().pageName, state().data.getPages(true).last);
     expect(sheetOf(state().page)!.size, sheetOf(sheet)!.size);
     expect(state().page.content, isEmpty);
+
+    // Deleting the open sheet shows the one that takes its place.
+    final four = state().data.getPages(true);
+    bloc.add(PageChanged(four[2]));
+    await settle();
+    bloc.add(PageRemoved(four[2]));
+    await settle();
+    expect(state().data.getPages(true), [four[0], four[1], four[3]]);
+    expect(state().pageName, four[3]);
+    bloc.add(PageRemoved(four[3]));
+    await settle();
+    expect(state().pageName, four[1]);
+    bloc.add(PagesAdded([PageAddedDetails(page: state().page, name: 'x')]));
+    await settle();
+    bloc.add(PageChanged(state().data.getPages(true).last));
+    await settle();
 
     // Tapping the eraser twice switches between its two kinds.
     EraserTool eraser() => state().info.tools.whereType<EraserTool>().single;

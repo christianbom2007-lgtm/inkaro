@@ -492,8 +492,9 @@ class _AppBarTitleState extends State<_AppBarTitle> {
                                     ? OverflowBox(
                                         alignment: Alignment.topCenter,
                                         maxHeight: 96,
-                                        child: const ToolbarView(
+                                        child: ToolbarView(
                                           edgeAttached: true,
+                                          headerExtent: widget.floatingExtent,
                                         ),
                                       )
                                     : const SizedBox.shrink(),

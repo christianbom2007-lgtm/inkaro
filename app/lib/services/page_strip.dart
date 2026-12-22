@@ -36,6 +36,15 @@ Area? sheetAreaOf(DocumentPage page) {
   return area.width > 0 && area.height > 0 ? area : null;
 }
 
+/// Counts on from the last numbered sheet. A cover has no number.
+String _nextName(AppLocalizations loc, NoteData data) {
+  final names = {for (final e in data.getPagesWithNames()) e.$1};
+  for (var i = names.length + 1; i > 0; i--) {
+    if (names.contains(loc.pageIndex(i))) return loc.pageIndex(i + 1);
+  }
+  return loc.pageIndex(names.length + 1);
+}
+
 /// Adds a sheet that looks like the current one. Behind the title page it looks
 /// like the first sheet.
 void addSheet(BuildContext context, {int? index}) {
@@ -57,7 +66,7 @@ void addSheet(BuildContext context, {int? index}) {
   final loc = AppLocalizations.of(context);
   final details = PageAddedDetails(
     index: index,
-    name: loc.pageIndex(state.data.getPages().length + 1),
+    name: _nextName(loc, state.data),
     initialArea: area == null
         ? null
         : InitialAreaDetails(
@@ -96,7 +105,7 @@ class _Sheet {
 /// a neighbour, or the pen touches it, that page becomes the current one, at
 /// exactly the place where its picture was.
 class PageStrip extends ChangeNotifier {
-  static const gap = 32.0, _newSheetHeight = 260.0, _reach = 3;
+  static const gap = 32.0, _reach = 3;
 
   final DocumentBloc bloc;
   final EditorController controller;
@@ -107,7 +116,6 @@ class PageStrip extends ChangeNotifier {
   int _index = 0;
   Rect? _current;
   Map<int, Rect> _places = const {};
-  Rect? _newSheet;
 
   Size viewport = Size.zero;
   double pixelRatio = 1;
@@ -135,13 +143,12 @@ class PageStrip extends ChangeNotifier {
   bool get active => _current != null;
   int get index => _index;
   int get count => _ids.length;
-  Rect? get newSheet => _newSheet;
 
   /// Everything that can be scrolled to, around the current page.
   Rect? get bounds {
     var result = _current;
     if (result == null) return null;
-    for (final rect in [..._places.values, ?_newSheet]) {
+    for (final rect in _places.values) {
       result = result!.expandToInclude(rect);
     }
     return result;
@@ -150,12 +157,11 @@ class PageStrip extends ChangeNotifier {
   void update(DocumentState state) {
     if (state is! DocumentLoadSuccess) return;
     if (controller.settingsCubit.state.singlePages) {
-      _state = _current = _newSheet = null;
+      _state = _current = null;
       _places = const {};
       return;
     }
     final old = _state;
-    final editable = controller.saveCubit.state.embedding?.editable != false;
     _state = state;
     if (old == null ||
         !identical(old.data, state.data) ||
@@ -166,15 +172,14 @@ class PageStrip extends ChangeNotifier {
     _current = controller.saveCubit.state.embedding != null || _ids.isEmpty
         ? null
         : sheetOf(state.page);
-    _layout(editable);
+    _layout();
     _place();
   }
 
-  void _layout(bool editable) {
+  void _layout() {
     final current = _current;
     if (current == null) {
       _places = const {};
-      _newSheet = null;
       return;
     }
     final places = <int, Rect>{};
@@ -194,14 +199,6 @@ class PageStrip extends ChangeNotifier {
       top = places[i]!.top;
     }
     _places = places;
-    _newSheet = editable && _index + _reach >= _ids.length - 1
-        ? Rect.fromLTWH(
-            current.left,
-            bottom + gap,
-            current.width,
-            _newSheetHeight,
-          )
-        : null;
   }
 
   /// A notebook that is opened for the first time fills the width.
@@ -272,8 +269,6 @@ class PageStrip extends ChangeNotifier {
       : y > rect.bottom
       ? y - rect.bottom
       : 0;
-
-  bool isNewSheet(Offset position) => _newSheet?.contains(position) ?? false;
 
   /// Whether enough of the current page is visible to go on working on it.
   bool get _inView {
@@ -456,7 +451,7 @@ class PageStrip extends ChangeNotifier {
       ..endless = rect == null
       ..rect = rect
       ..image = image;
-    _layout(controller.saveCubit.state.embedding?.editable != false);
+    _layout();
     notifyListeners();
   }
 
@@ -516,30 +511,6 @@ class PageStrip extends ChangeNotifier {
       if (value.overlaps(view)) sheet(key, value);
     }
     if (loading && _current != null) sheet(_index, _current!);
-    if (_newSheet case final rect? when rect.overlaps(view)) {
-      final shape = RRect.fromRectAndRadius(rect, const Radius.circular(12));
-      canvas
-        ..drawRRect(
-          shape,
-          Paint()..color = colors.surface.withValues(alpha: .35),
-        )
-        ..drawRRect(
-          shape,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2
-            ..color = colors.outline,
-        );
-      final label = TextPainter(
-        text: TextSpan(
-          text: '+  Neue Seite',
-          style: TextStyle(fontSize: 34, color: colors.onSurface),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      label.paint(canvas, rect.center - label.size.center(Offset.zero));
-      label.dispose();
-    }
   }
 
   @override
