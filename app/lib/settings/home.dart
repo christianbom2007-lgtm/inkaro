@@ -24,6 +24,7 @@ import 'package:butterfly/settings/backup.dart';
 import 'package:butterfly/settings/connection.dart';
 import 'package:butterfly/theme.dart';
 import 'package:butterfly/visualizer/connection.dart';
+import 'package:butterfly/services/page_effects.dart';
 import 'package:butterfly/widgets/connection_icon_field.dart';
 import 'package:lw_sysapi/lw_sysapi.dart' show SystemFileDialogs;
 import 'package:flutter/foundation.dart';

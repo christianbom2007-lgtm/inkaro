@@ -14,6 +14,10 @@ final _personalizationSettingsPage = SettingsLeapPage<ButterflySettings>(
       platformTheme: defaults.platformTheme,
       highContrast: defaults.highContrast,
       nativeTitleBar: defaults.nativeTitleBar,
+      flags: [
+        for (final flag in current.flags)
+          if (!PageEffect.values.any((e) => e.offFlag == flag)) flag,
+      ],
     ),
   ),
   sections: {
@@ -137,6 +141,32 @@ final _personalizationSettingsPage = SettingsLeapPage<ButterflySettings>(
           write: (context, value) =>
               context.read<SettingsCubit>().changeNativeTitleBar(value),
         ),
+      ],
+    ),
+    'effects': SettingsLeapSection(
+      displayName: (context) => 'Kleine Effekte',
+      settings: [
+        for (final effect in PageEffect.values)
+          SettingsLeapBoolSetting(
+            id: effect.offFlag,
+            displayName: (context) => effect.label,
+            hintBuilder: (context) => effect.description,
+            icon: switch (effect) {
+              .turn => PhosphorIconsLight.bookOpen,
+              .crumple => PhosphorIconsLight.trash,
+              .crumbs => PhosphorIconsLight.eraser,
+              .ink => PhosphorIconsLight.drop,
+              .glow => PhosphorIconsLight.highlighter,
+              .depth => PhosphorIconsLight.cube,
+            },
+            read: (state) => !state.hasFlag(effect.offFlag),
+            write: (context, value) {
+              final cubit = context.read<SettingsCubit>();
+              value
+                  ? cubit.removeFlag(effect.offFlag)
+                  : cubit.addFlag(effect.offFlag);
+            },
+          ),
       ],
     ),
   },

@@ -116,7 +116,9 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
       lastPosit = null;
       return;
     }
-    submitElements(context.getDocumentBloc(), [event.pointer]);
+    submitElements(context.getDocumentBloc(), [
+      event.pointer,
+    ], context.getEditorController().transformCubit.strip?.effects);
     points.clear();
     lastPosit = null;
   }
@@ -191,7 +193,11 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
   DocumentBloc? _bloc;
 
   // Submit elements for processing and rendering.
-  Future<void> submitElements(DocumentBloc bloc, List<int> indexes) async {
+  Future<void> submitElements(
+    DocumentBloc bloc,
+    List<int> indexes, [
+    PageEffects? effects,
+  ]) async {
     _bloc = bloc;
     final elements = indexes
         .map((e) {
@@ -206,6 +212,9 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
         .toList();
     if (elements.isEmpty) return;
     _submittedElements.addAll(elements);
+    for (final element in elements) {
+      effects?.dry(PenRenderer(element));
+    }
     lastPosition.removeWhere((key, value) => indexes.contains(key));
     bloc.add(
       ElementsCreated(

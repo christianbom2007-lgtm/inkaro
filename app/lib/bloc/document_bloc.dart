@@ -332,7 +332,10 @@ class DocumentBloc extends HistoryBloc<DocumentEvent, DocumentState> {
       }
       final camera = page == null
           ? null
-          : (transformCubit.strip?..keepCurrent())?.cameraFor(page);
+          : (transformCubit.strip
+                  ?..keepCurrent()
+                  ..leaveCurrent())
+                ?.cameraFor(page);
       _saveState(
         emit,
         state: current.copyWith(
@@ -388,6 +391,13 @@ class DocumentBloc extends HistoryBloc<DocumentEvent, DocumentState> {
           : current.data.setRawPage(encodedPage, current.pageName).$1;
       final strip = transformCubit.strip?..keepCurrent();
       final shift = strip?.shiftTo(event.pageName, page);
+      if (shift == null) {
+        final pages = current.data.getPages(true);
+        strip?.leaveCurrent(
+          forward:
+              pages.indexOf(event.pageName) > pages.indexOf(current.pageName),
+        );
+      }
       final camera = shift == null && event.position == null
           ? strip?.cameraFor(page)
           : null;
@@ -468,6 +478,9 @@ class DocumentBloc extends HistoryBloc<DocumentEvent, DocumentState> {
 
       if (current.pageName == event.page) {
         pageChanged = true;
+        transformCubit.strip
+          ?..keepCurrent()
+          ..leaveCurrent(removed: true);
         final remainingPages = newData.getPages(true);
         if (remainingPages.isNotEmpty) {
           // The sheet that takes its place, or the one before the end.

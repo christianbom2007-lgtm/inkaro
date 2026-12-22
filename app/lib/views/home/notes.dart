@@ -23,6 +23,7 @@ import 'package:butterfly/services/import.dart';
 import 'package:butterfly/services/logger.dart';
 import 'package:butterfly/services/google_tasks.dart';
 import 'package:butterfly/services/own_tasks.dart';
+import 'package:butterfly/services/page_effects.dart';
 import 'package:butterfly/services/obsidian_sync.dart';
 import 'package:butterfly/views/home/tasks.dart';
 import 'package:butterfly/services/trash.dart';
@@ -1009,6 +1010,15 @@ class _NoteCard extends StatelessWidget {
     required this.menu,
   });
 
+  Widget _deep(BuildContext context, Widget cover) {
+    final on = context.select<SettingsCubit, bool>(
+      (e) => !e.state.hasFlag(PageEffect.depth.offFlag),
+    );
+    return on && motion(context, 1) != Duration.zero
+        ? DepthCover(radius: BorderRadius.circular(8), child: cover)
+        : cover;
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = ColorScheme.of(context);
@@ -1016,47 +1026,51 @@ class _NoteCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
-          child: Press(
-            depth: .03,
-            child: Material(
-              color: colors.surfaceContainerHigh,
-              clipBehavior: Clip.antiAlias,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(8),
-                side: BorderSide(color: colors.outlineVariant),
-              ),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  FutureBuilder(
-                    future: info,
-                    builder: (context, snapshot) {
-                      final image = snapshot.data?.thumbnail;
-                      return SkeletonHandoff(
-                        ready: snapshot.connectionState == ConnectionState.done,
-                        skeleton: const Skeleton(),
-                        child: image == null || image.isEmpty
-                            ? const SizedBox.expand()
-                            : Image.memory(
-                                image,
-                                fit: BoxFit.cover,
-                                gaplessPlayback: true,
-                                errorBuilder: (_, _, _) =>
-                                    const SizedBox.expand(),
-                              ),
-                      );
-                    },
-                  ),
-                  Material(
-                    type: MaterialType.transparency,
-                    child: InkWell(onTap: onTap),
-                  ),
-                  Positioned(
-                    top: 2,
-                    right: 2,
-                    child: LiquidHeart(filled: starred, onPressed: onStar),
-                  ),
-                ],
+          child: _deep(
+            context,
+            Press(
+              depth: .03,
+              child: Material(
+                color: colors.surfaceContainerHigh,
+                clipBehavior: Clip.antiAlias,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                  side: BorderSide(color: colors.outlineVariant),
+                ),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    FutureBuilder(
+                      future: info,
+                      builder: (context, snapshot) {
+                        final image = snapshot.data?.thumbnail;
+                        return SkeletonHandoff(
+                          ready:
+                              snapshot.connectionState == ConnectionState.done,
+                          skeleton: const Skeleton(),
+                          child: image == null || image.isEmpty
+                              ? const SizedBox.expand()
+                              : Image.memory(
+                                  image,
+                                  fit: BoxFit.cover,
+                                  gaplessPlayback: true,
+                                  errorBuilder: (_, _, _) =>
+                                      const SizedBox.expand(),
+                                ),
+                        );
+                      },
+                    ),
+                    Material(
+                      type: MaterialType.transparency,
+                      child: InkWell(onTap: onTap),
+                    ),
+                    Positioned(
+                      top: 2,
+                      right: 2,
+                      child: LiquidHeart(filled: starred, onPressed: onStar),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

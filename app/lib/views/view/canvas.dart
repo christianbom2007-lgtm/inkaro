@@ -19,11 +19,12 @@ class _ViewportCanvas extends StatefulWidget {
 }
 
 class _ViewportCanvasState extends State<_ViewportCanvas>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   static const _slideCurve = Curves.easeOutCubic;
 
   late final AnimationController _animationController;
   late final PageStrip _strip;
+  late final PageEffects _effects;
   Animation<Offset>? _positionAnimation;
   Animation<double>? _sizeAnimation;
   int _slideAnimationId = 0;
@@ -35,7 +36,15 @@ class _ViewportCanvasState extends State<_ViewportCanvas>
     _animationController = AnimationController(vsync: this);
     final bloc = context.read<DocumentBloc>();
     final controller = context.read<EditorController>();
+    _effects = PageEffects(
+      this,
+      (effect) =>
+          mounted &&
+          motion(context, 1) != Duration.zero &&
+          !controller.settingsCubit.state.hasFlag(effect.offFlag),
+    );
     _strip = PageStrip(bloc, controller)
+      ..effects = _effects
       ..viewport = widget.viewportSize
       ..pixelRatio = controller.transformCubit.state.pixelRatio
       ..update(bloc.state);
@@ -61,6 +70,7 @@ class _ViewportCanvasState extends State<_ViewportCanvas>
     final transform = _strip.controller.transformCubit;
     if (transform.strip == _strip) transform.strip = null;
     _strip.dispose();
+    _effects.dispose();
     _animationController.dispose();
     super.dispose();
   }
@@ -134,6 +144,9 @@ class _ViewportCanvasState extends State<_ViewportCanvas>
   @override
   Widget build(BuildContext context) {
     final state = widget.documentState;
+    PenRenderer.glows = context.select<SettingsCubit, bool>(
+      (e) => !e.state.hasFlag(PageEffect.glow.offFlag),
+    );
     return BlocListener<TransformCubit, CameraTransform>(
       listener: (_, transform) {
         if (_friction != transform.friction?.lastUpdate) {
@@ -197,6 +210,14 @@ class _ViewportCanvasState extends State<_ViewportCanvas>
                         widget.rendererState.cameraViewport.visibleElements,
                       ),
                       willChange: true,
+                    ),
+                  ),
+                ),
+                IgnorePointer(
+                  child: RepaintBoundary(
+                    child: CustomPaint(
+                      size: Size.infinite,
+                      painter: PageEffectsPainter(_effects, visibleTransform),
                     ),
                   ),
                 ),

@@ -27,6 +27,7 @@ import 'package:butterfly/services/export.dart';
 import 'package:butterfly/views/toolbar/table.dart';
 import 'package:butterfly/views/toolbar/polygon.dart';
 import 'package:butterfly/visualizer/tool.dart';
+import 'package:butterfly/services/page_effects.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:butterfly_api/butterfly_text.dart' as text;
 import 'package:collection/collection.dart';

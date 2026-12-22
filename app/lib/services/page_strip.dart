@@ -11,6 +11,7 @@ import 'package:butterfly/models/cover.dart';
 import 'package:butterfly/models/paper.dart';
 import 'package:butterfly/services/logger.dart';
 import 'package:butterfly/services/note_export.dart';
+import 'package:butterfly/services/page_effects.dart';
 import 'package:butterfly/helpers/rect.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:butterfly/view_painter.dart';
@@ -119,6 +120,9 @@ class PageStrip extends ChangeNotifier {
 
   Size viewport = Size.zero;
   double pixelRatio = 1;
+
+  /// Set by the canvas, which draws them.
+  PageEffects? effects;
   Timer? _rest;
   bool _drawing = false, _disposed = false, _placed = false;
   String? _wanted;
@@ -163,6 +167,7 @@ class PageStrip extends ChangeNotifier {
     }
     final old = _state;
     _state = state;
+    if (old != null && old.pageName != state.pageName) effects?.changedPage();
     if (old == null ||
         !identical(old.data, state.data) ||
         old.pageName != state.pageName) {
@@ -377,6 +382,27 @@ class PageStrip extends ChangeNotifier {
     } catch (error, stackTrace) {
       talker.warning('Bild der Seite', error, stackTrace);
     }
+  }
+
+  /// Lets the current sheet leave the screen: turned over, or crumpled if it
+  /// was [removed]. Call this after [keepCurrent].
+  void leaveCurrent({bool removed = false, bool forward = true}) {
+    final effects = this.effects, state = bloc.state;
+    final rect = _current, camera = controller.transformCubit.state;
+    if (effects == null || rect == null || camera.rotation != 0) return;
+    if (state is! DocumentLoadSuccess) return;
+    final image = _sheets[state.pageName]?.image;
+    final place = camera.globalToLocalRect(rect);
+    if (image == null || !place.overlaps(Offset.zero & viewport)) return;
+    effects.leave(
+      image,
+      place,
+      removed: removed,
+      forward: forward,
+      back:
+          state.page.backgrounds.firstOrNull?.defaultColor.toColor() ??
+          Colors.white,
+    );
   }
 
   double _scaleOf(Rect rect) =>

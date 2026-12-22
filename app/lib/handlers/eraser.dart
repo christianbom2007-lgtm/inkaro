@@ -258,6 +258,9 @@ class EraserHandler extends Handler<EraserTool> {
       case .stroke:
         _changeStrokeElements(elements, globalPos, sizeSquared, context);
       case .path:
+        if (elements.any((e) => !_erased.contains(e.id))) {
+          _crumble(elements.first, globalPos, context);
+        }
         await _erasePathElements(elements, context);
     }
     if (!gesture.cancelled) gesture.lastErased = globalPos;
@@ -314,8 +317,21 @@ class EraserHandler extends Handler<EraserTool> {
       }
     }
 
-    if (anyChanged) context.refreshForegrounds();
+    if (anyChanged) {
+      _crumble(elements.first, globalPos, context);
+      context.refreshForegrounds();
+    }
   }
+
+  /// Only where something was rubbed off, there are crumbs.
+  void _crumble(PadElement element, Offset at, EventContext context) =>
+      context.getEditorController().transformCubit.strip?.effects?.rub(
+        at,
+        data.strokeWidth,
+        element is PenElement
+            ? element.property.paint.previewColor.toColor()
+            : const Color(0xFF808080),
+      );
 
   Future<void> _erasePathElements(
     Iterable<PadElement> elements,
@@ -349,6 +365,7 @@ class EraserHandler extends Handler<EraserTool> {
   @override
   Future<void> onPointerUp(PointerUpEvent event, EventContext context) async {
     final gesture = _gesture;
+    context.getEditorController().transformCubit.strip?.effects?.blow();
     if (event.kind != .mouse && _currentPos != null) {
       _currentPos = null;
       context.refreshForegrounds();

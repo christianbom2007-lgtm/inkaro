@@ -34,6 +34,18 @@ class PenRenderer extends Renderer<PenElement> {
   BlendMode get highlighterBlend =>
       onDarkGround ? BlendMode.screen : BlendMode.multiply;
 
+  /// Whether highlighters shine on a dark ground, as they do under black light.
+  static bool glows = true;
+
+  bool get isGlowing => glows && onDarkGround && isHighlighter;
+
+  /// The shape that is filled with ink.
+  Path? get outline {
+    if (element.points.isEmpty) return null;
+    _ensurePaths();
+    return _cachedStrokePath;
+  }
+
   Path? _cachedFillPath;
   Path? _cachedStrokePath;
   Rect? _paintBounds;
@@ -240,6 +252,18 @@ class PenRenderer extends Renderer<PenElement> {
     Paint paint, {
     required bool combined,
   }) {
+    if (isGlowing) {
+      canvas.drawPath(
+        path,
+        Paint()
+          ..color = paint.color.withValues(alpha: paint.color.a * .7)
+          ..blendMode = combined ? BlendMode.srcOver : BlendMode.screen
+          ..maskFilter = MaskFilter.blur(
+            BlurStyle.outer,
+            max(.5, element.property.strokeWidth * .3),
+          ),
+      );
+    }
     if (combined) {
       final blur = paint.maskFilter;
       if (blur == null) {

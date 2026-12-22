@@ -3,8 +3,11 @@ import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:butterfly/widgets/look.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
@@ -739,6 +742,173 @@ class TiltTile extends StatelessWidget {
       ),
     );
   }
+}
+
+/// How the device is held compared to how it is usually held, from -1 to 1.
+/// The usual way follows slowly, so that every way of holding it is a rest.
+class DeviceTilt {
+  static const _channel = EventChannel('inkaro/neigung');
+  static final value = ValueNotifier(Offset.zero);
+  static StreamSubscription<Object?>? _listening;
+  static int _users = 0;
+  static Offset? _usual;
+
+  static void _use() {
+    if (_users++ > 0 || defaultTargetPlatform != TargetPlatform.android) return;
+    _usual = null;
+    _listening = _channel.receiveBroadcastStream().listen((event) {
+      if (event case [final double x, final double y]) feel(Offset(x, y));
+    }, onError: (Object _) {});
+  }
+
+  static void _leave() {
+    if (--_users > 0) return;
+    unawaited(_listening?.cancel());
+    _listening = null;
+    value.value = Offset.zero;
+  }
+
+  @visibleForTesting
+  static void feel(Offset gravity) {
+    final usual = _usual = Offset.lerp(_usual ?? gravity, gravity, .012)!;
+    final target = (gravity - usual) * 3.2;
+    final next = Offset.lerp(
+      value.value,
+      Offset(target.dx.clamp(-1, 1), target.dy.clamp(-1, 1)),
+      .22,
+    )!;
+    if ((next - value.value).distance > .002) value.value = next;
+  }
+}
+
+/// A cover that lies a little above the page: it leans with the tablet or
+/// towards the mouse, light moves over it and its shadow moves away.
+class DepthCover extends StatefulWidget {
+  final Widget child;
+  final BorderRadius radius;
+  const DepthCover({super.key, required this.child, required this.radius});
+
+  @override
+  State<DepthCover> createState() => _DepthCoverState();
+}
+
+class _DepthCoverState extends State<DepthCover>
+    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
+  late final _hover = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 260),
+  );
+  Offset _mouse = Offset.zero;
+  bool _uses = false, _visible = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _update();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _visible = state == AppLifecycleState.resumed;
+    _update();
+  }
+
+  /// The sensor sleeps while something else covers the start page.
+  void _update() {
+    final uses = _visible && TickerMode.valuesOf(context).enabled;
+    if (uses == _uses) return;
+    _uses = uses;
+    uses ? DeviceTilt._use() : DeviceTilt._leave();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    if (_uses) DeviceTilt._leave();
+    _hover.dispose();
+    super.dispose();
+  }
+
+  void _move(PointerEvent event) {
+    final size = context.size;
+    if (event.kind != PointerDeviceKind.mouse || size == null) return;
+    setState(() {
+      _mouse = Offset(
+        (event.localPosition.dx / size.width * 2 - 1).clamp(-1, 1),
+        (event.localPosition.dy / size.height * 2 - 1).clamp(-1, 1),
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) => MouseRegion(
+    onEnter: (event) {
+      _move(event);
+      _hover.forward();
+    },
+    onHover: _move,
+    onExit: (_) => _hover.reverse(),
+    child: AnimatedBuilder(
+      animation: Listenable.merge([_hover, DeviceTilt.value]),
+      child: RepaintBoundary(child: widget.child),
+      builder: (context, child) {
+        final lean =
+            _mouse * Curves.easeOutCubic.transform(_hover.value) +
+            DeviceTilt.value.value;
+        final light = Alignment(-lean.dx * 1.2, -lean.dy * 1.2);
+        final strength = min(1.0, lean.distance);
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: widget.radius,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: .16 + .16 * strength),
+                blurRadius: 8 + 8 * strength,
+                offset: Offset(-lean.dx * 9, 3 - lean.dy * 7),
+              ),
+            ],
+          ),
+          child: Transform(
+            alignment: Alignment.center,
+            transform: Matrix4.identity()
+              ..setEntry(3, 2, .0014)
+              ..rotateX(-lean.dy * .13)
+              ..rotateY(lean.dx * .16),
+            child: Stack(
+              fit: StackFit.passthrough,
+              children: [
+                child!,
+                if (strength > .01)
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          borderRadius: widget.radius,
+                          gradient: RadialGradient(
+                            center: light,
+                            radius: 1.1,
+                            colors: [
+                              Colors.white.withValues(alpha: .2 * strength),
+                              Colors.white.withValues(alpha: 0),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        );
+      },
+    ),
+  );
 }
 
 /// A heart that fills up like a glass when something becomes a favourite.

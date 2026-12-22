@@ -29,6 +29,7 @@ public class MainActivity extends FlutterActivity {
     };
     private Map<String, Object> importIntent;
     private String wantedSymbol;
+    private TiltChannel tilt;
 
     @Override
     protected void onStop() {
@@ -158,6 +159,10 @@ public class MainActivity extends FlutterActivity {
     @Override
     public void cleanUpFlutterEngine(@NonNull FlutterEngine flutterEngine) {
         TaskChannel.detach();
+        if (tilt != null) {
+            tilt.stop();
+            tilt = null;
+        }
         super.cleanUpFlutterEngine(flutterEngine);
     }
 
@@ -165,6 +170,7 @@ public class MainActivity extends FlutterActivity {
     public void configureFlutterEngine(@NonNull FlutterEngine flutterEngine) {
         super.configureFlutterEngine(flutterEngine);
         TaskChannel.attach(flutterEngine, getApplicationContext());
+        tilt = new TiltChannel(this, flutterEngine.getDartExecutor().getBinaryMessenger());
         new MethodChannel(flutterEngine.getDartExecutor().getBinaryMessenger(), CHANNEL)
                 .setMethodCallHandler((call, result) -> {
                     if (call.method.equals("getImportIntent")) {

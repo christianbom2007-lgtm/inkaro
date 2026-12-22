@@ -76,6 +76,7 @@ Rect? _groupBounds(Iterable<PenRenderer> renderers) {
     final property = renderer.element.property;
     // Let the canvas determine the layer bounds when blur extends past them.
     if (rect.isEmpty ||
+        renderer.isGlowing ||
         property.paint.blur > 0 ||
         property.fillPaint.blur > 0) {
       return null;
