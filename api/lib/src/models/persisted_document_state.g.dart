@@ -43,7 +43,7 @@ PersistentLockState _$PersistentLockStateFromJson(Map json) =>
       lockZoom: json['lockZoom'] as bool? ?? false,
       lockHorizontal: json['lockHorizontal'] as bool? ?? false,
       lockVertical: json['lockVertical'] as bool? ?? false,
-      lockRotation: json['lockRotation'] as bool? ?? false,
+      lockRotation: json['rotationLocked'] as bool? ?? true,
     );
 
 Map<String, dynamic> _$PersistentLockStateToJson(
@@ -54,7 +54,7 @@ Map<String, dynamic> _$PersistentLockStateToJson(
   'lockZoom': instance.lockZoom,
   'lockHorizontal': instance.lockHorizontal,
   'lockVertical': instance.lockVertical,
-  'lockRotation': instance.lockRotation,
+  'rotationLocked': instance.lockRotation,
 };
 
 PersistedNavigatorState _$PersistedNavigatorStateFromJson(Map json) =>

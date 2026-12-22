@@ -85,7 +85,9 @@ class const PersistentLockState({
   final bool lockZoom = false,
   final bool lockHorizontal = false,
   final bool lockVertical = false,
-  final bool lockRotation = false,
+  // The name changed when the lock became the default, so that sheets that
+  // were only unlocked because nobody had chosen are locked as well.
+  @JsonKey(name: 'rotationLocked') final bool lockRotation = true,
 }) with _$PersistentLockState {
   static PersistentLockState fromJson(Map json) =>
       _$PersistentLockStateFromJson(Map<String, dynamic>.from(json));

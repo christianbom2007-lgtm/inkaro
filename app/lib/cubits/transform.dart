@@ -638,6 +638,12 @@ class TransformCubit(double pixelRatio, [Offset? position])
     teleport(clamped.position, clamped.size);
   }
 
+  /// Turns the sheet back around the middle of the screen.
+  void straighten(Size screen) {
+    if (state.rotation == 0) return;
+    rotate(-state.rotation, screen.center(Offset.zero));
+  }
+
   void rotateConstrained(
     double delta, {
     required EditorRuntimeContext runtime,

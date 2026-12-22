@@ -160,6 +160,7 @@ class _LoadedViewport extends StatelessWidget {
       onPointerHover: (event) {
         cubit.inputCubit.updateLastPosition(event.localPosition);
         getHandler().onPointerHover(event, getEventContext());
+        input.watchPenLeaving(event, getHandler, getEventContext);
       },
       child: Stack(
         fit: .expand,

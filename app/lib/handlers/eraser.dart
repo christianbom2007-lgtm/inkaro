@@ -174,6 +174,13 @@ class EraserHandler extends Handler<EraserTool> {
   }
 
   @override
+  void onPointerExit(PointerExitEvent event, EventContext context) {
+    if (_disposed || _currentPos == null) return;
+    _currentPos = null;
+    context.refreshForegrounds();
+  }
+
+  @override
   void resetInput(DocumentBloc bloc) {
     _gesture.cancel();
     _gesture = _EraserGesture();

@@ -98,6 +98,33 @@ void main() {
     expect(asked, 3);
   });
 
+  test('Abbrechen beendet das Warten, danach geht es von vorn', () async {
+    final auth = GoogleAuth(
+      googleClient: _client,
+      client: MockClient(
+        (_) async => _json({'access_token': 'a', 'refresh_token': 'r'}),
+      ),
+    );
+    await expectLater(
+      auth.signIn((_) async => true, cancelled: Future.value()),
+      throwsA(isA<SignInCancelled>()),
+    );
+    final account = await auth.signIn((url) => _browse(url, {'code': 'abc'}));
+    expect(account.refreshToken, 'r');
+  });
+
+  test('die Anmeldeseite eines WLANs gilt nicht als Google', () async {
+    final auth = GoogleAuth(
+      googleClient: _client,
+      retryAfter: Duration.zero,
+      client: MockClient((_) async => http.Response('<html>Hotspot', 200)),
+    );
+    await expectLater(
+      auth.signIn((url) => _browse(url, {'code': 'abc'})),
+      throwsA(isA<RemoteUnavailableException>()),
+    );
+  });
+
   test('eine fremde Antwort wird ignoriert, Ablehnung gemeldet', () async {
     final auth = GoogleAuth(
       googleClient: _client,

@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:butterfly/widgets/look.dart';
+import 'package:butterfly/helpers/device_role.dart';
 import 'package:butterfly/models/paper.dart';
 import 'package:butterfly/views/note_links.dart';
 import 'package:butterfly/views/scanner.dart';
@@ -181,18 +182,20 @@ class PadAppBar extends StatelessWidget implements PreferredSizeWidget {
       padding: EdgeInsets.only(left: floating ? kFloatingEditorInset : 8),
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final isLarge =
-              MediaQuery.sizeOf(context).width < LeapBreakpoints.expanded;
-          final menu = MainPopupMenu(
-            viewportKey: viewportKey,
-            isLarge: isLarge,
-            padding: padding,
-            floating: floating,
-          );
+          final menu =
+              context.select<DocumentSaveCubit, bool>(
+                (cubit) => cubit.state.embedding == null,
+              )
+              ? HomeButton(floating: floating)
+              : MainPopupMenu(
+                  viewportKey: viewportKey,
+                  padding: padding,
+                  floating: floating,
+                );
           return floating
               ? SizedBox.square(
                   dimension: floatingExtent,
-                  child: Card(
+                  child: GlassCard(
                     margin: EdgeInsets.zero,
                     shape: kFloatingEditorShape,
                     elevation: 6,
@@ -216,6 +219,8 @@ class PadAppBar extends StatelessWidget implements PreferredSizeWidget {
           searchController: searchController,
           floatingExtent: floatingExtent,
           showTools: showTools,
+          viewportKey: viewportKey,
+          padding: padding,
         );
       },
     ),
@@ -233,7 +238,12 @@ class _AppBarTitle extends StatefulWidget {
   final bool showTools;
   bool get floating => floatingExtent != null;
 
+  final GlobalKey viewportKey;
+  final EdgeInsets? padding;
+
   const _AppBarTitle({
+    required this.viewportKey,
+    this.padding,
     required this.isMobile,
     required this.searchController,
     this.floatingExtent,
@@ -391,7 +401,6 @@ class _AppBarTitleState extends State<_AppBarTitle> {
                 builder: (context, settings) => LayoutBuilder(
                   builder: (context, constraints) => Row(
                     textDirection: .ltr,
-                    mainAxisAlignment: .center,
                     crossAxisAlignment: widget.floating
                         ? CrossAxisAlignment.start
                         : CrossAxisAlignment.center,
@@ -408,31 +417,32 @@ class _AppBarTitleState extends State<_AppBarTitle> {
                                 controller: widget.searchController,
                                 viewShape: kFloatingEditorShape,
                                 isFullScreen: false,
-                                anchorBuilder: (context, searchButton) => Card(
-                                  margin: EdgeInsets.zero,
-                                  shape: kFloatingEditorShape,
-                                  elevation: 6,
-                                  child: SizedBox(
-                                    height: widget.floatingExtent,
-                                    child: Padding(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 12,
-                                        vertical:
-                                            kFloatingEditorTitleVerticalInset,
-                                      ),
-                                      child: _buildAppBar(
-                                        state,
-                                        area,
-                                        areaName,
-                                        bloc,
-                                        currentIndex,
-                                        context,
-                                        settings,
-                                        searchButton: searchButton,
+                                anchorBuilder: (context, searchButton) =>
+                                    GlassCard(
+                                      margin: EdgeInsets.zero,
+                                      shape: kFloatingEditorShape,
+                                      elevation: 6,
+                                      child: SizedBox(
+                                        height: widget.floatingExtent,
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 12,
+                                            vertical:
+                                                kFloatingEditorTitleVerticalInset,
+                                          ),
+                                          child: _buildAppBar(
+                                            state,
+                                            area,
+                                            areaName,
+                                            bloc,
+                                            currentIndex,
+                                            context,
+                                            settings,
+                                            searchButton: searchButton,
+                                          ),
+                                        ),
                                       ),
                                     ),
-                                  ),
-                                ),
                               )
                             : _buildAppBar(
                                 state,
@@ -730,21 +740,54 @@ class _AppBarTitleState extends State<_AppBarTitle> {
             ),
           searchButton ?? SearchButton(controller: widget.searchController),
         ],
+        if (currentIndex.embedding == null)
+          MainPopupMenu(
+            viewportKey: widget.viewportKey,
+            padding: widget.padding,
+            floating: widget.floating,
+          ),
       ],
     );
   }
 }
 
+/// Tablets have no keys to show.
+MenuSerializableShortcut? _keys(MenuSerializableShortcut shortcut) =>
+    isWritingDevice ? null : shortcut;
+
+/// Saves the note and goes back to the start page.
+Future<void> leaveNote(BuildContext context) async {
+  final router = GoRouter.of(context);
+  await context.read<DocumentBloc>().save();
+  if (router.canPop()) {
+    router.pop();
+  } else {
+    router.go('/');
+  }
+}
+
+/// The small crystal at the corner: one tap and the note is closed.
+class HomeButton extends StatelessWidget {
+  final bool floating;
+  const HomeButton({super.key, this.floating = false});
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    icon: const AppLogo(size: 24),
+    style: IconButton.styleFrom(shape: floating ? kFloatingEditorShape : null),
+    tooltip: 'Zur Startseite',
+    onPressed: () => leaveNote(context),
+  );
+}
+
 class MainPopupMenu extends StatelessWidget {
   final GlobalKey viewportKey;
-  final bool isLarge;
   final EdgeInsets? padding;
   final bool floating;
 
   const MainPopupMenu({
     super.key,
     required this.viewportKey,
-    required this.isLarge,
     this.padding,
     this.floating = false,
   });
@@ -815,23 +858,6 @@ class MainPopupMenu extends StatelessWidget {
                           : Offset.zero,
                       menuChildren: [
                         ...[
-                          if (saveState.embedding == null)
-                            MenuItemButton(
-                              leadingIcon: const PhosphorIcon(
-                                PhosphorIconsLight.house,
-                              ),
-                              child: Text(AppLocalizations.of(context).home),
-                              onPressed: () async {
-                                final router = GoRouter.of(context);
-                                final bloc = context.read<DocumentBloc>();
-                                await bloc.save();
-                                if (router.canPop()) {
-                                  router.pop();
-                                } else {
-                                  router.go('/');
-                                }
-                              },
-                            ),
                           if (loaded &&
                               saveState.hasPath &&
                               saveState.embedding == null)
@@ -864,9 +890,11 @@ class MainPopupMenu extends StatelessWidget {
                             leadingIcon: const PhosphorIcon(
                               PhosphorIconsLight.image,
                             ),
-                            shortcut: const SingleActivator(
-                              LogicalKeyboardKey.keyB,
-                              control: true,
+                            shortcut: _keys(
+                              const SingleActivator(
+                                LogicalKeyboardKey.keyB,
+                                control: true,
+                              ),
                             ),
                             onPressed: () {
                               Actions.maybeInvoke<BackgroundIntent>(
@@ -907,9 +935,11 @@ class MainPopupMenu extends StatelessWidget {
                                 leadingIcon: const PhosphorIcon(
                                   PhosphorIconsLight.archive,
                                 ),
-                                shortcut: const SingleActivator(
-                                  LogicalKeyboardKey.keyE,
-                                  control: true,
+                                shortcut: _keys(
+                                  const SingleActivator(
+                                    LogicalKeyboardKey.keyE,
+                                    control: true,
+                                  ),
                                 ),
                                 onPressed: () async {
                                   Actions.maybeInvoke<ExportIntent>(
@@ -926,10 +956,12 @@ class MainPopupMenu extends StatelessWidget {
                                   PhosphorIconsLight.file,
                                   textDirection: .ltr,
                                 ),
-                                shortcut: const SingleActivator(
-                                  LogicalKeyboardKey.keyE,
-                                  control: true,
-                                  shift: true,
+                                shortcut: _keys(
+                                  const SingleActivator(
+                                    LogicalKeyboardKey.keyE,
+                                    control: true,
+                                    shift: true,
+                                  ),
                                 ),
                                 onPressed: () async {
                                   Actions.maybeInvoke<ExportIntent>(
@@ -946,10 +978,12 @@ class MainPopupMenu extends StatelessWidget {
                                   PhosphorIconsLight.fileSvg,
                                   textDirection: .ltr,
                                 ),
-                                shortcut: const SingleActivator(
-                                  LogicalKeyboardKey.keyE,
-                                  alt: true,
-                                  control: true,
+                                shortcut: _keys(
+                                  const SingleActivator(
+                                    LogicalKeyboardKey.keyE,
+                                    alt: true,
+                                    control: true,
+                                  ),
                                 ),
                                 onPressed: () async {
                                   Actions.maybeInvoke<SvgExportIntent>(
@@ -964,11 +998,13 @@ class MainPopupMenu extends StatelessWidget {
                                   PhosphorIconsLight.fileImage,
                                   textDirection: .ltr,
                                 ),
-                                shortcut: const SingleActivator(
-                                  LogicalKeyboardKey.keyE,
-                                  alt: true,
-                                  control: true,
-                                  shift: true,
+                                shortcut: _keys(
+                                  const SingleActivator(
+                                    LogicalKeyboardKey.keyE,
+                                    alt: true,
+                                    control: true,
+                                    shift: true,
+                                  ),
                                 ),
                                 onPressed: () {
                                   Actions.maybeInvoke<ImageExportIntent>(
@@ -983,10 +1019,12 @@ class MainPopupMenu extends StatelessWidget {
                                   PhosphorIconsLight.filePdf,
                                   textDirection: .ltr,
                                 ),
-                                shortcut: const SingleActivator(
-                                  LogicalKeyboardKey.keyP,
-                                  shift: true,
-                                  control: true,
+                                shortcut: _keys(
+                                  const SingleActivator(
+                                    LogicalKeyboardKey.keyP,
+                                    shift: true,
+                                    control: true,
+                                  ),
                                 ),
                                 onPressed: () {
                                   Actions.maybeInvoke<PdfExportIntent>(
@@ -1031,14 +1069,194 @@ class MainPopupMenu extends StatelessWidget {
                             ),
                             child: Text(AppLocalizations.of(context).export),
                           ),
+                        ],
+                        SubmenuButton(
+                          leadingIcon: const PhosphorIcon(
+                            PhosphorIconsLight.eye,
+                          ),
+                          menuChildren: [
+                            if (showNavigatorDialog) ...[
+                              ...NavigatorPage.of(
+                                context.read<DocumentBloc>().state,
+                                embedded: saveState.embedding != null,
+                              ).map(
+                                (e) => MenuItemButton(
+                                  leadingIcon: PhosphorIcon(e.icon()),
+                                  child: Text(e.getLocalizedName(context)),
+                                  onPressed: () {
+                                    final viewCubit = context
+                                        .read<EditorViewCubit>();
+                                    viewCubit.setNavigator(
+                                      page: e,
+                                      enabled: openNavigatorAsSidebar
+                                          ? true
+                                          : null,
+                                    );
+                                    if (openNavigatorAsSidebar) return;
+                                    showNavigatorPanel(context);
+                                  },
+                                ),
+                              ),
+                            ],
+
+                            if (saveState.embedding == null)
+                              MenuItemButton(
+                                leadingIcon: const PhosphorIcon(
+                                  PhosphorIconsLight.eyeSlash,
+                                ),
+                                shortcut: _keys(
+                                  const SingleActivator(LogicalKeyboardKey.f12),
+                                ),
+                                onPressed: () {
+                                  context
+                                      .read<EditorInputCubit>()
+                                      .enterTouchHideUI();
+                                },
+                                child: Text(
+                                  AppLocalizations.of(context).hideUI,
+                                ),
+                              ),
+
+                            if (saveState.embedding?.fullScreen.canToggle !=
+                                false)
+                              BlocBuilder<WindowCubit, WindowState>(
+                                buildWhen: (previous, current) =>
+                                    previous.fullScreen != current.fullScreen,
+                                builder: (context, windowState) {
+                                  final isFullScreen =
+                                      saveState.embedding != null
+                                      ? saveState.fullScreen
+                                      : windowState.fullScreen;
+                                  return MenuItemButton(
+                                    leadingIcon: isFullScreen
+                                        ? const PhosphorIcon(
+                                            PhosphorIconsLight.arrowsIn,
+                                          )
+                                        : const PhosphorIcon(
+                                            PhosphorIconsLight.arrowsOut,
+                                          ),
+                                    shortcut: _keys(
+                                      const SingleActivator(
+                                        LogicalKeyboardKey.f11,
+                                      ),
+                                    ),
+                                    onPressed: () async {
+                                      await toggleFullScreen(
+                                        cubit,
+                                        windowCubit,
+                                      );
+                                    },
+                                    child: Text(
+                                      LeapLocalizations.of(context).fullScreen,
+                                    ),
+                                  );
+                                },
+                              ),
+                          ],
+                          child: const Text('Ansicht'),
+                        ),
+                        if (saveState.embedding == null)
+                          SubmenuButton(
+                            leadingIcon: const PhosphorIcon(
+                              PhosphorIconsLight.filePlus,
+                              textDirection: .ltr,
+                            ),
+                            menuChildren: [
+                              MenuItemButton(
+                                leadingIcon: const PhosphorIcon(
+                                  PhosphorIconsLight.filePlus,
+                                  textDirection: .ltr,
+                                ),
+                                shortcut: _keys(
+                                  const SingleActivator(
+                                    LogicalKeyboardKey.keyN,
+                                    control: true,
+                                  ),
+                                ),
+                                onPressed: () {
+                                  Actions.maybeInvoke<NewIntent>(
+                                    context,
+                                    NewIntent(),
+                                  );
+                                },
+                                child: Text(
+                                  AppLocalizations.of(context).newContent,
+                                ),
+                              ),
+                              MenuItemButton(
+                                leadingIcon: const PhosphorIcon(
+                                  PhosphorIconsLight.file,
+                                  textDirection: .ltr,
+                                ),
+                                shortcut: _keys(
+                                  const SingleActivator(
+                                    LogicalKeyboardKey.keyN,
+                                    shift: true,
+                                    control: true,
+                                  ),
+                                ),
+                                onPressed: () {
+                                  Actions.maybeInvoke<NewIntent>(
+                                    context,
+                                    NewIntent(fromTemplate: true),
+                                  );
+                                },
+                                child: Text(
+                                  AppLocalizations.of(context).templates,
+                                ),
+                              ),
+
+                              SubmenuButton(
+                                menuChildren: settings.history
+                                    .map(
+                                      (e) => MenuItemButton(
+                                        child: Text(e.identifier),
+                                        onPressed: () =>
+                                            openFile(context, true, e),
+                                      ),
+                                    )
+                                    .toList(),
+                                leadingIcon: const PhosphorIcon(
+                                  PhosphorIconsLight.clock,
+                                ),
+                                child: Text(
+                                  AppLocalizations.of(context).recentFiles,
+                                ),
+                              ),
+
+                              MenuItemButton(
+                                leadingIcon: const PhosphorIcon(
+                                  PhosphorIconsLight.package,
+                                ),
+                                shortcut: _keys(
+                                  const SingleActivator(
+                                    LogicalKeyboardKey.keyP,
+                                    control: true,
+                                    alt: true,
+                                  ),
+                                ),
+                                onPressed: () {
+                                  Actions.maybeInvoke<PacksIntent>(
+                                    context,
+                                    PacksIntent(),
+                                  );
+                                },
+                                child: Text(AppLocalizations.of(context).packs),
+                              ),
+                            ],
+                            child: const Text('Neu und zuletzt benutzt'),
+                          )
+                        else
                           MenuItemButton(
                             leadingIcon: const PhosphorIcon(
                               PhosphorIconsLight.package,
                             ),
-                            shortcut: const SingleActivator(
-                              LogicalKeyboardKey.keyP,
-                              control: true,
-                              alt: true,
+                            shortcut: _keys(
+                              const SingleActivator(
+                                LogicalKeyboardKey.keyP,
+                                control: true,
+                                alt: true,
+                              ),
                             ),
                             onPressed: () {
                               Actions.maybeInvoke<PacksIntent>(
@@ -1048,141 +1266,7 @@ class MainPopupMenu extends StatelessWidget {
                             },
                             child: Text(AppLocalizations.of(context).packs),
                           ),
-                          const Divider(),
-                        ],
-                        if (showNavigatorDialog) ...[
-                          ...NavigatorPage.of(
-                            context.read<DocumentBloc>().state,
-                            embedded: saveState.embedding != null,
-                          ).map(
-                            (e) => MenuItemButton(
-                              leadingIcon: PhosphorIcon(e.icon()),
-                              child: Text(e.getLocalizedName(context)),
-                              onPressed: () {
-                                final viewCubit = context
-                                    .read<EditorViewCubit>();
-                                viewCubit.setNavigator(
-                                  page: e,
-                                  enabled: openNavigatorAsSidebar ? true : null,
-                                );
-                                if (openNavigatorAsSidebar) return;
-                                showNavigatorPanel(context);
-                              },
-                            ),
-                          ),
-                          const Divider(),
-                        ],
-                        if (saveState.embedding == null) ...[
-                          MenuItemButton(
-                            leadingIcon: const PhosphorIcon(
-                              PhosphorIconsLight.filePlus,
-                              textDirection: .ltr,
-                            ),
-                            shortcut: const SingleActivator(
-                              LogicalKeyboardKey.keyN,
-                              control: true,
-                            ),
-                            onPressed: () {
-                              Actions.maybeInvoke<NewIntent>(
-                                context,
-                                NewIntent(),
-                              );
-                            },
-                            child: Text(
-                              AppLocalizations.of(context).newContent,
-                            ),
-                          ),
-                          MenuItemButton(
-                            leadingIcon: const PhosphorIcon(
-                              PhosphorIconsLight.file,
-                              textDirection: .ltr,
-                            ),
-                            shortcut: const SingleActivator(
-                              LogicalKeyboardKey.keyN,
-                              shift: true,
-                              control: true,
-                            ),
-                            onPressed: () {
-                              Actions.maybeInvoke<NewIntent>(
-                                context,
-                                NewIntent(fromTemplate: true),
-                              );
-                            },
-                            child: Text(AppLocalizations.of(context).templates),
-                          ),
-                        ],
-                        if (saveState.embedding == null) ...[
-                          SubmenuButton(
-                            menuChildren: settings.history
-                                .map(
-                                  (e) => MenuItemButton(
-                                    child: Text(e.identifier),
-                                    onPressed: () => openFile(context, true, e),
-                                  ),
-                                )
-                                .toList(),
-                            leadingIcon: const PhosphorIcon(
-                              PhosphorIconsLight.clock,
-                            ),
-                            child: Text(
-                              AppLocalizations.of(context).recentFiles,
-                            ),
-                          ),
-                          MenuItemButton(
-                            leadingIcon: const PhosphorIcon(
-                              PhosphorIconsLight.gear,
-                            ),
-                            shortcut: const SingleActivator(
-                              LogicalKeyboardKey.keyS,
-                              alt: true,
-                              control: true,
-                            ),
-                            onPressed: () => openSettings(context),
-                            child: Text(AppLocalizations.of(context).settings),
-                          ),
-                          MenuItemButton(
-                            leadingIcon: const PhosphorIcon(
-                              PhosphorIconsLight.eyeSlash,
-                            ),
-                            shortcut: const SingleActivator(
-                              LogicalKeyboardKey.f12,
-                            ),
-                            onPressed: () {
-                              context
-                                  .read<EditorInputCubit>()
-                                  .enterTouchHideUI();
-                            },
-                            child: Text(AppLocalizations.of(context).hideUI),
-                          ),
-                        ],
-                        if (saveState.embedding?.fullScreen.canToggle != false)
-                          BlocBuilder<WindowCubit, WindowState>(
-                            buildWhen: (previous, current) =>
-                                previous.fullScreen != current.fullScreen,
-                            builder: (context, windowState) {
-                              final isFullScreen = saveState.embedding != null
-                                  ? saveState.fullScreen
-                                  : windowState.fullScreen;
-                              return MenuItemButton(
-                                leadingIcon: isFullScreen
-                                    ? const PhosphorIcon(
-                                        PhosphorIconsLight.arrowsIn,
-                                      )
-                                    : const PhosphorIcon(
-                                        PhosphorIconsLight.arrowsOut,
-                                      ),
-                                shortcut: const SingleActivator(
-                                  LogicalKeyboardKey.f11,
-                                ),
-                                onPressed: () async {
-                                  await toggleFullScreen(cubit, windowCubit);
-                                },
-                                child: Text(
-                                  LeapLocalizations.of(context).fullScreen,
-                                ),
-                              );
-                            },
-                          ),
+
                         if (saveState.embedding == null &&
                             settings.collaboration)
                           BlocBuilder<NetworkingService, NetworkState?>(
@@ -1211,6 +1295,22 @@ class MainPopupMenu extends StatelessWidget {
                               );
                             },
                           ),
+                        if (saveState.embedding == null) ...[
+                          MenuItemButton(
+                            leadingIcon: const PhosphorIcon(
+                              PhosphorIconsLight.gear,
+                            ),
+                            shortcut: _keys(
+                              const SingleActivator(
+                                LogicalKeyboardKey.keyS,
+                                alt: true,
+                                control: true,
+                              ),
+                            ),
+                            onPressed: () => openSettings(context),
+                            child: Text(AppLocalizations.of(context).settings),
+                          ),
+                        ],
                         if (saveState.embedding?.onOpen != null) ...[
                           MenuItemButton(
                             leadingIcon: const PhosphorIcon(
@@ -1263,7 +1363,10 @@ class MainPopupMenu extends StatelessWidget {
                         child: AspectRatio(
                           aspectRatio: 1,
                           child: IconButton(
-                            icon: const AppLogo(),
+                            icon: PhosphorIcon(
+                              PhosphorIconsLight.dotsThreeCircle,
+                              size: floating ? 24 : null,
+                            ),
                             style: IconButton.styleFrom(
                               shape: floating ? kFloatingEditorShape : null,
                               backgroundColor: controller.isOpen
@@ -1271,7 +1374,7 @@ class MainPopupMenu extends StatelessWidget {
                                         .surfaceContainerHighest
                                   : null,
                             ),
-                            tooltip: AppLocalizations.of(context).actions,
+                            tooltip: 'Menü der Notiz',
                             onPressed: controller.toggle,
                           ),
                         ),

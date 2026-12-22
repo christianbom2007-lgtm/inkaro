@@ -64,21 +64,26 @@ class EditorSessionCubit({
     final invisibleLayers =
         restored?.layers.invisibleLayers.where(layers.contains).toSet() ??
         const <String>{};
+    final locks = restored?.locks ?? fallbackLocks;
+    // A sheet that nobody can turn must not lie askew from before.
+    PersistedCameraState straight(PersistedCameraState camera) =>
+        locks.lockRotation ? camera.copyWith(rotation: 0) : camera;
     return (restored ?? PersistedDocumentState(locks: fallbackLocks)).copyWith(
       pathKey: pathKey,
       contentHash: contentHash,
       pageName: pageName,
-      camera:
-          restored?.pageCameras[pageName] ??
-          (restored?.pageName == pageName ? restored?.camera : null) ??
-          const PersistedCameraState(),
+      camera: straight(
+        restored?.pageCameras[pageName] ??
+            (restored?.pageName == pageName ? restored?.camera : null) ??
+            const PersistedCameraState(),
+      ),
       pageCameras: {
         if (restored?.pageName != null && pages.contains(restored!.pageName))
-          restored.pageName!: restored.camera,
+          restored.pageName!: straight(restored.camera),
         ...Map.fromEntries(
-          restored?.pageCameras.entries.where(
-                (entry) => pages.contains(entry.key),
-              ) ??
+          restored?.pageCameras.entries
+                  .where((entry) => pages.contains(entry.key))
+                  .map((e) => MapEntry(e.key, straight(e.value))) ??
               const <MapEntry<String, PersistedCameraState>>[],
         ),
       },

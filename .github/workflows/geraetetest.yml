@@ -69,7 +69,7 @@ jobs:
         uses: actions/cache/restore@v5
         with:
           path: x64.apk
-          key: x64-${{ hashFiles('app/lib/**', 'app/android/**', 'app/pubspec.lock', 'api/lib/**', 'packages/**/lib/**', 'app/images/**', 'app/fonts/**') }}
+          key: x64-g-${{ hashFiles('app/lib/**', 'app/android/**', 'app/pubspec.lock', 'api/lib/**', 'packages/**/lib/**', 'app/images/**', 'app/fonts/**') }}
       - if: steps.paket.outputs.cache-hit != 'true'
         uses: actions/setup-java@v6
         with:
@@ -86,10 +86,13 @@ jobs:
           cache: true
       - if: steps.paket.outputs.cache-hit != 'true'
         working-directory: app
+        env:
+          # Die Kennung ist nicht geheim, sie steht in jeder fertigen App.
+          GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
         run: |
           flutter pub get
           # Ein zweiter Versuch, falls beim Laden der Bausteine das Netz hakt.
-          bauen() { flutter build apk --release --flavor production --target-platform android-x64 --build-number 1; }
+          bauen() { flutter build apk --release --flavor production --target-platform android-x64 --build-number 1 --dart-define=GOOGLE_CLIENT_ID="$GOOGLE_CLIENT_ID"; }
           bauen || { sleep 30; bauen; }
           cp build/app/outputs/flutter-apk/app-production-release.apk ../x64.apk
       - if: steps.paket.outputs.cache-hit != 'true'
@@ -124,12 +127,15 @@ jobs:
           tail -20 emulator.log; exit 1
       - name: Bedienen
         run: |
+          set +e
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           export ADB_BURST_MODE=0 ADB_DELAYED_ACK=0
           adb shell 'settings put global window_animation_scale 0; settings put global package_verifier_enable 0; uptime; free -m' | head -4
-          pip install --quiet pillow
+          pip install --quiet pillow websocket-client
+          python3 -u tools/geraetetest/google.py; google=$?
           curl -sSL -o echt.apk "https://github.com/$GITHUB_REPOSITORY/releases/download/aktuell/Inkaro.apk"
           python3 -u tools/geraetetest/android.py || { e=$?; tail -15 emulator.log; exit $e; }
+          exit $google
 
   windows:
     name: Windows

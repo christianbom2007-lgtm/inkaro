@@ -142,7 +142,31 @@ ThemeData getThemeData(
       fontFamilyFallback: fontFamilyFallback,
     );
   }
+  final colors = theme.colorScheme;
+  final edge = BorderSide(color: colors.outlineVariant);
   return theme.copyWith(
+    // Hints look like the rest of the app instead of flashing up inverted.
+    snackBarTheme: theme.snackBarTheme.copyWith(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: colors.surfaceContainerHigh,
+      contentTextStyle: theme.textTheme.bodyMedium?.copyWith(
+        color: colors.onSurface,
+      ),
+      actionTextColor: colors.primary,
+      closeIconColor: colors.onSurfaceVariant,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: edge,
+      ),
+    ),
+    tooltipTheme: theme.tooltipTheme.copyWith(
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(10),
+        border: Border.fromBorderSide(edge),
+      ),
+      textStyle: theme.textTheme.bodySmall?.copyWith(color: colors.onSurface),
+    ),
     tabBarTheme: const TabBarThemeData(tabAlignment: TabAlignment.center),
     dropdownMenuTheme: DropdownMenuThemeData(
       inputDecorationTheme: defaultDropdownInputDecorationTheme(),

@@ -176,9 +176,12 @@ class DriveSync extends Cubit<DriveState> with WidgetsBindingObserver {
     _auth = null;
   }
 
-  Future<void> signIn(Future<bool> Function(Uri url) open) async {
+  Future<void> signIn(
+    Future<bool> Function(Uri url) open, {
+    Future<void>? cancelled,
+  }) async {
     final auth = GoogleAuth(googleClient: _client, client: client);
-    final account = await auth.signIn(open);
+    final account = await auth.signIn(open, cancelled: cancelled);
     await _forgetPlace();
     await secrets.write('token', account.refreshToken);
     await secrets.write('email', account.email);
@@ -424,7 +427,8 @@ class DriveSync extends Cubit<DriveState> with WidgetsBindingObserver {
         DriveStatus.signInAgain,
         lastSync: before.lastSync,
         message: _service == SyncTarget.google
-            ? 'Bitte melde dich neu bei Google an.'
+            ? 'Bitte melde dich neu bei Google an und setze dabei das Häkchen '
+                  'beim Zugriff auf Google Drive.'
             : '$error',
       );
     } on MassDeletionException catch (error) {
@@ -444,7 +448,10 @@ class DriveSync extends Cubit<DriveState> with WidgetsBindingObserver {
       _emit(
         DriveStatus.problem,
         lastSync: before.lastSync,
-        message: 'Der Abgleich ging nicht. Es wird erneut versucht.',
+        message: switch (error) {
+          HttpException(:final message) => '$message Es wird erneut versucht.',
+          _ => 'Der Abgleich ging nicht. Es wird erneut versucht.',
+        },
       );
     } finally {
       _busy = false;

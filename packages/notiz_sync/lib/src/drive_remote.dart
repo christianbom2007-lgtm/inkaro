@@ -105,6 +105,21 @@ class DriveRemote implements RemoteStore {
         if (text.contains('storageQuotaExceeded')) {
           throw const HttpException('Dein Google-Speicher ist voll.');
         }
+        if (status == 403) {
+          if (text.contains('accessNotConfigured') ||
+              text.contains('SERVICE_DISABLED')) {
+            throw const HttpException(
+              'Im Google-Projekt ist die „Google Drive API“ noch nicht '
+              'eingeschaltet.',
+            );
+          }
+          if (text.contains('insufficientPermissions') ||
+              text.contains('ACCESS_TOKEN_SCOPE_INSUFFICIENT')) {
+            throw const RemoteAuthException(
+              'Der Zugriff auf Google Drive wurde nicht erlaubt.',
+            );
+          }
+        }
         final temporary =
             status == 408 ||
             status == 429 ||

@@ -63,7 +63,30 @@ class _ViewportInputCoordinator {
     _heldShortcutKeyId = null;
   }
 
+  Timer? _penAway;
+
+  /// A pen near the glass reports all the time, even while it is held still.
+  /// Not every device says when it goes away, and a finger never hovers.
+  /// Silence means that nothing is left to show at that place.
+  void watchPenLeaving(
+    PointerEvent event,
+    _HandlerGetter getHandler,
+    EventContext Function() getEventContext,
+  ) {
+    _penAway?.cancel();
+    if (event.kind == .mouse || event.kind == .trackpad) return;
+    final generation = _inputGeneration;
+    _penAway = Timer(const Duration(milliseconds: 200), () {
+      if (!_isCurrentInput(generation) || _activePointers.isNotEmpty) return;
+      getHandler().onPointerExit(
+        PointerExitEvent(kind: event.kind, position: event.position),
+        getEventContext(),
+      );
+    });
+  }
+
   void dispose() {
+    _penAway?.cancel();
     reset();
     HardwareKeyboard.instance.removeHandler(_handleKey);
     _shortcutManager.dispose();
@@ -174,6 +197,7 @@ class _ViewportInputCoordinator {
       return false;
     } else if (releasesPointer) {
       _activePointers.remove(pointer);
+      watchPenLeaving(event, input.getHandler, input.getEventContext);
     }
 
     final generation = _inputGeneration;

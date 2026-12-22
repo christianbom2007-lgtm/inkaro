@@ -94,6 +94,7 @@ class _ConnectionsDialogState extends State<ConnectionsDialog> {
 
   @override
   void dispose() {
+    _cancel();
     _id.dispose();
     _secret.dispose();
     _server.dispose();
@@ -127,11 +128,23 @@ class _ConnectionsDialogState extends State<ConnectionsDialog> {
         );
       }
     }
+    _stop = null;
+    _page = null;
     if (mounted) setState(() => _busy = false);
   }
 
-  Future<bool> _open(Uri url) =>
-      launchUrl(url, mode: LaunchMode.externalApplication);
+  /// The page that is open in the browser, and the way to stop waiting for it.
+  Uri? _page;
+  Completer<void>? _stop;
+
+  Future<bool> _open(Uri url) {
+    if (mounted) setState(() => _page = url);
+    return launchUrl(url, mode: LaunchMode.externalApplication);
+  }
+
+  void _cancel() {
+    if (_stop?.isCompleted == false) _stop?.complete();
+  }
 
   Uri _address({bool notesFolder = false}) =>
       serverAddress(_server.text, notesFolder: notesFolder) ??
@@ -145,12 +158,17 @@ class _ConnectionsDialogState extends State<ConnectionsDialog> {
       );
     }
     await _drive.setClient(client);
-    await _drive.signIn(_open);
+    await _drive.signIn(_open, cancelled: (_stop = Completer()).future);
   });
 
-  Future<void> _signInNextcloud() => _connect(
-    () => _drive.signInNextcloud(_address(), _open, cancelled: () => !mounted),
-  );
+  Future<void> _signInNextcloud() => _connect(() {
+    final stop = _stop = Completer();
+    return _drive.signInNextcloud(
+      _address(),
+      _open,
+      cancelled: () => !mounted || stop.isCompleted,
+    );
+  });
 
   Future<void> _connectServer() => _connect(
     () => _drive.connectServer(
@@ -347,6 +365,17 @@ class _ConnectionsDialogState extends State<ConnectionsDialog> {
         icon: Icon(icon),
         label: Text(label),
       ),
+      if (_page case final page? when _busy)
+        Wrap(
+          alignment: WrapAlignment.center,
+          children: [
+            TextButton(
+              onPressed: () => _open(page),
+              child: const Text('Seite noch einmal öffnen'),
+            ),
+            TextButton(onPressed: _cancel, child: const Text('Abbrechen')),
+          ],
+        ),
       const SizedBox(height: 8),
       Text(hint, style: TextTheme.of(context).bodySmall),
     ];

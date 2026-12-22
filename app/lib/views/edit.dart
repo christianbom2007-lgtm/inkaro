@@ -45,6 +45,9 @@ class _EditToolbarState extends State<EditToolbar> {
 
   /// With many tools the button for new ones stays at the edge of the bar.
   bool _overflows = false;
+
+  /// A tool is being moved to another place.
+  bool _dragging = false;
   final _menuKey = GlobalKey();
 
   _MouseState _mouseState = _MouseState.normal;
@@ -225,441 +228,484 @@ class _EditToolbarState extends State<EditToolbar> {
       key: const ObjectKey('add-button'),
       child: addButton,
     );
-    return SizedBox(
-      height: direction == .horizontal ? fullSize : null,
-      width: direction == .horizontal ? null : fullSize,
-      child: Flex(
-        direction: direction,
-        mainAxisSize: .min,
-        children: [
-          Flexible(
-            child: NotificationListener<ScrollMetricsNotification>(
-              onNotification: (notification) {
-                final overflows = notification.metrics.maxScrollExtent > 0;
-                if (overflows != _overflows) {
-                  WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (mounted) setState(() => _overflows = overflows);
-                  });
-                }
-                return false;
-              },
-              child: Scrollbar(
-                controller: _scrollController,
-                child: CustomScrollView(
+    void dropped(PointerEvent _) {
+      if (_dragging) setState(() => _dragging = false);
+    }
+
+    return Listener(
+      onPointerUp: dropped,
+      onPointerCancel: dropped,
+      child: SizedBox(
+        height: direction == .horizontal ? fullSize : null,
+        width: direction == .horizontal ? null : fullSize,
+        child: Flex(
+          direction: direction,
+          mainAxisSize: .min,
+          children: [
+            Flexible(
+              child: NotificationListener<ScrollMetricsNotification>(
+                onNotification: (notification) {
+                  final overflows = notification.metrics.maxScrollExtent > 0;
+                  if (overflows != _overflows) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (mounted) setState(() => _overflows = overflows);
+                    });
+                  }
+                  return false;
+                },
+                child: Scrollbar(
                   controller: _scrollController,
-                  scrollDirection: direction,
-                  shrinkWrap: true,
-                  slivers: [
-                    if (saveState.embedding?.editable ?? true) ...[
-                      if (temp != null && tempData != null) ...[
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(horizontal: 4),
-                            child: Center(
-                              child: SizedBox.square(
-                                dimension: size,
-                                child: OptionButton(
-                                  tooltip: tooltip,
-                                  selected: true,
-                                  filled: widget.edgeAttached,
-                                  highlighted:
-                                      currentIndex.selection?.selected.contains(
-                                        tempData,
-                                      ) ??
-                                      false,
-                                  icon: _buildIcon(icon, size),
-                                  selectedIcon: _buildIcon(iconFilled, size),
-                                  onLongPressed: () =>
-                                      cubit.toolCubit.changeSelection(tempData),
-                                  onPressed: () {
-                                    if (_mouseState == _MouseState.multi) {
-                                      cubit.toolCubit.insertSelection(
-                                        tempData,
-                                        true,
-                                      );
-                                    } else {
-                                      cubit.toolCubit.changeSelection(
-                                        tempData,
-                                        true,
-                                      );
-                                    }
-                                  },
+                  child: CustomScrollView(
+                    controller: _scrollController,
+                    scrollDirection: direction,
+                    shrinkWrap: true,
+                    slivers: [
+                      if (saveState.embedding?.editable ?? true) ...[
+                        if (temp != null && tempData != null) ...[
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 4,
+                              ),
+                              child: Center(
+                                child: SizedBox.square(
+                                  dimension: size,
+                                  child: OptionButton(
+                                    tooltip: tooltip,
+                                    selected: true,
+                                    filled: widget.edgeAttached,
+                                    highlighted:
+                                        currentIndex.selection?.selected
+                                            .contains(tempData) ??
+                                        false,
+                                    icon: _buildIcon(icon, size),
+                                    selectedIcon: _buildIcon(iconFilled, size),
+                                    onLongPressed: () => cubit.toolCubit
+                                        .changeSelection(tempData),
+                                    onPressed: () {
+                                      if (_mouseState == _MouseState.multi) {
+                                        cubit.toolCubit.insertSelection(
+                                          tempData,
+                                          true,
+                                        );
+                                      } else {
+                                        cubit.toolCubit.changeSelection(
+                                          tempData,
+                                          true,
+                                        );
+                                      }
+                                    },
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                        const SliverToBoxAdapter(child: VerticalDivider()),
-                      ],
-                      SliverReorderableGrid(
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: settings.toolbarRows,
-                          childAspectRatio: 1,
-                          mainAxisExtent: widget.floatingRowExtent == null
-                              ? null
-                              : rowExtent,
-                        ),
-                        //itemDragEnable: (index) => index != tools.length,
-                        itemCount: tools.length + 1,
-                        proxyDecorator: (child, index, animation) {
-                          return Material(
-                            color: Colors.transparent,
-                            child: child,
-                          );
-                        },
-                        itemBuilder: (context, i) {
-                          if (tools.length <= i) {
-                            if (!_overflows) {
-                              return KeyedSubtree(
-                                key: const ObjectKey('add-button'),
-                                child: addButton,
+                          const SliverToBoxAdapter(child: VerticalDivider()),
+                        ],
+                        SliverReorderableGrid(
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: settings.toolbarRows,
+                                childAspectRatio: 1,
+                                mainAxisExtent: widget.floatingRowExtent == null
+                                    ? null
+                                    : rowExtent,
+                              ),
+                          //itemDragEnable: (index) => index != tools.length,
+                          itemCount: tools.length + 1,
+                          proxyDecorator: (child, index, animation) {
+                            return Material(
+                              color: Colors.transparent,
+                              child: child,
+                            );
+                          },
+                          itemBuilder: (context, i) {
+                            if (tools.length <= i) {
+                              if (!_overflows) {
+                                return KeyedSubtree(
+                                  key: const ObjectKey('add-button'),
+                                  child: addButton,
+                                );
+                              }
+                              return Tooltip(
+                                key: const ValueKey('remove-tool'),
+                                message: 'Werkzeug hierher ziehen, um es zu entfernen',
+                                // Only while there is something to throw in.
+                                child: AnimatedOpacity(
+                                  opacity: _dragging ? 1 : 0,
+                                  duration: const Duration(milliseconds: 160),
+                                  child: Center(
+                                    child: PhosphorIcon(
+                                      PhosphorIconsLight.trash,
+                                      size: size * 3 / 7,
+                                      color: ColorScheme.of(context).error,
+                                    ),
+                                  ),
+                                ),
                               );
                             }
-                            return Tooltip(
-                              key: const ValueKey('remove-tool'),
-                              message:
-                                  'Werkzeug hierher ziehen, um es zu entfernen',
-                              child: Center(
-                                child: PhosphorIcon(
-                                  PhosphorIconsLight.trash,
-                                  size: size * 3 / 7,
-                                  color: ColorScheme.of(context)
-                                      .onSurfaceVariant,
-                                ),
-                              ),
-                            );
-                          }
-                          final selected = i == currentIndex.index;
-                          final tool = tools[i];
-                          final highlighted =
-                              currentIndex.selection?.selected.any(
-                                (element) =>
-                                    (element is Tool && element.id == tool.id),
-                              ) ??
-                              false;
-                          return ReorderableGridDelayedDragStartListener(
-                            index: i,
-                            key: ObjectKey(tool.id),
-                            enabled: selected || highlighted,
-                            child: Builder(
-                              builder: (context) {
-                                return cubit.toolCubit.useHandler(
-                                  bloc,
-                                  i,
-                                  (handler) {
-                                    String tooltip = tool.name.trim();
-                                    if (tooltip.isEmpty) {
-                                      tooltip = tool.getLocalizedName(context);
-                                    }
-                                    if (tool is EraserTool) {
-                                      tooltip = tool.mode == .stroke
-                                          ? 'Radierer: ganzer Strich'
-                                          : 'Radierer: nur die Stelle';
-                                    }
-                                    final status = handler.getStatus(bloc);
-                                    final theme = Theme.of(context);
-                                    final color = switch (status) {
-                                      .normal => null,
-                                      .disabled => theme.disabledColor,
-                                      .selected => theme.colorScheme.secondary,
-                                    };
-                                    var handlerIcon = handler.getIcon(bloc);
-                                    return Padding(
-                                      padding: EdgeInsets.symmetric(
-                                        horizontal: 4.0,
-                                        vertical: widget.edgeAttached
-                                            ? 4.0
-                                            : 0.0,
-                                      ),
-                                      child: OptionButton(
-                                        tooltip: tooltip,
-                                        filled: widget.edgeAttached,
-                                        onLongPressed: selected || highlighted
-                                            ? null
-                                            : () => context
-                                                  .read<ToolCubit>()
-                                                  .insertSelection(tool, true),
-                                        onSecondaryPressed: () => context
-                                            .read<ToolCubit>()
-                                            .changeSelection(tool),
-                                        focussed: shortcuts.contains(
-                                          InputMapping(i),
+                            final selected = i == currentIndex.index;
+                            final tool = tools[i];
+                            final highlighted =
+                                currentIndex.selection?.selected.any(
+                                  (element) =>
+                                      (element is Tool &&
+                                      element.id == tool.id),
+                                ) ??
+                                false;
+                            return ReorderableGridDelayedDragStartListener(
+                              index: i,
+                              key: ObjectKey(tool.id),
+                              enabled: selected || highlighted,
+                              child: Builder(
+                                builder: (context) {
+                                  return cubit.toolCubit.useHandler(
+                                    bloc,
+                                    i,
+                                    (handler) {
+                                      String tooltip = tool.name.trim();
+                                      if (tooltip.isEmpty) {
+                                        tooltip = tool.getLocalizedName(
+                                          context,
+                                        );
+                                      }
+                                      if (tool is EraserTool) {
+                                        tooltip = tool.mode == .stroke
+                                            ? 'Radierer: ganzer Strich'
+                                            : 'Radierer: nur die Stelle';
+                                      }
+                                      final status = handler.getStatus(bloc);
+                                      final theme = Theme.of(context);
+                                      final color = switch (status) {
+                                        .normal => null,
+                                        .disabled => theme.disabledColor,
+                                        .selected =>
+                                          theme.colorScheme.secondary,
+                                      };
+                                      var handlerIcon = handler.getIcon(bloc);
+                                      return Padding(
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: 4.0,
+                                          vertical: widget.edgeAttached
+                                              ? 4.0
+                                              : 0.0,
                                         ),
-                                        selected:
-                                            selected ||
-                                            currentIndex.toggleableHandlers
-                                                .containsKey(i),
-                                        showBottom:
-                                            selected && !tool.isAction(),
-                                        highlighted: highlighted,
-                                        bottomIcon: selected && !tool.isAction()
-                                            ? PhosphorIcon(
-                                                tool is EraserTool
-                                                    ? PhosphorIconsLight.swap
-                                                    : isMobile
-                                                    ? PhosphorIconsLight.caretUp
-                                                    : switch (settings
-                                                          .toolbarPosition) {
-                                                        .top || .inline =>
-                                                          PhosphorIconsLight
-                                                              .caretDown,
-                                                        .bottom =>
-                                                          PhosphorIconsLight
-                                                              .caretUp,
-                                                        .left =>
-                                                          PhosphorIconsLight
-                                                              .caretRight,
-                                                        .right =>
-                                                          PhosphorIconsLight
-                                                              .caretLeft,
-                                                      },
-                                              )
-                                            : null,
-                                        selectedIcon: _buildIcon(
-                                          handlerIcon ??
-                                              tool.icon(filled: true),
-                                          size,
-                                          color,
-                                        ),
-                                        icon: _buildIcon(
-                                          handlerIcon ?? tool.icon(),
-                                          size,
-                                          color,
-                                        ),
-                                        onPressed: () {
-                                          if (_mouseState ==
-                                              _MouseState.multi) {
-                                            cubit.toolCubit.insertSelection(
-                                              tool,
-                                              true,
-                                            );
-                                          } else if (!selected ||
-                                              temp != null) {
-                                            cubit.toolCubit.resetSelection();
-                                            cubit.toolCubit.changeTool(
-                                              cubit,
-                                              bloc,
-                                              index: i,
-                                              context: context,
-                                            );
-                                          } else if (tool is EraserTool) {
-                                            // Tapping the eraser again switches between
-                                            // whole strokes and the touched spot.
-                                            bloc.add(
-                                              ToolsChanged([
-                                                tool.copyWith(
-                                                  mode: tool.mode == .stroke
-                                                      ? .path
-                                                      : .stroke,
-                                                ),
-                                              ]),
-                                            );
-                                          } else {
-                                            cubit.toolCubit.changeSelection(
-                                              tool,
-                                              true,
-                                            );
-                                          }
-                                        },
-                                      ),
-                                    );
-                                  },
-                                  editable:
-                                      cubit
-                                          .saveCubit
-                                          .state
-                                          .embedding
-                                          ?.editable !=
-                                      false,
-                                );
-                              },
-                            ),
-                          );
-                        },
-                        onReorder: (oldIndex, newIndex) {
-                          if (oldIndex == newIndex) {
-                            context.read<ToolCubit>().insertSelection(
-                              tools[newIndex],
-                              true,
-                            );
-                            return;
-                          }
-                          final id = tools[oldIndex].id;
-                          if (id == null) return;
-                          final delete = newIndex >= tools.length;
-                          if (delete) {
-                            bloc.add(ToolsRemoved([id]));
-                            return;
-                          }
-                          if (oldIndex < newIndex) {
-                            newIndex++;
-                          }
-                          bloc.add(ToolReordered(id, newIndex));
-                        },
-                      ),
-                      SliverToBoxAdapter(
-                        child: Builder(
-                          builder: (context) {
-                            final children = [
-                              BlocBuilder<EditorViewCubit, EditorViewState>(
-                                builder: (context, viewState) {
-                                  final locks = viewState.locks;
-                                  Widget buildButton(
-                                    bool selected,
-                                    PersistentLockState Function() update,
-                                    PhosphorIconData icon,
-                                    String title,
-                                  ) => CheckboxMenuButton(
-                                    value: selected,
-                                    trailingIcon: PhosphorIcon(icon),
-                                    onChanged: (value) => context
-                                        .read<EditorViewCubit>()
-                                        .updateLocks(locks: update()),
-                                    child: Text(title),
-                                  );
-                                  final menuButtonBuilder = defaultMenuButton(
-                                    icon: const PhosphorIcon(
-                                      PhosphorIconsLight.dotsThreeVertical,
-                                    ),
-                                    tooltip: 'Mehr',
-                                  );
-
-                                  return MenuAnchor(
-                                    alignmentOffset: widget.edgeAttached
-                                        ? const Offset(0, kFloatingEditorInset)
-                                        : Offset.zero,
-                                    menuChildren: [
-                                      MenuItemButton(
-                                        leadingIcon: const PhosphorIcon(
-                                          PhosphorIconsLight.wrench,
-                                        ),
-                                        onPressed: () => cubit.toolCubit
-                                            .changeSelection(cubit),
-                                        child: Text(
-                                          AppLocalizations.of(context).document,
-                                        ),
-                                      ),
-                                      SubmenuButton(
-                                        leadingIcon: const PhosphorIcon(
-                                          PhosphorIconsLight.lockKey,
-                                        ),
-                                        menuChildren: [
-                                          buildButton(
-                                            locks.lockCollection,
-                                            () => locks.copyWith(
-                                              lockCollection:
-                                                  !locks.lockCollection,
-                                            ),
-                                            PhosphorIconsLight.folder,
-                                            AppLocalizations.of(context)
-                                                .collection,
+                                        child: OptionButton(
+                                          tooltip: tooltip,
+                                          filled: widget.edgeAttached,
+                                          onLongPressed: selected || highlighted
+                                              ? null
+                                              : () => context
+                                                    .read<ToolCubit>()
+                                                    .insertSelection(
+                                                      tool,
+                                                      true,
+                                                    ),
+                                          onSecondaryPressed: () => context
+                                              .read<ToolCubit>()
+                                              .changeSelection(tool),
+                                          focussed: shortcuts.contains(
+                                            InputMapping(i),
                                           ),
-                                          buildButton(
-                                            locks.lockLayer,
-                                            () => locks.copyWith(
-                                              lockLayer: !locks.lockLayer,
-                                            ),
-                                            PhosphorIconsLight.folder,
-                                            AppLocalizations.of(context).layer,
+                                          selected:
+                                              selected ||
+                                              currentIndex.toggleableHandlers
+                                                  .containsKey(i),
+                                          showBottom:
+                                              selected && !tool.isAction(),
+                                          highlighted: highlighted,
+                                          bottomIcon:
+                                              selected && !tool.isAction()
+                                              ? PhosphorIcon(
+                                                  tool is EraserTool
+                                                      ? PhosphorIconsLight.swap
+                                                      : isMobile
+                                                      ? PhosphorIconsLight
+                                                            .caretUp
+                                                      : switch (settings
+                                                            .toolbarPosition) {
+                                                          .top || .inline =>
+                                                            PhosphorIconsLight
+                                                                .caretDown,
+                                                          .bottom =>
+                                                            PhosphorIconsLight
+                                                                .caretUp,
+                                                          .left =>
+                                                            PhosphorIconsLight
+                                                                .caretRight,
+                                                          .right =>
+                                                            PhosphorIconsLight
+                                                                .caretLeft,
+                                                        },
+                                                )
+                                              : null,
+                                          selectedIcon: _buildIcon(
+                                            handlerIcon ??
+                                                tool.icon(filled: true),
+                                            size,
+                                            color,
                                           ),
-                                          buildButton(
-                                            locks.lockZoom,
-                                            () => locks.copyWith(
-                                              lockZoom: !locks.lockZoom,
-                                            ),
-                                            PhosphorIconsLight
-                                                .magnifyingGlassPlus,
-                                            AppLocalizations.of(context).zoom,
+                                          icon: _buildIcon(
+                                            handlerIcon ?? tool.icon(),
+                                            size,
+                                            color,
                                           ),
-                                          buildButton(
-                                            locks.lockRotation,
-                                            () => locks.copyWith(
-                                              lockRotation: !locks.lockRotation,
-                                            ),
-                                            PhosphorIconsLight.arrowClockwise,
-                                            AppLocalizations.of(context)
-                                                .rotation,
-                                          ),
-                                          buildButton(
-                                            locks.lockHorizontal,
-                                            () => locks.copyWith(
-                                              lockHorizontal:
-                                                  !locks.lockHorizontal,
-                                            ),
-                                            PhosphorIconsLight.arrowsHorizontal,
-                                            AppLocalizations.of(context)
-                                                .horizontal,
-                                          ),
-                                          buildButton(
-                                            locks.lockVertical,
-                                            () => locks.copyWith(
-                                              lockVertical: !locks.lockVertical,
-                                            ),
-                                            PhosphorIconsLight.arrowsVertical,
-                                            AppLocalizations.of(context)
-                                                .vertical,
-                                          ),
-                                        ],
-                                        child: Text(
-                                          AppLocalizations.of(context).lock,
+                                          onPressed: () {
+                                            if (_mouseState ==
+                                                _MouseState.multi) {
+                                              cubit.toolCubit.insertSelection(
+                                                tool,
+                                                true,
+                                              );
+                                            } else if (!selected ||
+                                                temp != null) {
+                                              cubit.toolCubit.resetSelection();
+                                              cubit.toolCubit.changeTool(
+                                                cubit,
+                                                bloc,
+                                                index: i,
+                                                context: context,
+                                              );
+                                            } else if (tool is EraserTool) {
+                                              // Tapping the eraser again switches between
+                                              // whole strokes and the touched spot.
+                                              bloc.add(
+                                                ToolsChanged([
+                                                  tool.copyWith(
+                                                    mode: tool.mode == .stroke
+                                                        ? .path
+                                                        : .stroke,
+                                                  ),
+                                                ]),
+                                              );
+                                            } else {
+                                              cubit.toolCubit.changeSelection(
+                                                tool,
+                                                true,
+                                              );
+                                            }
+                                          },
                                         ),
-                                      ),
-                                    ],
-                                    style: const MenuStyle(
-                                      alignment: Alignment.bottomLeft,
-                                    ),
-                                    builder: (context, controller, child) {
-                                      final button = menuButtonBuilder(
-                                        context,
-                                        controller,
-                                        child,
-                                      );
-                                      if (!widget.edgeAttached) return button;
-                                      return SizedBox(
-                                        height: direction == .horizontal
-                                            ? fullSize
-                                            : null,
-                                        width: direction == .vertical
-                                            ? fullSize
-                                            : null,
-                                        child: Center(child: button),
                                       );
                                     },
+                                    editable:
+                                        cubit
+                                            .saveCubit
+                                            .state
+                                            .embedding
+                                            ?.editable !=
+                                        false,
                                   );
                                 },
                               ),
-                            ];
-                            if (direction == .horizontal) {
-                              return Row(
-                                textDirection: .ltr,
-                                children: children,
+                            );
+                          },
+                          onReorderStart: (_) =>
+                              setState(() => _dragging = true),
+                          onReorder: (oldIndex, newIndex) {
+                            if (oldIndex == newIndex) {
+                              context.read<ToolCubit>().insertSelection(
+                                tools[newIndex],
+                                true,
                               );
+                              return;
                             }
-                            return Column(children: children);
+                            final id = tools[oldIndex].id;
+                            if (id == null) return;
+                            final delete = newIndex >= tools.length;
+                            if (delete) {
+                              bloc.add(ToolsRemoved([id]));
+                              return;
+                            }
+                            if (oldIndex < newIndex) {
+                              newIndex++;
+                            }
+                            bloc.add(ToolReordered(id, newIndex));
                           },
                         ),
-                      ),
+                        SliverToBoxAdapter(
+                          child: Builder(
+                            builder: (context) {
+                              final children = [
+                                BlocBuilder<EditorViewCubit, EditorViewState>(
+                                  builder: (context, viewState) {
+                                    final locks = viewState.locks;
+                                    Widget buildButton(
+                                      bool selected,
+                                      PersistentLockState Function() update,
+                                      PhosphorIconData icon,
+                                      String title,
+                                    ) => CheckboxMenuButton(
+                                      value: selected,
+                                      trailingIcon: PhosphorIcon(icon),
+                                      onChanged: (value) => context
+                                          .read<EditorViewCubit>()
+                                          .updateLocks(locks: update()),
+                                      child: Text(title),
+                                    );
+                                    final menuButtonBuilder = defaultMenuButton(
+                                      icon: const PhosphorIcon(
+                                        PhosphorIconsLight.dotsThreeVertical,
+                                      ),
+                                      tooltip: 'Mehr',
+                                    );
+
+                                    return MenuAnchor(
+                                      alignmentOffset: widget.edgeAttached
+                                          ? const Offset(
+                                              0,
+                                              kFloatingEditorInset,
+                                            )
+                                          : Offset.zero,
+                                      menuChildren: [
+                                        MenuItemButton(
+                                          leadingIcon: const PhosphorIcon(
+                                            PhosphorIconsLight.wrench,
+                                          ),
+                                          onPressed: () => cubit.toolCubit
+                                              .changeSelection(cubit),
+                                          child: Text(
+                                            AppLocalizations.of(context)
+                                                .document,
+                                          ),
+                                        ),
+                                        SubmenuButton(
+                                          leadingIcon: const PhosphorIcon(
+                                            PhosphorIconsLight.lockKey,
+                                          ),
+                                          menuChildren: [
+                                            buildButton(
+                                              locks.lockCollection,
+                                              () => locks.copyWith(
+                                                lockCollection:
+                                                    !locks.lockCollection,
+                                              ),
+                                              PhosphorIconsLight.folder,
+                                              AppLocalizations.of(context)
+                                                  .collection,
+                                            ),
+                                            buildButton(
+                                              locks.lockLayer,
+                                              () => locks.copyWith(
+                                                lockLayer: !locks.lockLayer,
+                                              ),
+                                              PhosphorIconsLight.folder,
+                                              AppLocalizations.of(context)
+                                                  .layer,
+                                            ),
+                                            buildButton(
+                                              locks.lockZoom,
+                                              () => locks.copyWith(
+                                                lockZoom: !locks.lockZoom,
+                                              ),
+                                              PhosphorIconsLight
+                                                  .magnifyingGlassPlus,
+                                              AppLocalizations.of(context).zoom,
+                                            ),
+                                            buildButton(
+                                              locks.lockRotation,
+                                              () {
+                                                // A locked sheet lies straight.
+                                                if (!locks.lockRotation) {
+                                                  cubit.transformCubit
+                                                      .straighten(
+                                                        MediaQuery.sizeOf(
+                                                          context,
+                                                        ),
+                                                      );
+                                                  bloc.delayedBake();
+                                                }
+                                                return locks.copyWith(
+                                                  lockRotation:
+                                                      !locks.lockRotation,
+                                                );
+                                              },
+                                              PhosphorIconsLight.arrowClockwise,
+                                              AppLocalizations.of(context)
+                                                  .rotation,
+                                            ),
+                                            buildButton(
+                                              locks.lockHorizontal,
+                                              () => locks.copyWith(
+                                                lockHorizontal:
+                                                    !locks.lockHorizontal,
+                                              ),
+                                              PhosphorIconsLight
+                                                  .arrowsHorizontal,
+                                              AppLocalizations.of(context)
+                                                  .horizontal,
+                                            ),
+                                            buildButton(
+                                              locks.lockVertical,
+                                              () => locks.copyWith(
+                                                lockVertical:
+                                                    !locks.lockVertical,
+                                              ),
+                                              PhosphorIconsLight.arrowsVertical,
+                                              AppLocalizations.of(context)
+                                                  .vertical,
+                                            ),
+                                          ],
+                                          child: Text(
+                                            AppLocalizations.of(context).lock,
+                                          ),
+                                        ),
+                                      ],
+                                      style: const MenuStyle(
+                                        alignment: Alignment.bottomLeft,
+                                      ),
+                                      builder: (context, controller, child) {
+                                        final button = menuButtonBuilder(
+                                          context,
+                                          controller,
+                                          child,
+                                        );
+                                        if (!widget.edgeAttached) return button;
+                                        return SizedBox(
+                                          height: direction == .horizontal
+                                              ? fullSize
+                                              : null,
+                                          width: direction == .vertical
+                                              ? fullSize
+                                              : null,
+                                          child: Center(child: button),
+                                        );
+                                      },
+                                    );
+                                  },
+                                ),
+                              ];
+                              if (direction == .horizontal) {
+                                return Row(
+                                  textDirection: .ltr,
+                                  children: children,
+                                );
+                              }
+                              return Column(children: children);
+                            },
+                          ),
+                        ),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
               ),
             ),
-          ),
-          if (_overflows && (saveState.embedding?.editable ?? true))
-            direction == .horizontal
-                ? SizedBox(height: fullSize, child: pinned)
-                : SizedBox(width: fullSize, child: pinned),
-          BlocBuilder<WindowCubit, WindowState>(
-            builder: (context, windowState) =>
-                windowState.fullScreen || saveState.fullScreen
-                ? MainPopupMenu(
-                    viewportKey: _menuKey,
-                    isLarge: !isMobile,
-                    floating: widget.edgeAttached,
-                  )
-                : const SizedBox.shrink(),
-          ),
-        ],
+            if (_overflows && (saveState.embedding?.editable ?? true))
+              direction == .horizontal
+                  ? SizedBox(height: fullSize, child: pinned)
+                  : SizedBox(width: fullSize, child: pinned),
+            BlocBuilder<WindowCubit, WindowState>(
+              builder: (context, windowState) =>
+                  windowState.fullScreen || saveState.fullScreen
+                  ? MainPopupMenu(
+                      viewportKey: _menuKey,
+                      floating: widget.edgeAttached,
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          ],
+        ),
       ),
     );
   }

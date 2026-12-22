@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io' show HttpException;
 
 import 'package:butterfly/services/drive_sync.dart';
 import 'package:butterfly/services/google_auth.dart';
@@ -56,6 +57,14 @@ class GoogleTasksApi {
       if (response.statusCode == 401 && attempt == 0) continue;
       if (response.statusCode == 401) {
         throw const RemoteAuthException('Anmeldung abgelaufen');
+      }
+      if (response.statusCode == 403 &&
+          (response.body.contains('accessNotConfigured') ||
+              response.body.contains('SERVICE_DISABLED'))) {
+        throw const HttpException(
+          'Im Google-Projekt ist die „Google Tasks API“ noch nicht '
+          'eingeschaltet.',
+        );
       }
       if (response.statusCode >= 300) {
         throw RemoteUnavailableException(
@@ -192,9 +201,12 @@ class GoogleTasks extends Cubit<GoogleTasksState> {
     }
   }
 
-  Future<void> signIn(Future<bool> Function(Uri url) open) async {
+  Future<void> signIn(
+    Future<bool> Function(Uri url) open, {
+    Future<void>? cancelled,
+  }) async {
     final auth = _auth();
-    final account = await auth.signIn(open);
+    final account = await auth.signIn(open, cancelled: cancelled);
     await secrets.write(_token, account.refreshToken);
     _connect(account, auth);
   }
@@ -240,7 +252,9 @@ class GoogleTasks extends Cubit<GoogleTasksState> {
       message = 'Bitte melde dich für Google Tasks neu an.';
     } catch (error, stackTrace) {
       talker.warning('Google Tasks', error, stackTrace);
-      message = 'Google Tasks ist gerade nicht erreichbar.';
+      message = error is HttpException
+          ? error.message
+          : 'Google Tasks ist gerade nicht erreichbar.';
     }
     if (isClosed || api != _api) return;
     emit(

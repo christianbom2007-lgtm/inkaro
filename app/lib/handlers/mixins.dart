@@ -256,6 +256,13 @@ abstract class PastingHandler<T> extends Handler<T> {
   }
 
   @override
+  void onPointerExit(PointerExitEvent event, EventContext context) {
+    if (_hoverPos == null) return;
+    _hoverPos = null;
+    context.refreshForegrounds();
+  }
+
+  @override
   @mustCallSuper
   Future<void> onTapUp(TapUpDetails details, EventContext context) async {
     _firstPos = null;

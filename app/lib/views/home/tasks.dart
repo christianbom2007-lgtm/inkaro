@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:butterfly/services/drive_sync.dart';
 import 'package:butterfly/services/google_auth.dart';
 import 'package:butterfly/services/google_tasks.dart';
@@ -6,6 +8,7 @@ import 'package:butterfly/services/obsidian_sync.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:notiz_sync/notiz_sync.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -23,9 +26,13 @@ class _TasksViewState extends State<TasksView> {
   String? _list;
   bool _busy = false;
 
+  /// Stops waiting for the page that is open in the browser.
+  Completer<void>? _stop;
+
   @override
   void dispose() {
     _controller.dispose();
+    _stopWaiting();
     super.dispose();
   }
 
@@ -53,6 +60,10 @@ class _TasksViewState extends State<TasksView> {
     if (!done) _say('Nicht gespeichert. Google Tasks ist nicht erreichbar.');
   }
 
+  void _stopWaiting() {
+    if (_stop?.isCompleted == false) _stop?.complete();
+  }
+
   Future<void> _connect() async {
     if (!context.read<DriveSync>().googleClient.isValid) {
       _say('Diese Testversion kennt Google noch nicht.');
@@ -62,13 +73,21 @@ class _TasksViewState extends State<TasksView> {
     try {
       await context.read<GoogleTasks>().signIn(
         (url) => launchUrl(url, mode: LaunchMode.externalApplication),
+        cancelled: (_stop = Completer()).future,
       );
     } on SignInCancelled catch (error) {
       if (mounted) _say('$error');
     } catch (error, stackTrace) {
       talker.warning('Google Tasks', error, stackTrace);
-      if (mounted) _say('Die Anmeldung hat nicht geklappt.');
+      if (mounted) {
+        _say(
+          error is RemoteUnavailableException
+              ? error.message
+              : 'Die Anmeldung hat nicht geklappt.',
+        );
+      }
     }
+    _stop = null;
     if (mounted) setState(() => _busy = false);
   }
 
@@ -112,8 +131,12 @@ class _TasksViewState extends State<TasksView> {
                   ],
                 )
               : FilledButton.tonal(
-                  onPressed: _busy ? null : _connect,
-                  child: const Text('Verbinden'),
+                  onPressed: _stop != null
+                      ? _stopWaiting
+                      : _busy
+                      ? null
+                      : _connect,
+                  child: Text(_stop != null ? 'Abbrechen' : 'Verbinden'),
                 ),
         ),
         if (google.message != null)

@@ -41,12 +41,17 @@ class SignInCancelled implements Exception {
 /// in with the browser.
 Future<void> _untilInFront() async {
   if (!Platform.isAndroid && !Platform.isIOS) return;
-  if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
-    return;
-  }
+  // Next to the browser on a split screen it is visible and has a network.
+  bool visible() => switch (WidgetsBinding.instance.lifecycleState) {
+    null || AppLifecycleState.resumed || AppLifecycleState.inactive => true,
+    _ => false,
+  };
+  if (visible()) return;
   final back = Completer<void>();
   final listener = AppLifecycleListener(
-    onResume: () => back.isCompleted ? null : back.complete(),
+    onStateChange: (_) {
+      if (visible() && !back.isCompleted) back.complete();
+    },
   );
   await back.future;
   listener.dispose();
@@ -101,16 +106,26 @@ class GoogleAuth {
   /// address that only this device can reach.
   Future<GoogleAccount> signIn(
     Future<bool> Function(Uri url) open, {
-    Duration timeout = const Duration(minutes: 5),
+    Duration timeout = const Duration(minutes: 15),
+    Future<void>? cancelled,
   }) async {
     final verifier = _random(), state = _random();
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     try {
       final redirect = 'http://127.0.0.1:${server.port}';
-      final code = _waitForCode(server, state).timeout(
-        timeout,
-        onTimeout: () => throw const SignInCancelled('Zeit abgelaufen'),
-      );
+      // While Android holds the app still, an answer may already be waiting
+      // when the time is up. It gets a moment to arrive.
+      Never late() => throw const SignInCancelled('Zeit abgelaufen');
+      final answer = _waitForCode(server, state);
+      final code = Future.any([
+        answer,
+        Future<void>.delayed(timeout)
+            .then((_) => answer.timeout(const Duration(seconds: 5))),
+        if (cancelled != null)
+          cancelled.then<String>(
+            (_) => throw const SignInCancelled('Du hast abgebrochen'),
+          ),
+      ]).onError<TimeoutException>((_, _) => late());
       // A failure to open the browser is reported first.
       code.ignore();
       final opened = await open(
@@ -146,8 +161,7 @@ class GoogleAuth {
       final granted = (json['scope'] as String? ?? scope).split(' ');
       if (!granted.contains(access)) {
         throw const SignInCancelled(
-          'Auf der Google-Seite fehlte das Häkchen beim Zugriff auf Google '
-          'Drive. Melde dich noch einmal an und setze es.',
+          'Auf der Google-Seite fehlte das Häkchen beim Zugriff. Melde dich noch einmal an und setze es.',
         );
       }
       return GoogleAccount(_emailOf(json['id_token']), refresh);
@@ -249,7 +263,14 @@ class GoogleAuth {
         '${json['error_description'] ?? ''}',
       );
     }
-    _accessToken = json['access_token'] as String;
+    final access = json['access_token'];
+    if (access is! String) {
+      // The sign-in page of a public network answered instead of Google.
+      throw const RemoteUnavailableException(
+        'Statt Google hat etwas anderes geantwortet. Prüfe das WLAN.',
+      );
+    }
+    _accessToken = access;
     final seconds = (json['expires_in'] as num?)?.toInt() ?? 3600;
     _expires = now().add(Duration(seconds: seconds - 120));
     return json;

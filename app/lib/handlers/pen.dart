@@ -385,14 +385,16 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
 
   void showMessage(EventContext context, String recognizedShape) {
     // show SnackBar with recognized shape
-    ScaffoldMessenger.of(context.buildContext).showSnackBar(
-      SnackBar(
-        width: MediaQuery.sizeOf(context.buildContext).width * 0.1,
-        behavior: SnackBarBehavior.floating,
-        content: Text(textAlign: .center, recognizedShape),
-        duration: const Duration(milliseconds: 300),
-      ),
-    );
+    ScaffoldMessenger.of(context.buildContext)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          width: 160,
+          behavior: SnackBarBehavior.floating,
+          content: Text(textAlign: .center, recognizedShape),
+          duration: const Duration(milliseconds: 800),
+        ),
+      );
   }
 
   /// Shapes get the fill of the pen, or a light tint of its color.

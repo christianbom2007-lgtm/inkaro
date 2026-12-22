@@ -306,8 +306,7 @@ class LabelHandler extends Handler<LabelTool>
       final element = labelRenderer?.element;
       if (element != null && (element as PadElement).id == null) return;
       final bounds = labelRenderer?.rect;
-      final lines =
-          element == null && data.onLines && transform.rotation.abs() < 1e-6
+      final lines = element == null && data.onLines
           ? WritingLines.of(state.page)
           : null;
       final start = lines == null
@@ -318,7 +317,8 @@ class LabelHandler extends Handler<LabelTool>
           defaultStyle: styleSheet,
           position: start.toPoint(),
           zoom: transform.size,
-          rotation: -transform.rotation * 180 / pi,
+          // On lines it follows the sheet, however that lies on the screen.
+          rotation: lines == null ? -transform.rotation * 180 / pi : 0,
           collection: state.currentCollection,
           element: element,
           lines: lines,
