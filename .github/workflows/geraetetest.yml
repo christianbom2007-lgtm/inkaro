@@ -1,0 +1,122 @@
+name: Gerätetest
+
+# Installiert die App auf einem Android-Tablet (Emulator) und auf Windows,
+# bedient sie wie ein Mensch und gleicht mit einer echten Nextcloud ab.
+on:
+  push:
+    branches: [main]
+    paths: ['tools/geraetetest/**', '.github/workflows/geraetetest.yml', 'packages/notiz_sync/test/echter_server_test.dart']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: geraetetest
+  cancel-in-progress: true
+
+jobs:
+  nextcloud:
+    name: Nextcloud
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      nextcloud:
+        image: nextcloud:32-apache
+        ports: ['8080:80']
+        env:
+          SQLITE_DATABASE: probe
+          NEXTCLOUD_ADMIN_USER: probe
+          NEXTCLOUD_ADMIN_PASSWORD: nur-fuer-diesen-test
+          NEXTCLOUD_TRUSTED_DOMAINS: localhost
+    steps:
+      - uses: actions/checkout@v7
+      - uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version-file: app/pubspec.yaml
+          cache: true
+      - name: Auf den Server warten
+        run: |
+          for i in $(seq 90); do
+            curl -s http://localhost:8080/status.php | grep -q '"installed":true' && exit 0
+            sleep 2
+          done
+          exit 1
+      - name: Abgleich
+        working-directory: packages/notiz_sync
+        env:
+          INKARO_WEBDAV: http://localhost:8080/remote.php/dav/files/probe/Inkaro
+          INKARO_WEBDAV_USER: probe
+          INKARO_WEBDAV_PASSWORD: nur-fuer-diesen-test
+        run: dart pub get && dart test --no-color -r expanded test/echter_server_test.dart
+
+  android:
+    name: Android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      # Emulatoren gibt es hier nur für x86. Daher wird dieselbe App dafür
+      # gebaut. Die echte Datei von der Download-Seite wird auch gestartet.
+      - id: paket
+        uses: actions/cache@v5
+        with:
+          path: x64.apk
+          key: x64-${{ hashFiles('app/lib/**', 'app/android/**', 'app/pubspec.lock', 'api/lib/**', 'packages/**/lib/**', 'app/images/**', 'app/fonts/**') }}
+      - if: steps.paket.outputs.cache-hit != 'true'
+        uses: actions/setup-java@v6
+        with:
+          java-version: "21"
+          distribution: temurin
+      - if: steps.paket.outputs.cache-hit != 'true'
+        uses: actions-rust-lang/setup-rust-toolchain@3f76200202540b8520e0c156f4476e06c333d410 # v2
+        with:
+          rust-src-dir: app
+      - if: steps.paket.outputs.cache-hit != 'true'
+        uses: subosito/flutter-action@65e5822761c45b7f5db6a348c78e39e77e3ff2dc # v2.24.0
+        with:
+          flutter-version-file: app/pubspec.yaml
+          cache: true
+      - if: steps.paket.outputs.cache-hit != 'true'
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter build apk --release --flavor production --target-platform android-x64 --build-number 1
+          cp build/app/outputs/flutter-apk/app-production-release.apk ../x64.apk
+      - name: Tablet starten
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          image='system-images;android-36;google_apis;x86_64'
+          yes | "$tools/sdkmanager" --install "$image" platform-tools emulator > sdk.log 2>&1 || tail -20 sdk.log
+          echo no | "$tools/avdmanager" create avd -n tablet -k "$image" -d pixel_tablet
+          nohup "$ANDROID_HOME/emulator/emulator" -avd tablet -no-window -no-audio -no-boot-anim -no-snapshot \
+            -gpu swiftshader_indirect -memory 6144 -cores 4 -partition-size 6000 > emulator.log 2>&1 &
+          "$ANDROID_HOME/platform-tools/adb" wait-for-device
+          for i in $(seq 120); do
+            [ "$("$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && exit 0
+            sleep 2
+          done
+          tail -20 emulator.log; exit 1
+      - name: Bedienen
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          pip install --quiet pillow
+          curl -sSL -o echt.apk "https://github.com/$GITHUB_REPOSITORY/releases/download/aktuell/Inkaro.apk"
+          python3 -u tools/geraetetest/android.py
+
+  windows:
+    name: Windows
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Bedienen
+        shell: pwsh
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          python -m pip install --quiet pillow pywinauto
+          Invoke-WebRequest "https://github.com/$env:GITHUB_REPOSITORY/releases/download/aktuell/Inkaro-Setup.exe" -OutFile Inkaro-Setup.exe
+          python -u tools/geraetetest/windows.py
