@@ -77,19 +77,19 @@ Stand: 22.12.2026, gezählt ohne Leerzeilen und ohne erzeugten Code.
 
 | | |
 |---|---:|
-| Zeilen Quelltext | 138.885 |
-| Dateien | 601 |
-| Automatische Tests | 904 |
-| Seit der Abspaltung hinzugefügt | 35.021 Zeilen |
+| Zeilen Quelltext | 140.912 |
+| Dateien | 608 |
+| Automatische Tests | 921 |
+| Seit der Abspaltung hinzugefügt | 37.199 Zeilen |
 | Seit der Abspaltung entfernt | 2.959 Zeilen |
-| Neue Dateien | 106 |
+| Neue Dateien | 113 |
 
 | Bereich | Zeilen | Anteil |
 |---|---:|---:|
-| Oberfläche und Zeichnen | 94.170 | 68 % |
-| Tests | 33.178 | 24 % |
+| Oberfläche und Zeichnen | 95.611 | 68 % |
+| Tests | 33.667 | 24 % |
 | Dateiformat | 5.697 | 4 % |
-| Anbindung an Windows und Android, Werkzeuge | 3.432 | 2 % |
+| Anbindung an Windows und Android, Werkzeuge | 3.529 | 3 % |
 | Abgleich | 2.408 | 2 % |
 
 Sprachen: Dart 98,6 %; C++ 0,7 %; Python 0,6 %; Inno Setup 0,1 %.
