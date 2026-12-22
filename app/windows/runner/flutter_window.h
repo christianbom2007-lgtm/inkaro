@@ -39,6 +39,11 @@ class FlutterWindow : public Win32Window {
   HICON small_icon_ = nullptr;
   HICON big_icon_ = nullptr;
 
+  // Puts the window where it was the last time. Returns whether it should fill
+  // the screen once there is something to show.
+  bool RestorePlacement();
+  static void SavePlacement(HWND window);
+
   void RegisterWindowChannel();
   bool SetWindowIcon(const std::vector<uint8_t>& rgba, WPARAM kind,
                      HICON* current);

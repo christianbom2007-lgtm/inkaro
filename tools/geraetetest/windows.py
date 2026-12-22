@@ -123,11 +123,7 @@ labels()
 tap('Notizbuch', exact=True)
 shot('neues-notizbuch')
 labels()
-if not tap('Speichern', tries=1, quiet=True):
-    a3 = [name for name, _ in elements() if 'A3' in name]
-    if a3:
-        tap(a3[0])
-        tap('Speichern', tries=2, quiet=True)
+tap('Anlegen', exact=True)
 time.sleep(4)
 shot('leere-seite')
 labels()

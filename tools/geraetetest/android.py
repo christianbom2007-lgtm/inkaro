@@ -169,11 +169,10 @@ errors('beim Einrichten')
 tap('Notizbuch', exact=True)
 shot('neues-notizbuch')
 labels()
-if tap('Speichern', tries=1, quiet=True) or tap('Erstellen', tries=1, quiet=True):
-    pass
-elif any('A3' in n[0] for n in nodes()):
-    tap(next(n[0] for n in nodes() if 'A3' in n[0]))
-    tap('Speichern', tries=2, quiet=True)
+sh('input keyevent KEYCODE_ESCAPE') if 'mInputShown=true' in sh('dumpsys input_method') else None
+if not tap('Anlegen', exact=True, tries=2):
+    tap('Notizbuch', exact=True)
+    tap('Anlegen', exact=True)
 time.sleep(4)
 shot('leere-seite')
 labels()

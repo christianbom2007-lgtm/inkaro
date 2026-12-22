@@ -8,6 +8,14 @@
 
 #include "flutter/generated_plugin_registrant.h"
 
+namespace {
+
+// Where the window was when the app was closed the last time.
+constexpr wchar_t kPlacementKey[] = L"Software\\Inkaro";
+constexpr wchar_t kPlacementValue[] = L"Fenster";
+
+}  // namespace
+
 FlutterWindow::FlutterWindow(const flutter::DartProject& project)
     : project_(project) {}
 
@@ -23,6 +31,7 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
 
+  const bool maximize = RestorePlacement();
   RECT frame = GetClientArea();
 
   // The size here must match the window dimensions to avoid unnecessary surface
@@ -37,8 +46,10 @@ bool FlutterWindow::OnCreate() {
   RegisterWindowChannel();
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
-  flutter_controller_->engine()->SetNextFrameCallback([&]() {
-    "";
+  flutter_controller_->engine()->SetNextFrameCallback([this, maximize]() {
+    if (maximize && GetHandle()) {
+      ShowWindow(GetHandle(), SW_MAXIMIZE);
+    }
   });
 
   // Flutter can complete the first frame before the "show window" callback is
@@ -47,6 +58,59 @@ bool FlutterWindow::OnCreate() {
   flutter_controller_->ForceRedraw();
 
   return true;
+}
+
+bool FlutterWindow::RestorePlacement() {
+  WINDOWPLACEMENT placement = {};
+  DWORD size = sizeof(placement);
+  if (RegGetValue(HKEY_CURRENT_USER, kPlacementKey, kPlacementValue,
+                  RRF_RT_REG_BINARY, nullptr, &placement,
+                  &size) == ERROR_SUCCESS &&
+      size == sizeof(placement) && placement.length == sizeof(placement)) {
+    const bool maximize = placement.showCmd == SW_SHOWMAXIMIZED;
+    placement.showCmd = SW_HIDE;
+    placement.flags = 0;
+    // Windows moves it back into view if that screen is not connected.
+    SetWindowPlacement(GetHandle(), &placement);
+    return maximize;
+  }
+  // The first start: the window has to fit on the screen.
+  MONITORINFO monitor = {sizeof(monitor)};
+  RECT window;
+  if (!GetMonitorInfo(MonitorFromWindow(GetHandle(), MONITOR_DEFAULTTONEAREST),
+                      &monitor) ||
+      !GetWindowRect(GetHandle(), &window)) {
+    return false;
+  }
+  const RECT& work = monitor.rcWork;
+  const LONG width = window.right - window.left;
+  const LONG height = window.bottom - window.top;
+  if (width >= work.right - work.left || height >= work.bottom - work.top) {
+    return true;
+  }
+  SetWindowPos(GetHandle(), nullptr,
+               work.left + (work.right - work.left - width) / 2,
+               work.top + (work.bottom - work.top - height) / 2, 0, 0,
+               SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+  return false;
+}
+
+void FlutterWindow::SavePlacement(HWND window) {
+  WINDOWPLACEMENT placement = {sizeof(placement)};
+  if (!GetWindowPlacement(window, &placement)) {
+    return;
+  }
+  RECT now;
+  MONITORINFO monitor = {sizeof(monitor)};
+  if (placement.showCmd != SW_SHOWMAXIMIZED && GetWindowRect(window, &now) &&
+      GetMonitorInfo(MonitorFromWindow(window, MONITOR_DEFAULTTONEAREST),
+                     &monitor) &&
+      EqualRect(&now, &monitor.rcMonitor)) {
+    // Full screen is a state of its own, the size before that counts.
+    return;
+  }
+  RegSetKeyValue(HKEY_CURRENT_USER, kPlacementKey, kPlacementValue, REG_BINARY,
+                 &placement, sizeof(placement));
 }
 
 void FlutterWindow::OnDestroy() {
@@ -162,6 +226,10 @@ LRESULT
 FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
                               WPARAM const wparam,
                               LPARAM const lparam) noexcept {
+  if (message == WM_DESTROY) {
+    SavePlacement(hwnd);
+  }
+
   // Give Flutter, including plugins, an opportunity to handle window messages.
   if (flutter_controller_) {
     std::optional<LRESULT> result =

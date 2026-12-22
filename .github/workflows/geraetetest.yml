@@ -81,7 +81,9 @@ jobs:
         working-directory: app
         run: |
           flutter pub get
-          flutter build apk --release --flavor production --target-platform android-x64 --build-number 1
+          # Ein zweiter Versuch, falls beim Laden der Bausteine das Netz hakt.
+          bauen() { flutter build apk --release --flavor production --target-platform android-x64 --build-number 1; }
+          bauen || { sleep 30; bauen; }
           cp build/app/outputs/flutter-apk/app-production-release.apk ../x64.apk
       - name: Tablet starten
         run: |
