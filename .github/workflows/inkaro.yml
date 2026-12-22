@@ -99,19 +99,6 @@ jobs:
         with:
           flutter-version-file: app/pubspec.yaml
           cache: true
-      - name: Schlüssel bereitlegen
-        env:
-          KEY_JKS: ${{ secrets.KEY_JKS }}
-          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: |
-          if [[ -n "$KEY_JKS" && -n "$KEY_PASSWORD" ]]; then
-            ../tools/schluessel_bereitlegen.sh android
-          elif [[ -n "$KEY_JKS$KEY_PASSWORD" ]]; then
-            echo "::error::Von KEY_JKS und KEY_PASSWORD fehlt eines. Beide braucht es zusammen."
-            exit 1
-          else
-            echo "::warning::Ohne festen Schlüssel (KEY_JKS, KEY_PASSWORD) lässt sich diese App später nicht aktualisieren, nur neu installieren. Anleitung in der README."
-          fi
       - name: Google-Zugang prüfen
         run: |
           if [[ -z "$GOOGLE_CLIENT_ID$GOOGLE_CLIENT_SECRET" ]]; then
@@ -129,6 +116,19 @@ jobs:
               invalid_grant) echo "::notice::Google erkennt Client-ID und Clientschlüssel." ;;
               *) echo "::warning::Google lehnt die Werte ab: $answer" ;;
             esac
+          fi
+      - name: Schlüssel bereitlegen
+        env:
+          KEY_JKS: ${{ secrets.KEY_JKS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [[ -n "$KEY_JKS" && -n "$KEY_PASSWORD" ]]; then
+            ../tools/schluessel_bereitlegen.sh android
+          elif [[ -n "$KEY_JKS$KEY_PASSWORD" ]]; then
+            echo "::error::Von KEY_JKS und KEY_PASSWORD fehlt eines. Beide braucht es zusammen."
+            exit 1
+          else
+            echo "::warning::Ohne festen Schlüssel (KEY_JKS, KEY_PASSWORD) lässt sich diese App später nicht aktualisieren, nur neu installieren. Anleitung in der README."
           fi
       - run: flutter pub get
       - name: App bauen
