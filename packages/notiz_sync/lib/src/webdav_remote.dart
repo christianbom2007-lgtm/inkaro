@@ -338,7 +338,7 @@ class WebDavRemote implements RemoteStore {
       // Only if nothing changed meanwhile do mark and content belong together.
       final after = (await _properties(id, children: false))?.self;
       if (after?.etag != before.etag) continue;
-      final md5 = md5Of(data);
+      final md5 = await md5OfNote(data);
       _etags[id] = before.etag;
       _last = (id, md5, data);
       if (!before.weak) await _remember(id, before.etag, md5);
@@ -370,7 +370,7 @@ class WebDavRemote implements RemoteStore {
 
   @override
   Future<RemoteStat> create(String id, String path, Uint8List data) async {
-    final md5 = md5Of(data);
+    final md5 = await md5OfNote(data);
     Future<http.Response> put() => _send(
       'PUT',
       _uri(path),
@@ -403,7 +403,7 @@ class WebDavRemote implements RemoteStore {
     if ((await stat(id))?.md5 != expectedMd5) {
       throw const RemoteChangedException();
     }
-    final md5 = md5Of(data);
+    final md5 = await md5OfNote(data);
     final response = await _send(
       'PUT',
       _uri(id),

@@ -23,5 +23,17 @@ void main() {
       ),
       isNull,
     );
+    // A PDF placed on a sheet brings one too. The sheet stays a sheet.
+    expect(
+      sheetOf(
+        sheet.copyWith(
+          areas: [
+            ...sheet.areas,
+            const Area(width: 10, height: 10, position: Point(5, 5)),
+          ],
+        ),
+      ),
+      sheetOf(sheet),
+    );
   });
 }

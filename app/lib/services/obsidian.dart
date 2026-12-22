@@ -1,16 +1,8 @@
 import 'dart:convert';
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:notiz_sync/notiz_sync.dart';
 import 'package:path/path.dart' as p;
-
-/// What a notebook looks like in Obsidian.
-class ObsidianNote {
-  final Uint8List pdf;
-  final List<(String page, String text)> pages;
-  const ObsidianNote(this.pdf, this.pages);
-}
 
 class ObsidianTask {
   final String file, text, line;
@@ -44,10 +36,12 @@ class ObsidianVault {
       Directory(p.join(vault.path, '.obsidian')).exists();
 
   /// Brings the vault up to date and returns the number of renewed notebooks.
-  /// [render] is only called for notebooks that changed.
+  /// [render] is only called for notebooks that changed. It writes the PDF to
+  /// the given file and returns what was typed, or null to leave it for later.
   Future<int> update(
     LocalStore store,
-    Future<ObsidianNote?> Function(String path) render, {
+    Future<List<(String page, String text)>?> Function(String path, File pdf)
+    render, {
     void Function(String path, Object error)? onError,
   }) async {
     // A drive that is not connected must not look like an empty vault.
@@ -79,10 +73,17 @@ class ObsidianVault {
         if (moved == null && !state.containsKey(path)) {
           await _bringBack(_file(path, 'md'));
         }
-        final note = await render(path);
-        if (note == null) continue;
-        await _write(_file(path, 'pdf'), note.pdf);
-        await _writeNote(path, note);
+        final pdf = _file(path, 'pdf');
+        await pdf.parent.create(recursive: true);
+        final temp = File('${pdf.path}.inkaro-tmp');
+        try {
+          final pages = await render(path, temp);
+          if (pages == null) continue;
+          await temp.rename(pdf.path);
+          await _writeNote(path, pages);
+        } finally {
+          if (await temp.exists()) await temp.delete();
+        }
         state[path] = hash;
         count++;
         await _saveState(state);
@@ -107,6 +108,8 @@ class ObsidianVault {
     }
     return count;
   }
+
+  File pdfOf(String path) => _file(path, 'pdf');
 
   File _file(String path, String extension) => File(
     p.joinAll([
@@ -137,10 +140,10 @@ class ObsidianVault {
     'Alle Notizbücher aus der App.',
   );
 
-  Future<void> _writeNote(String path, ObsidianNote note) async {
+  Future<void> _writeNote(String path, List<(String, String)> pages) async {
     final name = p.url.basenameWithoutExtension(path);
     final text = StringBuffer('![[$name.pdf]]');
-    for (final (page, typed) in note.pages) {
+    for (final (page, typed) in pages) {
       if (typed.isNotEmpty) text.write('\n\n## $page\n\n$typed');
     }
     await _writeBlock(

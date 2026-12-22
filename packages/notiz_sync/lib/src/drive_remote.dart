@@ -400,9 +400,9 @@ class DriveRemote implements RemoteStore {
     return _checked(response.json, data);
   }
 
-  RemoteStat _checked(Map<String, dynamic> json, Uint8List data) {
+  Future<RemoteStat> _checked(Map<String, dynamic> json, Uint8List data) async {
     final result = _statOf(json);
-    if (result.md5 != md5Of(data)) {
+    if (result.md5 != await md5OfNote(data)) {
       throw const HttpException('Die Datei kam beschädigt in Google Drive an.');
     }
     return result;
@@ -418,7 +418,7 @@ class DriveRemote implements RemoteStore {
       throw const RemoteChangedException();
     }
     final response = await _upload('PATCH', 'files/$id', {}, data);
-    final result = _checked(response.json, data);
+    final result = await _checked(response.json, data);
     // Drive cannot refuse an upload when the file changed a moment before. It
     // keeps the replaced content as a revision, though, so look there.
     final revisions = await _listAll('files/$id/revisions', 'revisions', {

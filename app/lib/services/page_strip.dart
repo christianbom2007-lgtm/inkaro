@@ -16,6 +16,7 @@ import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:butterfly/view_painter.dart';
 import 'package:butterfly/views/navigator/constants.dart';
 import 'package:butterfly_api/butterfly_api.dart';
+import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -23,11 +24,16 @@ import 'package:material_leap/material_leap.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// The sheet of a page, or null for an endless surface such as a whiteboard.
-Rect? sheetOf(DocumentPage page) {
-  if (page.areas.length != 1) return null;
-  final area = page.areas.single;
-  if (!area.isInitial && !isPaper(page.backgrounds)) return null;
-  return area.width > 0 && area.height > 0 ? area.rect : null;
+Rect? sheetOf(DocumentPage page) => sheetAreaOf(page)?.rect;
+
+/// Areas can be marked on a sheet as well. It stays the same sheet.
+Area? sheetAreaOf(DocumentPage page) {
+  final paper = isPaper(page.backgrounds);
+  if (page.areas.length != 1 && !paper) return null;
+  final area =
+      page.areas.firstWhereOrNull((e) => e.isInitial) ?? page.areas.firstOrNull;
+  if (area == null || !area.isInitial && !paper) return null;
+  return area.width > 0 && area.height > 0 ? area : null;
 }
 
 /// Adds a sheet that looks like the current one. Behind the title page it looks
@@ -47,9 +53,7 @@ void addSheet(BuildContext context, {int? index}) {
             .firstOrNull ??
         source;
   }
-  final area =
-      state.currentArea ??
-      (sheetOf(source) == null ? null : source.areas.single);
+  final area = state.currentArea ?? sheetAreaOf(source);
   final loc = AppLocalizations.of(context);
   final details = PageAddedDetails(
     index: index,
@@ -356,7 +360,7 @@ class PageStrip extends ChangeNotifier {
         state.data,
         state.page,
         state.info,
-        currentArea: state.page.areas.single,
+        currentArea: sheetAreaOf(state.page),
         invisibleLayers: state.invisibleLayers,
         cameraViewport: controller.rendererCubit.state.cameraViewport.unbake(
           rendererStates: const {},

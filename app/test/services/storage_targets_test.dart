@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:butterfly/dialogs/connections.dart';
 import 'package:butterfly/services/drive_sync.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:notiz_sync/notiz_sync.dart';
 
@@ -115,4 +116,40 @@ void main() {
     );
     expect(serverAddress(''), isNull);
   });
+
+  testWidgets(
+    'Gespeichertes geht von selbst hinaus, spätestens beim Weglegen',
+    (tester) async {
+      await tester.runAsync(() async {
+        note('a.bfly').writeAsStringSync('eins');
+        final chosen = Directory('${temp.path}/Stick')..createSync();
+        final sync = DriveSync(
+          secrets: secrets,
+          openStore: () async => store(),
+          interval: const Duration(milliseconds: 50),
+          restingInterval: const Duration(milliseconds: 50),
+        );
+        addTearDown(sync.close);
+        await sync.start();
+        await sync.connectFolder(chosen);
+        await settled(sync);
+        // A note saved here arrives without anyone asking.
+        note('a.bfly').writeAsStringSync('eins zwei');
+        final copy = File('${chosen.path}/Inkaro/a.bfly');
+        for (var i = 0; i < 100 && copy.readAsStringSync() == 'eins'; i++) {
+          await Future<void>.delayed(const Duration(milliseconds: 50));
+        }
+        expect(copy.readAsStringSync(), 'eins zwei');
+        // An open one waits, but not when the app goes to the background.
+        DriveSync.opened('a.bfly');
+        addTearDown(() => DriveSync.closed('a.bfly'));
+        note('a.bfly').writeAsStringSync('eins zwei drei');
+        await Future<void>.delayed(const Duration(milliseconds: 400));
+        expect(copy.readAsStringSync(), 'eins zwei');
+        sync.didChangeAppLifecycleState(AppLifecycleState.paused);
+        await Future<void>.delayed(const Duration(milliseconds: 900));
+        expect(copy.readAsStringSync(), 'eins zwei drei');
+      });
+    },
+  );
 }

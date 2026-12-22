@@ -22,7 +22,7 @@
 - [x] Seite als JPG, PNG, PDF; ganzes Notizbuch; Komprimierung
 - [x] Obsidian unter Windows: Notizen als PDF und Markdown in den Vault, Aufgaben
 - [ ] Widgets für den Startbildschirm
-- [ ] Fehlerprotokoll in den Einstellungen mit einem Knopf zum Kopieren
+- [x] Fehlerprotokoll in den Einstellungen mit einem Knopf zum Kopieren
 - [x] Windows- und Android-Paket: Bauanleitung in .github/workflows/inkaro.yml
 
 ## Reihenfolge der nächsten Punkte
@@ -57,6 +57,7 @@
 ## Nach dem ersten Ausprobieren
 
 - [x] Radierer schnell umschalten: zweimal antippen
+- [ ] Sparsam mit Speicher und Akku, auch bei sehr dicken Notizbüchern (gemessen am Rechner, noch nicht am Tablet)
 - [x] Notizbuch durchgehend von oben nach unten scrollen
 - [x] Neue Seite mit einem Tipp hinter dem letzten Blatt
 - [x] Werkzeuge rechts, Seitenübersicht nur bei Bedarf

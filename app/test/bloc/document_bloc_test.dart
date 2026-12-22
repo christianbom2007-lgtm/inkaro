@@ -372,6 +372,51 @@ void main() {
     expect(viewportChanges, isEmpty);
   });
 
+  test('Blättern ist kein Schritt beim Rückgängigmachen', () async {
+    DocumentLoadSuccess state() => bloc.state as DocumentLoadSuccess;
+    Future<void> reach(bool Function() done) async {
+      for (var i = 0; i < 200 && !done(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(done(), isTrue);
+    }
+
+    final first = state().pageName;
+    final secondPageName = state().data
+        .getPages(true)
+        .firstWhere((e) => e != first);
+    final before = state().page.content.length;
+    bloc.add(PageChanged(secondPageName));
+    await reach(() => state().pageName == secondPageName);
+    expect(bloc.canUndo, isFalse);
+    bloc.add(PageChanged(first));
+    await reach(() => state().pageName == first);
+    bloc.add(
+      ElementsCreated([
+        ShapeElement(
+          id: 'neu',
+          firstPosition: const Point(0, 0),
+          secondPosition: const Point(10, 10),
+          property: ShapeProperty(shape: RectangleShape()),
+        ),
+      ]),
+    );
+    await reach(() => state().page.content.length == before + 1);
+    bloc.add(PageChanged(secondPageName));
+    await reach(() => state().pageName == secondPageName);
+
+    // Back to where the change was made, and forth again. Nothing is lost.
+    bloc.undo();
+    expect(state().pageName, first);
+    expect(state().page.content, hasLength(before));
+    expect(bloc.canUndo, isFalse);
+    bloc.redo();
+    expect(state().page.content, hasLength(before + 1));
+    bloc.add(PageChanged(secondPageName));
+    await reach(() => state().pageName == secondPageName);
+    expect(state().data.getPage(first)!.content, hasLength(before + 1));
+  });
+
   test('rectangle ray casts rotate around their center and preserve spacer queries', () async {
     bloc.add(
       ElementsCreated([

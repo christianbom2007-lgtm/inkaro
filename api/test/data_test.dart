@@ -602,4 +602,30 @@ void main() {
       );
     });
   });
+
+  for (final password in [null, 'geheim']) {
+    test('pages stay packed after reading, password: $password', () {
+      final content = utf8.encode('{"layers":[],"filler":"${'a' * 5000}"}');
+      final packed = NoteData(Archive()).setRawPage(content, 'Seite').$1;
+      final note = NoteData.fromData(
+        packed.changePassword(password).exportAsBytes(),
+        password: password,
+      );
+      final id = note.getPages(true).single;
+      final page = note.getRawPage(id);
+      expect(page, content);
+      expect(identical(note.getRawPage(id), page), isTrue);
+      expect(note.archive.files.every((file) => file.isCompressed), isTrue);
+
+      final changed = note.setRawPage(utf8.encode('{"layers":[]}'), id).$1;
+      expect(utf8.decode(changed.getRawPage(id)!), '{"layers":[]}');
+      final again = NoteData.fromData(
+        changed.exportAsBytes(),
+        password: password,
+      );
+      expect(utf8.decode(again.getRawPage(id)!), '{"layers":[]}');
+      expect(changed.removePage(id).getRawPage(id), isNull);
+      expect(note.getRawPage(id), content);
+    });
+  }
 }

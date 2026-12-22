@@ -358,8 +358,24 @@ final class NoteData extends NoteDisplay<NoteData> {
   }
 
   @useResult
-  Uint8List? getRawPage([String name = '']) =>
-      getAsset('$kPagesArchiveDirectory/${resolvePageId(name) ?? name}.json');
+  Uint8List? getRawPage([String name = '']) {
+    final path = '$kPagesArchiveDirectory/${resolvePageId(name) ?? name}.json';
+    final file = state.added.containsKey(path) || state.removed.contains(path)
+        ? null
+        : archive.findFile(path);
+    if (file == null || !file.isCompressed) return getAsset(path);
+    final known = _unpackedPages[file]?.target;
+    if (known != null) return known;
+    // The archive would keep every page unpacked that was looked at once.
+    final output = OutputMemoryStream();
+    file.rawContent!.decompress(output);
+    final page = output.getBytes();
+    _unpackedPages[file] = WeakReference(page);
+    return page;
+  }
+
+  /// Gives out the same list as long as somebody uses it.
+  static final _unpackedPages = Expando<WeakReference<Uint8List>>();
 
   @useResult
   DocumentPage? getPage([String name = '']) {

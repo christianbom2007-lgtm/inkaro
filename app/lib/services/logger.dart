@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -156,13 +157,25 @@ void initLogger() {
   setupErrorHooks(talker);
 
   // Add observer to persist logs
-  talker.stream.listen((_) {
-    _saveLogsToFile();
+  // Several entries at once are written together, errors without delay.
+  Timer? timer;
+  talker.stream.listen((log) {
+    if (log.logLevel == .verbose || log.logLevel == .debug) return;
+    final urgent = log.logLevel == .error || log.logLevel == .critical;
+    if (timer?.isActive ?? false) {
+      if (!urgent) return;
+      timer?.cancel();
+    }
+    timer = Timer(Duration(seconds: urgent ? 0 : 5), _saveLogsToFile);
   });
 
   Bloc.observer = TalkerBlocObserver(
     talker: talker,
+    // Each logged event keeps the whole document as it was at that time. That
+    // is for looking for mistakes only, errors are logged in any case.
     settings: const TalkerBlocLoggerSettings(
+      printEvents: kDebugMode,
+      printTransitions: kDebugMode,
       printEventFullData: false,
       printStateFullData: false,
     ),

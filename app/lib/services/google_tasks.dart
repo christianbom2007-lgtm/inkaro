@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:butterfly/services/drive_sync.dart';
 import 'package:butterfly/services/google_auth.dart';
 import 'package:butterfly/services/logger.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:http/http.dart' as http;
 import 'package:notiz_sync/notiz_sync.dart';
@@ -173,7 +174,7 @@ class GoogleTasks extends Cubit<GoogleTasksState> {
     required this.secrets,
     required this.client,
     required this.googleClient,
-    this.interval = const Duration(minutes: 1),
+    this.interval = const Duration(minutes: 3),
   }) : super(const GoogleTasksState());
 
   GoogleAuth _auth() => GoogleAuth(
@@ -250,8 +251,17 @@ class GoogleTasks extends Cubit<GoogleTasksState> {
         message: () => message,
       ),
     );
-    _timer = Timer(interval, reload);
+    _schedule();
   }
+
+  void _schedule() => _timer = Timer(interval, () {
+    // Nobody sees the list while the app is in the background.
+    final shown = switch (WidgetsBinding.instance.lifecycleState) {
+      AppLifecycleState.paused || AppLifecycleState.hidden => false,
+      _ => true,
+    };
+    shown ? unawaited(reload()) : _schedule();
+  });
 
   Future<bool> _change(Future<void> Function(GoogleTasksApi api) action) async {
     final api = _api;

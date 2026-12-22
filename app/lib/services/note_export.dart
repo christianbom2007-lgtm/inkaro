@@ -1,15 +1,19 @@
+import 'dart:io';
 import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:butterfly/cubits/transform.dart';
+import 'package:butterfly/helpers/brightness.dart';
 import 'package:butterfly/helpers/pdf.dart';
 import 'package:butterfly/helpers/rect.dart';
 import 'package:butterfly/models/paper.dart';
 import 'package:butterfly/models/viewport.dart';
 import 'package:butterfly/renderers/renderer.dart';
 import 'package:butterfly/services/asset.dart';
+import 'package:butterfly/services/logger.dart';
 import 'package:butterfly/view_painter.dart';
 import 'package:butterfly_api/butterfly_api.dart';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 import 'package:image/image.dart' as img;
 import 'package:pdfrx/pdfrx.dart';
@@ -119,13 +123,49 @@ Uint8List _encodeJpeg((Uint8List, int, int) input) {
   );
 }
 
-/// The whole notebook as a PDF with the real size of its sheets.
-Future<Uint8List> renderPdf(NoteData note, {double quality = 2}) async {
+/// Writes the whole notebook as a PDF with the real size of its sheets to
+/// [target]. A long one is too large to be put together in memory.
+///
+/// Pages that look as they did in [before] are taken from there, because
+/// drawing them again costs far more time and battery. [between] is awaited
+/// after each page that was drawn.
+Future<NotebookPictures> renderPdf(
+  NoteData note,
+  File target, {
+  double quality = 2,
+  (File, NotebookPictures)? before,
+  Future<void> Function()? between,
+}) async {
+  final looks = <(String, String)>[];
+  for (final id in note.getPages(true)) {
+    looks.add((id, _lookOf(note, id, quality)));
+    await Future<void>.delayed(Duration.zero);
+  }
   final pdf = await PdfDocument.createNew(sourceName: 'notizbuch.pdf');
   final parts = <PdfDocument>[];
   try {
-    final pages = <PdfPage>[];
-    for (final id in note.getPages(true)) {
+    final kept = <String, List<PdfPage>>{};
+    if (before case (final file, final old)?
+        when await file.exists() && await file.length() == old.size) {
+      try {
+        final document = await PdfDocument.openFile(file.path);
+        parts.add(document);
+        if (document.pages.length == old.looks.length) {
+          for (final (index, look) in old.looks.indexed) {
+            (kept[look] ??= []).add(document.pages[index]);
+          }
+        }
+      } catch (error, stackTrace) {
+        talker.warning('Altes PDF nicht lesbar', error, stackTrace);
+      }
+    }
+    final pages = <PdfPage>[], drawn = <String>[];
+    for (final (id, look) in looks) {
+      if (kept[look] case final same? when same.isNotEmpty) {
+        pages.add(same.removeLast());
+        drawn.add(look);
+        continue;
+      }
       final image = await renderPage(note, id, quality: quality);
       if (image == null) continue;
       final part = await PdfDocument.createFromJpegData(
@@ -136,15 +176,49 @@ Future<Uint8List> renderPdf(NoteData note, {double quality = 2}) async {
       );
       parts.add(part);
       pages.addAll(part.pages);
+      drawn.add(look);
+      await between?.call();
     }
     pdf.pages = pages;
-    return await pdf.encodePdf();
+    final file = await target.open(mode: FileMode.write);
+    try {
+      final size = await pdf.saveTo((chunk, _) async {
+        await file.writeFrom(chunk);
+        return chunk.length;
+      });
+      await file.flush();
+      return NotebookPictures(size, drawn);
+    } finally {
+      await file.close();
+    }
   } finally {
     await pdf.dispose();
     for (final part in parts) {
       await part.dispose();
     }
   }
+}
+
+/// Which pages a finished PDF shows, and its size to recognize it again.
+class const NotebookPictures(final int size, final List<String> looks) {
+  static NotebookPictures? fromJson(Object? json) => switch (json) {
+    {'size': final int size, 'looks': final List looks} => NotebookPictures(
+      size,
+      looks.cast<String>(),
+    ),
+    _ => null,
+  };
+  Map<String, dynamic> toJson() => {'size': size, 'looks': looks};
+}
+
+/// Changes whenever the page would look different. Pictures and PDFs carry
+/// the check sum of their content in their name.
+String _lookOf(NoteData note, String id, double quality) {
+  // Raise this number when pages are drawn differently.
+  const drawing = 1;
+  final dark = hasDarkImports(note.getInfo() ?? const DocumentInfo());
+  return '$drawing-$quality-$dark-'
+      '${md5.convert(note.getRawPage(id) ?? const [])}';
 }
 
 /// Everything that was typed, page by page.

@@ -58,7 +58,7 @@ String? readConnectionEncryptionPassword(ExternalStorage? storage) {
   return connectionEncryptionPasswordStorage.read(storage);
 }
 
-String? _noteFilePassword(
+String? connectionNotePassword(
   ExternalStorage? storage,
   NoteFile file, {
   String? password,
@@ -71,12 +71,14 @@ NoteData? loadConnectionNoteFile(
   ExternalStorage? storage,
   NoteFile file, {
   String? password,
-}) => file.load(password: _noteFilePassword(storage, file, password: password));
+}) => file.load(
+  password: connectionNotePassword(storage, file, password: password),
+);
 
 NoteDisplay? displayConnectionNoteFile(
   ExternalStorage? storage,
   NoteFile file,
-) => file.display(password: _noteFilePassword(storage, file));
+) => file.display(password: connectionNotePassword(storage, file));
 
 String _requireConnectionEncryptionPassword(RemoteStorage storage) {
   final password = connectionEncryptionPasswordStorage.read(storage);

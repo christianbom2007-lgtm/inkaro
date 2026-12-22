@@ -344,6 +344,47 @@ void main() {
     expect(tablet.file('Leer/x').parent.existsSync(), isFalse);
   });
 
+  test('die offene Notiz wartet zwischen zwei Sendungen', () async {
+    tablet.write('a.bfly', '1');
+    tablet.write('b.bfly', '1');
+    tablet.open.add('a.bfly');
+    await both();
+    tablet.write('a.bfly', '12');
+    tablet.write('b.bfly', '12');
+    await tablet.engine.syncIfNeeded();
+    await tablet.engine.syncIfNeeded();
+    await pc.engine.sync();
+    expect(pc.read('a.bfly'), '1');
+    expect(pc.read('b.bfly'), '12');
+
+    // Closing it ends the waiting.
+    tablet.open.clear();
+    await tablet.engine.syncIfNeeded();
+    await pc.engine.sync();
+    expect(pc.read('a.bfly'), '12');
+
+    // So does putting the tablet away.
+    tablet.open.add('a.bfly');
+    tablet.write('a.bfly', '123');
+    await tablet.engine.syncIfNeeded();
+    await pc.engine.sync();
+    expect(pc.read('a.bfly'), '12');
+    await tablet.engine.syncIfNeeded(now: true);
+    await pc.engine.sync();
+    expect(pc.read('a.bfly'), '123');
+
+    // Changed on both devices: nothing waits, nothing is lost.
+    tablet.write('a.bfly', 'Tablet');
+    pc.write('a.bfly', 'PC');
+    await pc.engine.sync();
+    await tablet.engine.syncIfNeeded();
+    tablet.open.clear();
+    await both();
+    await both();
+    expect(tablet.contents(), pc.contents());
+    expect(tablet.contents().values, containsAll(['Tablet', 'PC']));
+  });
+
   test('ohne Änderung kostet der Abgleich nur eine Anfrage', () async {
     tablet.write('a.bfly', '1');
     await both();

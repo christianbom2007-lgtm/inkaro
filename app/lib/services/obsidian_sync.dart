@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:butterfly/api/file_system.dart';
@@ -86,9 +87,10 @@ class ObsidianSync extends Cubit<ObsidianState> {
     String? message;
     try {
       final store = await openNoteStore();
-      await vault.update(
+      final pictures = await _readPictures();
+      final count = await vault.update(
         store,
-        (path) async {
+        (path, target) async {
           // An open notebook is still changing. It follows once it is closed.
           if (DriveSync.isOpen(path)) return null;
           final bytes = await store.read(path);
@@ -96,13 +98,21 @@ class ObsidianSync extends Cubit<ObsidianState> {
           final file = NoteFile(bytes);
           final note = file.isEncrypted() ? null : file.load();
           if (note == null) return null;
-          return ObsidianNote(await renderPdf(note), typedText(note));
+          final old = pictures[path];
+          pictures[path] = await renderPdf(
+            note,
+            target,
+            before: old == null ? null : (vault.pdfOf(path), old),
+            between: _giveWay,
+          );
+          return typedText(note);
         },
         onError: (path, error) {
           message = '$path konnte nicht nach Obsidian gebracht werden.';
           talker.warning('Obsidian, $path: $error');
         },
       );
+      if (count > 0) await _keepPictures(pictures);
     } catch (error, stackTrace) {
       message = 'Der Obsidian-Ordner ist gerade nicht erreichbar.';
       talker.warning('Obsidian', error, stackTrace);
@@ -119,6 +129,41 @@ class ObsidianSync extends Cubit<ObsidianState> {
     if (isClosed || vault != _vault) return;
     _timer?.cancel();
     _timer = Timer(const Duration(seconds: 45), updateNow);
+  }
+
+  /// Whoever writes meanwhile should not notice: the vault waits until the
+  /// open note is closed.
+  Future<void> _giveWay() async {
+    do {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    } while (DriveSync.anyOpen && !isClosed);
+  }
+
+  Future<File> get _pictures async =>
+      File('${await getButterflyDirectory()}/Sicherung/obsidian-seiten.json');
+
+  /// Only saves drawing. Without it every page is drawn once more.
+  Future<Map<String, NotebookPictures>> _readPictures() async {
+    try {
+      final json = jsonDecode(await (await _pictures).readAsString()) as Map;
+      return {
+        for (final MapEntry(:key, :value) in json.entries)
+          key as String: ?NotebookPictures.fromJson(value),
+      };
+    } catch (_) {
+      return {};
+    }
+  }
+
+  Future<void> _keepPictures(Map<String, NotebookPictures> pictures) async {
+    final file = await _pictures;
+    await file.parent.create(recursive: true);
+    await file.writeAsString(
+      jsonEncode({
+        for (final MapEntry(:key, :value) in pictures.entries)
+          key: value.toJson(),
+      }),
+    );
   }
 
   Future<void> reloadTasks() async {

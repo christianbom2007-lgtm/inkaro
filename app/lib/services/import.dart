@@ -98,44 +98,52 @@ class ImportResult {
   final NoteData? document;
   final NoteFile? file;
   final List<PadElement> elements;
-  final Map<String, Uint8List> assets;
-  final List<(String?, DocumentPage)> pages;
+  final Map<String, Uint8List>? _assets;
+  final List<(String?, DocumentPage)>? _pages;
   final List<Area> areas;
-  final List<NoteData> packs;
+  final List<NoteData>? _packs;
   final bool choosePosition;
   final bool documentReady;
   final List<ExportPreset> exportPresets;
+
+  // A finished document only takes itself apart when somebody asks for its
+  // parts. Opening a thick notebook must not read all of its pages.
+  late final Map<String, Uint8List> assets =
+      _assets ?? document?.getAllAssets() ?? const {};
+  late final List<(String?, DocumentPage)> pages =
+      _pages ??
+      [
+        for (final name in document?.getPages(true) ?? const <String>[])
+          if (document?.getPage(name) case final page?)
+            (NoteData.getPageNameFromRealName(name), page),
+      ];
+  late final List<NoteData> packs =
+      _packs ??
+      document
+          ?.getBundledPacks()
+          .map(document!.getBundledPack)
+          .nonNulls
+          .toList() ??
+      const [];
 
   ImportResult({
     required this.service,
     required this.document,
     this.file,
     this.elements = const [],
-    this.assets = const {},
-    this.pages = const [],
+    Map<String, Uint8List> this._assets = const {},
+    List<(String?, DocumentPage)> this._pages = const [],
     this.areas = const [],
-    this.packs = const [],
+    List<NoteData> this._packs = const [],
     this.exportPresets = const [],
     this.choosePosition = false,
   }) : documentReady = false;
   ImportResult.ready({required this.service, required NoteData this.document})
     : file = null,
       elements = const [],
-      assets = document.getAllAssets(),
-      pages = document
-          .getPages(true)
-          .map((e) {
-            final page = document.getPage(e);
-            if (page == null) return null;
-            return (NoteData.getPageNameFromRealName(e), page);
-          })
-          .nonNulls
-          .toList(),
-      packs = document
-          .getBundledPacks()
-          .map((e) => document.getBundledPack(e))
-          .nonNulls
-          .toList(),
+      _assets = null,
+      _pages = null,
+      _packs = null,
       areas = const [],
       exportPresets = const [],
       choosePosition = false,

@@ -191,7 +191,7 @@ class FolderRemote implements RemoteStore {
   @override
   Future<RemoteStat> create(String id, String path, Uint8List data) =>
       _alone(() async {
-        final md5 = md5Of(data);
+        final md5 = await md5OfNote(data);
         if (!await _store.replace(path, data, null) &&
             await _store.hashOf(path) != md5) {
           throw const RemoteChangedException();
@@ -205,7 +205,7 @@ class FolderRemote implements RemoteStore {
         if (!await _store.replace(id, data, expectedMd5)) {
           throw const RemoteChangedException();
         }
-        return RemoteWrite(RemoteStat(md5Of(data), 0));
+        return RemoteWrite(RemoteStat(await md5OfNote(data), 0));
       });
 
   @override

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:path/path.dart' as p;
 
@@ -71,6 +72,13 @@ class SyncEngine {
   Map<String, String>? _lastLocal;
   Set<String>? _lastLocalFolders;
   bool _incomplete = true;
+
+  /// While somebody writes, the open note changes every few seconds. Sending it
+  /// as a whole each time would cost battery and data, so it waits a little.
+  final Duration Function(int size) openPause;
+  final Stopwatch Function() _stopwatch;
+  final _sent = <String, (Stopwatch, Duration)>{};
+  bool _patient = false;
   Future<SyncReport>? _running;
 
   SyncEngine({
@@ -79,25 +87,62 @@ class SyncEngine {
     required this.account,
     required this.deviceName,
     bool Function(String path)? isOpen,
-  }) : isOpen = isOpen ?? ((_) => false);
+    this.openPause = _openPause,
+    Stopwatch Function()? stopwatch,
+  }) : isOpen = isOpen ?? ((_) => false),
+       _stopwatch = stopwatch ?? Stopwatch.new;
+
+  static Duration _openPause(int size) =>
+      Duration(seconds: min(20 + size ~/ 250000, 120));
+
+  bool _mayWait(String path) {
+    final sent = _sent[path];
+    return sent != null && isOpen(path) && sent.$1.elapsed < sent.$2;
+  }
+
+  void _wasSent(String path, int size) =>
+      _sent[path] = (_stopwatch()..start(), openPause(size));
 
   /// Syncs only if something changed on either side. Cheap enough to call every
-  /// few seconds.
-  Future<SyncReport> syncIfNeeded() async {
-    if (_running case final running?) return running;
+  /// few seconds. With [now], open notes do not wait either.
+  Future<SyncReport> syncIfNeeded({bool now = false}) async {
+    if (_running case final running?) {
+      if (!now) return running;
+      try {
+        await running;
+      } catch (_) {
+        // Its caller hears about it. Here only the next try counts.
+      }
+    }
     if (!_incomplete) {
       final listing = await local.list();
       final same =
-          _mapEquals(listing.files, _lastLocal) &&
+          _mapEquals(
+            now
+                ? listing.files
+                : {
+                    for (final MapEntry(:key, :value) in listing.files.entries)
+                      key: _mayWait(key) ? _lastLocal![key] ?? value : value,
+                  },
+            _lastLocal,
+          ) &&
           _setEquals(listing.folders, _lastLocalFolders);
       if (same && !await remote.hasChanges()) return SyncReport();
     }
-    return sync();
+    return _start(false, patient: !now);
   }
 
   /// Syncs everything. Calls while a sync is running share its result.
-  Future<SyncReport> sync({bool allowMassDeletion = false}) => _running ??=
-      _syncAll(allowMassDeletion).whenComplete(() => _running = null);
+  Future<SyncReport> sync({bool allowMassDeletion = false}) =>
+      _start(allowMassDeletion);
+
+  Future<SyncReport> _start(bool allowMassDeletion, {bool patient = false}) {
+    if (_running case final running?) return running;
+    _patient = patient;
+    return _running = _syncAll(
+      allowMassDeletion,
+    ).whenComplete(() => _running = null);
+  }
 
   Future<SyncReport> _syncAll(bool allowMassDeletion) async {
     _incomplete = true;
@@ -292,7 +337,10 @@ class SyncEngine {
       // New there, or deleted here but changed there.
       return _download(path, current, null, report);
     }
-    if (base != null && !thereChanged) return _update(path, base, report);
+    if (base != null && !thereChanged) {
+      if (_patient && _mayWait(path)) return;
+      return _update(path, base, report);
+    }
     if (base != null && !hereChanged) {
       if (isOpen(path)) {
         report.waiting.add(path);
@@ -313,8 +361,9 @@ class SyncEngine {
     }
     final stat = await remote.create(id, path, data);
     await _setBase(path, _Base(id, stat.md5, stat.version));
-    if (stat.md5 != md5Of(data)) report._again = true;
+    if (stat.md5 != await md5OfNote(data)) report._again = true;
     report.uploaded++;
+    _wasSent(path, data.length);
     await _keepRegularVersion(path);
   }
 
@@ -336,6 +385,7 @@ class SyncEngine {
     }
     await _setBase(path, _Base(base.id, result.stat.md5, result.stat.version));
     report.uploaded++;
+    _wasSent(path, data.length);
     await _keepRegularVersion(path);
   }
 
@@ -346,7 +396,7 @@ class SyncEngine {
     SyncReport report,
   ) async {
     final data = await remote.download(current.id);
-    if (md5Of(data) != current.md5) {
+    if (await md5OfNote(data) != current.md5) {
       // Changed in between or cut off. Never store it.
       report._again = true;
       return;
@@ -367,7 +417,7 @@ class SyncEngine {
   ) async {
     final data = await remote.download(current.id);
     report._again = true;
-    if (md5Of(data) != current.md5) return;
+    if (await md5OfNote(data) != current.md5) return;
     final copy = await _conflictName(path);
     if (isOpen(path)) {
       // The open file keeps its name, the other version becomes the copy.

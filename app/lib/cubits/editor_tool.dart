@@ -65,6 +65,8 @@ class ToolCubit([ToolRuntimeState? initial]) extends Cubit<ToolRuntimeState> {
   }) {
     final controller = _controller;
     if (controller == null || controller.isClosed) return;
+    // Comes with every movement of the pen. Alone there is nobody to tell.
+    if (!controller.networkingService.isActive) return;
     _networkingDebounceTimer?.cancel();
     _networkingDebounceTimer = Timer(const Duration(milliseconds: 50), () {
       if (!controller.isClosed) {

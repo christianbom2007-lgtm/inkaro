@@ -5,6 +5,8 @@ import 'dart:io';
 import 'package:butterfly/services/google_auth.dart';
 import 'package:butterfly/services/logger.dart';
 import 'package:butterfly/services/trash.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -65,12 +67,15 @@ class _KeyStore implements SecretStore {
 }
 
 /// Keeps the notes and one cloud or folder equal while the app runs: every few
-/// seconds, when the app comes back to the front, after a note is closed, and
-/// whenever the person asks for it.
+/// seconds while somebody uses it, more rarely while it only lies there, when
+/// it comes back to the front or goes away, and whenever the person asks.
 class DriveSync extends Cubit<DriveState> with WidgetsBindingObserver {
   final SecretStore secrets;
   final http.Client client;
   final Duration interval;
+
+  /// How often to look while nobody touches the app and nothing arrives.
+  final Duration restingInterval;
   final Future<LocalStore> Function() openStore;
   final RemoteStore Function(Future<String> Function({bool refresh}) token)?
   createRemote;
@@ -91,6 +96,8 @@ class DriveSync extends Cubit<DriveState> with WidgetsBindingObserver {
 
   static bool isOpen(String path) => _open.containsKey(_clean(path));
 
+  static bool get anyOpen => _open.isNotEmpty;
+
   static String _clean(String path) =>
       path.split('/').where((e) => e.isNotEmpty).join('/');
 
@@ -100,24 +107,32 @@ class DriveSync extends Cubit<DriveState> with WidgetsBindingObserver {
   GoogleAuth? _auth;
   SyncEngine? _engine;
   Timer? _timer;
-  bool _busy = false, _paused = false;
+  bool _busy = false, _paused = false, _started = false;
   Future<void>? _running;
   int _failures = 0;
+  final _sinceUse = Stopwatch()..start(), _sinceLook = Stopwatch();
 
   DriveSync({
     SecretStore? secrets,
     http.Client? client,
     this.interval = const Duration(seconds: 5),
+    Duration? restingInterval,
     this.openStore = openNoteStore,
     this.createRemote,
-  }) : secrets = secrets ?? _KeyStore(),
+  }) : restingInterval =
+           restingInterval ??
+           Duration(seconds: Platform.isAndroid || Platform.isIOS ? 30 : 10),
+       secrets = secrets ?? _KeyStore(),
        client = client ?? http.Client(),
        super(const DriveState(DriveStatus.signedOut));
 
   GoogleClient get googleClient => _client;
 
   Future<void> start() async {
+    _started = true;
     WidgetsBinding.instance.addObserver(this);
+    GestureBinding.instance.pointerRouter.addGlobalRoute(_used);
+    HardwareKeyboard.instance.addHandler(_typed);
     try {
       final id = await secrets.read('client'),
           token = await secrets.read('token'),
@@ -308,24 +323,53 @@ class DriveSync extends Cubit<DriveState> with WidgetsBindingObserver {
     unawaited(syncNow());
   }
 
+  bool get _resting => _sinceUse.elapsed > const Duration(minutes: 1);
+
   void _schedule() {
     _timer?.cancel();
     if (_engine == null || _paused || isClosed) return;
     // Ask less often while there is no connection.
     final factor = 1 << _failures.clamp(0, 5);
-    _timer = Timer(interval * factor, () => _run(false));
+    final pause = interval * factor;
+    _timer = Timer(
+      _resting && restingInterval > pause ? restingInterval : pause,
+      () => _run(false),
+    );
+  }
+
+  /// The first touch after a rest looks at once for what is new.
+  void _used(PointerEvent event) {
+    if (event is! PointerDownEvent && event is! PointerScrollEvent) return;
+    _wake();
+  }
+
+  bool _typed(KeyEvent event) {
+    _wake();
+    return false;
+  }
+
+  void _wake() {
+    final rested = _resting;
+    _sinceUse.reset();
+    if (rested && !_paused && _failures == 0 && _sinceLook.elapsed > interval) {
+      unawaited(_run(false));
+    }
   }
 
   /// The button "sync now".
   Future<void> syncNow({bool allowMassDeletion = false}) =>
       _run(true, allowMassDeletion: allowMassDeletion);
 
-  Future<void> _run(bool full, {bool allowMassDeletion = false}) {
+  Future<void> _run(
+    bool full, {
+    bool allowMassDeletion = false,
+    bool now = false,
+  }) {
     if (_busy) return Future.value();
-    return _running = _runOnce(full, allowMassDeletion);
+    return _running = _runOnce(full, allowMassDeletion, now);
   }
 
-  Future<void> _runOnce(bool full, bool allowMassDeletion) async {
+  Future<void> _runOnce(bool full, bool allowMassDeletion, bool now) async {
     final engine = _engine, account = _account;
     if (engine == null || account == null || _busy) return;
     _busy = true;
@@ -335,13 +379,17 @@ class DriveSync extends Cubit<DriveState> with WidgetsBindingObserver {
     try {
       final report = full
           ? await engine.sync(allowMassDeletion: allowMassDeletion)
-          : await engine.syncIfNeeded();
+          : await engine.syncIfNeeded(now: now);
       _failures = 0;
       if (engine != _engine) return;
       for (final MapEntry(:key, :value) in report.problems.entries) {
         talker.warning('Abgleich von $key: $value');
       }
       if (report.changed) {
+        // Somebody is at work on the other device. Stay close.
+        if (report.downloaded + report.moved + report.trashed > 0) {
+          _sinceUse.reset();
+        }
         talker.info(
           'Abgleich: ${report.uploaded} hoch, ${report.downloaded} geladen, '
           '${report.moved} verschoben, ${report.trashed} in den Papierkorb',
@@ -400,6 +448,9 @@ class DriveSync extends Cubit<DriveState> with WidgetsBindingObserver {
       );
     } finally {
       _busy = false;
+      _sinceLook
+        ..reset()
+        ..start();
       _schedule();
     }
   }
@@ -429,18 +480,30 @@ class DriveSync extends Cubit<DriveState> with WidgetsBindingObserver {
       case AppLifecycleState.resumed:
         _paused = false;
         _failures = 0;
+        _sinceUse.reset();
         unawaited(_run(false));
       case AppLifecycleState.paused:
         // Bring the last strokes to safety before the system stops the app.
         _paused = true;
-        unawaited(_run(false));
+        unawaited(_lastLook());
       default:
     }
   }
 
+  Future<void> _lastLook() async {
+    // The open note is saved at the same moment. Send that state too.
+    await _running;
+    await Future<void>.delayed(const Duration(milliseconds: 500));
+    if (_paused && !isClosed) await _run(false, now: true);
+  }
+
   @override
   Future<void> close() {
-    WidgetsBinding.instance.removeObserver(this);
+    if (_started) {
+      WidgetsBinding.instance.removeObserver(this);
+      GestureBinding.instance.pointerRouter.removeGlobalRoute(_used);
+      HardwareKeyboard.instance.removeHandler(_typed);
+    }
     _timer?.cancel();
     _filesChanged.close();
     return super.close();

@@ -26,12 +26,13 @@ import 'package:butterfly/views/home/tasks.dart';
 import 'package:butterfly/services/trash.dart';
 import 'package:butterfly/widgets/motion.dart';
 import 'package:butterfly_api/butterfly_api.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show compute, kIsWeb;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:lw_file_system/lw_file_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:synchronized/synchronized.dart';
 
 enum NotesSection {
   all('Alle Notizen', PhosphorIconsLight.notebook),
@@ -49,7 +50,39 @@ enum NotesSection {
   const NotesSection(this.label, this.icon);
 }
 
-typedef _Info = ({Uint8List? thumbnail, DateTime? updated, bool highlighted});
+typedef _Info = ({Uint8List? thumbnail, DateTime? updated});
+
+/// Thick notebooks are read in the background, so that the start page never
+/// stands still.
+Future<T> _aside<T>(
+  (Uint8List bytes, String? password) note,
+  T Function((Uint8List, String?)) read,
+) async => note.$1.length < 500000 ? read(note) : await compute(read, note);
+
+_Info? _readInfo((Uint8List, String?) note) {
+  final (bytes, password) = note;
+  final data = NoteFile(bytes).display(password: password);
+  return data == null
+      ? null
+      : (
+          thumbnail: data.getThumbnail(),
+          updated: data.getMetadata()?.updatedAt,
+        );
+}
+
+bool _readHighlighted((Uint8List, String?) input) {
+  final file = NoteFile(input.$1);
+  final note = file.isEncrypted() ? null : file.load();
+  return (note?.getPages(true) ?? const <String>[]).any(
+    (name) =>
+        note!
+            .getPage(name)
+            ?.content
+            .whereType<PenElement>()
+            .any((e) => PenRenderer(e).isHighlighter) ??
+        false,
+  );
+}
 
 /// The start screen: sections and folders on the left, notes on the right.
 class NotesHome extends StatefulWidget {
@@ -74,6 +107,10 @@ class NotesHomeState extends State<NotesHome> {
 
   /// By path and time of the last change, so every note is read once only.
   final _infos = <String, Future<_Info>>{};
+  final _highlighted = <String, Future<bool>>{};
+
+  /// One notebook at a time. Several thick ones at once would fill the memory.
+  final _reading = Lock();
 
   @override
   void initState() {
@@ -103,6 +140,7 @@ class NotesHomeState extends State<NotesHome> {
       widget.remote,
     );
     _infos.clear();
+    _highlighted.clear();
     reload();
   }
 
@@ -175,35 +213,44 @@ class NotesHomeState extends State<NotesHome> {
   String _keyOf(FileSystemFile<NoteFile> file) =>
       '${file.path}@${file.lastModified?.microsecondsSinceEpoch}';
 
+  Future<T> _read<T>(
+    FileSystemFile<NoteFile> file,
+    T empty,
+    Future<T?> Function(NoteFile note) read,
+  ) => _reading.synchronized(() async {
+    if (!mounted) return empty;
+    try {
+      final asset = await _system.getAsset(file.path);
+      final note = asset is FileSystemFile<NoteFile> ? asset.data : null;
+      return note == null ? empty : await read(note) ?? empty;
+    } catch (error, stackTrace) {
+      talker.error('${file.path} ist nicht lesbar', error, stackTrace);
+      return empty;
+    }
+  });
+
   Future<_Info> _infoOf(FileSystemFile<NoteFile> file) =>
-      _infos.putIfAbsent(_keyOf(file), () async {
-        const empty = (thumbnail: null, updated: null, highlighted: false);
-        try {
-          final asset = await _system.getAsset(file.path);
-          if (asset is! FileSystemFile<NoteFile>) return empty;
-          final data = asset.data == null
-              ? null
-              : displayConnectionNoteFile(widget.remote, asset.data!);
-          if (data == null) return empty;
-          final note = asset.data!.isEncrypted() ? null : asset.data!.load();
-          return (
-            thumbnail: data.getThumbnail(),
-            updated: data.getMetadata()?.updatedAt,
-            highlighted: (note?.getPages(true) ?? const <String>[]).any(
-              (name) =>
-                  note!
-                      .getPage(name)
-                      ?.content
-                      .whereType<PenElement>()
-                      .any((e) => PenRenderer(e).isHighlighter) ??
-                  false,
-            ),
-          );
-        } catch (error, stackTrace) {
-          talker.error('${file.path} ist nicht lesbar', error, stackTrace);
-          return empty;
-        }
+      _infos.putIfAbsent(_keyOf(file), () {
+        final remote = widget.remote;
+        return _read<_Info>(
+          file,
+          (thumbnail: null, updated: null),
+          (note) => _aside((
+            note.data,
+            connectionNotePassword(remote, note),
+          ), _readInfo),
+        );
       });
+
+  Future<bool> _isHighlighted(FileSystemFile<NoteFile> file) =>
+      _highlighted.putIfAbsent(
+        _keyOf(file),
+        () => _read(
+          file,
+          false,
+          (note) => _aside((note.data, null), _readHighlighted),
+        ),
+      );
 
   Future<void> _perform(Future<void> Function() action, String failure) async {
     try {
@@ -662,7 +709,7 @@ class NotesHomeState extends State<NotesHome> {
     final files = _visible;
     if (_section == NotesSection.highlighted && _search.isEmpty) {
       return FutureBuilder(
-        future: Future.wait([for (final file in files) _infoOf(file)]),
+        future: Future.wait([for (final file in files) _isHighlighted(file)]),
         builder: (context, snapshot) {
           final infos = snapshot.data;
           if (infos == null || infos.length != files.length) {
@@ -670,7 +717,7 @@ class NotesHomeState extends State<NotesHome> {
           }
           final marked = [
             for (final (index, file) in files.indexed)
-              if (infos[index].highlighted) _card(file),
+              if (infos[index]) _card(file),
           ];
           return marked.isEmpty
               ? _empty(

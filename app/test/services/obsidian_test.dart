@@ -27,12 +27,12 @@ void main() {
   tearDown(() => root.delete(recursive: true));
 
   Uint8List bytes(String text) => Uint8List.fromList(text.codeUnits);
-  Future<int> update([String text = '']) => vault.update(store, (path) async {
-    rendered.add(path);
-    return ObsidianNote(await store.read(path) as Uint8List, [
-      ('Seite 1', text),
-    ]);
-  }, onError: (path, error) => fail('$path: $error'));
+  Future<int> update([String text = '']) =>
+      vault.update(store, (path, pdf) async {
+        rendered.add(path);
+        await pdf.writeAsBytes(await store.read(path) as Uint8List);
+        return [('Seite 1', text)];
+      }, onError: (path, error) => fail('$path: $error'));
   File file(String path) => File('${root.path}/Vault/$path');
 
   test('legt PDF und Notiz an und erneuert nur Geändertes', () async {

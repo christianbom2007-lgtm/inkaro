@@ -1,11 +1,16 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:path/path.dart' as p;
 
 String md5Of(List<int> data) => md5.convert(data).toString();
+
+/// Large notes are counted elsewhere, so that writing does not stutter.
+Future<String> md5OfNote(Uint8List data) async =>
+    data.length < 200000 ? md5Of(data) : await Isolate.run(() => md5Of(data));
 
 class LocalListing {
   /// Path to MD5.
@@ -103,7 +108,7 @@ class LocalStore {
     } on PathNotFoundException {
       return null;
     }
-    final hash = md5Of(bytes);
+    final hash = await md5OfNote(bytes);
     _hashes[path] = _HashEntry(stat.size, modified, hashedAt, hash);
     return hash;
   }
@@ -282,7 +287,7 @@ class LocalStore {
   Future<void> keepVersion(String path) async {
     final bytes = await read(path);
     if (bytes == null) return;
-    final hash = md5Of(bytes);
+    final hash = await md5OfNote(bytes);
     final existing = await versions(path);
     if (existing.isNotEmpty && existing.first.file.path.contains(hash)) return;
     await _writeAtomic(

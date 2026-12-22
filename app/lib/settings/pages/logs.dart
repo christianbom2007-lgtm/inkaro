@@ -93,7 +93,7 @@ class _LogsSettingsContentState extends State<LogsSettingsContent> {
       return element.logLevel != .verbose && element.logLevel != .debug;
     }).toList();
     if (logs.isEmpty) {
-      return const Center(child: Text('No logs'));
+      return const Center(child: Text('Keine Einträge'));
     }
     return ListView.builder(
       itemCount: logs.length,
@@ -115,9 +115,10 @@ class _LogsSettingsContentState extends State<LogsSettingsContent> {
         );
         return Column(
           children: [
-            if (_archivedFiles.isNotEmpty)
-              Row(
-                children: [
+            Row(
+              mainAxisAlignment: .end,
+              children: [
+                if (_archivedFiles.isNotEmpty)
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
@@ -144,37 +145,37 @@ class _LogsSettingsContentState extends State<LogsSettingsContent> {
                     ),
                   ),
 
-                  IconButton(
-                    icon: const PhosphorIcon(PhosphorIconsLight.copy),
-                    tooltip: AppLocalizations.of(context).copy,
-                    onPressed: () {
-                      final sourceLogs = _selectedFile == null
-                          ? talker.history
-                          : _selectedArchivedLogs;
-                      final text = sourceLogs
-                          .map((e) => e.generateTextMessage())
-                          .join('\n');
-                      Clipboard.setData(ClipboardData(text: text));
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(AppLocalizations.of(context).copyTitle),
-                        ),
-                      );
-                    },
-                  ),
-                  IconButton(
-                    icon: const PhosphorIcon(PhosphorIconsLight.trash),
-                    tooltip: AppLocalizations.of(context).delete,
-                    onPressed: () {
-                      talker.cleanHistory();
-                      clearPersistedLogs();
-                      _loadArchiveList();
-                      _selectArchive(null);
-                      setState(() {});
-                    },
-                  ),
-                ],
-              ),
+                IconButton(
+                  icon: const PhosphorIcon(PhosphorIconsLight.copy),
+                  tooltip: AppLocalizations.of(context).copy,
+                  onPressed: () {
+                    final sourceLogs = _selectedFile == null
+                        ? talker.history
+                        : _selectedArchivedLogs;
+                    final text = sourceLogs
+                        .map((e) => e.generateTextMessage())
+                        .join('\n');
+                    Clipboard.setData(ClipboardData(text: text));
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(AppLocalizations.of(context).copyTitle),
+                      ),
+                    );
+                  },
+                ),
+                IconButton(
+                  icon: const PhosphorIcon(PhosphorIconsLight.trash),
+                  tooltip: AppLocalizations.of(context).delete,
+                  onPressed: () {
+                    talker.cleanHistory();
+                    clearPersistedLogs();
+                    _loadArchiveList();
+                    _selectArchive(null);
+                    setState(() {});
+                  },
+                ),
+              ],
+            ),
             Expanded(
               child: _selectedFile == null
                   ? StreamBuilder(
@@ -261,7 +262,7 @@ class _LogTile extends StatelessWidget {
               ),
               TextButton(
                 onPressed: () => Navigator.pop(context),
-                child: const Text('Close'),
+                child: Text(MaterialLocalizations.of(context).closeButtonLabel),
               ),
             ],
           ),

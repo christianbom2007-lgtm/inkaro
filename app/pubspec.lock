@@ -1296,7 +1296,7 @@ packages:
     source: hosted
     version: "1.0.13"
   replay_bloc:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: replay_bloc
       sha256: cca198a9a5b0a480ea0b389ee3c519da9d66bd768e6da09e76aa50ff1e98430b

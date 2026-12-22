@@ -4,6 +4,7 @@ import 'dart:isolate';
 import 'dart:math';
 
 import 'package:bloc_concurrency/bloc_concurrency.dart';
+import 'package:butterfly/bloc/history.dart';
 import 'package:butterfly/helpers/brightness.dart';
 import 'package:butterfly/models/cover.dart';
 import 'package:butterfly/api/file_system.dart';
@@ -15,9 +16,9 @@ import 'package:butterfly_api/butterfly_api.dart';
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lw_file_system/lw_file_system.dart';
 import 'package:material_leap/material_leap.dart';
-import 'package:replay_bloc/replay_bloc.dart';
 import 'package:synchronized/synchronized.dart';
 
 import '../cubits/settings.dart';
@@ -169,7 +170,12 @@ Area _createDuplicatedArea(Area area, List<Area> existingAreas) {
   return area.copyWith(name: name);
 }
 
-class DocumentBloc extends ReplayBloc<DocumentEvent, DocumentState> {
+class DocumentBloc extends HistoryBloc<DocumentEvent, DocumentState> {
+  bool _turningPage = false;
+
+  @override
+  bool isStep(DocumentState before, DocumentState after) => !_turningPage;
+
   final _elementEdits = Lock();
   final _historyReloadRunner = CoalescedAsyncRunner(
     delay: const Duration(milliseconds: 50),
@@ -376,7 +382,10 @@ class DocumentBloc extends ReplayBloc<DocumentEvent, DocumentState> {
         page = _decodePage(rawPage);
       }
       if (page == null || emit.isDone) return;
-      final data = current.data.setRawPage(encodedPage, current.pageName).$1;
+      // Looking at a page changes nothing, so it needs no second copy.
+      final data = listEquals(encodedPage, currentRawPage)
+          ? current.data
+          : current.data.setRawPage(encodedPage, current.pageName).$1;
       final strip = transformCubit.strip?..keepCurrent();
       final shift = strip?.shiftTo(event.pageName, page);
       final camera = shift == null && event.position == null
@@ -392,6 +401,7 @@ class DocumentBloc extends ReplayBloc<DocumentEvent, DocumentState> {
         ),
         reset: true,
         documentChanged: false,
+        turnsPage: true,
         cameraPosition: event.position ?? camera?.position.toPoint(),
         cameraZoom: event.zoom ?? camera?.size,
         cameraShift: shift,
@@ -1923,16 +1933,6 @@ class DocumentBloc extends ReplayBloc<DocumentEvent, DocumentState> {
     });
   }
 
-  @override
-  void onTransition(
-    covariant Transition<ReplayEvent, DocumentState> transition,
-  ) {
-    if (transition.event is! DocumentEvent) {
-      networkingService?.testForInits(transition.nextState);
-    }
-    super.onTransition(transition);
-  }
-
   Future<void> _savePageState(
     Emitter<DocumentState> emit, {
     required DocumentLoadSuccess state,
@@ -2021,6 +2021,7 @@ class DocumentBloc extends ReplayBloc<DocumentEvent, DocumentState> {
     bool Function()? shouldRefresh,
     bool updateIndex = false,
     bool documentChanged = true,
+    bool turnsPage = false,
     Point<double>? cameraPosition,
     double? cameraZoom,
     Offset? cameraShift,
@@ -2047,7 +2048,9 @@ class DocumentBloc extends ReplayBloc<DocumentEvent, DocumentState> {
     } else if (cameraPosition != null) {
       transformCubit.teleport(cameraPosition.toOffset(), cameraZoom);
     }
+    _turningPage = turnsPage;
     emit(state);
+    _turningPage = false;
     if (oldState != null && oldState.pageName != state.pageName) {
       networkingService?.onPageChanged();
     }
@@ -2069,12 +2072,9 @@ class DocumentBloc extends ReplayBloc<DocumentEvent, DocumentState> {
   }
 
   @override
-  void onEvent(ReplayEvent event) {
+  void onEvent(DocumentEvent event) {
     super.onEvent(event);
-
-    if (event is DocumentEvent) {
-      networkingService?.onEvent(event);
-    }
+    networkingService?.onEvent(event);
   }
 
   Future<void> refresh({bool allowBake = true}) async {
@@ -2536,6 +2536,7 @@ class DocumentBloc extends ReplayBloc<DocumentEvent, DocumentState> {
   void _onHistoryRestored(DocumentState previous) {
     final controller = _editorController;
     if (identical(previous, state) || controller == null) return;
+    networkingService?.testForInits(state);
     controller.toolCubit.state.handler.onDocumentRestored(this);
     _scheduleHistoryReload();
     controller.markDocumentChanged(this);
