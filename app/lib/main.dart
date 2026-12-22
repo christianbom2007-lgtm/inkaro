@@ -384,7 +384,7 @@ class ButterflyApp extends StatelessWidget {
           state.design,
           false,
           state.density.toFlutter(),
-          lightDynamic,
+          null,
           state.highContrast,
           state.appFont,
         ),
@@ -392,7 +392,7 @@ class ButterflyApp extends StatelessWidget {
           state.design,
           true,
           state.density.toFlutter(),
-          darkDynamic,
+          null,
           state.highContrast,
           state.appFont,
         ),
@@ -434,8 +434,8 @@ class _WindowCloseGuardState extends State<_WindowCloseGuard> {
 const flavor = appFlavor ?? String.fromEnvironment('flavor');
 const isNightly =
     flavor == 'nightly' || flavor == 'dev' || flavor == 'development';
-const shortApplicationName = isNightly ? 'Butterfly Nightly' : 'Butterfly';
-const applicationName = 'Linwood $shortApplicationName';
+const shortApplicationName = isNightly ? 'Inkaro Test' : 'Inkaro';
+const applicationName = shortApplicationName;
 const logoAsset = isNightly ? 'images/nightly.png' : 'images/logo.png';
 
 const applicationVersionName = 'Dreamy Duskywing';

@@ -1,5 +1,5 @@
 name: butterfly
-description: Take notes, draw freely, and organize ideas across an endless workspace
+description: Handschriftliche Notizen auf Tablet und Windows
 
 publish_to: none
 
@@ -13,7 +13,7 @@ publish_to: none
 # In iOS, build-name is used as CFBundleShortVersionString while build-number used as CFBundleVersion.
 # Read more about iOS versioning at
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
-version: 2.6.5-rc.1+213
+version: 0.1.0+1
 
 environment:
   sdk: ">=3.14.0 <4.0.0"
@@ -22,6 +22,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  notiz_sync:
+    path: ../packages/notiz_sync
   flutter_localizations:
     sdk: flutter
   butterfly_api:

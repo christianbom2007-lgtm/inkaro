@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:ui';
 
+import 'package:butterfly/helpers/rect.dart';
 import 'package:butterfly/api/device_memory.dart';
 import 'package:butterfly/actions/shortcuts.dart';
 import 'package:butterfly/api/close.dart';
@@ -595,7 +596,20 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
         return;
       }
       if (restoredSession == null) {
-        transformCubit.teleportToWaypoint(page.getOriginWaypoint());
+        final sheet = page.areas.firstOrNull;
+        if (sheet != null && isPaper(page.backgrounds) && mounted) {
+          // Fill the width that the side bar leaves, starting at the top.
+          const side = 80.0, gap = 24.0;
+          final room = MediaQuery.sizeOf(context).width - side - 2 * gap;
+          final zoom = (room / sheet.width).clamp(.3, 1.6);
+          final spare = (room - sheet.width * zoom) / 2;
+          transformCubit.teleport(
+            sheet.rect.topLeft - Offset(side + gap + spare, gap) / zoom,
+            zoom,
+          );
+        } else {
+          transformCubit.teleportToWaypoint(page.getOriginWaypoint());
+        }
       }
       embedData?.viewState?.apply(transformCubit);
       final editorController = EditorController(

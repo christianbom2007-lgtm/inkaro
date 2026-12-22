@@ -1,10 +1,12 @@
 import 'dart:convert';
 import 'dart:math';
+import 'dart:typed_data';
 
+import 'package:butterfly/models/cover.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:dart_leap/dart_leap.dart';
 
-const _unitsPerMm = 96 / 25.4;
+const unitsPerMm = 96 / 25.4;
 
 enum PaperRuling {
   squared('kariert'),
@@ -99,8 +101,8 @@ class Paper {
     ],
   ];
 
-  double get widthMm => (landscape ? size.height : size.width) / _unitsPerMm;
-  double get heightMm => (landscape ? size.width : size.height) / _unitsPerMm;
+  double get widthMm => (landscape ? size.height : size.width) / unitsPerMm;
+  double get heightMm => (landscape ? size.width : size.height) / unitsPerMm;
 
   String get name => [
     size.label,
@@ -114,10 +116,13 @@ class Paper {
 
   String toSvg() {
     final w = widthMm, h = heightMm;
+    // The app draws an SVG in the units of its view box, so these have to be
+    // the units of the page.
     final buffer = StringBuffer(
       '<svg xmlns="http://www.w3.org/2000/svg" '
-      'width="${_n(w * _unitsPerMm)}" height="${_n(h * _unitsPerMm)}" '
-      'viewBox="0 0 ${_n(w)} ${_n(h)}">'
+      'width="${_n(w * unitsPerMm)}" height="${_n(h * unitsPerMm)}" '
+      'viewBox="0 0 ${_n(w * unitsPerMm)} ${_n(h * unitsPerMm)}">'
+      '<g transform="scale($unitsPerMm)">'
       '<rect width="${_n(w)}" height="${_n(h)}" '
       'fill="${dark ? '#1f2126' : '#ffffff'}"/>',
     );
@@ -258,23 +263,29 @@ class Paper {
         .21167,
       ); // 0.6 pt
     }
-    return (buffer..write('</svg>')).toString();
+    return (buffer..write('</g></svg>')).toString();
   }
+
+  static final _images = <String, Future<Uint8List>>{};
+
+  /// A small picture for lists.
+  Future<Uint8List> toImage() =>
+      _images.putIfAbsent(name, () => renderSvg(toSvg(), 480));
 
   Background toBackground() => Background.svg(
     source: UriData.fromBytes(
       utf8.encode(toSvg()),
       mimeType: 'image/svg+xml',
     ).toString(),
-    width: widthMm * _unitsPerMm,
-    height: heightMm * _unitsPerMm,
+    width: widthMm * unitsPerMm,
+    height: heightMm * unitsPerMm,
     extra: {'papier': dark ? 'dunkel' : 'hell'},
   );
 
   Area toArea(String name) => Area(
     name: name,
-    width: widthMm * _unitsPerMm,
-    height: heightMm * _unitsPerMm,
+    width: widthMm * unitsPerMm,
+    height: heightMm * unitsPerMm,
     position: const Point(0, 0),
     isInitial: true,
   );

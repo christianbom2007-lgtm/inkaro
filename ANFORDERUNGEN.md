@@ -1,0 +1,22 @@
+# Inkaro: Wünsche und Stand
+
+- [x] A3-Karopapier mit Rand links und rechts als Standard, weitere Papiere
+- [x] Füller, Kugelschreiber, Marker unter der Schrift
+- [x] Kritzeln zum Löschen, Stift halten macht Striche und Formen gerade
+- [x] Titelblätter, dunkles Aussehen als Standard, Name und Farben „Inkaro“
+- [x] Startseite mit linker Spalte, Ordner in Ordnern, Papierkorb
+- [ ] Formen wahlweise gefüllt, direkt beim Halten wählbar
+- [ ] Abgleich mit Google Drive: laufend und zusätzlich von Hand; Anmeldung
+- [ ] Ältere Fassungen ansehen und zurückholen
+- [ ] Scannen: Foto entzerren, als neue Seite oder als Bild auf der Seite
+- [ ] Bilder: Ziehen und Ablegen, Zwischenablage, Zuschneiden
+- [ ] Zwei Seiten nebeneinander, geteilter Bildschirm
+- [ ] Whiteboards aus dem Notizbuch verlinken und öffnen
+- [ ] Mindmaps
+- [ ] Tabellen auf dem Papier: Spalten vorher wählen, Größe ändern
+- [ ] Tippen genau auf den Linien, Umbruch am Rand
+- [ ] Seite als JPG, PNG, PDF; ganzes Notizbuch; Komprimierung
+- [ ] Obsidian unter Windows: Notizen als PDF und Markdown in den Vault, Aufgaben
+- [ ] Widgets für den Startbildschirm
+- [ ] Fehlerprotokoll in den Einstellungen mit einem Knopf zum Kopieren
+- [ ] Windows- und Android-Paket

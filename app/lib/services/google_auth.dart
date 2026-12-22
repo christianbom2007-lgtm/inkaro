@@ -1,0 +1,221 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
+import 'package:crypto/crypto.dart';
+import 'package:http/http.dart' as http;
+import 'package:notiz_sync/notiz_sync.dart';
+
+/// Identifies this app to Google. Made once in the person's own Google Cloud
+/// project, as a client of the type "Desktop app".
+class GoogleClient {
+  final String id, secret;
+  const GoogleClient(this.id, this.secret);
+
+  static const builtIn = GoogleClient(
+    String.fromEnvironment('GOOGLE_CLIENT_ID'),
+    String.fromEnvironment('GOOGLE_CLIENT_SECRET'),
+  );
+
+  bool get isValid => id.endsWith('.apps.googleusercontent.com');
+}
+
+class GoogleAccount {
+  final String email, refreshToken;
+  const GoogleAccount(this.email, this.refreshToken);
+}
+
+/// The person closed the sign-in page or said no.
+class SignInCancelled implements Exception {
+  final String reason;
+  const SignInCancelled(this.reason);
+  @override
+  String toString() => 'Anmeldung abgebrochen: $reason';
+}
+
+/// Signs in with Google in the browser and gets access to the files that this
+/// app itself puts into Google Drive, and to no others.
+class GoogleAuth {
+  static const scope = 'https://www.googleapis.com/auth/drive.file email';
+
+  final GoogleClient googleClient;
+  final http.Client client;
+  final Uri authorizeUrl, tokenUrl;
+  final DateTime Function() now;
+
+  String? _accessToken;
+  DateTime? _expires;
+  Future<String>? _refreshing;
+
+  GoogleAuth({
+    required this.googleClient,
+    required this.client,
+    Uri? authorizeUrl,
+    Uri? tokenUrl,
+    this.now = DateTime.now,
+  }) : authorizeUrl =
+           authorizeUrl ??
+           Uri.https('accounts.google.com', '/o/oauth2/v2/auth'),
+       tokenUrl = tokenUrl ?? Uri.https('oauth2.googleapis.com', '/token');
+
+  static String _random() {
+    final random = Random.secure();
+    return base64Url
+        .encode(List.generate(48, (_) => random.nextInt(256)))
+        .replaceAll('=', '');
+  }
+
+  /// Opens the sign-in page through [open] and waits for Google's answer on an
+  /// address that only this device can reach.
+  Future<GoogleAccount> signIn(
+    Future<bool> Function(Uri url) open, {
+    Duration timeout = const Duration(minutes: 5),
+  }) async {
+    final verifier = _random(), state = _random();
+    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
+    try {
+      final redirect = 'http://127.0.0.1:${server.port}';
+      final code = _waitForCode(server, state).timeout(
+        timeout,
+        onTimeout: () => throw const SignInCancelled('Zeit abgelaufen'),
+      );
+      // A failure to open the browser is reported first.
+      code.ignore();
+      final opened = await open(
+        authorizeUrl.replace(
+          queryParameters: {
+            'client_id': googleClient.id,
+            'redirect_uri': redirect,
+            'response_type': 'code',
+            'scope': scope,
+            'code_challenge': base64Url
+                .encode(sha256.convert(ascii.encode(verifier)).bytes)
+                .replaceAll('=', ''),
+            'code_challenge_method': 'S256',
+            'state': state,
+            'access_type': 'offline',
+            'prompt': 'consent',
+          },
+        ),
+      );
+      if (!opened) {
+        throw const SignInCancelled('Der Browser ließ sich nicht öffnen');
+      }
+      final json = await _request({
+        'code': await code,
+        'code_verifier': verifier,
+        'redirect_uri': redirect,
+        'grant_type': 'authorization_code',
+      });
+      final refresh = json['refresh_token'];
+      if (refresh is! String) {
+        throw const RemoteAuthException('Google gab keinen dauerhaften Zugang');
+      }
+      final granted = (json['scope'] as String? ?? scope).split(' ');
+      if (!granted.any((e) => e.endsWith('/drive.file'))) {
+        throw const SignInCancelled(
+          'Der Zugriff auf Google Drive wurde nicht angehakt',
+        );
+      }
+      return GoogleAccount(_emailOf(json['id_token']), refresh);
+    } finally {
+      await server.close(force: true);
+    }
+  }
+
+  Future<String> _waitForCode(HttpServer server, String state) async {
+    await for (final request in server) {
+      final query = request.uri.queryParameters;
+      final fits = query['state'] == state;
+      final code = query['code'], error = query['error'];
+      final done = fits && (code != null || error != null);
+      request.response
+        ..statusCode = done ? 200 : 404
+        ..headers.contentType = ContentType.html
+        ..write(
+          !done
+              ? ''
+              : '<!doctype html><html lang="de"><meta charset="utf-8">'
+                    '<meta name="viewport" content="width=device-width">'
+                    '<title>Inkaro</title><body style="font:20px sans-serif;'
+                    'background:#14161b;color:#fff;display:grid;'
+                    'place-items:center;height:90vh"><p>'
+                    '${code != null ? 'Angemeldet. Du kannst zu Inkaro zurückgehen.' : 'Nicht angemeldet.'}'
+                    '</p>',
+        );
+      await request.response.close();
+      if (!done) continue;
+      if (code != null) return code;
+      throw SignInCancelled(
+        error == 'access_denied' ? 'Zugriff abgelehnt' : error!,
+      );
+    }
+    throw const SignInCancelled('Verbindung geschlossen');
+  }
+
+  Future<Map<String, dynamic>> _request(Map<String, String> fields) async {
+    final http.Response response;
+    try {
+      response = await client
+          .post(
+            tokenUrl,
+            body: {
+              ...fields,
+              'client_id': googleClient.id,
+              if (googleClient.secret.isNotEmpty)
+                'client_secret': googleClient.secret,
+            },
+          )
+          .timeout(const Duration(seconds: 30));
+    } catch (error) {
+      throw RemoteUnavailableException('Google nicht erreichbar: $error');
+    }
+    Map<String, dynamic> json;
+    try {
+      json = jsonDecode(response.body) as Map<String, dynamic>;
+    } catch (_) {
+      json = {};
+    }
+    if (response.statusCode >= 500 || response.statusCode == 429) {
+      throw RemoteUnavailableException('Google meldet ${response.statusCode}');
+    }
+    if (response.statusCode != 200) {
+      throw RemoteAuthException(
+        '${json['error'] ?? response.statusCode} '
+        '${json['error_description'] ?? ''}',
+      );
+    }
+    _accessToken = json['access_token'] as String;
+    final seconds = (json['expires_in'] as num?)?.toInt() ?? 3600;
+    _expires = now().add(Duration(seconds: seconds - 120));
+    return json;
+  }
+
+  /// A valid access token. [refresh] forces a new one.
+  Future<String> token(GoogleAccount account, {bool refresh = false}) async {
+    final current = _accessToken, expires = _expires;
+    if (!refresh &&
+        current != null &&
+        expires != null &&
+        now().isBefore(expires)) {
+      return current;
+    }
+    return _refreshing ??= _request({
+      'refresh_token': account.refreshToken,
+      'grant_type': 'refresh_token',
+    }).then((_) => _accessToken!).whenComplete(() => _refreshing = null);
+  }
+
+  static String _emailOf(Object? idToken) {
+    try {
+      final payload = (idToken as String).split('.')[1];
+      final json = jsonDecode(
+        utf8.decode(base64Url.decode(base64Url.normalize(payload))),
+      );
+      return json['email'] as String;
+    } catch (_) {
+      return 'Google-Konto';
+    }
+  }
+}

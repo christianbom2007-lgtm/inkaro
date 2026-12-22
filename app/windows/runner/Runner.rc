@@ -95,22 +95,22 @@ BEGIN
         BEGIN
             VALUE "CompanyName", "LinwoodDev" "\0"
 #ifdef BUTTERFLY_NIGHTLY
-            VALUE "FileDescription", "Linwood Butterfly Nightly" "\0"
+            VALUE "FileDescription", "Inkaro Test" "\0"
 #else
-            VALUE "FileDescription", "Linwood Butterfly" "\0"
+            VALUE "FileDescription", "Inkaro" "\0"
 #endif
             VALUE "FileVersion", VERSION_AS_STRING "\0"
 #ifdef BUTTERFLY_NIGHTLY
-            VALUE "InternalName", "Linwood Butterfly Nightly" "\0"
+            VALUE "InternalName", "Inkaro Test" "\0"
 #else
-            VALUE "InternalName", "Linwood Butterfly" "\0"
+            VALUE "InternalName", "Inkaro" "\0"
 #endif
             VALUE "LegalCopyright", "Copyright (C) 2022 Linwood. Licensed under AGPL-3.0-only." "\0"
-            VALUE "OriginalFilename", "butterfly.exe" "\0"
+            VALUE "OriginalFilename", "inkaro.exe" "\0"
 #ifdef BUTTERFLY_NIGHTLY
-            VALUE "ProductName", "Linwood Butterfly Nightly" "\0"
+            VALUE "ProductName", "Inkaro Test" "\0"
 #else
-            VALUE "ProductName", "Linwood Butterfly" "\0"
+            VALUE "ProductName", "Inkaro" "\0"
 #endif
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END

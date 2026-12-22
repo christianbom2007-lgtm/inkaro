@@ -21,6 +21,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../main.dart';
 import '../files/view.dart';
+import 'notes.dart';
 
 part 'start.dart';
 part 'header.dart';
@@ -38,6 +39,7 @@ enum _MobileTab { home, files, settings }
 
 class _HomePageState extends State<HomePage> {
   final GlobalKey<FilesViewState> _filesViewKey = GlobalKey();
+  final GlobalKey<NotesHomeState> _notesKey = GlobalKey();
   final GlobalKey<RecentFilesViewState> _recentFilesKey = GlobalKey();
   late final StreamSubscription<void> _documentClosed;
   ExternalStorage? _remote;
@@ -61,6 +63,7 @@ class _HomePageState extends State<HomePage> {
 
   void _reloadFiles() {
     _filesViewKey.currentState?.reloadFileSystem();
+    _notesKey.currentState?.reload();
     _recentFilesKey.currentState?.reload();
   }
 
@@ -90,7 +93,7 @@ class _HomePageState extends State<HomePage> {
                 (settings.bannerVisibility == .onlyOnUpdates &&
                     hasNewerVersion);
             final appBar = WindowTitleBar<SettingsCubit, ButterflySettings>(
-              title: isMobile || !showBanner
+              title: isMobile
                   ? Column(
                       crossAxisAlignment: .start,
                       children: [
@@ -102,9 +105,9 @@ class _HomePageState extends State<HomePage> {
                       ],
                     )
                   : Text(applicationName),
-              onlyShowOnDesktop: showBanner && isDesktop,
+              onlyShowOnDesktop: true,
               actions: [
-                if (isMobile || !showBanner) ...[
+                if (isMobile) ...[
                   if (isMobile)
                     IconButton(
                       icon: const PhosphorIcon(PhosphorIconsLight.shootingStar),
@@ -168,7 +171,9 @@ class _HomePageState extends State<HomePage> {
                       selectedIndex: _tab.index,
                     )
                   : null,
-              body: isMobile
+              body: !isMobile
+                  ? NotesHome(key: _notesKey, remote: _remote)
+                  : isMobile
                   ? Row(
                       children: [
                         if (isMobileLandscape) ...[

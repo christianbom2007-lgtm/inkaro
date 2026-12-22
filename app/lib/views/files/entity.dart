@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:butterfly/services/trash.dart';
 import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/api/reveal.dart';
 import 'package:butterfly/api/save.dart';
@@ -89,7 +90,7 @@ void deleteEntities({
                   final settingsCubit = context.read<SettingsCubit>();
                   Navigator.of(ctx).pop();
                   for (final entity in paths) {
-                    await documentSystem.deleteAsset(entity);
+                    await trashAsset(documentSystem, entity);
                     await settingsCubit.removeRecentHistory(
                       AssetLocation(
                         path: entity,

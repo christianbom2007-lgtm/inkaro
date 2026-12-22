@@ -703,7 +703,7 @@ sealed class CollaborationSettings with _$CollaborationSettings {
 sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
   const ButterflySettings._();
   const factory ButterflySettings({
-    @Default(ThemeMode.system) ThemeMode theme,
+    @Default(ThemeMode.dark) ThemeMode theme,
     @JsonKey(unknownEnumValue: AppFont.comfortaa)
     @Default(AppFont.comfortaa)
     AppFont appFont,
@@ -854,9 +854,9 @@ sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
           ? _enumByNameOr(
               ThemeMode.values,
               prefs.getString('theme_mode'),
-              ThemeMode.system,
+              ThemeMode.dark,
             )
-          : .system,
+          : .dark,
       appFont: _enumByNameOr(
         AppFont.values,
         prefs.getString('app_font'),

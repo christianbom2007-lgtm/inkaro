@@ -1,0 +1,247 @@
+import 'package:butterfly/api/file_system.dart';
+import 'package:butterfly/api/open.dart';
+import 'package:butterfly/models/cover.dart';
+import 'package:butterfly/models/defaults.dart';
+import 'package:butterfly/models/paper.dart';
+import 'package:butterfly_api/butterfly_api.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:lw_file_system/lw_file_system.dart';
+import 'package:material_ui/material_ui.dart';
+
+/// Builds a notebook: a title page, if wanted, and one empty sheet.
+Future<NoteData> buildNotebook(String name, Paper paper, Cover? cover) async {
+  final template = await DocumentDefaults.createPaperTemplate(paper);
+  var note = template.createDocument(name: name, createdAt: DateTime.now());
+  if (cover == null) return note;
+  final fitted = Cover(cover.design, cover.palette, paper);
+  note = note
+      .addPage(fitted.toPage(name), 'Titelblatt', index: 0, addNumber: false)
+      .$1;
+  return note.setThumbnail(await fitted.toImage());
+}
+
+/// Asks for name, title page and paper, creates the notebook and opens it.
+Future<void> showNewNotebookDialog(
+  BuildContext context, {
+  String directory = '',
+  ExternalStorage? storage,
+  Paper? paper,
+}) async {
+  final result = await showDialog<(String, Paper, Cover?)>(
+    context: context,
+    builder: (_) => NewNotebookDialog(paper: paper),
+  );
+  if (result == null || !context.mounted) return;
+  final system = context.read<ButterflyFileSystem>().buildDocumentSystem(
+    storage,
+  );
+  final (name, chosen, cover) = result;
+  final note = await buildNotebook(name, chosen, cover);
+  final file = await system.createFileWithName(
+    directory: directory,
+    name: name,
+    suffix: '.bfly',
+    note.toFile(),
+  );
+  if (!context.mounted) return;
+  await openFile(context, false, file.location);
+}
+
+class NewNotebookDialog extends StatefulWidget {
+  final Paper? paper;
+  const NewNotebookDialog({super.key, this.paper});
+
+  @override
+  State<NewNotebookDialog> createState() => _NewNotebookDialogState();
+}
+
+class _NewNotebookDialogState extends State<NewNotebookDialog> {
+  final _name = TextEditingController(text: 'Neues Notizbuch');
+  CoverPalette _palette = CoverPalette.all.first;
+  CoverDesign? _design = CoverDesign.diamond;
+  late Paper _paper = widget.paper ?? Paper.standardDark;
+
+  @override
+  void initState() {
+    super.initState();
+    _name.selection = TextSelection(
+      baseOffset: 0,
+      extentOffset: _name.text.length,
+    );
+  }
+
+  @override
+  void dispose() {
+    _name.dispose();
+    super.dispose();
+  }
+
+  void _create() {
+    final name = _name.text.trim();
+    if (name.isEmpty) return;
+    final design = _design;
+    Navigator.of(context)
+        .pop((name, _paper, design == null ? null : Cover(design, _palette)));
+  }
+
+  Widget _tile(String label, bool selected, VoidCallback onTap, Widget child) {
+    final colors = ColorScheme.of(context);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: label,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Column(
+          children: [
+            Expanded(
+              child: Container(
+                clipBehavior: Clip.antiAlias,
+                foregroundDecoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(
+                    color: selected ? colors.primary : colors.outlineVariant,
+                    width: selected ? 3 : 1,
+                  ),
+                ),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: AspectRatio(aspectRatio: 1 / 1.414, child: child),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final text = TextTheme.of(context);
+    return AlertDialog(
+      title: const Text('Neues Notizbuch'),
+      scrollable: true,
+      content: SizedBox(
+        width: 780,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _name,
+              autofocus: true,
+              decoration: const InputDecoration(labelText: 'Name'),
+              onSubmitted: (_) => _create(),
+            ),
+            const SizedBox(height: 20),
+            Text('Titelblatt', style: text.titleMedium),
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final palette in CoverPalette.all)
+                  ChoiceChip(
+                    label: Text(palette.name),
+                    avatar: _Swatch(palette),
+                    showCheckmark: false,
+                    selected: palette == _palette,
+                    onSelected: (_) => setState(() => _palette = palette),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 176,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: CoverDesign.values.length + 1,
+                separatorBuilder: (_, _) => const SizedBox(width: 12),
+                itemBuilder: (context, index) {
+                  if (index == 0) {
+                    return _tile(
+                      'Ohne',
+                      _design == null,
+                      () => setState(() => _design = null),
+                      const SizedBox.expand(),
+                    );
+                  }
+                  final design = CoverDesign.values[index - 1];
+                  return _tile(
+                    design.label,
+                    design == _design,
+                    () => setState(() => _design = design),
+                    CoverImage(Cover(design, _palette)),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 20),
+            DropdownMenu<String>(
+              label: const Text('Papier'),
+              width: 380,
+              initialSelection: _paper.name,
+              onSelected: (name) => setState(
+                () => _paper = Paper.all.firstWhere((e) => e.name == name),
+              ),
+              dropdownMenuEntries: [
+                for (final paper in [
+                  ...Paper.all.where((e) => e.dark),
+                  ...Paper.all.where((e) => !e.dark),
+                ])
+                  DropdownMenuEntry(value: paper.name, label: paper.name),
+              ],
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Abbrechen'),
+        ),
+        FilledButton(onPressed: _create, child: const Text('Anlegen')),
+      ],
+    );
+  }
+}
+
+class _Swatch extends StatelessWidget {
+  final CoverPalette palette;
+  const _Swatch(this.palette);
+
+  static Color _color(String hex) =>
+      Color(0xFF000000 | int.parse(hex.substring(1), radix: 16));
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      border: Border.all(color: _color(palette.ground), width: 5),
+      color: _color(palette.shape),
+    ),
+    child: const SizedBox.square(dimension: 20),
+  );
+}
+
+class CoverImage extends StatelessWidget {
+  final Cover cover;
+  const CoverImage(this.cover, {super.key});
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+    future: cover.toImage(),
+    builder: (context, snapshot) => snapshot.data == null
+        ? const SizedBox.expand()
+        : Image.memory(
+            snapshot.data!,
+            fit: BoxFit.cover,
+            gaplessPlayback: true,
+          ),
+  );
+}

@@ -23,6 +23,31 @@ const kClassicThemeData = FlexSchemeData(
   dark: kClassicTheme,
 );
 
+/// The colours of the app symbol: blue and white on night blue.
+final inkaroDark =
+    ColorScheme.fromSeed(
+      seedColor: const Color(0xFF2F5FD0),
+      brightness: Brightness.dark,
+    ).copyWith(
+      primary: const Color(0xFF9DBAFF),
+      onPrimary: const Color(0xFF0B1B45),
+      primaryContainer: const Color(0xFF2F5FD0),
+      onPrimaryContainer: Colors.white,
+      surface: const Color(0xFF14161B),
+      surfaceContainerLowest: const Color(0xFF0F1115),
+      surfaceContainerLow: const Color(0xFF1A1D24),
+      surfaceContainer: const Color(0xFF1F222B),
+      surfaceContainerHigh: const Color(0xFF272B35),
+      surfaceContainerHighest: const Color(0xFF0F1115),
+    );
+final inkaroLight =
+    ColorScheme.fromSeed(seedColor: const Color(0xFF2F5FD0)).copyWith(
+      primary: const Color(0xFF2F5FD0),
+      primaryContainer: const Color(0xFF2F5FD0),
+      onPrimaryContainer: Colors.white,
+      surface: const Color(0xFFF3F6FC),
+    );
+
 const EdgeInsets settingsCardMargin = .all(8);
 const EdgeInsets settingsCardPadding = .all(16);
 const EdgeInsets settingsCardTitlePadding = .only(left: 12, top: 8, right: 12);
@@ -36,6 +61,7 @@ ThemeData getThemeData(
   AppFont appFont = AppFont.comfortaa,
 ]) {
   final color = getFlexThemeColor(name, dark);
+  if (name.isEmpty) overridden ??= dark ? inkaroDark : inkaroLight;
   final override = overridden != null && name.isEmpty;
   final fontFamily = appFont.family;
   final fontFamilyFallback = [

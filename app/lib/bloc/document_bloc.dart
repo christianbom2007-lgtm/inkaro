@@ -4,6 +4,7 @@ import 'dart:isolate';
 import 'dart:math';
 
 import 'package:bloc_concurrency/bloc_concurrency.dart';
+import 'package:butterfly/models/cover.dart';
 import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/handlers/handler.dart';
@@ -2225,6 +2226,7 @@ class DocumentBloc extends ReplayBloc<DocumentEvent, DocumentState> {
         !persistence.autoThumbnail ||
         editorController.editorSessionCubit?.state.autoThumbnail != true ||
         embedding != null ||
+        (state.data != null && hasCover(state.data!)) ||
         editorController.saveCubit.state.saved != SaveState.saved) {
       return;
     }

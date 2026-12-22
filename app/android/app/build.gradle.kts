@@ -38,17 +38,17 @@ android {
         create("production") {
             dimension = "default"
             applicationIdSuffix = ""
-            manifestPlaceholders["appName"] = "Butterfly"
+            manifestPlaceholders["appName"] = "Inkaro"
         }
         create("development") {
             dimension = "default"
             applicationIdSuffix = ""
-            manifestPlaceholders["appName"] = "Butterfly Nightly"
+            manifestPlaceholders["appName"] = "Inkaro Test"
         }
         create("nightly") {
             dimension = "default"
             applicationIdSuffix = ".nightly"
-            manifestPlaceholders["appName"] = "Butterfly Nightly"
+            manifestPlaceholders["appName"] = "Inkaro Test"
         }
     }
 
@@ -59,7 +59,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "dev.linwood.butterfly"
+        applicationId = "de.inkaro.app"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
