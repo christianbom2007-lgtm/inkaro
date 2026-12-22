@@ -138,7 +138,7 @@ class _LoadedViewport extends StatelessWidget {
       },
     );
 
-    return Listener(
+    final surface = Listener(
       behavior: .translucent,
       onPointerSignal: (event) =>
           input.handlePointerSignal(event, pointerInput),
@@ -173,6 +173,16 @@ class _LoadedViewport extends StatelessWidget {
           gestures,
         ],
       ),
+    );
+    // Selecting and erasing also reach links. Every other tool opens them.
+    final editsLinks =
+        getHandler() is SelectHandler || getHandler() is EraserHandler;
+    return Stack(
+      fit: .expand,
+      children: [
+        surface,
+        if (!editsLinks) NoteLinkLayer(rendererState.cameraViewport),
+      ],
     );
   }
 

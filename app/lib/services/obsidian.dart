@@ -76,6 +76,9 @@ class ObsidianVault {
           gone.remove(moved);
           state.remove(moved);
         }
+        if (moved == null && !state.containsKey(path)) {
+          await _bringBack(_file(path, 'md'));
+        }
         final note = await render(path);
         if (note == null) continue;
         await _write(_file(path, 'pdf'), note.pdf);
@@ -192,6 +195,17 @@ class ObsidianVault {
     }
     await File(free).parent.create(recursive: true);
     await file.rename(free);
+  }
+
+  /// A restored notebook gets its note back, with everything written in it.
+  Future<void> _bringBack(File file) async {
+    final trashed = File(
+      p.join(vault.path, '.trash', p.relative(file.path, from: vault.path)),
+    );
+    if (await file.exists() || !await trashed.exists()) return;
+    if (!(await trashed.readAsString()).contains(_start)) return;
+    await file.parent.create(recursive: true);
+    await trashed.rename(file.path);
   }
 
   Future<Map<String, String>> _readState() async {

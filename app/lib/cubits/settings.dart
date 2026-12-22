@@ -1046,9 +1046,9 @@ sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
           ? _enumByNameOr(
               NavigatorPosition.values,
               prefs.getString('navigator_position'),
-              NavigatorPosition.left,
+              NavigatorPosition.right,
             )
-          : NavigatorPosition.left,
+          : NavigatorPosition.right,
       onStartup: prefs.containsKey('on_startup')
           ? _enumByNameOr(
               StartupBehavior.values,

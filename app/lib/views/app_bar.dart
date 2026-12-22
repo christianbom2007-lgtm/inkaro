@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:butterfly/models/paper.dart';
+import 'package:butterfly/views/note_links.dart';
 import 'package:butterfly/actions/full_screen.dart';
 import 'package:butterfly/actions/background.dart';
 import 'package:butterfly/actions/change_path.dart';
@@ -663,7 +664,14 @@ class _AppBarTitleState extends State<_AppBarTitle> {
                 },
               ),
             ),
-          if (state.currentAreaName.isNotEmpty)
+          if (!state.absolute)
+            IconButton(
+              icon: const PhosphorIcon(PhosphorIconsLight.link),
+              tooltip: 'Notiz oder Whiteboard verknüpfen',
+              onPressed: () => insertNoteLink(context),
+            ),
+          if (state.currentAreaName.isNotEmpty &&
+              !(isPaper(state.page.backgrounds)))
             IconButton(
               icon: const PhosphorIcon(PhosphorIconsLight.signOut),
               tooltip: AppLocalizations.of(context).exitArea,

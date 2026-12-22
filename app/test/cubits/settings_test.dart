@@ -502,15 +502,15 @@ void main() {
       final cubit = SettingsCubit(prefs);
       const location = AssetLocation(path: '/note.bfly');
       await cubit.addRecentHistory(location);
-      await cubit.changeTheme(ThemeMode.dark);
+      await cubit.changeTheme(ThemeMode.light);
       await cubit.changeTouchSensitivity(2);
 
       await cubit.resetAllSettings();
 
-      expect(cubit.state.theme, ThemeMode.system);
+      expect(cubit.state.theme, ThemeMode.dark);
       expect(cubit.state.touchSensitivity, 1);
       expect(cubit.state.history, [location]);
-      expect(prefs.getString('theme_mode'), ThemeMode.system.name);
+      expect(prefs.getString('theme_mode'), ThemeMode.dark.name);
       expect(prefs.getDouble('touch_sensitivity'), 1);
     });
   });

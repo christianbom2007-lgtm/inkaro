@@ -5,18 +5,22 @@
 - [x] Kritzeln zum Löschen, Stift halten macht Striche und Formen gerade
 - [x] Titelblätter, dunkles Aussehen als Standard, Name und Farben „Inkaro“
 - [x] Startseite mit linker Spalte, Ordner in Ordnern, Papierkorb
+- [x] Einführung beim ersten Start: Aussehen, Schreibhand, Stiftknopf, Papier, Titelblatt
+- [x] Schreibfläche bis links, Bedienung rechts (für Linkshänder umstellbar)
+- [x] Marker lässt Schrift, PDF und Bild scharf, auf hellem und dunklem Grund
+- [x] Kristall-Logo
 - [ ] Formen wahlweise gefüllt, direkt beim Halten wählbar
-- [ ] Abgleich mit Google Drive: laufend und zusätzlich von Hand; Anmeldung
+- [ ] Abgleich mit Google Drive: eingebaut, noch nie mit einem echten Konto geprüft
 - [ ] Ältere Fassungen ansehen und zurückholen
 - [ ] Scannen: Foto entzerren, als neue Seite oder als Bild auf der Seite
 - [ ] Bilder: Ziehen und Ablegen, Zwischenablage, Zuschneiden
 - [ ] Zwei Seiten nebeneinander, geteilter Bildschirm
-- [ ] Whiteboards aus dem Notizbuch verlinken und öffnen
+- [x] Whiteboards aus dem Notizbuch verlinken und öffnen
 - [ ] Mindmaps
 - [ ] Tabellen auf dem Papier: Spalten vorher wählen, Größe ändern
 - [ ] Tippen genau auf den Linien, Umbruch am Rand
 - [ ] Seite als JPG, PNG, PDF; ganzes Notizbuch; Komprimierung
-- [ ] Obsidian unter Windows: Notizen als PDF und Markdown in den Vault, Aufgaben
+- [x] Obsidian unter Windows: Notizen als PDF und Markdown in den Vault, Aufgaben
 - [ ] Widgets für den Startbildschirm
 - [ ] Fehlerprotokoll in den Einstellungen mit einem Knopf zum Kopieren
-- [ ] Windows- und Android-Paket
+- [ ] Windows- und Android-Paket: Bauanleitung in .github/workflows/inkaro.yml, noch nie gelaufen

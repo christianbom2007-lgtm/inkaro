@@ -572,7 +572,7 @@ void main() {
     expect(headerRect.right - tester.getRect(tools).right, edgeInset);
     Finder toolbarButton(String text) =>
         find.descendant(of: tools, matching: find.byTooltip(text));
-    final pen = toolbarButton('Pen');
+    final pen = toolbarButton('Füller');
     final toolRect = tester.getRect(pen);
     final toolsRect = tester.getRect(tools);
     expect(toolRect.height, lessThan(toolsRect.height));
@@ -3213,7 +3213,7 @@ void main() {
           holdShortcuts: [
             HoldShortcut(
               keyId: LogicalKeyboardKey.digit1.keyId,
-              mapping: const InputMapping(2),
+              mapping: const InputMapping(4),
             ),
           ],
         ),
@@ -3247,7 +3247,7 @@ void main() {
     await tester.pump();
 
     expect(editorController.toolCubit.state.index, 1);
-    expect(editorController.toolCubit.state.temporaryIndex, 2);
+    expect(editorController.toolCubit.state.temporaryIndex, 4);
 
     await gesture.up();
     await tester.sendKeyUpEvent(LogicalKeyboardKey.digit1);
@@ -3282,11 +3282,11 @@ void main() {
       kind: PointerDeviceKind.mouse,
     );
     await tester.pump();
-    expect(editorController.toolCubit.state.temporaryIndex, 2);
+    expect(editorController.toolCubit.state.temporaryIndex, 4);
 
     await tester.sendKeyUpEvent(LogicalKeyboardKey.digit1);
     await tester.pump();
-    expect(editorController.toolCubit.state.temporaryIndex, 2);
+    expect(editorController.toolCubit.state.temporaryIndex, 4);
     expect(
       editorController.toolCubit.state.temporaryState,
       TemporaryState.removeAfterRelease,

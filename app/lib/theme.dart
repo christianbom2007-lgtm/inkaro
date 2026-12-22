@@ -40,8 +40,8 @@ final inkaroDark =
       surfaceContainerHigh: const Color(0xFF272B35),
       surfaceContainerHighest: const Color(0xFF0F1115),
     );
-final inkaroLight =
-    ColorScheme.fromSeed(seedColor: const Color(0xFF2F5FD0)).copyWith(
+final inkaroLight = ColorScheme.fromSeed(seedColor: const Color(0xFF2F5FD0))
+    .copyWith(
       primary: const Color(0xFF2F5FD0),
       primaryContainer: const Color(0xFF2F5FD0),
       onPrimaryContainer: Colors.white,

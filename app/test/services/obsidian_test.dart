@@ -85,6 +85,22 @@ void main() {
     expect(await file('.trash/Inkaro/A.md').exists(), isTrue);
   });
 
+  test('nach dem Wiederherstellen ist auch der eigene Text zurück', () async {
+    await store.replace('A.bfly', bytes('1'), null);
+    await update();
+    final note = file('Inkaro/A.md');
+    await note.writeAsString('${await note.readAsString()}Von mir\n');
+    await store.moveToTrash('A.bfly');
+    await update();
+    expect(await note.exists(), isFalse);
+    await store.restore((await store.trashEntries()).single);
+    await update('neu');
+    expect(
+      await note.readAsString(),
+      allOf(contains('Von mir'), contains('neu')),
+    );
+  });
+
   test('ein fehlender Ordner wird nicht neu angelegt', () async {
     await store.replace('A.bfly', bytes('1'), null);
     await update();
