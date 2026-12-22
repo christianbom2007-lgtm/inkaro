@@ -84,17 +84,17 @@ Stand: 22.12.2026, gezählt ohne Leerzeilen und ohne erzeugten Code.
 
 | | |
 |---|---:|
-| Zeilen Quelltext | 145.251 |
+| Zeilen Quelltext | 145.284 |
 | Dateien | 624 |
-| Automatische Tests | 953 |
-| Seit der Abspaltung hinzugefügt | 42.062 Zeilen |
-| Seit der Abspaltung entfernt | 3.138 Zeilen |
+| Automatische Tests | 954 |
+| Seit der Abspaltung hinzugefügt | 42.143 Zeilen |
+| Seit der Abspaltung entfernt | 3.181 Zeilen |
 | Neue Dateien | 129 |
 
 | Bereich | Zeilen | Anteil |
 |---|---:|---:|
-| Oberfläche und Zeichnen | 98.840 | 68 % |
-| Tests | 34.619 | 24 % |
+| Oberfläche und Zeichnen | 98.813 | 68 % |
+| Tests | 34.679 | 24 % |
 | Dateiformat | 5.703 | 4 % |
 | Anbindung an Windows und Android, Werkzeuge | 3.553 | 2 % |
 | Abgleich | 2.536 | 2 % |
