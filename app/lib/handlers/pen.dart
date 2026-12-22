@@ -341,6 +341,12 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
     elements.remove(event.pointer);
     _elementPoints.remove(event.pointer);
     _resetScribble();
+    if (elements.isEmpty) {
+      // A straightened line starts where the pen touched the page.
+      points
+        ..clear()
+        ..add(event.localPosition);
+    }
     if (!_isHighlighter && elements.isEmpty) {
       _scribblePointer = event.pointer;
       _scribble.add(event.localPosition, event.timeStamp);

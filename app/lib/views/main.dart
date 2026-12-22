@@ -15,6 +15,7 @@ import 'package:butterfly/cubits/editor_session.dart';
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/cubits/transform.dart';
 import 'package:butterfly/dialogs/collaboration/swamp_token.dart';
+import 'package:butterfly/dialogs/paper.dart';
 import 'package:butterfly/embed/embedding.dart';
 import 'package:butterfly/embed/view_state.dart';
 import 'package:butterfly/models/defaults.dart';
@@ -763,6 +764,10 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
     return MultiBlocProvider(
       providers: [
         BlocProvider.value(value: runtime.bloc),
+        BlocListener<DocumentBloc, DocumentState>(
+          listenWhen: changesPaperTone,
+          listener: (_, _) => fitPens(runtime.bloc),
+        ),
         BlocListener<SettingsCubit, ButterflySettings>(
           listenWhen: (previous, current) =>
               previous.imageCacheSizeMiB != current.imageCacheSizeMiB,

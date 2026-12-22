@@ -67,6 +67,24 @@ void changePaper(DocumentBloc bloc, Paper paper, String pageName) {
   }
 }
 
+/// Whether the way from one page to another leads from dark to light paper or
+/// back.
+bool changesPaperTone(DocumentState previous, DocumentState current) =>
+    previous is DocumentLoadSuccess &&
+    current is DocumentLoadSuccess &&
+    previous.pageName != current.pageName &&
+    isPaper(previous.page.backgrounds) &&
+    isPaper(current.page.backgrounds) &&
+    isDarkPaper(previous.page.backgrounds) !=
+        isDarkPaper(current.page.backgrounds);
+
+/// Makes sure that the pens can be seen on the open page.
+void fitPens(DocumentBloc bloc) {
+  final state = bloc.state;
+  if (state is! DocumentLoadSuccess) return;
+  _changePens(bloc, dark: isDarkPaper(state.page.backgrounds));
+}
+
 /// Pens that are black or white take the ink that can be seen on the new paper.
 void _changePens(DocumentBloc bloc, {required bool dark}) {
   final state = bloc.state;

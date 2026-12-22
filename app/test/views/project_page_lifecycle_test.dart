@@ -541,6 +541,34 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
   });
 
+  testWidgets('a held line starts where the pen touched the page', (
+    tester,
+  ) async {
+    final editor = await openEditor(tester);
+    final bloc = observer.lastDocumentBloc!;
+    DocumentLoadSuccess state() => bloc.state as DocumentLoadSuccess;
+    await editor.toolCubit.changeTool(
+      editor,
+      bloc,
+      index: state().info.tools.indexWhere((tool) => tool is PenTool),
+      allowBake: false,
+    );
+    await tester.pumpAndSettle();
+    final from =
+        tester.getCenter(find.byType(MainViewViewport)) - const Offset(200, 0);
+    final pen = await tester.startGesture(from, kind: PointerDeviceKind.stylus);
+    await pen.moveBy(const Offset(150, 0));
+    await tester.pump(const Duration(milliseconds: 8));
+    await pen.moveBy(const Offset(150, 0));
+    await tester.pump(const Duration(seconds: 1));
+    await pen.up();
+    await tester.pumpAndSettle();
+    final line = state().page.content.single as ShapeElement;
+    final length = line.firstPosition.distanceTo(line.secondPosition);
+    expect(length * editor.transformCubit.state.size, closeTo(300, 1));
+    await tester.pump(const Duration(seconds: 4));
+  });
+
   testWidgets('writing works while the palm rests on the screen', (
     tester,
   ) async {
@@ -1018,6 +1046,31 @@ void main() {
       );
     }
     expect(state().data.getPages(true), names);
+
+    // One light page among dark ones: the pens can be seen on each.
+    int ink() => state().info.tools
+        .whereType<PenTool>()
+        .first
+        .property
+        .paint
+        .previewColor
+        .value;
+    fitPens(bloc);
+    await tester.pumpAndSettle();
+    expect(ink(), 0xFFFFFFFF);
+    final other = names.firstWhere((name) => name != state().pageName);
+    changePaper(bloc, light, other);
+    await tester.pumpAndSettle();
+    expect(ink(), 0xFFFFFFFF);
+    final here = state().pageName;
+    bloc.add(PageChanged(other));
+    await tester.pumpAndSettle();
+    expect(state().pageName, other);
+    expect(ink(), 0xFF000000);
+    bloc.add(PageChanged(here));
+    await tester.pumpAndSettle();
+    expect(ink(), 0xFFFFFFFF);
+
     // Neighbours are drawn anew a little later.
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
