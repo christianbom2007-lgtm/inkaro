@@ -27,7 +27,7 @@ class MassDeletionException implements Exception {
   const MassDeletionException(this.count, {required this.local});
   @override
   String toString() =>
-      '$count Dateien fehlen ${local ? 'auf diesem Gerät' : 'in Google Drive'}. '
+      '$count Dateien fehlen ${local ? 'auf diesem Gerät' : 'in der Cloud'}. '
       'Zur Sicherheit wurde nichts gelöscht.';
 }
 
@@ -96,10 +96,8 @@ class SyncEngine {
   }
 
   /// Syncs everything. Calls while a sync is running share its result.
-  Future<SyncReport> sync({bool allowMassDeletion = false}) =>
-      _running ??= _syncAll(
-        allowMassDeletion,
-      ).whenComplete(() => _running = null);
+  Future<SyncReport> sync({bool allowMassDeletion = false}) => _running ??=
+      _syncAll(allowMassDeletion).whenComplete(() => _running = null);
 
   Future<SyncReport> _syncAll(bool allowMassDeletion) async {
     _incomplete = true;
@@ -171,7 +169,7 @@ class SyncEngine {
     if (report._again) return;
     final byId = {for (final file in byPath.values) file.id: file};
 
-    if (!allowMassDeletion) _checkMassDeletion(here.files, byId);
+    if (!allowMassDeletion) await _checkMassDeletion(here.files, byPath, byId);
 
     final done = <String>{};
     await _followRemoteMoves(here.files, byPath, byId, done, report);
@@ -198,10 +196,11 @@ class SyncEngine {
     await _save();
   }
 
-  void _checkMassDeletion(
+  Future<void> _checkMassDeletion(
     Map<String, String> here,
+    Map<String, RemoteFile> byPath,
     Map<String, RemoteFile> byId,
-  ) {
+  ) async {
     void check(int missing, {required bool local}) {
       if (missing >= 10 && missing * 2 > _files.length) {
         throw MassDeletionException(missing, local: local);
@@ -218,10 +217,21 @@ class SyncEngine {
           .length,
       local: true,
     );
-    check(
-      _files.values.where((base) => !byId.containsKey(base.id)).length,
-      local: false,
-    );
+    final added = {
+      for (final file in byPath.values)
+        if (file.size != null && !_files.containsKey(file.path))
+          (p.posix.basename(file.path), file.size),
+    };
+    var missing = 0;
+    for (final MapEntry(key: path, value: base) in _files.entries) {
+      if (byId.containsKey(base.id)) continue;
+      if (added.isNotEmpty &&
+          added.contains((p.posix.basename(path), await local.sizeOf(path)))) {
+        continue;
+      }
+      missing++;
+    }
+    check(missing, local: false);
   }
 
   Future<void> _reconcile(
@@ -298,7 +308,7 @@ class SyncEngine {
     if (data == null) return;
     var id = _reserved[path];
     if (id == null) {
-      id = _reserved[path] = await remote.reserveId();
+      id = _reserved[path] = await remote.reserveId(path);
       await _save();
     }
     final stat = await remote.create(id, path, data);
@@ -403,9 +413,11 @@ class SyncEngine {
   ) async {
     for (final MapEntry(key: path, value: base) in _files.entries.toList()) {
       final file = byId[base.id];
-      if (file == null || file.path == path || file.version < base.version) {
+      if (file == null) {
+        await _followByContent(path, base, here, byPath, done, report);
         continue;
       }
+      if (file.path == path || file.version < base.version) continue;
       final hash = here[path];
       if (hash == null) {
         // Also gone or moved here. The cloud file counts as new.
@@ -429,6 +441,53 @@ class SyncEngine {
         await _setBase(file.path, base);
         report.moved++;
       }
+      report._again = true;
+    }
+  }
+
+  /// For services without ids: the same content turned up at a new place.
+  Future<void> _followByContent(
+    String path,
+    _Base base,
+    Map<String, String> here,
+    Map<String, RemoteFile> byPath,
+    Set<String> done,
+    SyncReport report,
+  ) async {
+    if (here[path] != base.md5 || isOpen(path)) return;
+    final size = await local.sizeOf(path);
+    final candidates =
+        byPath.values
+            .where(
+              (e) =>
+                  e.size != null &&
+                  e.size == size &&
+                  !_files.containsKey(e.path) &&
+                  !here.containsKey(e.path) &&
+                  !done.contains(e.path),
+            )
+            .toList()
+          ..sort((a, b) {
+            int other(RemoteFile e) =>
+                p.posix.basename(e.path) == p.posix.basename(path) ? 0 : 1;
+            return other(a) - other(b);
+          });
+    if (candidates.isEmpty) return;
+    try {
+      if (await remote.stat(base.id) != null) return;
+      for (final file in candidates) {
+        final stat = await remote.stat(file.id);
+        if (stat?.md5 != base.md5) continue;
+        done.addAll([path, file.path]);
+        if (await local.move(path, file.path, base.md5)) {
+          _files.remove(path);
+          await _setBase(file.path, _Base(file.id, stat!.md5, stat.version));
+          report.moved++;
+        }
+        report._again = true;
+        return;
+      }
+    } on RemoteChangedException {
       report._again = true;
     }
   }
@@ -462,11 +521,17 @@ class SyncEngine {
         orElse: () => matches.first,
       );
       candidates.remove(target);
-      final stat = await remote.stat(base.id);
-      if (stat == null || stat.md5 != base.md5) continue;
-      await remote.move(base.id, target);
+      final String id;
+      try {
+        final stat = await remote.stat(base.id);
+        if (stat == null || stat.md5 != base.md5) continue;
+        id = await remote.move(base.id, target);
+      } on RemoteChangedException {
+        report._again = true;
+        continue;
+      }
       _files.remove(path);
-      await _setBase(target, base);
+      await _setBase(target, _Base(id, base.md5, base.version));
       done.addAll([path, target]);
       report.moved++;
       report._again = true;
@@ -539,8 +604,12 @@ class SyncEngine {
         target = '$base ($i)$extension';
       }
       all.add(target.toLowerCase());
-      if (await remote.stat(file.id) != null) {
-        await remote.move(file.id, target);
+      try {
+        if (await remote.stat(file.id) != null) {
+          await remote.move(file.id, target);
+        }
+      } on RemoteChangedException {
+        // Looked at again in the next round.
       }
       report._again = true;
     }

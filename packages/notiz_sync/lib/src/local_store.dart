@@ -108,6 +108,11 @@ class LocalStore {
     return hash;
   }
 
+  Future<int?> sizeOf(String path) async {
+    final stat = await _file(path).stat();
+    return stat.type == FileSystemEntityType.file ? stat.size : null;
+  }
+
   Future<Uint8List?> read(String path) async {
     try {
       return await _file(path).readAsBytes();

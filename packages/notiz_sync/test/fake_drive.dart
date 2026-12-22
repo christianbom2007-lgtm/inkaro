@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -14,28 +15,53 @@ class FakeFile {
   bool trashed = false;
   int version;
   final revisions = <(String, Uint8List)>[];
-  FakeFile(this.id, this.created, this.name, this.mimeType, this.parent,
-      this.properties, this.version);
+  FakeFile(
+    this.id,
+    this.created,
+    this.name,
+    this.mimeType,
+    this.parent,
+    this.properties,
+    this.version,
+  );
 }
 
-/// Behaves like the parts of the Drive v3 API that the app uses, including lost
-/// answers, busy servers and listings that lag behind.
-class FakeDrive {
-  final files = <String, FakeFile>{};
-  final changes = <String>[];
+/// A service in memory with everything that can go wrong on the way to it.
+abstract class FakeCloud {
   final Random random;
   double failBefore = 0, failAfter = 0, busy = 0, truncate = 0, stale = 0;
   bool offline = false;
-  int requests = 0, _version = 0, _ids = 0;
-  List<Map<String, dynamic>>? _oldListing;
+  int requests = 0;
 
   /// Runs between two requests, to let another device act in between.
   Future<void> Function(http.Request request)? before;
 
+  FakeCloud([int seed = 1]) : random = Random(seed);
+
+  http.Client client();
+  RemoteStore remote(Directory folder);
+}
+
+/// Behaves like the parts of the Drive v3 API that the app uses, including lost
+/// answers, busy servers and listings that lag behind.
+class FakeDrive extends FakeCloud {
+  final files = <String, FakeFile>{};
+  final changes = <String>[];
+  int _version = 0, _ids = 0;
+  List<Map<String, dynamic>>? _oldListing;
+
   final _sessions = <String, http.Request>{};
 
-  FakeDrive([int seed = 1]) : random = Random(seed);
+  FakeDrive([super.seed]);
 
+  @override
+  RemoteStore remote(Directory folder) => DriveRemote(
+    client: client(),
+    token: ({refresh = false}) async => 'gut',
+    retryDelay: Duration.zero,
+  );
+
+  @override
   http.Client client() => MockClient((request) async {
     requests++;
     await before?.call(request);
@@ -99,9 +125,11 @@ class FakeDrive {
       if (query['uploadType'] == 'resumable') {
         final id = '${_ids++}';
         _sessions[id] = request;
-        return http.Response('', 200, headers: {
-          'location': 'https://www.googleapis.com/session?id=$id',
-        });
+        return http.Response(
+          '',
+          200,
+          headers: {'location': 'https://www.googleapis.com/session?id=$id'},
+        );
       }
       final (metadata, data) = _multipart(request);
       return request.method == 'POST'
@@ -131,7 +159,8 @@ class FakeDrive {
       ];
       if (parent != null) return _ok({'files': result});
       final old = _oldListing;
-      if (old != null && random.nextDouble() < stale) return _ok({'files': old});
+      if (old != null && random.nextDouble() < stale)
+        return _ok({'files': old});
       _oldListing = result;
       return _ok({'files': result});
     }
@@ -181,7 +210,9 @@ class FakeDrive {
     if (files.containsKey(id)) return http.Response('{}', 409);
     final file = files[id] = FakeFile(
       id,
-      DateTime.utc(2026).add(Duration(milliseconds: _version)).toIso8601String(),
+      DateTime.utc(
+        2026,
+      ).add(Duration(milliseconds: _version)).toIso8601String(),
       metadata['name'] as String,
       metadata['mimeType'] as String? ?? 'application/octet-stream',
       (metadata['parents'] as List?)?.first as String?,

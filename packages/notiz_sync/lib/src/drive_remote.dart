@@ -243,7 +243,7 @@ class DriveRemote implements RemoteStore {
   )).bytes;
 
   @override
-  Future<String> reserveId() async {
+  Future<String> reserveId(String path) async {
     final response = await _send(
       'GET',
       _uri('files/generateIds', {'count': '1', 'space': 'drive'}),
@@ -260,7 +260,9 @@ class DriveRemote implements RemoteStore {
     }
     if (_folders[path] case final id?) return id;
     final split = path.lastIndexOf('/');
-    final parent = await _ensureFolder(split < 0 ? '' : path.substring(0, split));
+    final parent = await _ensureFolder(
+      split < 0 ? '' : path.substring(0, split),
+    );
     return _folders[path] = await _createFolder(
       path.substring(split + 1),
       parent,
@@ -273,7 +275,7 @@ class DriveRemote implements RemoteStore {
     String? parent,
     Map<String, String> properties,
   ) async {
-    final id = await reserveId();
+    final id = await reserveId(name);
     await _send(
       'POST',
       _uri('files', {'fields': 'id'}),
@@ -441,7 +443,7 @@ class DriveRemote implements RemoteStore {
   }
 
   @override
-  Future<void> move(String id, String newPath) async {
+  Future<String> move(String id, String newPath) async {
     final file = await _get(id);
     if (file == null) throw const RemoteChangedException();
     final split = newPath.lastIndexOf('/');
@@ -461,6 +463,7 @@ class DriveRemote implements RemoteStore {
       contentType: 'application/json; charset=utf-8',
       body: utf8.encode(jsonEncode({'name': newPath.substring(split + 1)})),
     );
+    return id;
   }
 
   @override

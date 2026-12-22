@@ -8,12 +8,17 @@ class RemoteFile {
   final int version;
   final DateTime created;
 
+  /// Set by services that know a file only by its path. A moved file is then
+  /// recognised by its size and content instead of its id.
+  final int? size;
+
   const RemoteFile({
     required this.id,
     required this.path,
     required this.md5,
     required this.version,
     required this.created,
+    this.size,
   });
 }
 
@@ -46,7 +51,8 @@ class RemoteWrite {
 class RemoteChangedException implements Exception {
   const RemoteChangedException();
   @override
-  String toString() => 'Die Datei wurde inzwischen auf einem anderen Gerät geändert.';
+  String toString() =>
+      'Die Datei wurde inzwischen auf einem anderen Gerät geändert.';
 }
 
 /// No connection, or the service is busy. Trying again later is safe.
@@ -73,12 +79,14 @@ abstract class RemoteStore {
   Future<Uint8List> download(String id);
 
   /// Reserves an id, so that a repeated [create] cannot make a duplicate.
-  Future<String> reserveId();
+  Future<String> reserveId(String path);
   Future<RemoteStat> create(String id, String path, Uint8List data);
 
   /// Throws [RemoteChangedException] if the content is not [expectedMd5].
   Future<RemoteWrite> update(String id, Uint8List data, String expectedMd5);
-  Future<void> move(String id, String newPath);
+
+  /// Returns the id that the file has now.
+  Future<String> move(String id, String newPath);
 
   /// Moves the file to the cloud's trash. Nothing is deleted for good.
   Future<void> trash(String id);
