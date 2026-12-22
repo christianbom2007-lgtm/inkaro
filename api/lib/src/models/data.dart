@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
@@ -439,9 +440,15 @@ final class NoteData extends NoteDisplay<NoteData> {
         ? this
         : _realignPages(index, onPageRenamed: onPageRenamed);
     return data._writePage(
-      '${index ?? getPages().length}.$displayName',
+      '${index ?? _nextPageIndex}.$displayName',
       content,
     );
+  }
+
+  // Numbers have gaps after a page was removed, so counting is not enough.
+  int get _nextPageIndex {
+    final order = _getPagesOrder();
+    return order.isEmpty ? 0 : max(order.length, order.last.$1 + 1);
   }
 
   @useResult

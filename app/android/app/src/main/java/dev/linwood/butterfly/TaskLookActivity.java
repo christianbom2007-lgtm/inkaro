@@ -19,6 +19,10 @@ public class TaskLookActivity extends Activity {
         // Android asks for this when it is opened from the widget itself.
         setResult(RESULT_OK, new Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, id));
         setContentView(R.layout.aufgaben_aussehen);
+        // Without a width the window would only be as wide as its shortest text.
+        android.util.DisplayMetrics screen = getResources().getDisplayMetrics();
+        int width = Math.min((int) (420 * screen.density), (int) (screen.widthPixels * .92f));
+        getWindow().setLayout(width, android.view.WindowManager.LayoutParams.WRAP_CONTENT);
         ImageView ground = findViewById(R.id.grund);
         SeekBar bar = findViewById(R.id.regler);
         bar.setProgress(100 - TaskStore.ground(this));

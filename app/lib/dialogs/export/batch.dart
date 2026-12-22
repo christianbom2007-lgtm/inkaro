@@ -33,6 +33,7 @@ Future<void> showExportDialog(
   if (state is! DocumentLoaded) return;
   final transform = bloc.editorController.transformCubit.state;
   final size = MediaQuery.sizeOf(context);
+  final location = bloc.editorController.saveCubit.state.location;
   final source = DocumentExportSource(
     bloc,
     state,
@@ -44,6 +45,9 @@ Future<void> showExportDialog(
       scale: transform.size,
       rotation: transform.rotation,
     ),
+    codePath: location.isEmpty || location.isRemote || location.absolute
+        ? null
+        : location.pathWithoutLeadingSlash,
   );
   final items = allPages
       ? await source.items(.allPages)
@@ -441,6 +445,14 @@ class _BatchExportDialogState extends State<BatchExportDialog> {
     onFormatChanged: _setFormat,
     fileSize: _fileSize,
     onFileSizeChanged: _setFileSize,
+    codes: switch (widget.source) {
+      DocumentExportSource source
+          when source.codePath != null && _format != .svg =>
+        source.codes,
+      _ => null,
+    },
+    onCodesChanged: (codes) =>
+        _update(() => (widget.source as DocumentExportSource).codes = codes),
     onEncodingChanged: (encoding) => setState(() {
       _encoding = encoding;
       _error = null;

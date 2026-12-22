@@ -14,6 +14,10 @@ class _ExportConfigurationPane extends StatelessWidget {
   final ValueChanged<ImageEncodingOptions> onEncodingChanged;
   final ValueChanged<ExportOptions> onChanged;
   final VoidCallback? onApplyToAll;
+
+  /// Null where a code would lead nowhere.
+  final bool? codes;
+  final ValueChanged<bool> onCodesChanged;
   const _ExportConfigurationPane({
     required this.item,
     required this.format,
@@ -28,6 +32,8 @@ class _ExportConfigurationPane extends StatelessWidget {
     required this.onEncodingChanged,
     required this.onChanged,
     this.onApplyToAll,
+    this.codes,
+    required this.onCodesChanged,
   });
   @override
   Widget build(BuildContext context) {
@@ -181,6 +187,16 @@ class _ExportConfigurationPane extends StatelessWidget {
                 onChanged: (v) =>
                     onChanged(o.copyWith(renderBackground: v ?? true)),
               ),
+              if (codes case final codes?)
+                CheckboxListTile(
+                  secondary: const PhosphorIcon(PhosphorIconsLight.qrCode),
+                  title: const Text('QR-Code auf jedes Blatt'),
+                  subtitle: const Text(
+                    'Den Ausdruck scannen und auf dieser Seite landen',
+                  ),
+                  value: codes,
+                  onChanged: (v) => onCodesChanged(v ?? false),
+                ),
               const SizedBox(height: 8),
               if (format == .png ||
                   format == .jpg ||

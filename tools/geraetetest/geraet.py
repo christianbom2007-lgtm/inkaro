@@ -76,6 +76,9 @@ def nodes():
         found = []
         for node in tree.iter('node'):
             label = (node.get('content-desc') or node.get('text') or '').strip()
+            if not label and node.get('class') == 'android.widget.EditText':
+                # Den Hinweis eines leeren Feldes nennt Android hier nicht.
+                label = 'Textfeld'
             box = [int(v) for v in re.findall(r'\d+', node.get('bounds', ''))]
             if label and len(box) == 4:
                 found.append((label, ((box[0] + box[2]) // 2, (box[1] + box[3]) // 2), box))

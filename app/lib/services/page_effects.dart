@@ -37,7 +37,9 @@ class _Leaving {
   final Rect place;
   final bool removed, forward;
   final Color back;
-  Duration? start;
+
+  /// Seconds that were shown. A slow device skips no part of it.
+  double shown = 0;
   _Mesh? mesh;
   _Leaving(this.image, this.place, this.removed, this.forward, this.back);
 }
@@ -166,12 +168,12 @@ class PageEffects extends ChangeNotifier {
   }
 
   void _tick(Duration elapsed) {
-    final step = min(.05, (elapsed - _now).inMicroseconds / 1e6);
+    final step = min(.07, (elapsed - _now).inMicroseconds / 1e6);
     _now = elapsed;
     if (_leaving case final sheet?) {
-      sheet.start ??= elapsed;
+      sheet.shown += step;
       final time = sheet.removed ? _crumpling : _turning;
-      if (elapsed - sheet.start! >= time) {
+      if (sheet.shown >= time.inMicroseconds / 1e6) {
         sheet.image.dispose();
         _leaving = null;
       }
@@ -216,7 +218,7 @@ class PageEffects extends ChangeNotifier {
       canvas.restore();
     }
     if (_leaving case final sheet?) {
-      final passed = (_now - (sheet.start ?? _now)).inMicroseconds;
+      final passed = sheet.shown * 1e6;
       sheet.removed
           ? _paintCrumple(
               canvas,
@@ -367,6 +369,9 @@ void paintTurningSheet(
       (corner, distance(corner)),
   ];
   // At the end nothing but the back is left. It lifts off.
+  // Dark paper is seen by its light edge, as a shadow would not show on it.
+  final dark = back.computeLuminance() < .2;
+  final paper = dark ? Color.lerp(back, Colors.white, .16)! : back;
   final alpha = 1 - Curves.easeIn.transform(((time - .7) / .3).clamp(0, 1));
 
   final positions = <double>[], textures = <double>[];
@@ -399,8 +404,8 @@ void paintTurningSheet(
         )
         .toARGB32();
     colors.add(tone(Colors.white, isBack ? 0 : alpha));
-    backs.add(tone(back, isBack ? alpha : 0));
-    prints.add(tone(Colors.white, isBack ? .1 * alpha : 0));
+    backs.add(tone(paper, isBack ? alpha : 0));
+    prints.add(tone(Colors.white, isBack ? (dark ? .2 : .1) * alpha : 0));
   }
 
   void strip(double from, double to) {
@@ -478,6 +483,24 @@ void paintTurningSheet(
       vertices.dispose();
     }
     shader.dispose();
+    if (dark) {
+      Offset lying(Offset corner) {
+        final far = distance(corner);
+        return side(corner + direction * (curl - 2 * far));
+      }
+
+      // The free edge of the part that was turned over.
+      final corners = _cut(sheet, curl);
+      final rim = Paint()
+        ..strokeWidth = 1.2
+        ..color = Colors.white.withValues(alpha: .3 * alpha);
+      for (var i = 0; i < corners.length; i++) {
+        final (a, da) = corners[i];
+        final (b, db) = corners[(i + 1) % corners.length];
+        if (da - curl < 1e-6 && db - curl < 1e-6) continue;
+        canvas.drawLine(lying(a), lying(b), rim);
+      }
+    }
   }
   canvas.restore();
 }

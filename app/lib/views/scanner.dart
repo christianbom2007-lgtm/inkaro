@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:butterfly/widgets/motion.dart';
+import 'package:butterfly/views/page_code.dart';
+import 'package:butterfly/services/page_code.dart';
 import 'package:butterfly/api/open.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
@@ -100,7 +103,9 @@ typedef ScanResult = ({List<ScannedSheet> sheets, bool asPages});
 
 /// Photographs one sheet after the other, or takes photos that exist already.
 class ScannerPage extends StatefulWidget {
-  const ScannerPage({super.key});
+  /// Only looks for the code on a printed sheet and returns it.
+  final bool codeOnly;
+  const ScannerPage({super.key, this.codeOnly = false});
 
   @override
   State<ScannerPage> createState() => _ScannerPageState();
@@ -120,7 +125,32 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
   bool _hasLight = true;
   Offset? _focus;
   final _picture = GlobalKey();
-  late final _live = LiveSheet(boundary: _picture, onSteady: _shoot);
+  late final _live = LiveSheet(
+    boundary: _picture,
+    onSteady: _shoot,
+    onCode: (code) {
+      if (mounted && '$_code' != '$code') _found(code);
+    },
+  );
+
+  /// The page the sheet in view was printed from.
+  PageCode? _code;
+
+  void _found(PageCode code) {
+    if (!widget.codeOnly) return setState(() => _code = code);
+    if (ModalRoute.of(context)?.isCurrent == true) {
+      _code = code;
+      Navigator.of(context).pop(code);
+    }
+  }
+
+  Future<void> _openCode(PageCode code) async {
+    if (await openPageCode(context, code) || !mounted) return;
+    setState(() {
+      _code = null;
+      _message = 'Das Notizbuch „${code.name}“ ist nicht auf diesem Gerät.';
+    });
+  }
 
   /// Kept until the app is closed, like the look of the last sheet.
   static bool _automatic = true;
@@ -131,7 +161,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _live.automatic = _automatic;
+    _live.automatic = _automatic && !widget.codeOnly;
     _findCamera();
   }
 
@@ -295,6 +325,22 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
           ),
         ),
       ),
+      if (_code case final code?)
+        Positioned(
+          left: 12,
+          right: 12,
+          top: 12,
+          child: Center(
+            child: Appear(
+              index: 0,
+              child: FilledButton.icon(
+                onPressed: () => _openCode(code),
+                icon: const PhosphorIcon(PhosphorIconsLight.qrCode),
+                label: Text('${code.name}, ${code.page} öffnen'),
+              ),
+            ),
+          ),
+        ),
       Positioned(
         left: 12,
         right: 12,
@@ -306,6 +352,9 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
                 ? const ScanNote('Schneide das Blatt aus …', busy: true)
                 : ScanNote(
                     _message ??
+                        (widget.codeOnly
+                            ? 'Halte den QR-Code des Ausdrucks ins Bild.'
+                            : null) ??
                         (_live.state == LiveState.found && !_automatic
                             ? 'Blatt erkannt. Jetzt auslösen.'
                             : _live.state.text),
@@ -363,6 +412,15 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
       } catch (error, stackTrace) {
         talker.warning('Foto nicht lesbar', error, stackTrace);
         if (mounted) setState(() => _message = 'Ein Foto ist nicht lesbar.');
+        continue;
+      }
+      // The photo is much sharper than the preview.
+      final code = await findPageCode(pixels.rgba, pixels.width, pixels.height);
+      if (!mounted) return;
+      if (code != null) _found(code);
+      if (widget.codeOnly) {
+        if (code != null) return;
+        setState(() => _message = 'Auf dem Foto ist kein QR-Code von Inkaro.');
         continue;
       }
       SheetOnPhoto? found;
@@ -497,7 +555,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
       },
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Scannen'),
+          title: Text(widget.codeOnly ? 'Ausdruck öffnen' : 'Scannen'),
           actions: [
             if (_cameras.length > 1)
               IconButton(
@@ -511,7 +569,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
                             _cameras.length],
                       ),
               ),
-            if (controller != null)
+            if (controller != null && !widget.codeOnly)
               IconButton(
                 tooltip: _automatic
                     ? 'Löst von selbst aus, sobald das Blatt ruhig liegt'

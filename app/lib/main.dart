@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:args/args.dart';
+import 'package:butterfly/services/page_code.dart';
+import 'package:butterfly/views/page_code.dart';
 import 'package:butterfly/widgets/look.dart';
 import 'package:butterfly/widgets/motion.dart';
 import 'package:butterfly/services/favorites.dart';
@@ -200,6 +202,12 @@ class ButterflyApp extends StatelessWidget {
                 ),
               );
             },
+          ),
+          GoRoute(
+            path: 'blatt',
+            builder: (context, state) => PageCodeRoute(
+              code: PageCode.fromQuery(state.uri.queryParameters),
+            ),
           ),
           GoRoute(
             name: 'connect',

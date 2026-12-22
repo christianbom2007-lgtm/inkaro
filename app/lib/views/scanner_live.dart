@@ -4,6 +4,7 @@ import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:butterfly/services/logger.dart';
+import 'package:butterfly/services/page_code.dart';
 import 'package:butterfly/services/photo.dart';
 import 'package:butterfly/services/sheet_finder.dart';
 import 'package:flutter/rendering.dart';
@@ -35,7 +36,10 @@ class LiveSheet extends ChangeNotifier {
   final GlobalKey boundary;
   final VoidCallback onSteady;
 
-  LiveSheet({required this.boundary, required this.onSteady});
+  /// Called with the code of a sheet that was printed by this app.
+  final ValueChanged<PageCode>? onCode;
+
+  LiveSheet({required this.boundary, required this.onSteady, this.onCode});
 
   static const _pause = Duration(milliseconds: 160);
   static const _steadyFor = Duration(milliseconds: 1100);
@@ -53,7 +57,7 @@ class LiveSheet extends ChangeNotifier {
 
   Timer? _timer;
   bool _running = false, _disposed = false;
-  int _blank = 0, _missed = 0;
+  int _blank = 0, _missed = 0, _looks = 0;
   final _since = Stopwatch(), _still = Stopwatch();
 
   void start() {
@@ -99,21 +103,32 @@ class LiveSheet extends ChangeNotifier {
         if (!_running || _disposed) return;
         _judge(seen);
       }
+      // A code needs a sharper picture, so it is looked for less often.
+      if (onCode != null && _looks++ % 3 == 0) {
+        final sharp = await _copy(1400);
+        if (!_running || _disposed || sharp == null) return _next();
+        final code = await findPageCode(sharp.rgba, sharp.width, sharp.height);
+        if (_running && !_disposed && code != null) onCode!(code);
+      }
     } catch (error, stackTrace) {
       talker.info('Livesuche', error, stackTrace);
       // Taking the photo works without it.
       _blank += 5;
     }
+    _next();
+  }
+
+  void _next() {
     if (_running && !_disposed && _blank < 30) _timer = Timer(_pause, _look);
   }
 
-  Future<Pixels?> _copy() async {
+  Future<Pixels?> _copy([double longest = 260]) async {
     final box = boundary.currentContext?.findRenderObject();
     if (box is! RenderRepaintBoundary || !box.attached || box.size.isEmpty) {
       return null;
     }
     final image = await box.toImage(
-      pixelRatio: min(1, 260 / box.size.longestSide),
+      pixelRatio: min(2, longest / box.size.longestSide),
     );
     try {
       final data = await image.toByteData(

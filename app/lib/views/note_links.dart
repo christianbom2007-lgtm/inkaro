@@ -17,11 +17,11 @@ import 'package:material_leap/material_leap.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
-const _linkKey = 'verknuepfung';
+const noteLinkKey = 'verknuepfung';
 
 /// The note a piece of text leads to, if it is a link.
 String? noteLinkOf(PadElement element) => switch (element) {
-  TextElement(:final extra) => extra[_linkKey] as String?,
+  TextElement(:final extra) => extra[noteLinkKey] as String?,
   _ => null,
 };
 
@@ -38,7 +38,7 @@ PadElement createNoteLink(
     id: createUniqueId(),
     position: position,
     foreground: color,
-    extra: {_linkKey: path},
+    extra: {noteLinkKey: path},
     area: text.TextArea(
       paragraph: text.TextParagraph(
         textSpans: [
@@ -68,7 +68,7 @@ String? resolveNoteLink(String path, Iterable<String> notes) {
   return sameName.length == 1 ? sameName.single : null;
 }
 
-Future<List<String>> _noteFiles(DocumentFileSystem system) async {
+Future<List<String>> noteFiles(DocumentFileSystem system) async {
   final root = await system.getAsset(
     '',
     listLevel: allListLevel,
@@ -91,7 +91,7 @@ Future<void> openNoteLink(BuildContext context, String path) async {
   final messenger = ScaffoldMessenger.of(context);
   try {
     final system = context.read<ButterflyFileSystem>().buildDocumentSystem();
-    final target = resolveNoteLink(path, await _noteFiles(system));
+    final target = resolveNoteLink(path, await noteFiles(system));
     if (!context.mounted) return;
     if (target == null) {
       messenger.showSnackBar(
@@ -115,7 +115,7 @@ Future<void> insertNoteLink(BuildContext context) async {
   final system = context.read<ButterflyFileSystem>().buildDocumentSystem();
   final size = MediaQuery.sizeOf(context);
   final own = controller.saveCubit.state.location.pathWithoutLeadingSlash;
-  final notes = (await _noteFiles(system))
+  final notes = (await noteFiles(system))
       .where((e) => e.replaceFirst(RegExp('^/+'), '') != own)
       .toList();
   if (!context.mounted) return;

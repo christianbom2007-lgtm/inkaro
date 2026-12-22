@@ -30,6 +30,7 @@ import 'package:butterfly/services/font.dart';
 import 'package:butterfly/services/import.dart';
 import 'package:butterfly/services/network.dart';
 import 'package:butterfly/views/calculator.dart';
+import 'package:butterfly/views/page_peek.dart';
 import 'package:butterfly/views/app_bar.dart';
 import 'package:butterfly/views/navigator/view.dart';
 import 'package:butterfly/views/toolbar/view.dart';
@@ -66,6 +67,16 @@ class ProjectPage extends StatefulWidget {
 
   static FutureOr<bool> onExit(BuildContext context, GoRouterState state) =>
       _exitChecks[(GoRouter.of(context), state.pageKey)]?.call() ?? true;
+
+  static final _wantedPages = <String, String>{};
+
+  static String _cleanPath(String path) =>
+      path.split('/').where((e) => e.isNotEmpty).join('/');
+
+  /// Lets the note at [path] start with [page], an id or a name, when it is
+  /// opened next.
+  static void openAt(String path, String page) =>
+      _wantedPages[_cleanPath(path)] = page;
 
   final bool absolute;
   final bool isNewDocument;
@@ -524,7 +535,12 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
         allowContentHash: loadedDocumentBytes != null,
       );
       final fallbackPageName = document.getPages(true).firstOrNull;
-      final restoredPageName = restoredSession?.pageName;
+      final wantedPage = ProjectPage._wantedPages.remove(
+        ProjectPage._cleanPath(location.path),
+      );
+      final restoredPageName = wantedPage == null
+          ? restoredSession?.pageName
+          : document.resolvePageId(wantedPage);
       final pageName =
           restoredPageName != null &&
               document.getPages(true).contains(restoredPageName)
@@ -533,7 +549,19 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
       final page =
           document.getPage(pageName ?? '') ?? DocumentDefaults.createPage();
       final initialSession = EditorSessionCubit.buildInitial(
-        restored: restoredSession,
+        restored:
+            wantedPage == null || pageName == null || restoredSession == null
+            ? restoredSession
+            : restoredSession.copyWith(
+                pageName: pageName,
+                camera:
+                    restoredSession.pageCameras[pageName] ??
+                    const PersistedCameraState(),
+                pageCameras: {
+                  ...restoredSession.pageCameras,
+                  ?restoredSession.pageName: restoredSession.camera,
+                },
+              ),
         document: document,
         page: page,
         fallbackPageName: pageName,
@@ -1266,6 +1294,7 @@ class _MainBody extends StatelessWidget {
                 )
               : middle,
         ),
+        const SafeArea(child: PagePeekLayer()),
         const SafeArea(child: CalculatorLayer()),
       ],
     );

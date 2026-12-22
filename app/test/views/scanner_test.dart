@@ -3,6 +3,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:butterfly/services/page_code.dart';
 import 'package:butterfly/views/scanner.dart';
 import 'package:camera/camera.dart';
 import 'package:camera_platform_interface/camera_platform_interface.dart';
@@ -65,13 +66,16 @@ class _Camera extends CameraPlatform with MockPlatformInterfaceMixin {
       const Stream.empty();
 
   @override
-  Widget buildPreview(int cameraId) => scene == null
+  Widget buildPreview(int cameraId) => printed != null
+      ? RawImage(image: printed, fit: BoxFit.contain)
+      : scene == null
       ? const ColoredBox(color: Colors.grey)
       : CustomPaint(size: Size.infinite, painter: _Table(scene!));
 
   /// The corners of the sheet as parts of the picture.
   List<Offset>? scene;
   File? photo;
+  ui.Image? printed;
   int photos = 0;
 
   @override
@@ -121,6 +125,47 @@ class _Table extends CustomPainter {
 }
 
 void main() {
+  testWidgets('the code of a printed sheet leads back to its page', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 920);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    const code = PageCode(path: 'Uni/Mathe.bfly', page: 'Seite 3');
+    final printed = (await tester.runAsync(() async {
+      final recorder = ui.PictureRecorder();
+      Canvas(recorder).drawColor(Colors.white, BlendMode.src);
+      final sheet = await recorder.endRecording().toImage(794, 600);
+      return drawPageCode(sheet, code, 1);
+    }))!;
+    CameraPlatform.instance = _Camera()..printed = printed;
+    Object? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () async => result = await Navigator.of(context).push(
+              MaterialPageRoute<PageCode>(
+                builder: (_) => const ScannerPage(codeOnly: true),
+              ),
+            ),
+            child: const Text('los'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('los'));
+    for (var i = 0; i < 80 && result == null; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 25)),
+      );
+    }
+    expect('$result', '$code');
+    await tester.pumpAndSettle();
+    expect(find.byType(ScannerPage), findsNothing);
+  });
+
   testWidgets('a sheet held still is photographed and cut out by itself', (
     tester,
   ) async {

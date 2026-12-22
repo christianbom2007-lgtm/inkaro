@@ -86,6 +86,10 @@ public class MainActivity extends FlutterActivity {
     @Override
     @Nullable
     public String getInitialRoute() {
+        String sheet = sheetRoute(getIntent());
+        if (sheet != null) {
+            return sheet;
+        }
         if (handleIntent(getIntent())) {
             return "/intent";
         }
@@ -96,9 +100,25 @@ public class MainActivity extends FlutterActivity {
     protected void onNewIntent(@NonNull Intent intent) {
         super.onNewIntent(intent);
         setIntent(intent);
+        String sheet = sheetRoute(intent);
+        if (sheet != null && getFlutterEngine() != null) {
+            getFlutterEngine().getNavigationChannel().pushRoute(sheet);
+            return;
+        }
         if (handleIntent(intent) && getFlutterEngine() != null) {
             getFlutterEngine().getNavigationChannel().pushRoute("/intent");
         }
+    }
+
+    /** The page a printed sheet belongs to, read from its QR code by the camera app. */
+    @Nullable
+    private static String sheetRoute(@Nullable Intent intent) {
+        Uri uri = intent == null ? null : intent.getData();
+        if (uri == null || !"inkaro".equals(uri.getScheme()) || !"blatt".equals(uri.getHost())) {
+            return null;
+        }
+        String query = uri.getEncodedQuery();
+        return query == null ? null : "/blatt?" + query;
     }
 
     private boolean handleIntent(Intent intent) {

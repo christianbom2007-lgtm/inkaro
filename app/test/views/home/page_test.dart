@@ -145,6 +145,7 @@ void main() {
       for (final icon in [
         PhosphorIconsLight.arrowClockwise,
         PhosphorIconsLight.downloadSimple,
+        PhosphorIconsLight.qrCode,
         PhosphorIconsLight.graph,
         PhosphorIconsLight.plus,
       ]) {
@@ -165,6 +166,8 @@ void main() {
       'Favoriten',
       'Ungeordnet',
       'Hervorgehoben',
+      'Tagesseite',
+      'Landkarte',
       'Schreibwaren',
       'Papierkorb',
       'Nur auf diesem Gerät',

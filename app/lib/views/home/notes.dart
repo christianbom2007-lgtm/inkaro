@@ -2,6 +2,9 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:butterfly/services/page_code.dart';
+import 'package:butterfly/views/page_code.dart';
+import 'package:butterfly/views/scanner.dart';
 import 'package:butterfly/widgets/look.dart';
 import 'package:butterfly/actions/new.dart';
 import 'package:butterfly/actions/settings.dart';
@@ -17,7 +20,11 @@ import 'package:butterfly/models/defaults.dart';
 import 'package:butterfly/models/paper.dart';
 import 'package:butterfly/renderers/renderer.dart';
 import 'package:butterfly/dialogs/welcome.dart';
+import 'package:butterfly/services/day_page.dart';
 import 'package:butterfly/services/drive_sync.dart';
+import 'package:butterfly/services/note_map.dart';
+import 'package:butterfly/views/home/note_map.dart';
+import 'package:butterfly/views/main.dart';
 import 'package:butterfly/services/favorites.dart';
 import 'package:butterfly/services/import.dart';
 import 'package:butterfly/services/logger.dart';
@@ -44,6 +51,7 @@ enum NotesSection {
   unsorted('Ungeordnet', PhosphorIconsLight.tray),
   highlighted('Hervorgehoben', PhosphorIconsLight.highlighterCircle),
   tasks('Aufgaben', PhosphorIconsLight.checkSquare),
+  map('Landkarte', PhosphorIconsLight.planet),
   folder('Ordner', PhosphorIconsLight.folder),
   stationery('Schreibwaren', PhosphorIconsLight.gridFour),
   trash('Papierkorb', PhosphorIconsLight.trash);
@@ -111,6 +119,9 @@ class NotesHomeState extends State<NotesHome> {
   /// By path and time of the last change, so every note is read once only.
   final _infos = <String, Future<_Info>>{};
   final _highlighted = <String, Future<bool>>{};
+  final _starOf = <String, Future<NoteStar>>{};
+  List<FileSystemFile<NoteFile>>? _starFiles;
+  Future<List<NoteStar>> _stars = Future.value(const []);
 
   /// One notebook at a time. Several thick ones at once would fill the memory.
   final _reading = Lock();
@@ -144,6 +155,7 @@ class NotesHomeState extends State<NotesHome> {
     );
     _infos.clear();
     _highlighted.clear();
+    _starOf.clear();
     reload();
   }
 
@@ -254,6 +266,65 @@ class NotesHomeState extends State<NotesHome> {
           (note) => _aside((note.data, null), _readHighlighted),
         ),
       );
+
+  /// Read once. What did not change since then stays known.
+  Future<List<NoteStar>> _readStars() {
+    if (!identical(_starFiles, _files)) {
+      _starFiles = _files;
+      _stars = Future.wait([
+        for (final file in _files)
+          _starOf.putIfAbsent(
+            _keyOf(file),
+            () => _read(
+              file,
+              NoteStar(path: _clean(file.path)),
+              (note) => note.data.length < 500000
+                  ? Future.value(readStar((_clean(file.path), note.data)))
+                  : compute(readStar, (_clean(file.path), note.data)),
+            ),
+          ),
+      ]);
+    }
+    return _stars;
+  }
+
+  /// Finds the page again that a sheet of paper was printed from.
+  Future<void> _openPrinted() async {
+    final code = await Navigator.of(context).push<PageCode>(
+      MaterialPageRoute(builder: (_) => const ScannerPage(codeOnly: true)),
+    );
+    if (code == null || !mounted) return;
+    await _perform(() async {
+      if (!await openPageCode(context, code)) {
+        _say('Das Notizbuch „${code.name}“ ist nicht auf diesem Gerät.');
+      }
+    }, 'Die Seite ließ sich nicht öffnen');
+  }
+
+  /// The sheet for today, with everything that is still to be done.
+  Future<void> _openDayPage() => _perform(() async {
+    final tasks = <DayTask>[
+      for (final task in context.read<OwnTasks>().state.open)
+        (title: task.title, due: task.due),
+      for (final task in context.read<GoogleTasks>().state.tasks)
+        (title: task.title, due: task.due),
+      for (final task in context.read<ObsidianSync>().state.tasks)
+        obsidianTask(task.text),
+    ];
+    final target = await prepareDayPage(
+      _system,
+      DateTime.now(),
+      tasks,
+      paper: Favorites.current.value.paper,
+    );
+    if (!mounted) return;
+    ProjectPage.openAt(target.path, target.page);
+    await openFile(
+      context,
+      false,
+      AssetLocation(remote: widget.remote?.identifier ?? '', path: target.path),
+    );
+  }, 'Die Tagesseite konnte nicht angelegt werden');
 
   Future<void> _perform(Future<void> Function() action, String failure) async {
     try {
@@ -560,6 +631,14 @@ class NotesHomeState extends State<NotesHome> {
                                 context.watch<GoogleTasks>().state.tasks.length,
                           ),
                         ),
+                        _entry(
+                          'tagesseite',
+                          'Tagesseite',
+                          PhosphorIconsLight.sunHorizon,
+                          false,
+                          _openDayPage,
+                        ),
+                        if (widget.remote == null) section(NotesSection.map),
                         Padding(
                           padding: const EdgeInsets.fromLTRB(26, 10, 12, 0),
                           child: Row(
@@ -819,13 +898,25 @@ class NotesHomeState extends State<NotesHome> {
         tooltip: 'Dateien importieren',
         onPressed: _import,
       ),
+      IconButton(
+        icon: const Icon(PhosphorIconsLight.qrCode),
+        tooltip: 'Seite eines Ausdrucks öffnen',
+        onPressed: _openPrinted,
+      ),
       if (labels) ...[
-        const SizedBox(width: 8),
-        OutlinedButton.icon(
-          onPressed: _newWhiteboard,
-          icon: const Icon(PhosphorIconsLight.graph),
-          label: const Text('Whiteboard'),
-        ),
+        if (width >= 540) ...[
+          const SizedBox(width: 8),
+          OutlinedButton.icon(
+            onPressed: _newWhiteboard,
+            icon: const Icon(PhosphorIconsLight.graph),
+            label: const Text('Whiteboard'),
+          ),
+        ] else
+          IconButton(
+            icon: const Icon(PhosphorIconsLight.graph),
+            tooltip: 'Whiteboard',
+            onPressed: _newWhiteboard,
+          ),
         const SizedBox(width: 8),
         FilledButton.icon(
           onPressed: _newNotebook,
@@ -909,6 +1000,17 @@ class NotesHomeState extends State<NotesHome> {
                               NotesSection.trash => _trashList(),
                               NotesSection.tasks => const TasksView(),
                               NotesSection.stationery => _stationery(),
+                              NotesSection.map => NoteMap(
+                                stars: _readStars(),
+                                onOpen: (path) async {
+                                  await openFile(
+                                    context,
+                                    false,
+                                    AssetLocation.local(path),
+                                  );
+                                  if (mounted) await reload();
+                                },
+                              ),
                               _ => _notes(),
                             },
                     ),

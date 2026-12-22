@@ -4,6 +4,7 @@ import 'package:butterfly/widgets/look.dart';
 import 'package:butterfly/helpers/device_role.dart';
 import 'package:butterfly/models/paper.dart';
 import 'package:butterfly/views/note_links.dart';
+import 'package:butterfly/views/page_peek.dart';
 import 'package:butterfly/views/scanner.dart';
 import 'package:butterfly/actions/full_screen.dart';
 import 'package:butterfly/actions/background.dart';
@@ -706,6 +707,11 @@ class _AppBarTitleState extends State<_AppBarTitle> {
               tooltip: 'Scannen',
               onPressed: () => scanIntoNote(context),
             ),
+            IconButton(
+              icon: const PhosphorIcon(PhosphorIconsLight.pictureInpicture),
+              tooltip: 'Seite daneben zeigen',
+              onPressed: () => choosePagePeek(context),
+            ),
           ],
           if (!widget.isMobile)
             ValueListenableBuilder(
@@ -879,6 +885,11 @@ class MainPopupMenu extends StatelessWidget {
                                 PhosphorIconsLight.link,
                                 'Notiz oder Whiteboard verknüpfen',
                                 () => insertNoteLink(page),
+                              ),
+                              (
+                                PhosphorIconsLight.pictureInpicture,
+                                'Seite daneben zeigen',
+                                () => choosePagePeek(page),
                               ),
                               (
                                 PhosphorIconsLight.calculator,

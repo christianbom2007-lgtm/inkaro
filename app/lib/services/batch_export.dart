@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:archive/archive.dart';
+import 'package:butterfly/services/page_code.dart';
 import 'package:butterfly/services/page_strip.dart' show sheetOf;
 import 'package:butterfly/api/save.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
@@ -185,13 +186,20 @@ abstract class ExportSource {
 /// Uses a snapshot so all entries in a batch see the same note, including the
 /// active page's changes that have not yet been written to the archive.
 class DocumentExportSource extends ExportSource {
-  DocumentExportSource(this.bloc, this.state, this.viewOptions)
+  DocumentExportSource(this.bloc, this.state, this.viewOptions, {this.codePath})
     : presets = List.of(state.info.exportPresets);
 
   final DocumentBloc bloc;
   final DocumentLoaded state;
   final ExportOptions viewOptions;
   final _lock = Lock();
+
+  /// Puts a QR code on every sheet that leads back to its page.
+  bool codes = false;
+
+  /// Where the note lies, or null if a code could not lead to it.
+  final String? codePath;
+
   @override
   final List<ExportPreset> presets;
   @override
@@ -362,7 +370,17 @@ class DocumentExportSource extends ExportSource {
         invisibleLayers: state.invisibleLayers,
         docState: _renderState(item.page, page),
       );
-      return image == null ? null : await readImage(image);
+      if (image == null) return null;
+      if (codePath case final path? when codes) {
+        final plain = image;
+        image = await drawPageCode(
+          plain,
+          PageCode(path: path, page: _pageName(item.page)),
+          options.quality,
+        );
+        plain.dispose();
+      }
+      return await readImage(image);
     } finally {
       image?.dispose();
       _disposeViewport(viewport);

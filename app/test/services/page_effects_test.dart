@@ -114,7 +114,9 @@ void main() {
         await tester.pump(const Duration(milliseconds: 80));
         shot = await picture(tester, '${name}_$i');
       }
-      await tester.pump(const Duration(seconds: 1));
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 60));
+      }
       await tester.pump();
       shot = await picture(tester, '${name}_9');
       expect(await pixel(tester, shot, spot), const Color(0xFF15181E));

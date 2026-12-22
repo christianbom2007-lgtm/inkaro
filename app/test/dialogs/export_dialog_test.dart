@@ -13,6 +13,7 @@ import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
+import 'package:lw_file_system/lw_file_system.dart';
 import 'package:material_leap/material_leap.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart';
@@ -22,6 +23,12 @@ class _Bloc extends Mock implements DocumentBloc {}
 class _State extends Mock implements DocumentLoaded {}
 
 class _Controller extends Mock implements EditorController {}
+
+class _Save extends Mock implements DocumentSaveCubit {
+  @override
+  DocumentSaveState get state =>
+      DocumentSaveState(location: AssetLocation.local('Uni/Test.bfly'));
+}
 
 class _Renderer extends Mock implements RendererCubit {}
 
@@ -63,6 +70,7 @@ void main() {
           when(() => bloc.state).thenReturn(state);
           when(() => bloc.stream).thenAnswer((_) => const Stream.empty());
           when(() => bloc.editorController).thenReturn(controller);
+          when(() => controller.saveCubit).thenReturn(_Save());
           when(() => controller.rendererCubit).thenReturn(renderer);
           when(() => state.data).thenReturn(document);
           when(() => state.page).thenReturn(page);
@@ -142,6 +150,10 @@ void main() {
                 .controller!
                 .text,
             '100',
+          );
+          expect(
+            find.text('QR-Code auf jedes Blatt'),
+            format == .svg ? findsNothing : findsOneWidget,
           );
           final background = find.widgetWithText(
             CheckboxListTile,
