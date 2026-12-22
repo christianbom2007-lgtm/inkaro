@@ -1814,5 +1814,6 @@
         "type": "String"
       }
     }
-  }
+  },
+  "discardChanges": "Discard"
 }

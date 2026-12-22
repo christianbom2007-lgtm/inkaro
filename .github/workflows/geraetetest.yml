@@ -59,7 +59,7 @@ jobs:
       # Emulatoren gibt es hier nur für x86. Daher wird dieselbe App dafür
       # gebaut. Die echte Datei von der Download-Seite wird auch gestartet.
       - id: paket
-        uses: actions/cache@v5
+        uses: actions/cache/restore@v5
         with:
           path: x64.apk
           key: x64-${{ hashFiles('app/lib/**', 'app/android/**', 'app/pubspec.lock', 'api/lib/**', 'packages/**/lib/**', 'app/images/**', 'app/fonts/**') }}
@@ -85,8 +85,17 @@ jobs:
           bauen() { flutter build apk --release --flavor production --target-platform android-x64 --build-number 1; }
           bauen || { sleep 30; bauen; }
           cp build/app/outputs/flutter-apk/app-production-release.apk ../x64.apk
+      - if: steps.paket.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: x64.apk
+          key: ${{ steps.paket.outputs.cache-primary-key }}
       - name: Tablet starten
+        timeout-minutes: 8
         run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY/CodeQL"
+          df -h / | tail -1; ls -l /dev/kvm
+          export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
@@ -94,8 +103,9 @@ jobs:
           yes | "$tools/sdkmanager" --install "$image" platform-tools emulator > sdk.log 2>&1 || tail -20 sdk.log
           echo no | "$tools/avdmanager" create avd -n tablet -k "$image" -d pixel_tablet
           nohup "$ANDROID_HOME/emulator/emulator" -avd tablet -no-window -no-audio -no-boot-anim -no-snapshot \
-            -gpu swiftshader_indirect -memory 6144 -cores 4 -partition-size 6000 > emulator.log 2>&1 &
-          "$ANDROID_HOME/platform-tools/adb" wait-for-device
+            -gpu swiftshader_indirect -memory 6144 -cores 4 > emulator.log 2>&1 &
+          sleep 25; tail -15 emulator.log
+          timeout 120 "$ANDROID_HOME/platform-tools/adb" wait-for-device || { tail -40 emulator.log; exit 1; }
           for i in $(seq 120); do
             [ "$("$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && exit 0
             sleep 2

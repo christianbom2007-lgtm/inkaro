@@ -127,7 +127,12 @@ tap('Anlegen', exact=True)
 time.sleep(4)
 shot('leere-seite')
 labels()
+tap('Eine Seite weiter', exact=True)
 rect = window().rectangle()
+# Unter Windows ist zuerst die Hand gewählt. P nimmt den Stift nicht, also klicken.
+tap('Stift', tries=1, quiet=True) or tap('Pen', tries=1, quiet=True) or mouse.click(coords=(
+    rect.right - int(rect.width() * .034), rect.top + int(rect.height() * .315)))
+time.sleep(1)
 draw(rect, 20, .35)
 time.sleep(1)
 shot('geschrieben')
@@ -136,19 +141,21 @@ saved = notes()
 print('gespeichert:', saved)
 check('Notizbuch ist gespeichert', bool(saved))
 draw(rect, 5, .6)
-time.sleep(5)
-changed = notes()
-check('neue Striche sind gespeichert', changed != saved)
+# Sofort schließen: Der letzte Strich darf nicht fehlen.
 
 # Schließen wie ein Mensch, wieder öffnen.
 window().close()
 time.sleep(6)
+changed = notes()
+check('neue Striche sind trotz sofortigem Schließen gespeichert', changed != saved)
 check('schließt sauber', not running())
 if running():
     shot('schliesst-nicht')
     subprocess.run(['taskkill', '/F', '/IM', 'inkaro.exe'])
 subprocess.Popen([exe])
 time.sleep(10)
+new = window()
+check('Fenster kommt so groß wieder, wie es war', new is not None and new.is_maximized())
 check('startet wieder', running() and set(changed) <= set(notes()))
 shot('zweiter-start')
 

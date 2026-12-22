@@ -953,13 +953,22 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
   }
 
   CloseRequest? _preventClose() {
-    final saveState = _runtime?.editorController.saveCubit.state;
+    final controller = _runtime?.editorController;
+    final saveState = controller?.saveCubit.state;
     final sessionDirty = _runtime?.editorSessionCubit?.isDirty ?? false;
     return saveState?.saved == .saved && !sessionDirty
         ? null
         : CloseRequest(
             message: AppLocalizations.of(context).thereAreUnsavedChanges,
             onSave: _saveBeforeClose,
+            // Where everything is saved by itself, closing needs no question.
+            // The place and tool in a note are no reason to ask either.
+            saveQuietly:
+                saveState?.saved == .saved ||
+                (controller?.saveCubit.hasAutosave(
+                      controller.networkingService,
+                    ) ??
+                    false),
           );
   }
 

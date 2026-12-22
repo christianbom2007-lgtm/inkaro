@@ -5,6 +5,7 @@ import 'package:butterfly/api/close_stub.dart'
     if (dart.library.js) 'package:butterfly/api/close_html.dart'
     as close;
 import 'package:material_ui/material_ui.dart';
+import 'package:butterfly/services/logger.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 
 typedef OnCloseCallback = FutureOr<CloseRequest?> Function();
@@ -13,7 +14,14 @@ class CloseRequest {
   final String message;
   final FutureOr<bool> Function()? onSave;
 
-  const CloseRequest({required this.message, this.onSave});
+  /// Save without a question. It is only asked if that fails.
+  final bool saveQuietly;
+
+  const CloseRequest({
+    required this.message,
+    this.onSave,
+    this.saveQuietly = false,
+  });
 }
 
 enum _CloseDecision { save, discard }
@@ -23,6 +31,14 @@ Future<bool> confirmClose(
   CloseRequest request, {
   ValueChanged<Object?>? onSaveFailed,
 }) async {
+  if (request.saveQuietly) {
+    try {
+      if (await request.onSave?.call() ?? false) return true;
+    } catch (error, stackTrace) {
+      talker.warning('Speichern beim Schließen', error, stackTrace);
+    }
+    if (!context.mounted) return false;
+  }
   final decision = await showDialog<_CloseDecision>(
     context: context,
     builder: (context) => AlertDialog(
@@ -35,7 +51,7 @@ Future<bool> confirmClose(
         ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(_CloseDecision.discard),
-          child: const Text('Discard'),
+          child: Text(AppLocalizations.of(context).discardChanges),
         ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),

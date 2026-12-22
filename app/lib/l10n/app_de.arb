@@ -1832,5 +1832,6 @@
   },
   "extendedSliderRange": "Größerer Bereich",
   "imageCacheSize": "Speicher für Bilder",
-  "imageCacheSizeDescription": "Wie viel Arbeitsspeicher Bilder je Dokument belegen dürfen. Mehr macht das Scrollen flüssiger. „Automatisch“ richtet sich nach dem Gerät."
+  "imageCacheSizeDescription": "Wie viel Arbeitsspeicher Bilder je Dokument belegen dürfen. Mehr macht das Scrollen flüssiger. „Automatisch“ richtet sich nach dem Gerät.",
+  "discardChanges": "Verwerfen"
 }

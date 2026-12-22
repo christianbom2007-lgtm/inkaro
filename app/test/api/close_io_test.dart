@@ -98,6 +98,42 @@ void main() {
     }
   });
 
+  testWidgets('saves without a question, asks only if that fails', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    var works = true, saveCalls = 0;
+    final subscription = IOCloseSubscription(
+      context,
+      () => CloseRequest(
+        message: 'Unsaved document',
+        saveQuietly: true,
+        onSave: () {
+          saveCalls++;
+          return works ? true : throw StateError('disk is full');
+        },
+      ),
+      window: window,
+    );
+    addTearDown(subscription.dispose);
+    final quiet = request();
+    await close(quiet);
+    await tester.pumpAndSettle();
+    expect(find.text('Unsaved document'), findsNothing);
+    verifyNever(quiet.cancel);
+    expect(saveCalls, 1);
+
+    works = false;
+    final failing = request();
+    final closing = close(failing);
+    await tester.pumpAndSettle();
+    expect(find.text('Unsaved document'), findsOneWidget);
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    await closing;
+    verify(failing.cancel).called(1);
+  });
+
   testWidgets('Discard allows closing without saving', (tester) async {
     await pumpApp(tester);
     var saveCalls = 0;
