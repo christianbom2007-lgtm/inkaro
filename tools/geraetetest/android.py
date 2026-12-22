@@ -148,6 +148,10 @@ out = adb('install', 'x64.apk', timeout=300)
 check('Installation', 'Success' in out, out.strip()[-200:])
 adb('logcat', '-c')
 start(12)
+for _ in range(6):
+    if adb('exec-out', 'screencap', '-p', binary=True)[:4] == b'\x89PNG':
+        break
+    time.sleep(10)
 W, H = Image.open(io.BytesIO(adb('exec-out', 'screencap', '-p', binary=True))).size
 print('Bildschirm', W, H)
 check('App startet', bool(pid()))

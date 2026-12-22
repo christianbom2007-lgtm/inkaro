@@ -51,7 +51,14 @@ jobs:
         run: dart pub get && dart test --no-color -r expanded test/echter_server_test.dart
 
   android:
-    name: Android
+    name: Android ${{ matrix.version }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { version: 14, api: 34 }
+          - { version: 15, api: 35 }
+          - { version: 16, api: 36 }
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -100,21 +107,26 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
-          image='system-images;android-36;google_apis;x86_64'
+          image='system-images;android-${{ matrix.api }};google_apis;x86_64'
           yes | "$tools/sdkmanager" --install "$image" platform-tools emulator > sdk.log 2>&1 || tail -20 sdk.log
           echo no | "$tools/avdmanager" create avd -n tablet -k "$image" -d pixel_tablet
+          # Gleiche Fläche wie das Tablet, aber weniger Pixel: Hier rechnet kein Grafikchip.
+          printf '%s\n' hw.lcd.width=1600 hw.lcd.height=1000 hw.lcd.density=200 hw.gpu.enabled=yes >> "$ANDROID_AVD_HOME/tablet.avd/config.ini"
           nohup "$ANDROID_HOME/emulator/emulator" -avd tablet -no-window -no-audio -no-boot-anim -no-snapshot \
+            -camera-back none -camera-front none \
             -gpu swiftshader_indirect -memory 4096 -cores 3 > emulator.log 2>&1 &
           sleep 25; tail -15 emulator.log
           timeout 120 "$ANDROID_HOME/platform-tools/adb" wait-for-device || { tail -40 emulator.log; exit 1; }
           for i in $(seq 120); do
-            [ "$("$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && exit 0
+            [ "$("$ANDROID_HOME/platform-tools/adb" shell getprop sys.boot_completed | tr -d '\r')" = 1 ] && sleep 60 && exit 0
             sleep 2
           done
           tail -20 emulator.log; exit 1
       - name: Bedienen
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          export ADB_BURST_MODE=0 ADB_DELAYED_ACK=0
+          adb shell 'settings put global window_animation_scale 0; settings put global package_verifier_enable 0; uptime; free -m' | head -4
           pip install --quiet pillow
           curl -sSL -o echt.apk "https://github.com/$GITHUB_REPOSITORY/releases/download/aktuell/Inkaro.apk"
           python3 -u tools/geraetetest/android.py || { e=$?; tail -15 emulator.log; exit $e; }
