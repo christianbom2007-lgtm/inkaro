@@ -8,6 +8,9 @@ enum _FadePhase { visible, fadingOut, hidden }
 class FadingView extends StatefulWidget {
   final bool autoHide;
 
+  /// Stays away until something happens for the first time.
+  final bool startHidden;
+
   /// Changing this value reveals the child and restarts the inactivity delay.
   final Object? activityKey;
   final Duration hideDelay;
@@ -17,6 +20,7 @@ class FadingView extends StatefulWidget {
   const FadingView({
     super.key,
     this.autoHide = true,
+    this.startHidden = false,
     this.activityKey,
     this.hideDelay = const Duration(seconds: 5),
     this.duration = const Duration(milliseconds: 500),
@@ -37,6 +41,7 @@ class _FadingViewState extends State<FadingView> {
   @override
   void initState() {
     super.initState();
+    if (widget.autoHide && widget.startHidden) _phase = _FadePhase.hidden;
     _scheduleHide();
   }
 

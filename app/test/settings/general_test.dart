@@ -22,18 +22,28 @@ void main() {
     );
     final info = SystemInformation('2.6.0+212', device, 8192);
     final uri = info.bugReportUri(includeSystemInfo: true);
-    expect(uri.queryParameters['version'], '2.6.0+212');
-    expect(uri.queryParameters['platform'], 'Linux');
-    expect(uri.queryParameters['logs'], 'System information\n${info.details}');
     expect(info.details, contains('Fedora Linux 43 (Workstation Edition)'));
     expect(info.details, contains('8192 MiB'));
     expect(info.text, isNot(contains('private-id')));
-    expect(uri.host, 'go.linwood.dev');
-    expect(uri.path, '/butterfly/report');
+    expect(uri.host, 'github.com');
+    expect(uri.path, '/christianbom2007-lgtm/inkaro/issues/new');
+    expect(uri.queryParameters['body'], contains(info.details));
     expect(
-      info.bugReportUri(includeSystemInfo: false).toString(),
-      'https://go.linwood.dev/butterfly/report',
+      info.bugReportUri(includeSystemInfo: false).queryParameters['body'],
+      isNot(contains('Fedora')),
     );
+    expect(
+      info
+          .bugReportUri(includeSystemInfo: true, diagnostics: 'x' * 20000)
+          .toString()
+          .length,
+      lessThan(8000),
+    );
+  });
+
+  test('erkennt die Nummer des neuesten Baus', () {
+    expect(parseBuildNumber('Inkaro, Bau 12'), 12);
+    expect(parseBuildNumber('Inkaro'), isNull);
   });
 
   testWidgets('General copies the same details shown before reporting', (

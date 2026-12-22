@@ -8,6 +8,16 @@ class PdfElementSelection extends ElementSelection<PdfElement> {
     final element = selected.first.element;
     return [
       ...super.buildProperties(context),
+      ListTile(
+        leading: const PhosphorIcon(PhosphorIconsLight.crop),
+        title: const Text('Ausschnitt oder Text kopieren'),
+        onTap: () => editPicture(
+          context,
+          context.read<DocumentBloc>(),
+          context.read<ClipboardManager>(),
+          selected.first,
+        ),
+      ),
       CheckboxListTile(
         value: element.invert,
         onChanged: (value) => updateElements(

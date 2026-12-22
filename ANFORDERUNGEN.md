@@ -24,3 +24,23 @@
 - [ ] Widgets für den Startbildschirm
 - [ ] Fehlerprotokoll in den Einstellungen mit einem Knopf zum Kopieren
 - [ ] Windows- und Android-Paket: Bauanleitung in .github/workflows/inkaro.yml
+
+## Reihenfolge der nächsten Punkte
+
+- [x] Bilder zuschneiden und entzerren
+- [ ] Scannen: Blatt finden, entzerren, Weißabgleich, mehrere Seiten (eingebaut, noch nicht mit echter Kamera geprüft)
+- [x] Aus Bildern und PDFs Ausschnitte kopieren, aus PDFs auch Text
+- [ ] Google Tasks
+- [ ] Tippen genau auf den Linien
+- [ ] Mindmaps
+
+## Später dazugekommen
+
+- [ ] Schwebende Leisten, weniger Farben auf einmal: Blau, Weiß, Rot, Grün, Schwarz; Farbspektrum; eigene Auswahl
+- [ ] Zoom nur anzeigen, während gezoomt wird
+- [ ] PDFs und Importe dunkel schalten
+- [ ] Voreingestellte Stiftdicken und Strichstile
+- [ ] Radierer: ganzer Strich oder nur Teile
+- [ ] Lineal und Geodreieck, passend zum Papier
+- [ ] Klebeband zum Abdecken und Aufdecken
+- [ ] Wissenschaftlicher Taschenrechner, Bedienung wie bei Schulrechnern (Brüche, Wurzeln, Ans, Grad und Bogenmaß)

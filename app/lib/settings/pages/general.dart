@@ -42,7 +42,7 @@ final _generalSettingsPage = SettingsLeapPage<ButterflySettings>(
         SettingsLeapActionSetting(
           displayName: (context) => AppLocalizations.of(context).documentation,
           icon: PhosphorIconsLight.article,
-          onTap: (context) => _openUrl(Uri.https('butterfly.linwood.dev', '')),
+          onTap: (context) => _openUrl(Uri.parse('$projectUrl#readme')),
         ),
         SettingsLeapActionSetting(
           displayName: (context) => AppLocalizations.of(context).releaseNotes,
@@ -50,32 +50,15 @@ final _generalSettingsPage = SettingsLeapPage<ButterflySettings>(
           onTap: (context) => openReleaseNotes(),
         ),
         SettingsLeapActionSetting(
-          displayName: (context) => 'Matrix',
-          icon: PhosphorIconsLight.users,
-          onTap: (context) => _openUrl(Uri.https('go.linwood.dev', 'matrix')),
-        ),
-        SettingsLeapActionSetting(
-          displayName: (context) => 'Discord',
-          icon: PhosphorIconsLight.users,
-          onTap: (context) => _openUrl(Uri.https('go.linwood.dev', 'discord')),
-        ),
-        SettingsLeapActionSetting(
-          displayName: (context) => AppLocalizations.of(context).translate,
-          icon: PhosphorIconsLight.translate,
-          onTap: (context) =>
-              _openUrl(Uri.https('go.linwood.dev', 'butterfly/translate')),
-        ),
-        SettingsLeapActionSetting(
           displayName: (context) => AppLocalizations.of(context).sourceCode,
           icon: PhosphorIconsLight.code,
-          onTap: (context) =>
-              _openUrl(Uri.https('go.linwood.dev', 'butterfly/source')),
+          onTap: (context) => _openUrl(Uri.parse(projectUrl)),
         ),
         SettingsLeapActionSetting(
-          displayName: (context) => AppLocalizations.of(context).changelog,
-          icon: PhosphorIconsLight.arrowCounterClockwise,
+          displayName: (context) => 'Butterfly, die Grundlage von Inkaro',
+          icon: PhosphorIconsLight.gitFork,
           onTap: (context) =>
-              _openUrl(Uri.https('butterfly.linwood.dev', 'changelog')),
+              _openUrl(Uri.https('github.com', 'LinwoodDev/Butterfly')),
         ),
       ],
     ),
@@ -85,18 +68,7 @@ final _generalSettingsPage = SettingsLeapPage<ButterflySettings>(
           displayName: (context) => AppLocalizations.of(context).license,
           icon: PhosphorIconsLight.stack,
           onTap: (context) =>
-              _openUrl(Uri.https('go.linwood.dev', 'butterfly/license')),
-        ),
-        SettingsLeapActionSetting(
-          displayName: (context) => AppLocalizations.of(context).imprint,
-          icon: PhosphorIconsLight.identificationCard,
-          onTap: (context) => _openUrl(Uri.https('go.linwood.dev', 'imprint')),
-        ),
-        SettingsLeapActionSetting(
-          displayName: (context) => AppLocalizations.of(context).privacypolicy,
-          icon: PhosphorIconsLight.shield,
-          onTap: (context) =>
-              _openUrl(Uri.https('butterfly.linwood.dev', 'privacypolicy')),
+              _openUrl(Uri.parse('$projectUrl/blob/main/LICENSE')),
         ),
         SettingsLeapActionSetting(
           displayName: (context) =>
@@ -108,26 +80,6 @@ final _generalSettingsPage = SettingsLeapPage<ButterflySettings>(
     ),
   },
 );
-
-class _Meta {
-  const _Meta({
-    required this.stableVersion,
-    required this.nightlyVersion,
-    required this.developVersion,
-    required this.mainVersion,
-  });
-
-  _Meta.fromJson(Map<String, dynamic> json)
-    : stableVersion = json['version']?['stable'] ?? '?',
-      nightlyVersion = json['version']?['nightly'] ?? '?',
-      developVersion = json['version']?['develop'] ?? '?',
-      mainVersion = json['version']?['main'] ?? '?';
-
-  final String stableVersion;
-  final String nightlyVersion;
-  final String developVersion;
-  final String mainVersion;
-}
 
 Widget _currentVersionSetting(BuildContext context, ButterflySettings state) {
   return FutureBuilder<String>(
@@ -152,110 +104,63 @@ class _UpdateCheckSetting extends StatefulWidget {
 }
 
 class _UpdateCheckSettingState extends State<_UpdateCheckSetting> {
-  Future<_Meta>? _metaFuture;
-  final Future<String> _currentVersion = getCurrentVersion();
-
-  void _loadMeta() {
-    setState(() {
-      _metaFuture = _fetchMeta();
-    });
-  }
-
-  Future<_Meta> _fetchMeta() async {
-    final response = await http.get(
-      Uri.parse('https://butterfly.linwood.dev/meta.json'),
-    );
-    return _Meta.fromJson({...json.decode(response.body)});
-  }
+  Future<bool>? _newer;
 
   @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<String>(
-      future: _currentVersion,
-      builder: (context, snapshot) {
-        final currentVersion = snapshot.data ?? '?';
-        return FutureBuilder<_Meta>(
-          future: _metaFuture,
-          builder: (context, snapshot) {
-            if (snapshot.hasError) {
-              return ListTile(
-                title: Text(AppLocalizations.of(context).error),
-                subtitle: Text('${snapshot.error}'),
-                trailing: ReportBugButton(
-                  message: snapshot.error.toString(),
-                  stackTrace: snapshot.stackTrace,
-                ),
-              );
-            }
-            if (snapshot.connectionState == .waiting) {
-              return const Center(child: CircularProgressIndicator());
-            }
-            if (!snapshot.hasData) {
-              return ListTile(
-                title: Text(AppLocalizations.of(context).checkForUpdates),
-                subtitle: Text(
-                  AppLocalizations.of(context).checkForUpdatesWarning,
-                ),
-                onTap: _loadMeta,
-              );
-            }
-
-            final meta = snapshot.data!;
-            final stableVersion = meta.stableVersion;
-            final nightlyVersion = meta.nightlyVersion;
-            final isStable = currentVersion == stableVersion;
-            final isNightly = currentVersion == nightlyVersion;
-            final isDevelop = currentVersion == meta.developVersion;
-            final isMain = currentVersion == meta.mainVersion;
-            final isError =
-                meta.nightlyVersion == '?' || meta.stableVersion == '?';
-            final isUpdateAvailable =
-                !isError && !isStable && !isNightly && !isDevelop && !isMain;
-
-            return Column(
-              children: [
-                ListTile(
-                  title: Text(AppLocalizations.of(context).stable),
-                  subtitle: Text(stableVersion),
-                  onTap: () => saveToClipboard(context, stableVersion),
-                ),
-                ListTile(
-                  title: Text(AppLocalizations.of(context).nightly),
-                  subtitle: Text(nightlyVersion),
-                  onTap: () => saveToClipboard(context, nightlyVersion),
-                ),
-                const Divider(),
-                if (isStable)
-                  ListTile(
-                    title: Text(AppLocalizations.of(context).usingLatestStable),
-                  )
-                else if (isNightly || isDevelop || isMain)
-                  ListTile(
-                    title: Text(
-                      AppLocalizations.of(context).usingLatestNightly,
-                    ),
-                  )
-                else if (isError)
-                  ListTile(
-                    title: Text(AppLocalizations.of(context).error),
-                    trailing: const ReportBugButton(),
-                  )
-                else if (isUpdateAvailable)
-                  ListTile(
-                    title: Text(AppLocalizations.of(context).updateAvailable),
-                    subtitle: Text(AppLocalizations.of(context).updateNow),
-                    leading: const PhosphorIcon(PhosphorIconsLight.arrowRight),
-                    onTap: () => _openUrl(
-                      Uri.parse('https://butterfly.linwood.dev/downloads'),
-                    ),
-                  ),
-              ],
-            );
-          },
+  Widget build(BuildContext context) => FutureBuilder<bool>(
+    future: _newer,
+    builder: (context, snapshot) {
+      final loc = AppLocalizations.of(context);
+      if (snapshot.connectionState == ConnectionState.waiting) {
+        return const Center(child: CircularProgressIndicator());
+      }
+      final newer = snapshot.data;
+      if (newer == true) {
+        return ListTile(
+          leading: const PhosphorIcon(PhosphorIconsLight.arrowRight),
+          title: Text(loc.updateAvailable),
+          subtitle: Text(loc.updateNow),
+          onTap: openReleaseNotes,
         );
-      },
-    );
-  }
+      }
+      return ListTile(
+        title: Text(loc.checkForUpdates),
+        subtitle: Text(
+          snapshot.hasError
+              ? 'Gerade nicht möglich. Tippen, um es noch einmal zu versuchen.'
+              : newer == false
+              ? loc.usingLatestStable
+              : loc.checkForUpdatesWarning,
+        ),
+        onTap: () => setState(() => _newer = isUpdateAvailable()),
+      );
+    },
+  );
 }
+
+/// Compares the number of this build with the newest one on GitHub.
+Future<bool> isUpdateAvailable() async {
+  final response = await http
+      .get(
+        Uri.https(
+          'api.github.com',
+          'repos/christianbom2007-lgtm/inkaro/releases/tags/aktuell',
+        ),
+      )
+      .timeout(const Duration(seconds: 15));
+  if (response.statusCode != 200) {
+    throw StateError('GitHub meldet ${response.statusCode}');
+  }
+  final newest = parseBuildNumber(
+    (json.decode(response.body) as Map)['name'] as String? ?? '',
+  );
+  final own = int.tryParse((await PackageInfo.fromPlatform()).buildNumber);
+  if (newest == null || own == null) throw StateError('Fassung unbekannt');
+  return newest > own;
+}
+
+/// Reads the number out of a title like "Inkaro, Bau 12".
+int? parseBuildNumber(String title) =>
+    int.tryParse(RegExp(r'Bau (\d+)').firstMatch(title)?.group(1) ?? '');
 
 Future<void> _openUrl(Uri uri) => launchUrl(uri, mode: .externalApplication);

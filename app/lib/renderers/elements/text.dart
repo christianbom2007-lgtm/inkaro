@@ -42,6 +42,26 @@ abstract class GenericTextRenderer<T extends LabelElement> extends Renderer<T> {
         ),
       ),
     };
+    final spacing = (element as PadElement).extra[kLineSpacingKey];
+    // Every line gets the same height, so all of them stand on the paper.
+    _tp?.strutStyle = spacing is num && spacing > 0
+        ? StrutStyle(
+            fontFamily: styleSheet?.fontFamily ?? kDefaultFontFamily,
+            fontSize:
+                lineHeightFor(
+                  paragraph,
+                  spacing.toDouble(),
+                  (span) =>
+                      scale.abs() *
+                      (styleSheet.resolveSpanProperty(span?.property) ??
+                              const text.DefinedSpanProperty())
+                          .getSize(style),
+                ) /
+                scale.abs(),
+            height: 1,
+            forceStrutHeight: true,
+          )
+        : null;
     _tp?.setPlaceholderDimensions(dimensions);
     _tp?.textAlign = style.alignment.toFlutter();
     _tp?.layout(maxWidth: element.getMaxWidth(area));
@@ -135,7 +155,7 @@ abstract class GenericTextRenderer<T extends LabelElement> extends Renderer<T> {
       element.position.x,
       element.position.y,
       _tp?.width ?? 0,
-      element.getHeight(_tp?.height ?? 0),
+      element.getHeight(_tp?.exactHeight ?? 0),
     );
   }
 
@@ -213,7 +233,12 @@ abstract class GenericTextRenderer<T extends LabelElement> extends Renderer<T> {
     final tp = _tp;
     if (tp == null || tp.text == null) return;
     if (context == null) tp.layout(maxWidth: rect.width);
-    tp.paint(canvas, element.getOffset(rect.height).toOffset());
+    final origin = element.getOffset(rect.height).toOffset();
+    canvas.save();
+    canvas.translate(origin.dx, origin.dy);
+    canvas.scale(1, tp.stretch);
+    tp.paint(canvas, Offset.zero);
+    canvas.restore();
     final placeholders = tp.inlinePlaceholderBoxes ?? [];
     final orderedRendered = _renderedLatex.entries
         .sorted((a, b) => a.key.compareTo(b.key))
@@ -223,7 +248,10 @@ abstract class GenericTextRenderer<T extends LabelElement> extends Renderer<T> {
       if (i >= orderedRendered.length) continue;
       final placeholder = placeholders[i];
       final (image, _) = orderedRendered[i];
-      final rect = placeholder.toRect().shift(element.position.toOffset());
+      final box = placeholder.toRect();
+      final rect = box
+          .translate(0, box.center.dy * (tp.stretch - 1))
+          .shift(element.position.toOffset());
       canvas.drawImageRect(
         image,
         Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()),
@@ -268,7 +296,16 @@ abstract class GenericTextRenderer<T extends LabelElement> extends Renderer<T> {
             extentOffset: currentIndex + span.text.length,
           ),
         );
-        placeholders.addAll(boxes.map((e) => e.toRect()));
+        placeholders.addAll(
+          boxes.map(
+            (e) => Rect.fromLTRB(
+              e.left,
+              e.top * tp.stretch,
+              e.right,
+              e.bottom * tp.stretch,
+            ),
+          ),
+        );
       }
       currentIndex += span.text.length;
     }
@@ -305,7 +342,7 @@ abstract class GenericTextRenderer<T extends LabelElement> extends Renderer<T> {
         'text',
         attributes: {
           'x': '${origin.x + line.left}',
-          'y': '${origin.y + line.baseline}',
+          'y': '${origin.y + line.baseline * painter.stretch}',
           'xml:space': 'preserve',
         },
       );

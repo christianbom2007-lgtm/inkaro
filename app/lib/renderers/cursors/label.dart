@@ -7,6 +7,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 import '../../models/cursor.dart';
 import '../../models/label.dart';
+import '../../models/writing_lines.dart';
 import '../renderer.dart';
 
 @immutable
@@ -35,11 +36,14 @@ class LabelCursor extends Renderer<LabelCursorData> {
       TextContext e => e.getDefinedProperty(document),
       _ => const text.DefinedParagraphProperty(),
     };
+    final lines = element.tool.onLines ? WritingLines.of(page) : null;
     final iconSize =
         property.span.getSize() *
         (element.context?.labelElement?.scale ??
-            (element.tool.scale *
-                (element.tool.zoomDependent ? 1 / transform.size : 1)));
+            (lines != null
+                ? lines.fontSize / 24 * element.tool.scale
+                : element.tool.scale *
+                      (element.tool.zoomDependent ? 1 / transform.size : 1)));
     final iconColor =
         property.span.color ?? colorScheme?.primary.toSRGB() ?? SRGBColor.black;
     final iconPainter = TextPainter(
@@ -100,12 +104,15 @@ class LabelSelectionCursor extends Renderer<LabelContext> {
     final selection = element.selection;
     final labelElement = element.labelElement;
     if (labelElement == null) return;
+    final stretch = element.textPainter.stretch;
     final boxes = element.textPainter.getBoxesForSelection(selection);
     for (final box in boxes) {
-      final rect = box.toRect().translate(
-        labelElement.position.x,
-        labelElement.position.y,
-      );
+      final rect = Rect.fromLTRB(
+        box.left,
+        box.top * stretch,
+        box.right,
+        box.bottom * stretch,
+      ).translate(labelElement.position.x, labelElement.position.y);
       canvas.drawRect(rect, Paint()..color = color.withValues(alpha: 0.5));
     }
     // Paint cursor
@@ -120,7 +127,7 @@ class LabelSelectionCursor extends Renderer<LabelContext> {
     canvas.drawRect(
       Rect.fromLTWH(
         labelElement.position.x + cursorBox.dx - 1 / transform.size,
-        labelElement.position.y + cursorBox.dy,
+        labelElement.position.y + cursorBox.dy * stretch,
         2 / transform.size,
         height,
       ),

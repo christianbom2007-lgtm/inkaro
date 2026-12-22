@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 import 'dart:ui' as ui;
+import 'dart:ui' show Canvas, ColorFilter, Offset, Paint;
 
 import 'package:butterfly/renderers/renderer.dart';
 import 'package:butterfly_api/butterfly_api.dart';
@@ -90,4 +91,41 @@ bool isDarkGround(Iterable<Background> backgrounds) {
     }
   }
   return false;
+}
+
+/// Swaps light and dark but keeps the hue, so that a red mark stays red.
+/// White paper gets the same dark as the app's own dark sheets.
+const darkPageFilter = ColorFilter.matrix([
+  0.3374,
+  -0.9852,
+  -0.1913,
+  0,
+  245.0,
+  -0.4972,
+  -0.1447,
+  -0.1896,
+  0,
+  245.0,
+  -0.4854,
+  -0.9530,
+  0.6267,
+  0,
+  245.0,
+  0,
+  0,
+  0,
+  1,
+  0,
+]);
+
+Future<ui.Image> darkenPage(ui.Image page) async {
+  final recorder = ui.PictureRecorder();
+  Canvas(recorder)
+      .drawImage(page, Offset.zero, Paint()..colorFilter = darkPageFilter);
+  final picture = recorder.endRecording();
+  try {
+    return await picture.toImage(page.width, page.height);
+  } finally {
+    picture.dispose();
+  }
 }

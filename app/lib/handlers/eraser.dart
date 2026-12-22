@@ -96,6 +96,12 @@ class _EraserGesture {
 }
 
 class EraserHandler extends Handler<EraserTool> {
+  @override
+  PreferredSizeWidget? getToolbar(DocumentBloc bloc) => EraserToolbarView(
+    tool: data,
+    onChanged: (value) => changeTool(bloc, value),
+  );
+
   bool _submittedPathErase = false;
   _EraserGesture _gesture = _EraserGesture();
   bool _disposed = false;

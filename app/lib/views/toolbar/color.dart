@@ -1,19 +1,20 @@
-import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/cubits/settings.dart';
-import 'package:butterfly/dialogs/packs/select.dart';
+import 'package:butterfly/models/quick_colors.dart';
 import 'package:butterfly/views/toolbar/view.dart';
-import 'package:butterfly_api/butterfly_api.dart';
-import 'package:material_ui/material_ui.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
+import 'package:butterfly_api/butterfly_api.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_leap/material_leap.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
-import 'package:collection/collection.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../bloc/document_bloc.dart';
 
 enum ColorPickerToolbarAction { delete, pin, eyeDropper }
 
+/// A small bar for the pen in use: a few widths, a few colours, and the whole
+/// spectrum behind the plus.
 class ColorToolbarView extends StatefulWidget implements PreferredSizeWidget {
   final SRGBColor color;
   final List<Widget> actions;
@@ -40,55 +41,23 @@ class ColorToolbarView extends StatefulWidget implements PreferredSizeWidget {
 }
 
 class _ColorToolbarViewState extends State<ColorToolbarView> {
-  late final ButterflyFileSystem _fileSystem;
   final ScrollController _scrollController = .new();
-  Future<PackItem<ColorPalette>?>? _colorPalette;
+  List<SRGBColor> _colors = QuickColors.defaults;
 
   @override
   void initState() {
     super.initState();
-    _fileSystem = context.read<ButterflyFileSystem>();
-    _colorPalette = _loadPalette();
+    _load();
   }
 
-  Future<PackItem<ColorPalette>?> _loadPalette() async {
-    final settings = context.read<SettingsCubit>().state;
-    final location = settings.selectedPalette;
-    if (location != null) {
-      final packs = await _fileSystem.getCoreAndUserPacks();
-      final pack = packs
-          .firstWhereOrNull((pack) => pack.$1 == location.namespace)
-          ?.$2;
-      final palette = pack?.getNamedPalettes().firstWhereOrNull(
-        (e) => e.name == location.key,
-      );
-      if (pack != null && palette != null) {
-        return palette.toPack(pack, location.namespace);
-      }
-    }
-    return _fileSystem.findDefaultPalette();
+  Future<void> _load() async {
+    final colors = QuickColors.read(await SharedPreferences.getInstance());
+    if (mounted) setState(() => _colors = colors);
   }
 
-  @override
-  void didUpdateWidget(covariant ColorToolbarView oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.color != widget.color ||
-        oldWidget.onEyeDropper != widget.onEyeDropper ||
-        oldWidget.actions != widget.actions) {
-      setState(() {});
-    }
-  }
-
-  Future<void> _updatePalette(
-    PackItem<ColorPalette> selected,
-    ColorPalette palette,
-  ) async {
-    var location = selected.location;
-    var newPack = selected.pack.setPalette(selected.key, palette);
-    await _fileSystem.updatePack(location, newPack);
-    setState(() {
-      _colorPalette = Future.value(PackItem(location, newPack, palette));
-    });
+  Future<void> _save(List<SRGBColor> colors) async {
+    setState(() => _colors = colors);
+    await QuickColors.write(await SharedPreferences.getInstance(), colors);
   }
 
   @override
@@ -97,60 +66,10 @@ class _ColorToolbarViewState extends State<ColorToolbarView> {
     super.dispose();
   }
 
-  void _addColor(PackItem<ColorPalette>? selected) async {
+  /// Opens the spectrum. With an [index] it changes that colour of the bar.
+  Future<void> _pick(SRGBColor value, [int? index]) async {
     final settingsCubit = context.read<SettingsCubit>();
-    final response =
-        await showDialog<ColorPickerResponse<ColorPickerToolbarAction>>(
-          context: context,
-          builder: (context) => ColorPicker<ColorPickerToolbarAction>(
-            value: widget.color,
-            suggested: settingsCubit.state.recentColors,
-            secondaryActions: widget.onEyeDropper == null
-                ? null
-                : (close) => [
-                    OutlinedButton(
-                      onPressed: () =>
-                          close(ColorPickerToolbarAction.eyeDropper),
-                      child: Text(AppLocalizations.of(context).eyeDropper),
-                    ),
-                  ],
-            primaryActions: _colorPalette == null
-                ? null
-                : (close) => [
-                    OutlinedButton(
-                      onPressed: () => close(ColorPickerToolbarAction.pin),
-                      child: Text(AppLocalizations.of(context).pin),
-                    ),
-                  ],
-          ),
-        );
-    if (response == null) return;
-    final srgb = response.toSRGB();
-    if (response.action == .eyeDropper) {
-      widget.onEyeDropper?.call(context);
-      return;
-    }
-    widget.onChanged(srgb);
-    if (response.action != .pin) {
-      settingsCubit.addRecentColors(srgb);
-      return;
-    }
-    if (selected != null) {
-      _updatePalette(
-        selected,
-        selected.item.copyWith(
-          colors: List<SRGBColor>.from(selected.item.colors)..add(srgb),
-        ),
-      );
-    }
-  }
-
-  void _changeColor(
-    PackItem<ColorPalette> palette,
-    int index,
-    SRGBColor value,
-  ) async {
-    final settingsCubit = context.read<SettingsCubit>();
+    final loc = AppLocalizations.of(context);
     final response =
         await showDialog<ColorPickerResponse<ColorPickerToolbarAction>>(
           context: context,
@@ -158,139 +77,208 @@ class _ColorToolbarViewState extends State<ColorToolbarView> {
             value: value,
             suggested: settingsCubit.state.recentColors,
             secondaryActions: (close) => [
-              OutlinedButton(
-                onPressed: () => close(ColorPickerToolbarAction.delete),
-                child: Text(AppLocalizations.of(context).delete),
-              ),
+              if (index != null && _colors.length > 1)
+                OutlinedButton(
+                  onPressed: () => close(ColorPickerToolbarAction.delete),
+                  child: Text(loc.delete),
+                ),
+              if (index == null && widget.onEyeDropper != null)
+                OutlinedButton(
+                  onPressed: () => close(ColorPickerToolbarAction.eyeDropper),
+                  child: Text(loc.eyeDropper),
+                ),
             ],
+            primaryActions: index != null
+                ? null
+                : (close) => [
+                    OutlinedButton(
+                      onPressed: () => close(ColorPickerToolbarAction.pin),
+                      child: const Text('Zur Leiste'),
+                    ),
+                  ],
           ),
         );
-    if (response == null) return;
-    if (response.action == .delete) {
-      _updatePalette(
-        palette,
-        palette.item.copyWith(
-          colors: List<SRGBColor>.from(palette.item.colors)..removeAt(index),
-        ),
-      );
-    } else {
-      _updatePalette(
-        palette,
-        palette.item.copyWith(
-          colors: List<SRGBColor>.from(palette.item.colors)
-            ..[index] = response.toSRGB(),
-        ),
-      );
+    if (response == null || !mounted) return;
+    switch (response.action) {
+      case .eyeDropper:
+        widget.onEyeDropper?.call(context);
+        return;
+      case .delete:
+        await _save([..._colors]..removeAt(index!));
+        return;
+      case .pin:
+        await _save([..._colors, response.toSRGB()]);
+      case null:
+        if (index != null) {
+          await _save([..._colors]..[index] = response.toSRGB());
+        } else {
+          await settingsCubit.addRecentColors(response.toSRGB());
+        }
     }
     widget.onChanged(response.toSRGB());
   }
 
   @override
   Widget build(BuildContext context) {
-    final state = context.read<DocumentBloc>().state;
-    if (state is! DocumentLoadSuccess) return const SizedBox.shrink();
-    SRGBColor color = widget.color.withValues(a: 255);
-
-    return FutureBuilder<PackItem<ColorPalette>?>(
-      future: _colorPalette,
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == .waiting) {
-          return const SizedBox.shrink();
-        }
-        final selected = snapshot.data;
-        final palette = selected?.item ?? ColorPalette();
-        return Scrollbar(
+    if (context.read<DocumentBloc>().state is! DocumentLoadSuccess) {
+      return const SizedBox.shrink();
+    }
+    final color = widget.color.withValues(a: 255);
+    final width = widget.strokeWidth;
+    return Scrollbar(
+      controller: _scrollController,
+      child: Directionality(
+        textDirection: .ltr,
+        child: ListView(
+          shrinkWrap: true,
+          scrollDirection: .horizontal,
           controller: _scrollController,
-          child: Directionality(
-            textDirection: .ltr,
-            child: ListView(
-              shrinkWrap: true,
-              scrollDirection: .horizontal,
-              controller: _scrollController,
-              children: [
-                if (widget.actions.isNotEmpty) ...[
-                  ...widget.actions,
-                  const VerticalDivider(),
-                ],
-                if (widget.strokeWidth != null &&
-                    widget.onStrokeWidthChanged != null) ...[
-                  Center(
-                    child: SizedBox(
-                      width: 180,
-                      child: NumberInput(
-                        value: widget.strokeWidth!,
-                        min: 0,
-                        step: 0.1,
-                        fractionDigits: 1,
-                        errorText: AppLocalizations.of(context).error,
-                        onChanged: widget.onStrokeWidthChanged,
-                      ),
-                    ),
-                  ),
-                  const VerticalDivider(),
-                ],
-                if (!palette.colors.contains(color)) ...[
-                  ColorButton.srgb(
-                    color: widget.color,
-                    selected: true,
-                    onTap: () => _addColor(selected),
-                  ),
-                  const VerticalDivider(),
-                ],
-                if (selected != null) ...[
-                  ...List.generate(palette.colors.length, (index) {
-                    final value = palette.colors[index];
-
-                    return ColorButton.srgb(
-                      color: value,
-                      selected: value == color,
-                      onTap: () => widget.onChanged(value),
-                      onSecondaryTap: () =>
-                          _changeColor(selected, index, value),
-                      onLongPress: () => _changeColor(selected, index, value),
-                    );
-                  }),
-                  Padding(
-                    padding: const EdgeInsets.all(8.0),
-                    child: InkWell(
-                      onTap: () => _addColor(selected),
-                      borderRadius: const BorderRadius.all(Radius.circular(12)),
-                      child: const AspectRatio(
-                        aspectRatio: 1,
-                        child: PhosphorIcon(PhosphorIconsLight.plus),
-                      ),
-                    ),
-                  ),
-                ],
-                AspectRatio(
-                  aspectRatio: 1,
-                  child: IconButton(
-                    onPressed: () async {
-                      final result = await showDialog<PackItem<ColorPalette>>(
-                        context: context,
-                        builder: (context) => SelectPackAssetDialog(
-                          selected: selected?.location,
-                          getItems: (pack) => pack.getNamedPalettes(),
-                        ),
-                      );
-
-                      if (result == null) return;
-                      context.read<SettingsCubit>().changeSelectedPalette(
-                        result.location,
-                      );
-                      setState(() {
-                        _colorPalette = Future.value(result);
-                      });
-                    },
-                    icon: const PhosphorIcon(PhosphorIconsLight.package),
-                    tooltip: AppLocalizations.of(context).selectAsset,
-                  ),
-                ),
-              ],
+          children: [
+            if (widget.actions.isNotEmpty) ...[
+              ...widget.actions,
+              const VerticalDivider(),
+            ],
+            if (width != null && widget.onStrokeWidthChanged != null) ...[
+              StrokeWidths(
+                value: width,
+                onChanged: widget.onStrokeWidthChanged!,
+              ),
+              const VerticalDivider(),
+            ],
+            if (!_colors.contains(color))
+              ColorButton.srgb(
+                color: widget.color,
+                selected: true,
+                onTap: () => _pick(widget.color),
+              ),
+            for (final (index, value) in _colors.indexed)
+              ColorButton.srgb(
+                color: value,
+                selected: value == color,
+                onTap: () => widget.onChanged(value),
+                onSecondaryTap: () => _pick(value, index),
+                onLongPress: () => _pick(value, index),
+              ),
+            IconButton(
+              tooltip: 'Alle Farben',
+              onPressed: () => _pick(widget.color),
+              icon: const PhosphorIcon(PhosphorIconsLight.palette),
             ),
-          ),
-        );
-      },
+          ],
+        ),
+      ),
     );
   }
+}
+
+/// Fixed widths as dots, and any other width behind the slider button.
+class StrokeWidths extends StatelessWidget {
+  final double value;
+  final ValueChanged<double> onChanged;
+  final List<double>? widths;
+  const StrokeWidths({
+    super.key,
+    required this.value,
+    required this.onChanged,
+    this.widths,
+  });
+
+  static const fine = [1.3, 1.9, 2.6, 4.0];
+  static const broad = [12.0, 18.0, 26.0, 40.0];
+
+  @override
+  Widget build(BuildContext context) {
+    final widths = this.widths ?? (value > 8 ? broad : fine);
+    final colors = ColorScheme.of(context);
+    return Row(
+      mainAxisSize: .min,
+      children: [
+        for (final (index, width) in widths.indexed)
+          IconButton(
+            tooltip: 'Dicke ${width.toString().replaceAll('.', ',')}',
+            isSelected: (width - value).abs() < .05,
+            onPressed: () => onChanged(width),
+            icon: SizedBox.square(
+              dimension: 20,
+              child: Center(
+                child: Container(
+                  width: 5.0 + index * 4,
+                  height: 5.0 + index * 4,
+                  decoration: BoxDecoration(
+                    shape: .circle,
+                    color: (width - value).abs() < .05
+                        ? colors.primary
+                        : colors.onSurface,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        MenuAnchor(
+          menuChildren: [
+            Padding(
+              padding: const EdgeInsets.all(8),
+              child: SizedBox(
+                width: 260,
+                child: ExactSlider(
+                  header: const Text('Dicke'),
+                  value: value,
+                  min: .1,
+                  max: 70,
+                  defaultValue: widths[2],
+                  onChangeEnd: onChanged,
+                ),
+              ),
+            ),
+          ],
+          builder: (context, controller, _) => IconButton(
+            tooltip: 'Eigene Dicke',
+            onPressed: () =>
+                controller.isOpen ? controller.close() : controller.open(),
+            icon: const PhosphorIcon(PhosphorIconsLight.slidersHorizontal),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Whole strokes or only the touched spot, and how large the eraser is.
+class EraserToolbarView extends StatelessWidget implements PreferredSizeWidget {
+  final EraserTool tool;
+  final ValueChanged<EraserTool> onChanged;
+  const EraserToolbarView({
+    super.key,
+    required this.tool,
+    required this.onChanged,
+  });
+
+  @override
+  Size get preferredSize => kToolbarSmall;
+
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(
+    scrollDirection: .horizontal,
+    child: Row(
+      mainAxisSize: .min,
+      children: [
+        SegmentedButton<EraserMode>(
+          showSelectedIcon: false,
+          segments: const [
+            ButtonSegment(value: .stroke, label: Text('Ganzer Strich')),
+            ButtonSegment(value: .path, label: Text('Nur die Stelle')),
+          ],
+          selected: {tool.mode},
+          onSelectionChanged: (value) =>
+              onChanged(tool.copyWith(mode: value.single)),
+        ),
+        const SizedBox(width: 8),
+        StrokeWidths(
+          value: tool.strokeWidth,
+          widths: const [5, 12, 25, 45],
+          onChanged: (value) => onChanged(tool.copyWith(strokeWidth: value)),
+        ),
+      ],
+    ),
+  );
 }

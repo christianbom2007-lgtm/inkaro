@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:butterfly/helpers/rect.dart';
+import 'package:butterfly/models/writing_lines.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:butterfly_api/butterfly_text.dart';
 import 'package:material_ui/material_ui.dart';
@@ -128,7 +129,7 @@ sealed class LabelContext with _$LabelContext {
       current.position.x,
       current.position.y,
       textPainter.width,
-      labelElement!.getHeight(textPainter.height),
+      labelElement!.getHeight(textPainter.exactHeight),
     );
   }
 

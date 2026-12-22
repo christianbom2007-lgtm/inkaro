@@ -220,9 +220,9 @@ class MarkdownRenderer extends GenericTextRenderer<MarkdownElement> {
         table: layout.table,
         rect: .fromLTRB(
           paintOffset.dx,
-          paintOffset.dy + boxes.first.top,
+          paintOffset.dy + boxes.first.top * painter.stretch,
           paintOffset.dx + rect.width,
-          paintOffset.dy + boxes.last.bottom,
+          paintOffset.dy + boxes.last.bottom * painter.stretch,
         ),
       ));
     }

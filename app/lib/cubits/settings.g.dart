@@ -248,9 +248,9 @@ _ButterflySettings _$ButterflySettingsFromJson(Map json) => _ButterflySettings(
       $enumDecodeNullable(
         _$CameraControlsVisibilityEnumMap,
         json['cameraControlsVisibility'],
-        unknownValue: CameraControlsVisibility.mobile,
+        unknownValue: CameraControlsVisibility.temporary,
       ) ??
-      CameraControlsVisibility.mobile,
+      CameraControlsVisibility.temporary,
   rotationDisplay:
       $enumDecodeNullable(
         _$RotationDisplayEnumMap,

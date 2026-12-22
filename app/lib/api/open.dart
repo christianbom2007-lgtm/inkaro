@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:butterfly/main.dart';
 import 'package:butterfly/services/logger.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:lw_sysapi/lw_sysapi.dart' show SelectedFile, SystemFileDialogs;
@@ -9,6 +8,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:lw_file_system/lw_file_system.dart';
 import 'package:url_launcher/url_launcher.dart';
+
+const projectUrl = 'https://github.com/christianbom2007-lgtm/inkaro';
 
 const kLaunchHost = 'launch.butterfly.linwood.dev';
 
@@ -45,11 +46,8 @@ String parseConnectUri(Uri uri) {
 Future<bool> openReleaseNotes() {
   talker.info('Opening release notes');
   return launchUrl(
-    Uri(
-      scheme: 'https',
-      host: 'linwood.dev',
-      pathSegments: ['butterfly', applicationMinorVersion],
-    ),
+    Uri.parse('$projectUrl/releases/tag/aktuell'),
+    mode: LaunchMode.externalApplication,
   );
 }
 

@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:butterfly/models/paper.dart';
 import 'package:butterfly/views/note_links.dart';
+import 'package:butterfly/views/scanner.dart';
 import 'package:butterfly/actions/full_screen.dart';
 import 'package:butterfly/actions/background.dart';
 import 'package:butterfly/actions/change_path.dart';
@@ -664,12 +665,33 @@ class _AppBarTitleState extends State<_AppBarTitle> {
                 },
               ),
             ),
-          if (!state.absolute)
+          if (!state.absolute && widget.isMobile)
+            PopupMenuButton<void>(
+              icon: const PhosphorIcon(PhosphorIconsLight.plusCircle),
+              tooltip: 'Scannen oder verknüpfen',
+              itemBuilder: (_) => [
+                PopupMenuItem(
+                  onTap: () => scanIntoNote(context),
+                  child: const Text('Scannen'),
+                ),
+                PopupMenuItem(
+                  onTap: () => insertNoteLink(context),
+                  child: const Text('Notiz oder Whiteboard verknüpfen'),
+                ),
+              ],
+            )
+          else if (!state.absolute) ...[
             IconButton(
               icon: const PhosphorIcon(PhosphorIconsLight.link),
               tooltip: 'Notiz oder Whiteboard verknüpfen',
               onPressed: () => insertNoteLink(context),
             ),
+            IconButton(
+              icon: const PhosphorIcon(PhosphorIconsLight.scan),
+              tooltip: 'Scannen',
+              onPressed: () => scanIntoNote(context),
+            ),
+          ],
           if (state.currentAreaName.isNotEmpty &&
               !(isPaper(state.page.backgrounds)))
             IconButton(

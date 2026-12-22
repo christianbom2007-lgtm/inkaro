@@ -140,6 +140,7 @@ LabelTool _$LabelToolFromJson(Map json) => LabelTool(
               TextStyleSheet.fromJson(Map<String, dynamic>.from(value as Map)),
         ),
   scale: (json['scale'] as num?)?.toDouble() ?? 2.0,
+  onLines: json['onLines'] as bool? ?? true,
   $type: json['type'] as String?,
 );
 
@@ -152,6 +153,7 @@ Map<String, dynamic> _$LabelToolToJson(LabelTool instance) => <String, dynamic>{
   'foreground': const ColorJsonConverter().toJson(instance.foreground),
   'styleSheet': instance.styleSheet?.toJson((value) => value.toJson()),
   'scale': instance.scale,
+  'onLines': instance.onLines,
   'type': instance.$type,
 };
 

@@ -5,6 +5,9 @@ class LabelHandler extends Handler<LabelTool>
   LabelContext? _context;
   DocumentBloc? _bloc;
   Offset? _textAnchor;
+
+  /// Where the first line stands while text on lines is edited.
+  double? _baseline;
   int? _selectionAnchor;
   PointerDownEvent? _tapDown;
   PointerDownEvent? _lastTap;
@@ -41,8 +44,19 @@ class LabelHandler extends Handler<LabelTool>
     double rotation = 0,
     String collection = '',
     LabelElement? element,
+    WritingLines? lines,
   }) {
-    final scale = (data.zoomDependent ? 1 / zoom : 1.0) * data.scale;
+    // Rows of a sheet decide about the size, the tool makes it relative.
+    final scale = lines != null
+        ? lines.fontSize / 12 * data.scale / 2
+        : (data.zoomDependent ? 1 / zoom : 1.0) * data.scale;
+    final width = lines == null || position == null
+        ? null
+        : lines.widthFrom(position.x);
+    final constraint = ElementConstraint(size: width ?? 1000);
+    final extra = <String, dynamic>{
+      if (lines != null) kLineSpacingKey: lines.spacing,
+    };
     final mode = element != null
         ? (element is TextElement ? LabelMode.text : LabelMode.markdown)
         : data.mode;
@@ -76,6 +90,8 @@ class LabelHandler extends Handler<LabelTool>
                       foreground: data.foreground,
                       styleSheet: styleSheet,
                       id: createUniqueId(),
+                      constraint: constraint,
+                      extra: extra,
                     )),
           textPainter: painter,
           forcedProperty: forced,
@@ -96,6 +112,8 @@ class LabelHandler extends Handler<LabelTool>
                       styleSheet: styleSheet,
                       scale: scale,
                       foreground: data.foreground,
+                      constraint: constraint,
+                      extra: extra,
                     )),
           textPainter: painter,
         );
@@ -140,7 +158,10 @@ class LabelHandler extends Handler<LabelTool>
     if (edit == null || bounds == null) return null;
     final position = edit.toLocalPosition(globalPosition);
     if (hitTest && !bounds.contains(position)) return null;
-    return edit.textPainter.getPositionForOffset(position - bounds.topLeft);
+    final local = position - bounds.topLeft;
+    return edit.textPainter.getPositionForOffset(
+      local.scale(1, 1 / edit.textPainter.stretch),
+    );
   }
 
   @override
@@ -285,21 +306,28 @@ class LabelHandler extends Handler<LabelTool>
       final element = labelRenderer?.element;
       if (element != null && (element as PadElement).id == null) return;
       final bounds = labelRenderer?.rect;
+      final lines =
+          element == null && data.onLines && transform.rotation.abs() < 1e-6
+          ? WritingLines.of(state.page)
+          : null;
+      final start = lines == null
+          ? globalPos
+          : Offset(lines.startAt(globalPos.dx), globalPos.dy);
       _beginEditing(
         _createContext(
           defaultStyle: styleSheet,
-          position: globalPos.toPoint(),
+          position: start.toPoint(),
           zoom: transform.size,
           rotation: -transform.rotation * 180 / pi,
           collection: state.currentCollection,
           element: element,
+          lines: lines,
         ),
-        bounds == null
-            ? globalPos
-            : labelRenderer!.transformPoint(bounds.topLeft),
+        bounds == null ? start : labelRenderer!.transformPoint(bounds.topLeft),
         page: state.pageName,
         layer: labelRenderer?.layer ?? state.currentLayer,
         published: labelRenderer != null,
+        baseline: lines?.baselineAt(globalPos.dy),
       );
     }
     final viewId = View.of(context.buildContext).viewId;
@@ -396,10 +424,13 @@ class LabelHandler extends Handler<LabelTool>
   void _change(DocumentBloc bloc, LabelContext value) {
     final context = _context;
     if (bloc.state is! DocumentLoaded || context == null) return;
-    _context = value;
     if (context.tool != value.tool) {
       changeTool(bloc, value.tool);
+      if (context.tool.onLines != value.tool.onLines) {
+        value = _putOnLines(bloc, value);
+      }
     }
+    _context = value;
     if (context.element != value.element) {
       _layoutText(bloc);
       _publishEdit(bloc);
@@ -409,13 +440,41 @@ class LabelHandler extends Handler<LabelTool>
     _updateEditingState();
   }
 
+  /// Puts the text that is being edited onto the lines or takes it off them.
+  LabelContext _putOnLines(DocumentBloc bloc, LabelContext value) {
+    final element = value.element;
+    final anchor = _textAnchor;
+    final state = bloc.state;
+    if (element == null || anchor == null || state is! DocumentLoadSuccess) {
+      return value;
+    }
+    final lines = value.tool.onLines && value.rotation == 0
+        ? WritingLines.of(state.page)
+        : null;
+    final extra = {...element.extra}..remove(kLineSpacingKey);
+    if (lines != null) {
+      extra[kLineSpacingKey] = lines.spacing;
+      _baseline = lines.baselineAt(anchor.dy + lines.spacing / 2);
+    } else {
+      _baseline = null;
+    }
+    return switch (value) {
+      TextContext e => e.copyWith(element: e.element?.copyWith(extra: extra)),
+      MarkdownContext e => e.copyWith(
+        element: e.element?.copyWith(extra: extra),
+      ),
+    };
+  }
+
   void _beginEditing(
     LabelContext context,
     Offset anchor, {
     required String page,
     required String? layer,
     required bool published,
+    double? baseline,
   }) {
+    _baseline = baseline;
     _context = context;
     _textAnchor = anchor;
     _editingPage = page;
@@ -656,13 +715,18 @@ class LabelHandler extends Handler<LabelTool>
         ) ??
         Offset.zero;
     final newPosition = _context!
-        .toGlobalPosition(element.position.toOffset() + Offset(0, caret.dy))
+        .toGlobalPosition(
+          element.position.toOffset() +
+              Offset(0, caret.dy * _context!.textPainter.stretch),
+        )
         .toPoint();
+    final onLines = (element as PadElement).extra[kLineSpacingKey] != null;
     final next = _createContext(
       defaultStyle: oldContext.tool.styleSheet,
       position: newPosition,
       rotation: oldContext.rotation,
       collection: element.collection,
+      lines: onLines ? WritingLines.of(state.page) : null,
     );
     _beginEditing(
       next,
@@ -808,7 +872,22 @@ class LabelHandler extends Handler<LabelTool>
       return;
     }
     _editingRenderer(context!).layoutForEditing(state.data, state.page);
-    _context = context.withTextAnchor(anchor);
+    final element = context.element!;
+    if (element.extra[kLineSpacingKey] == null || element.rotation != 0) {
+      _baseline = null;
+      _context = context.withTextAnchor(anchor);
+      return;
+    }
+    // Another size moves the text around its first line, not off it.
+    final height =
+        context.textPainter.computeDistanceToActualBaseline(
+          TextBaseline.alphabetic,
+        ) *
+        context.textPainter.stretch;
+    final baseline = _baseline ??= anchor.dy + height;
+    final moved = Offset(anchor.dx, baseline - height);
+    _textAnchor = moved;
+    _context = context.withTextAnchor(moved);
   }
 
   @override

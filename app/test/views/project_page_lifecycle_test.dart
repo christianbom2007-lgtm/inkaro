@@ -1,3 +1,7 @@
+import 'package:butterfly/models/label.dart';
+import 'package:butterfly/models/writing_lines.dart';
+import 'package:butterfly/models/paper.dart';
+
 import 'dart:async';
 import 'dart:io';
 import 'dart:math';
@@ -100,8 +104,12 @@ void main() {
     previousObserver = Bloc.observer;
     Bloc.observer = observer;
 
-    when(() => settingsCubit.state)
-        .thenReturn(const ButterflySettings(defaultTemplate: 'default'));
+    when(() => settingsCubit.state).thenReturn(
+      const ButterflySettings(
+        cameraControlsVisibility: CameraControlsVisibility.mobile,
+        defaultTemplate: 'default',
+      ),
+    );
     when(() => settingsCubit.stream).thenAnswer((_) => const Stream.empty());
     when(() => settingsCubit.getRemote(any())).thenReturn(null);
     when(() => settingsCubit.addRecentHistory(any())).thenAnswer((_) async {});
@@ -283,6 +291,7 @@ void main() {
   }) async {
     final cubit = SettingsCubit(await SharedPreferences.getInstance());
     addTearDown(cubit.close);
+    await cubit.changeCameraControlsVisibility(CameraControlsVisibility.mobile);
     if (experimental) await cubit.addFlag('calibratedZoom');
     return cubit;
   }
@@ -304,7 +313,10 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    var settings = const ButterflySettings(defaultTemplate: 'default');
+    var settings = const ButterflySettings(
+      cameraControlsVisibility: CameraControlsVisibility.mobile,
+      defaultTemplate: 'default',
+    );
     final changes = StreamController<ButterflySettings>.broadcast();
     addTearDown(changes.close);
     when(() => settingsCubit.state).thenAnswer((_) => settings);
@@ -344,6 +356,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     when(() => settingsCubit.state).thenReturn(
       const ButterflySettings(
+        cameraControlsVisibility: CameraControlsVisibility.mobile,
         defaultTemplate: 'default',
         flags: ['floatingEditor'],
       ),
@@ -375,6 +388,82 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('getippter Text steht auf der angetippten Linie', (tester) async {
+    tester.view.physicalSize = const Size(1200, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    when(() => settingsCubit.state).thenReturn(
+      const ButterflySettings(
+        defaultTemplate: 'default',
+        delayedAutosave: false,
+      ),
+    );
+    final page = DocumentPage(backgrounds: [Paper.standard.toBackground()]);
+    final lines = WritingLines.of(page)!;
+    final editor = await openEditor(
+      tester,
+      document: DocumentDefaults.createDocument(name: 'Linien', page: page)
+          .setInfo(
+            DocumentInfo(
+              tools: [
+                LabelTool(id: 'label'),
+                HandTool(id: 'hand'),
+              ],
+            ),
+          ),
+    );
+    final bloc = observer.lastDocumentBloc!;
+    TextElement? written() => (bloc.state as DocumentLoadSuccess).page.content
+        .whereType<TextElement>()
+        .singleOrNull;
+    final viewport = tester.getRect(find.byType(MainViewViewport));
+    final tap = viewport.center;
+    final onPage = editor.transformCubit.state.localToGlobal(
+      tap - viewport.topLeft,
+    );
+    await tester.tapAt(tap);
+    final label = editor.toolCubit.getHandler() as LabelHandler;
+    await pumpUntil(
+      tester,
+      () => label.isCurrentlyEditing && tester.testTextInput.hasAnyClients,
+      'label text input',
+    );
+    double baseline(TextElement element) {
+      final painter = TextPainter();
+      addTearDown(painter.dispose);
+      TextRenderer(
+        element,
+        null,
+        LabelContext.text(
+          tool: LabelTool(),
+          textPainter: painter,
+          element: element,
+        ) as TextContext,
+      ).layoutForEditing(
+        (bloc.state as DocumentLoadSuccess).data,
+        (bloc.state as DocumentLoadSuccess).page,
+      );
+      return element.position.y +
+          painter.computeDistanceToActualBaseline(TextBaseline.alphabetic) *
+              painter.stretch;
+    }
+
+    for (final text in ['a', 'ab\ncd', 'ab\ncd\nund noch mehr Text']) {
+      tester.testTextInput.enterText(text);
+      await tester.pumpAndSettle();
+      final element = written()!;
+      expect(element.text, text);
+      expect(element.extra[kLineSpacingKey], lines.spacing);
+      expect(
+        baseline(element),
+        closeTo(lines.baselineAt(onPage.dy), 1e-4),
+        reason: text,
+      );
+    }
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('floating logo ripple matches the rounded card', (tester) async {
     tester.view.physicalSize = const Size(1200, 800);
     tester.view.devicePixelRatio = 1;
@@ -382,6 +471,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     when(() => settingsCubit.state).thenReturn(
       const ButterflySettings(
+        cameraControlsVisibility: CameraControlsVisibility.mobile,
         defaultTemplate: 'default',
         flags: ['floatingEditor'],
       ),
@@ -411,6 +501,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     when(() => settingsCubit.state).thenReturn(
       const ButterflySettings(
+        cameraControlsVisibility: CameraControlsVisibility.mobile,
         defaultTemplate: 'default',
         flags: ['floatingEditor'],
       ),
@@ -449,6 +540,7 @@ void main() {
       final top = edge == OptionsPanelPosition.top;
       when(() => settingsCubit.state).thenReturn(
         ButterflySettings(
+          cameraControlsVisibility: CameraControlsVisibility.mobile,
           defaultTemplate: 'default',
           flags: const ['floatingEditor'],
           navigatorPosition: side,
@@ -513,6 +605,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     when(() => settingsCubit.state).thenReturn(
       const ButterflySettings(
+        cameraControlsVisibility: CameraControlsVisibility.mobile,
         defaultTemplate: 'default',
         flags: ['floatingEditor'],
         nativeTitleBar: true,
@@ -602,6 +695,7 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     when(() => settingsCubit.state).thenReturn(
       const ButterflySettings(
+        cameraControlsVisibility: CameraControlsVisibility.mobile,
         defaultTemplate: 'default',
         flags: ['floatingEditor'],
         autosave: false,
@@ -654,6 +748,7 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       when(() => settingsCubit.state).thenReturn(
         const ButterflySettings(
+          cameraControlsVisibility: CameraControlsVisibility.mobile,
           defaultTemplate: 'default',
           flags: ['floatingEditor'],
         ),
@@ -699,6 +794,7 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       when(() => settingsCubit.state).thenReturn(
         const ButterflySettings(
+          cameraControlsVisibility: CameraControlsVisibility.mobile,
           defaultTemplate: 'default',
           autosave: false,
           flags: ['floatingEditor'],
@@ -782,6 +878,7 @@ void main() {
   ) async {
     when(() => settingsCubit.state).thenReturn(
       const ButterflySettings(
+        cameraControlsVisibility: CameraControlsVisibility.mobile,
         defaultTemplate: 'default',
         autosave: false,
         inputConfiguration: InputConfiguration(
@@ -832,7 +929,11 @@ void main() {
     tester,
   ) async {
     when(() => settingsCubit.state).thenReturn(
-      const ButterflySettings(defaultTemplate: 'default', autosave: false),
+      const ButterflySettings(
+        cameraControlsVisibility: CameraControlsVisibility.mobile,
+        defaultTemplate: 'default',
+        autosave: false,
+      ),
     );
     final editor = await openEditor(tester);
     final bloc = observer.lastDocumentBloc!;
@@ -891,6 +992,7 @@ void main() {
     ) async {
       when(() => settingsCubit.state).thenReturn(
         ButterflySettings(
+          cameraControlsVisibility: CameraControlsVisibility.mobile,
           defaultTemplate: 'default',
           autosave: false,
           simpleToolbarVisibility: visibility,
@@ -997,6 +1099,7 @@ void main() {
       }
       when(() => settingsCubit.state).thenReturn(
         const ButterflySettings(
+          cameraControlsVisibility: CameraControlsVisibility.mobile,
           defaultTemplate: 'default',
           delayedAutosave: false,
         ),
@@ -1240,6 +1343,7 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       when(() => settingsCubit.state).thenReturn(
         ButterflySettings(
+          cameraControlsVisibility: CameraControlsVisibility.mobile,
           defaultTemplate: 'default',
           zoomPanelControls: controls,
           rotationDisplay: RotationDisplay.always,
@@ -1248,6 +1352,10 @@ void main() {
       final editor = await openEditor(tester);
       editor.inputCubit.detectPen(true);
       await tester.pumpAndSettle();
+      // The controls come up when the view moves.
+      editor.transformCubit.size(1.5);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
       expect(cameraField('Zoom'), findsNothing);
       expect(cameraField('Rotation'), findsNothing);
       expect(
@@ -1284,6 +1392,7 @@ void main() {
   ) async {
     when(() => settingsCubit.state).thenReturn(
       const ButterflySettings(
+        cameraControlsVisibility: CameraControlsVisibility.mobile,
         defaultTemplate: 'default',
         zoomPanelControls: ZoomPanelControls.buttons,
         rotationDisplay: RotationDisplay.always,
@@ -1695,9 +1804,7 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       addTearDown(tester.view.resetDevicePixelRatio);
       final editor = await openEditor(tester);
-      expect(cameraField('Zoom'), findsOneWidget);
-      await tester.pump(const Duration(seconds: 6));
-      await tester.pumpAndSettle();
+      // Nothing is shown until the view is moved for the first time.
       expect(cameraField('Zoom'), findsNothing);
 
       editor.transformCubit.size(2);
@@ -1725,7 +1832,11 @@ void main() {
     'zoom panel steps, limits and reset keep the canvas center fixed',
     (tester) async {
       when(() => settingsCubit.state).thenReturn(
-        const ButterflySettings(defaultTemplate: 'default', zoomStep: 0.1),
+        const ButterflySettings(
+          cameraControlsVisibility: CameraControlsVisibility.mobile,
+          defaultTemplate: 'default',
+          zoomStep: 0.1,
+        ),
       );
       final editor = await openEditor(tester);
       final center = tester
@@ -1896,6 +2007,7 @@ void main() {
     (tester) async {
       when(() => settingsCubit.state).thenReturn(
         const ButterflySettings(
+          cameraControlsVisibility: CameraControlsVisibility.mobile,
           defaultTemplate: 'default',
           zoomPanelControls: ZoomPanelControls.slider,
           rotationDisplay: RotationDisplay.always,
@@ -2039,6 +2151,7 @@ void main() {
           (tester) async {
             when(() => settingsCubit.state).thenReturn(
               ButterflySettings(
+                cameraControlsVisibility: CameraControlsVisibility.mobile,
                 defaultTemplate: 'default',
                 flags: [if (smoothNavigation) 'smoothNavigation'],
                 inputConfiguration: InputConfiguration(
@@ -2245,7 +2358,11 @@ void main() {
     tester,
   ) async {
     when(() => settingsCubit.state).thenReturn(
-      const ButterflySettings(defaultTemplate: 'default', autosave: false),
+      const ButterflySettings(
+        cameraControlsVisibility: CameraControlsVisibility.mobile,
+        defaultTemplate: 'default',
+        autosave: false,
+      ),
     );
     final system = fileSystem.buildDocumentSystem();
     await system.updateFile(
@@ -2297,6 +2414,7 @@ void main() {
   ) async {
     when(() => settingsCubit.state).thenReturn(
       const ButterflySettings(
+        cameraControlsVisibility: CameraControlsVisibility.mobile,
         defaultTemplate: 'default',
         delayedAutosave: false,
       ),
@@ -2348,7 +2466,11 @@ void main() {
     tester,
   ) async {
     when(() => settingsCubit.state).thenReturn(
-      const ButterflySettings(defaultTemplate: 'default', autosave: false),
+      const ButterflySettings(
+        cameraControlsVisibility: CameraControlsVisibility.mobile,
+        defaultTemplate: 'default',
+        autosave: false,
+      ),
     );
     const path = '/mnt/notes/Important note.tbfly';
     final system = fileSystem.buildDocumentSystem();
@@ -2378,6 +2500,7 @@ void main() {
   testWidgets('new documents retain their target save folder', (tester) async {
     when(() => settingsCubit.state).thenReturn(
       const ButterflySettings(
+        cameraControlsVisibility: CameraControlsVisibility.mobile,
         defaultTemplate: 'default',
         delayedAutosave: false,
       ),
@@ -2410,6 +2533,7 @@ void main() {
   ) async {
     when(() => settingsCubit.state).thenReturn(
       const ButterflySettings(
+        cameraControlsVisibility: CameraControlsVisibility.mobile,
         defaultTemplate: 'default',
         delayedAutosave: false,
       ),
@@ -2451,7 +2575,11 @@ void main() {
     'editing a new title preserves the target folder and its other notes',
     (tester) async {
       when(() => settingsCubit.state).thenReturn(
-        const ButterflySettings(defaultTemplate: 'default', autosave: false),
+        const ButterflySettings(
+          cameraControlsVisibility: CameraControlsVisibility.mobile,
+          defaultTemplate: 'default',
+          autosave: false,
+        ),
       );
       when(
         () => settingsCubit.moveAssetReferences(
@@ -2511,7 +2639,11 @@ void main() {
     (tester) async {
       var referencesMoved = false;
       when(() => settingsCubit.state).thenReturn(
-        const ButterflySettings(defaultTemplate: 'default', autosave: false),
+        const ButterflySettings(
+          cameraControlsVisibility: CameraControlsVisibility.mobile,
+          defaultTemplate: 'default',
+          autosave: false,
+        ),
       );
       when(
         () => settingsCubit.moveAssetReferences(
@@ -2577,6 +2709,7 @@ void main() {
     tester,
   ) async {
     var settings = const ButterflySettings(
+      cameraControlsVisibility: CameraControlsVisibility.mobile,
       defaultTemplate: 'default',
       imageCacheSizeMiB: 768,
     );
@@ -2622,6 +2755,7 @@ void main() {
   testWidgets('backgrounding flushes a delayed autosave', (tester) async {
     when(() => settingsCubit.state).thenReturn(
       const ButterflySettings(
+        cameraControlsVisibility: CameraControlsVisibility.mobile,
         defaultTemplate: 'default',
         autosaveDelaySeconds: 1800,
       ),
@@ -2949,6 +3083,7 @@ void main() {
   ) async {
     when(() => settingsCubit.state).thenReturn(
       const ButterflySettings(
+        cameraControlsVisibility: CameraControlsVisibility.mobile,
         defaultTemplate: 'default',
         inputConfiguration: InputConfiguration(doubleTouchShortcut: 'undo'),
       ),
@@ -3014,6 +3149,7 @@ void main() {
   ) async {
     when(() => settingsCubit.state).thenReturn(
       const ButterflySettings(
+        cameraControlsVisibility: CameraControlsVisibility.mobile,
         defaultTemplate: 'default',
         flags: ['smoothNavigation'],
       ),
@@ -3068,6 +3204,7 @@ void main() {
       (tester) async {
         when(() => settingsCubit.state).thenReturn(
           const ButterflySettings(
+            cameraControlsVisibility: CameraControlsVisibility.mobile,
             defaultTemplate: 'default',
             penOnlyInput: false,
             flags: ['smoothNavigation'],
@@ -3141,6 +3278,7 @@ void main() {
   ) async {
     when(() => settingsCubit.state).thenReturn(
       const ButterflySettings(
+        cameraControlsVisibility: CameraControlsVisibility.mobile,
         defaultTemplate: 'default',
         flags: ['smoothNavigation'],
       ),
@@ -3208,6 +3346,7 @@ void main() {
   testWidgets('hold shortcut resets when the key is released', (tester) async {
     when(() => settingsCubit.state).thenReturn(
       ButterflySettings(
+        cameraControlsVisibility: CameraControlsVisibility.mobile,
         defaultTemplate: 'default',
         inputConfiguration: InputConfiguration(
           holdShortcuts: [
@@ -3425,6 +3564,7 @@ void main() {
       expect(editor.toolCubit.state.temporaryHandler, isA<ImportHandler>());
       when(() => settingsCubit.state).thenReturn(
         const ButterflySettings(
+          cameraControlsVisibility: CameraControlsVisibility.mobile,
           defaultTemplate: 'default',
           inputConfiguration: InputConfiguration(leftMouse: InputMapping(1)),
         ),
@@ -3667,6 +3807,7 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       when(() => settingsCubit.state).thenReturn(
         const ButterflySettings(
+          cameraControlsVisibility: CameraControlsVisibility.mobile,
           defaultTemplate: 'default',
           navigationRail: false,
         ),

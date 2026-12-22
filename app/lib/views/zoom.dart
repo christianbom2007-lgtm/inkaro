@@ -237,6 +237,8 @@ class _ZoomViewState extends State<ZoomView> {
     final colorScheme = Theme.of(context).colorScheme;
     return FadingView(
       autoHide: settings.visibility.isTemporary(widget.isMobile),
+      startHidden: true,
+      hideDelay: const Duration(seconds: 2),
       activityKey: (transform, reference),
       child: IconButtonTheme(
         data: IconButtonThemeData(

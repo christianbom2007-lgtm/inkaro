@@ -1,0 +1,465 @@
+import 'dart:async';
+import 'dart:math';
+
+import 'package:butterfly/api/open.dart';
+import 'package:butterfly/bloc/document_bloc.dart';
+import 'package:butterfly/cubits/editor_controller.dart';
+import 'package:butterfly/dialogs/photo_editor.dart';
+import 'package:butterfly/models/paper.dart';
+import 'package:butterfly/services/logger.dart';
+import 'package:butterfly/services/photo.dart';
+import 'package:butterfly_api/butterfly_api.dart';
+import 'package:camera/camera.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
+
+class ScannedSheet {
+  final Uint8List bytes;
+  final String extension;
+  final int width, height;
+  final ScanLook look;
+  const ScannedSheet(
+    this.bytes,
+    this.extension,
+    this.width,
+    this.height,
+    this.look,
+  );
+
+  static Future<ScannedSheet> of(PhotoEdit edit) async {
+    final file = await compute(_encode, edit.result);
+    return ScannedSheet(
+      file.bytes,
+      file.extension,
+      edit.result.width,
+      edit.result.height,
+      edit.look,
+    );
+  }
+
+  String get source => UriData.fromBytes(
+    bytes,
+    mimeType: extension == 'png' ? 'image/png' : 'image/jpeg',
+  ).toString();
+
+  /// The picture as large as possible in the middle of [area].
+  ImageElement toElement(Rect area) {
+    final scale = min(area.width / width, area.height / height);
+    return PadElement.image(
+      id: createUniqueId(),
+      source: source,
+      width: width.toDouble(),
+      height: height.toDouble(),
+      constraints: ElementConstraints.scaled(scaleX: scale, scaleY: scale),
+      position: Point(
+        area.center.dx - width * scale / 2,
+        area.center.dy - height * scale / 2,
+      ),
+    ) as ImageElement;
+  }
+
+  /// A page of its own to write on, A4 like most paper.
+  DocumentPage toPage(String name) {
+    final paper = Paper(
+      size: AreaSizePreset.a4,
+      ruling: PaperRuling.blank,
+      landscape: width > height,
+      dark: look == ScanLook.dark,
+    );
+    final area = paper.toArea(name);
+    return DocumentPage(
+      backgrounds: [paper.toBackground()],
+      areas: [area],
+      layers: [
+        DocumentLayer(
+          id: createUniqueId(),
+          content: [toElement(Rect.fromLTWH(0, 0, area.width, area.height))],
+        ),
+      ],
+    );
+  }
+}
+
+({Uint8List bytes, String extension}) _encode(Pixels pixels) => pixels.encode();
+
+typedef ScanResult = ({List<ScannedSheet> sheets, bool asPages});
+
+/// Photographs one sheet after the other, or takes photos that exist already.
+class ScannerPage extends StatefulWidget {
+  const ScannerPage({super.key});
+
+  @override
+  State<ScannerPage> createState() => _ScannerPageState();
+}
+
+class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
+  final _sheets = <ScannedSheet>[];
+  List<CameraDescription> _cameras = const [];
+  CameraController? _controller;
+  String? _message;
+  bool _busy = true, _light = false, _starting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _findCamera();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    final controller = _controller;
+    if (state == AppLifecycleState.resumed) {
+      if (controller == null && _cameras.isNotEmpty) _start(_cameras.first);
+    } else if (state == AppLifecycleState.paused && controller != null) {
+      setState(() => _controller = null);
+      controller.dispose();
+    }
+  }
+
+  Future<void> _findCamera() async {
+    try {
+      final cameras = await availableCameras();
+      _cameras = [
+        ...cameras.where((e) => e.lensDirection == CameraLensDirection.back),
+        ...cameras.where((e) => e.lensDirection != CameraLensDirection.back),
+      ];
+    } catch (error) {
+      talker.info('Keine Kamera: $error');
+    }
+    if (!mounted) return;
+    if (_cameras.isEmpty) {
+      setState(() {
+        _busy = false;
+        _message = 'Keine Kamera gefunden. Wähl stattdessen Fotos aus.';
+      });
+    } else {
+      await _start(_cameras.first);
+    }
+  }
+
+  Future<void> _start(CameraDescription camera) async {
+    if (_starting) return;
+    _starting = true;
+    setState(() => _busy = true);
+    final old = _controller;
+    _controller = null;
+    await old?.dispose();
+    final controller = CameraController(
+      camera,
+      ResolutionPreset.max,
+      enableAudio: false,
+    );
+    String? message;
+    try {
+      await controller.initialize();
+      if (_light) await _setLight(controller, true);
+    } catch (error, stackTrace) {
+      talker.warning('Kamera', error, stackTrace);
+      message = error is CameraException && error.code.contains('Denied')
+          ? 'Inkaro darf die Kamera nicht benutzen. Erlaube es in den '
+                'Einstellungen des Geräts.'
+          : 'Die Kamera lässt sich nicht öffnen.';
+    }
+    _starting = false;
+    if (!mounted || message != null) {
+      await controller.dispose();
+      if (!mounted) return;
+    }
+    setState(() {
+      _controller = message == null ? controller : null;
+      _message = message;
+      _busy = false;
+    });
+  }
+
+  Future<void> _setLight(CameraController controller, bool on) async {
+    try {
+      await controller.setFlashMode(on ? FlashMode.torch : FlashMode.off);
+    } catch (_) {
+      // Many tablets have no light.
+      if (mounted) setState(() => _light = false);
+    }
+  }
+
+  Future<void> _shoot() async {
+    final controller = _controller;
+    if (controller == null || _busy) return;
+    setState(() => _busy = true);
+    Uint8List? bytes;
+    try {
+      bytes = await (await controller.takePicture()).readAsBytes();
+    } catch (error, stackTrace) {
+      talker.error('Foto', error, stackTrace);
+      if (mounted) setState(() => _message = 'Das Foto ist nicht gelungen.');
+    }
+    if (bytes != null) await _add([bytes]);
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _pick() async {
+    setState(() => _busy = true);
+    try {
+      final files = await importFiles(context, types: [AssetFileType.image]);
+      await _add([for (final file in files) file.$1]);
+    } catch (error, stackTrace) {
+      talker.error('Fotos auswählen', error, stackTrace);
+      _message = 'Die Fotos ließen sich nicht öffnen.';
+    }
+    if (mounted) setState(() => _busy = false);
+  }
+
+  Future<void> _add(List<Uint8List> photos) async {
+    for (final (index, bytes) in photos.indexed) {
+      Pixels pixels;
+      try {
+        pixels = await Pixels.decode(bytes);
+      } catch (error, stackTrace) {
+        talker.warning('Foto nicht lesbar', error, stackTrace);
+        if (mounted) setState(() => _message = 'Ein Foto ist nicht lesbar.');
+        continue;
+      }
+      if (!mounted) return;
+      final edit = await showPhotoEditor(
+        context,
+        PhotoEditor(
+          source: pixels,
+          scan: true,
+          title: photos.length > 1
+              ? 'Foto ${index + 1} von ${photos.length}'
+              : 'Blatt anpassen',
+          doneLabel: 'Übernehmen',
+        ),
+      );
+      if (edit == null) continue;
+      final sheet = await ScannedSheet.of(edit);
+      if (!mounted) return;
+      setState(() {
+        _sheets.add(sheet);
+        _message = null;
+      });
+    }
+  }
+
+  void _finish(bool asPages) =>
+      Navigator.of(context).pop((sheets: _sheets, asPages: asPages));
+
+  Future<void> _leave() async {
+    if (_sheets.isEmpty) return Navigator.of(context).pop();
+    final leave = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Scans verwerfen?'),
+        content: Text(
+          _sheets.length == 1
+              ? 'Der Scan ist noch nicht eingefügt.'
+              : 'Die ${_sheets.length} Scans sind noch nicht eingefügt.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Verwerfen'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Behalten'),
+          ),
+        ],
+      ),
+    );
+    if (leave == true && mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _controller;
+    return PopScope(
+      canPop: _sheets.isEmpty,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _leave();
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Scannen'),
+          actions: [
+            if (_cameras.length > 1)
+              IconButton(
+                tooltip: 'Andere Kamera',
+                icon: const PhosphorIcon(PhosphorIconsLight.cameraRotate),
+                onPressed: _busy || controller == null
+                    ? null
+                    : () => _start(
+                        _cameras[(_cameras.indexOf(controller.description) +
+                                1) %
+                            _cameras.length],
+                      ),
+              ),
+            if (controller != null)
+              IconButton(
+                tooltip: 'Licht',
+                icon: PhosphorIcon(
+                  _light
+                      ? PhosphorIconsFill.flashlight
+                      : PhosphorIconsLight.flashlight,
+                ),
+                onPressed: () {
+                  setState(() => _light = !_light);
+                  _setLight(controller, _light);
+                },
+              ),
+            const SizedBox(width: 12),
+          ],
+        ),
+        body: SafeArea(
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: Center(
+                        child: controller != null
+                            ? CameraPreview(controller)
+                            : _busy
+                            ? const CircularProgressIndicator()
+                            : Text(_message ?? ''),
+                      ),
+                    ),
+                    if (controller != null && _message != null)
+                      Padding(
+                        padding: const EdgeInsets.all(8),
+                        child: Text(_message!),
+                      ),
+                    if (_sheets.isNotEmpty) _buildSheets(),
+                  ],
+                ),
+              ),
+              SizedBox(
+                width: 200,
+                child: Padding(
+                  padding: const EdgeInsets.all(12),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    spacing: 12,
+                    children: [
+                      if (controller != null)
+                        IconButton.filled(
+                          iconSize: 48,
+                          tooltip: 'Foto aufnehmen',
+                          onPressed: _busy ? null : _shoot,
+                          icon: const PhosphorIcon(PhosphorIconsLight.camera),
+                        ),
+                      OutlinedButton.icon(
+                        onPressed: _busy ? null : _pick,
+                        icon: const PhosphorIcon(PhosphorIconsLight.images),
+                        label: const Text('Fotos wählen'),
+                      ),
+                      if (_sheets.isNotEmpty) ...[
+                        const SizedBox(height: 24),
+                        FilledButton(
+                          onPressed: _busy ? null : () => _finish(true),
+                          child: Text(
+                            _sheets.length == 1
+                                ? 'Als neue Seite'
+                                : 'Als ${_sheets.length} neue Seiten',
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                        FilledButton.tonal(
+                          onPressed: _busy ? null : () => _finish(false),
+                          child: const Text('Auf diese Seite'),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSheets() => SizedBox(
+    height: 120,
+    child: ReorderableListView.builder(
+      scrollDirection: Axis.horizontal,
+      itemCount: _sheets.length,
+      onReorderItem: (from, to) =>
+          setState(() => _sheets.insert(to, _sheets.removeAt(from))),
+      itemBuilder: (context, index) => Padding(
+        key: ObjectKey(_sheets[index]),
+        padding: const EdgeInsets.all(6),
+        child: Stack(
+          children: [
+            Image.memory(_sheets[index].bytes, height: 108, cacheHeight: 216),
+            Positioned(
+              right: 0,
+              top: 0,
+              child: IconButton.filledTonal(
+                iconSize: 16,
+                visualDensity: VisualDensity.compact,
+                tooltip: 'Entfernen',
+                onPressed: () => setState(() => _sheets.removeAt(index)),
+                icon: const PhosphorIcon(PhosphorIconsLight.x),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+/// Opens the scanner and puts what comes back into the notebook.
+Future<void> scanIntoNote(BuildContext context) async {
+  final bloc = context.read<DocumentBloc>();
+  final controller = context.read<EditorController>();
+  final size = MediaQuery.sizeOf(context);
+  final result = await Navigator.of(context, rootNavigator: true)
+      .push<ScanResult>(
+        MaterialPageRoute(
+          fullscreenDialog: true,
+          builder: (context) => const ScannerPage(),
+        ),
+      );
+  final state = bloc.state;
+  if (result == null || state is! DocumentLoadSuccess) return;
+  if (result.asPages) {
+    final first = state.data.getPages().length + 1;
+    final index = state.data.getPageIndex(state.pageName);
+    bloc.add(
+      PagesAdded([
+        for (final (i, sheet) in result.sheets.indexed)
+          PageAddedDetails(
+            name: 'Scan ${first + i}',
+            index: index == null ? null : index + 1 + i,
+            page: sheet.toPage('Scan ${first + i}'),
+          ),
+      ]),
+    );
+    return;
+  }
+  final transform = controller.transformCubit.state;
+  final view = Rect.fromPoints(
+    transform.localToGlobal(Offset(size.width * .15, size.height * .2)),
+    transform.localToGlobal(Offset(size.width * .6, size.height * .85)),
+  );
+  bloc.add(
+    ElementsCreated([
+      for (final (i, sheet) in result.sheets.indexed)
+        sheet.toElement(view.shift(Offset(24.0 * i, 24.0 * i))),
+    ], pageName: state.pageName),
+  );
+}

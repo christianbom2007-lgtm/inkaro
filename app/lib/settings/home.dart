@@ -37,6 +37,7 @@ import 'package:intl/intl.dart' show DateFormat;
 import 'package:keybinder/keybinder.dart';
 import 'package:lw_file_system/lw_file_system.dart';
 import 'package:material_leap/material_leap.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:settings_leap/settings_leap.dart';
 import 'package:talker_flutter/talker_flutter.dart';

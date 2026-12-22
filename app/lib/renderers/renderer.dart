@@ -36,6 +36,9 @@ import 'package:xml/xml.dart';
 import '../cubits/transform.dart';
 import '../helpers/xml.dart';
 import '../models/label.dart';
+
+import 'package:butterfly/models/writing_lines.dart';
+
 import '../services/asset.dart';
 import '../services/font.dart';
 import '../services/logger.dart';

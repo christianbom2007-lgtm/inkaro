@@ -733,8 +733,8 @@ sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
     @Default([])
     @JsonKey(includeFromJson: false, includeToJson: false)
     List<AssetLocation> history,
-    @JsonKey(unknownEnumValue: CameraControlsVisibility.mobile)
-    @Default(CameraControlsVisibility.mobile)
+    @JsonKey(unknownEnumValue: CameraControlsVisibility.temporary)
+    @Default(CameraControlsVisibility.temporary)
     CameraControlsVisibility cameraControlsVisibility,
     @JsonKey(unknownEnumValue: RotationDisplay.whenRotated)
     @Default(RotationDisplay.whenRotated)
@@ -811,7 +811,7 @@ sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
             json['cameraControlsVisibility'] ??
             (json['zoomEnabled'] == false
                 ? CameraControlsVisibility.hidden.name
-                : CameraControlsVisibility.mobile.name),
+                : CameraControlsVisibility.temporary.name),
         'zoomPanelControls':
             json['zoomPanelControls'] ??
             (json['minimalZoom'] == true
@@ -915,7 +915,7 @@ sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
         prefs.getString('camera_controls_visibility'),
         prefs.getBool('zoom_enabled') == false
             ? CameraControlsVisibility.hidden
-            : CameraControlsVisibility.mobile,
+            : CameraControlsVisibility.temporary,
       ),
       rotationDisplay: _enumByNameOr(
         RotationDisplay.values,

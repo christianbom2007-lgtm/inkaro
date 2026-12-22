@@ -328,6 +328,24 @@ class _LabelToolbarViewState extends State<LabelToolbarView> {
                       const SizedBox(width: 8),
                       IconButton(
                         icon: const PhosphorIcon(
+                          PhosphorIconsLight.textAUnderline,
+                        ),
+                        selectedIcon: const PhosphorIcon(
+                          PhosphorIconsFill.textAUnderline,
+                        ),
+                        isSelected: value.tool.onLines,
+                        tooltip: 'Auf den Linien schreiben',
+                        onPressed: () => widget.onChanged(
+                          value.copyWith(
+                            tool: value.tool.copyWith(
+                              onLines: !widget.value.tool.onLines,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      IconButton(
+                        icon: const PhosphorIcon(
                           PhosphorIconsLight.magnifyingGlass,
                         ),
                         selectedIcon: const PhosphorIcon(

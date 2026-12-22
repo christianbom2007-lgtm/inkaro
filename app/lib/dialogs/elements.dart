@@ -2,6 +2,7 @@ import 'package:butterfly/dialogs/area/context.dart';
 import 'package:butterfly/handlers/handler.dart';
 import 'package:butterfly/services/export.dart';
 import 'package:butterfly/visualizer/event.dart';
+import 'package:butterfly/views/image_tools.dart';
 import 'package:butterfly/widgets/context_menu.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:material_ui/material_ui.dart';
@@ -59,6 +60,18 @@ ContextMenuBuilder buildElementsContextMenu(
           label: AppLocalizations.of(context).paste,
         ),
       ] else ...[
+        if (renderers.length == 1 && canCrop(renderers.first))
+          ContextMenuItem(
+            onPressed: () {
+              final root = Navigator.of(context, rootNavigator: true).context;
+              Navigator.of(context).pop(true);
+              editPicture(root, bloc, clipboardManager, renderers.first);
+            },
+            icon: const PhosphorIcon(PhosphorIconsLight.crop),
+            label: renderers.first.element is ImageElement
+                ? 'Zuschneiden'
+                : 'Aus der Seite kopieren',
+          ),
         ContextMenuItem(
           onPressed: () {
             Navigator.of(context).pop(true);

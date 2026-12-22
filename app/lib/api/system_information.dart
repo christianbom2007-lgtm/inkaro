@@ -112,21 +112,22 @@ class SystemInformation {
         ),
       };
 
-  Uri bugReportUri({
-    required bool includeSystemInfo,
-    String diagnostics = '',
-  }) => Uri.https(
-    'go.linwood.dev',
-    '/butterfly/report',
-    includeSystemInfo
-        ? {
-            if (version != null) 'version': version,
-            'platform': platform,
-            'logs': [
-              'System information\n$details',
-              if (diagnostics.trim().isNotEmpty) diagnostics.trim(),
-            ].join('\n\n'),
-          }
-        : null,
-  );
+  Uri bugReportUri({required bool includeSystemInfo, String diagnostics = ''}) {
+    final text = [
+      'Was ist passiert?',
+      '',
+      '',
+      if (includeSystemInfo) ...[
+        'Gerät und Version',
+        '```',
+        details,
+        if (diagnostics.trim().isNotEmpty) diagnostics.trim(),
+        '```',
+      ],
+    ].join('\n');
+    return Uri.https('github.com', '/christianbom2007-lgtm/inkaro/issues/new', {
+      // Longer addresses are refused by GitHub.
+      'body': text.length > 4000 ? '${text.substring(0, 4000)}\n```' : text,
+    });
+  }
 }

@@ -18,7 +18,9 @@ import 'package:butterfly/services/drive_sync.dart';
 import 'package:butterfly/services/favorites.dart';
 import 'package:butterfly/services/import.dart';
 import 'package:butterfly/services/logger.dart';
+import 'package:butterfly/services/google_tasks.dart';
 import 'package:butterfly/services/obsidian_sync.dart';
+import 'package:butterfly/views/home/tasks.dart';
 import 'package:butterfly/services/trash.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -469,18 +471,23 @@ class NotesHomeState extends State<NotesHome> {
                     section(NotesSection.favorites),
                     section(NotesSection.unsorted),
                     section(NotesSection.highlighted),
-                    if (ObsidianSync.isAvailable)
-                      BlocBuilder<ObsidianSync, ObsidianState>(
-                        builder: (_, state) => state.path == null
-                            ? const SizedBox.shrink()
-                            : _entry(
-                                NotesSection.tasks.label,
-                                NotesSection.tasks.icon,
-                                _section == NotesSection.tasks,
-                                () => _show(NotesSection.tasks),
-                                count: state.tasks.length,
-                              ),
-                      ),
+                    BlocBuilder<ObsidianSync, ObsidianState>(
+                      builder: (_, state) => state.path == null
+                          ? const SizedBox.shrink()
+                          : _entry(
+                              NotesSection.tasks.label,
+                              NotesSection.tasks.icon,
+                              _section == NotesSection.tasks,
+                              () => _show(NotesSection.tasks),
+                              count:
+                                  state.tasks.length +
+                                  context
+                                      .watch<GoogleTasks>()
+                                      .state
+                                      .tasks
+                                      .length,
+                            ),
+                    ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(26, 10, 12, 0),
                       child: Row(
@@ -791,7 +798,7 @@ class NotesHomeState extends State<NotesHome> {
                       ? _notes()
                       : switch (_section) {
                           NotesSection.trash => _trashList(),
-                          NotesSection.tasks => const _TaskList(),
+                          NotesSection.tasks => const TasksView(),
                           NotesSection.stationery => _stationery(),
                           _ => _notes(),
                         },
@@ -803,44 +810,6 @@ class NotesHomeState extends State<NotesHome> {
       ],
     );
   }
-}
-
-class _TaskList extends StatelessWidget {
-  const _TaskList();
-
-  @override
-  Widget build(BuildContext context) =>
-      BlocBuilder<ObsidianSync, ObsidianState>(
-        builder: (context, state) {
-          if (state.tasks.isEmpty) {
-            return const Center(child: Text('Keine offenen Aufgaben.'));
-          }
-          return ListView.builder(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            itemCount: state.tasks.length,
-            itemBuilder: (context, index) {
-              final task = state.tasks[index];
-              return CheckboxListTile(
-                controlAffinity: ListTileControlAffinity.leading,
-                value: false,
-                title: Text(task.text),
-                subtitle: Text(task.file.replaceFirst(RegExp(r'\.md$'), '')),
-                onChanged: (_) async {
-                  final messenger = ScaffoldMessenger.of(context);
-                  if (await context.read<ObsidianSync>().complete(task)) return;
-                  messenger.showSnackBar(
-                    const SnackBar(
-                      content: Text(
-                        'Die Aufgabe hat sich in Obsidian geändert.',
-                      ),
-                    ),
-                  );
-                },
-              );
-            },
-          );
-        },
-      );
 }
 
 String _date(DateTime time) =>

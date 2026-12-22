@@ -130,10 +130,12 @@ void main() {
     talker.warning('Test warning before report');
     await tester.tap(find.text('Report'));
     await tester.pumpAndSettle();
-    final preview = tester
-        .widgetList<SelectableText>(find.byType(SelectableText))
-        .singleWhere((text) => text.data!.contains('2.6.0'))
-        .data!;
+    expect(
+      tester
+          .widgetList<SelectableText>(find.byType(SelectableText))
+          .where((text) => text.data!.contains('2.6.0')),
+      hasLength(1),
+    );
     final logs = tester
         .widget<TextFormField>(find.byType(TextFormField))
         .initialValue!;
@@ -148,18 +150,12 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('Include details'));
     await tester.pumpAndSettle();
-    expect(launched!.host, 'go.linwood.dev');
-    expect(launched!.path, '/butterfly/report');
-    expect(launched!.queryParameters, {
-      'version': '2.6.0',
-      'platform': 'Android',
-      'logs': [
-        'System information',
-        ...preview.split('\n').skip(1),
-        '',
-        edited.trim(),
-      ].join('\n'),
-    });
+    expect(launched!.host, 'github.com');
+    expect(launched!.path, '/christianbom2007-lgtm/inkaro/issues/new');
+    final report = launched!.queryParameters['body']!;
+    expect(report, contains('Edited warning'));
+    expect(report, contains('pdf.openData'));
+    expect(report, isNot(contains('Test warning before report')));
     await tester.tap(find.text('Stack trace'));
     await tester.pumpAndSettle();
     expect(find.text('pdf.openData'), findsOneWidget);

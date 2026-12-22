@@ -58,7 +58,7 @@ void main() {
           'access_token': 'erstes',
           'refresh_token': 'dauerhaft',
           'expires_in': 3600,
-          'scope': GoogleAuth.scope,
+          'scope': 'https://www.googleapis.com/auth/drive.file email',
           'id_token': 'x.$email.y',
         });
       }),

@@ -3,6 +3,7 @@ import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/dialogs/welcome.dart';
 import 'package:butterfly/services/drive_sync.dart';
 import 'package:butterfly/services/favorites.dart';
+import 'package:butterfly/services/google_tasks.dart';
 import 'package:butterfly/services/obsidian_sync.dart';
 import 'package:butterfly/settings/home.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
@@ -67,6 +68,13 @@ void main() {
           providers: [
             BlocProvider(create: (_) => DriveSync()),
             BlocProvider(create: (_) => ObsidianSync()),
+            BlocProvider(
+              create: (context) => GoogleTasks(
+                secrets: context.read<DriveSync>().secrets,
+                client: context.read<DriveSync>().client,
+                googleClient: () => context.read<DriveSync>().googleClient,
+              ),
+            ),
           ],
           child: const MaterialApp(
             home: HomePage(),

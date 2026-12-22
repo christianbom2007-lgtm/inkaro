@@ -17,6 +17,7 @@ import 'package:butterfly/renderers/renderer.dart';
 import 'package:butterfly/visualizer/tool.dart';
 import 'package:butterfly/visualizer/preset.dart';
 import 'package:butterfly/visualizer/property.dart';
+import 'package:butterfly/views/image_tools.dart';
 import 'package:butterfly/widgets/area_size_picker.dart';
 import 'package:butterfly/widgets/aspect_ratio_input.dart';
 import 'package:butterfly/widgets/color_field.dart';
@@ -25,6 +26,7 @@ import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:lw_sysapi/lw_sysapi.dart' show ClipboardManager;
 import 'package:material_leap/material_leap.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 

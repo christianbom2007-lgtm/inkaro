@@ -217,25 +217,20 @@ class PdfRenderer extends Renderer<PdfElement> {
               fullHeight: height.toDouble(),
             );
         if (raster == null) return null;
-        late ui.Image uiImage;
-        img.Image? imageToInvert;
+        ui.Image uiImage;
         try {
           if (task.isCanceled) return null;
-          if (element.invert) {
-            imageToInvert = raster.createImageNF();
-          } else {
-            uiImage = await raster.createImage();
-          }
+          uiImage = await raster.createImage();
         } finally {
           raster.dispose();
         }
-        if (imageToInvert != null) {
-          final cmd = img.Command()
-            ..image(imageToInvert)
-            ..invert();
-          final converted = await cmd.getImage();
-          if (task.isCanceled) return null;
-          uiImage = await convertImageToFlutterUi(converted ?? imageToInvert);
+        if (element.invert) {
+          final light = uiImage;
+          try {
+            uiImage = await darkenPage(light);
+          } finally {
+            light.dispose();
+          }
         }
         await measureBrightness(uiImage);
         return (image: uiImage, scale: scale);

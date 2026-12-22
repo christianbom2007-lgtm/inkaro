@@ -48,6 +48,9 @@ import '../api/save.dart';
 import '../cubits/editor_controller.dart';
 import '../dialogs/import/camera.dart';
 import '../models/label.dart';
+
+import 'package:butterfly/models/writing_lines.dart';
+
 import '../models/viewport.dart';
 import '../renderers/cursors/eraser.dart';
 import '../renderers/cursors/label.dart';

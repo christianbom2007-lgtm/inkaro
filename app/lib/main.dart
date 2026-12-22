@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:args/args.dart';
 import 'package:butterfly/services/favorites.dart';
 import 'package:butterfly/services/drive_sync.dart';
+import 'package:butterfly/services/google_tasks.dart';
 import 'package:butterfly/services/obsidian_sync.dart';
 import 'package:butterfly/api/device_memory.dart';
 import 'package:butterfly/api/close.dart';
@@ -364,6 +365,14 @@ class ButterflyApp extends StatelessWidget {
             providers: [
               BlocProvider(lazy: false, create: (_) => DriveSync()..start()),
               BlocProvider(lazy: false, create: (_) => ObsidianSync()..start()),
+              BlocProvider(
+                lazy: false,
+                create: (context) => GoogleTasks(
+                  secrets: context.read<DriveSync>().secrets,
+                  client: context.read<DriveSync>().client,
+                  googleClient: () => context.read<DriveSync>().googleClient,
+                )..start(),
+              ),
             ],
             child: child ?? Container(),
           );

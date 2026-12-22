@@ -125,6 +125,7 @@ sealed class Tool extends PackAsset with _$Tool {
     @Default(SRGBColor.black) @ColorJsonConverter() SRGBColor foreground,
     NamedItem<TextStyleSheet>? styleSheet,
     @Default(2.0) double scale,
+    @Default(true) bool onLines,
   }) = LabelTool;
 
   factory Tool.pen({

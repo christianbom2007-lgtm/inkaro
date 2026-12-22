@@ -8,6 +8,16 @@ class ImageElementSelection extends ElementSelection<ImageElement> {
     final element = selected.first.element;
     return [
       ...super.buildProperties(context),
+      ListTile(
+        leading: const PhosphorIcon(PhosphorIconsLight.crop),
+        title: const Text('Zuschneiden und entzerren'),
+        onTap: () => editPicture(
+          context,
+          context.read<DocumentBloc>(),
+          context.read<ClipboardManager>(),
+          selected.first,
+        ),
+      ),
       ConstraintsView(
         enableScaled: true,
         initialConstraints: element.constraints,

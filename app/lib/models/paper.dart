@@ -3,6 +3,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:butterfly/models/cover.dart';
+import 'package:butterfly/models/writing_lines.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:dart_leap/dart_leap.dart';
 
@@ -287,7 +288,10 @@ class Paper {
     ).toString(),
     width: widthMm * unitsPerMm,
     height: heightMm * unitsPerMm,
-    extra: {'papier': dark ? 'dunkel' : 'hell'},
+    extra: {
+      'papier': dark ? 'dunkel' : 'hell',
+      'zeilen': ?WritingLines.ofPaper(this)?.toList(),
+    },
   );
 
   Area toArea(String name) => Area(

@@ -37,7 +37,13 @@ class SignInCancelled implements Exception {
 /// Signs in with Google in the browser and gets access to the files that this
 /// app itself puts into Google Drive, and to no others.
 class GoogleAuth {
-  static const scope = 'https://www.googleapis.com/auth/drive.file email';
+  static const driveScope = 'https://www.googleapis.com/auth/drive.file';
+  static const tasksScope = 'https://www.googleapis.com/auth/tasks';
+
+  /// What the person is asked to allow. Each feature asks for itself, so that
+  /// nobody has to open more than they use.
+  final String access;
+  String get scope => '$access email';
 
   final GoogleClient googleClient;
   final http.Client client;
@@ -51,6 +57,7 @@ class GoogleAuth {
   GoogleAuth({
     required this.googleClient,
     required this.client,
+    this.access = driveScope,
     Uri? authorizeUrl,
     Uri? tokenUrl,
     this.now = DateTime.now,
@@ -113,9 +120,9 @@ class GoogleAuth {
         throw const RemoteAuthException('Google gab keinen dauerhaften Zugang');
       }
       final granted = (json['scope'] as String? ?? scope).split(' ');
-      if (!granted.any((e) => e.endsWith('/drive.file'))) {
+      if (!granted.contains(access)) {
         throw const SignInCancelled(
-          'Der Zugriff auf Google Drive wurde nicht angehakt',
+          'Der Zugriff wurde auf der Google-Seite nicht angehakt',
         );
       }
       return GoogleAccount(_emailOf(json['id_token']), refresh);

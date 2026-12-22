@@ -574,7 +574,7 @@ as String?,
 @JsonSerializable()
 
 class LabelTool extends Tool {
-   LabelTool({this.name = '', this.displayIcon = '', @IdJsonConverter() this.id, this.mode = LabelMode.text, this.zoomDependent = false, @ColorJsonConverter() this.foreground = SRGBColor.black, this.styleSheet, this.scale = 2.0,  String? $type}): $type = $type ?? 'label',super._();
+   LabelTool({this.name = '', this.displayIcon = '', @IdJsonConverter() this.id, this.mode = LabelMode.text, this.zoomDependent = false, @ColorJsonConverter() this.foreground = SRGBColor.black, this.styleSheet, this.scale = 2.0, this.onLines = true,  String? $type}): $type = $type ?? 'label',super._();
   factory LabelTool.fromJson(Map<String, dynamic> json) => _$LabelToolFromJson(json);
 
 @override@JsonKey() final  String name;
@@ -585,6 +585,7 @@ class LabelTool extends Tool {
 @JsonKey()@ColorJsonConverter() final  SRGBColor foreground;
  final  NamedItem<TextStyleSheet>? styleSheet;
 @JsonKey() final  double scale;
+@JsonKey() final  bool onLines;
 
 @JsonKey(name: 'type')
 final String $type;
@@ -605,7 +606,7 @@ Map<String, dynamic> toJson() {
 
 @override
 String toString() {
-    return 'Tool.label(name: $name, displayIcon: $displayIcon, id: $id, mode: $mode, zoomDependent: $zoomDependent, foreground: $foreground, styleSheet: $styleSheet, scale: $scale)';
+    return 'Tool.label(name: $name, displayIcon: $displayIcon, id: $id, mode: $mode, zoomDependent: $zoomDependent, foreground: $foreground, styleSheet: $styleSheet, scale: $scale, onLines: $onLines)';
 }
 
 
@@ -616,7 +617,7 @@ abstract mixin class $LabelToolCopyWith<$Res> implements $ToolCopyWith<$Res> {
   factory $LabelToolCopyWith(LabelTool value, $Res Function(LabelTool) _then) = _$LabelToolCopyWithImpl;
 @override @useResult
 $Res call({
- String name, String displayIcon,@IdJsonConverter() String? id, LabelMode mode, bool zoomDependent,@ColorJsonConverter() SRGBColor foreground, NamedItem<TextStyleSheet>? styleSheet, double scale
+ String name, String displayIcon,@IdJsonConverter() String? id, LabelMode mode, bool zoomDependent,@ColorJsonConverter() SRGBColor foreground, NamedItem<TextStyleSheet>? styleSheet, double scale, bool onLines
 });
 
 
@@ -633,7 +634,7 @@ class _$LabelToolCopyWithImpl<$Res>
 
 /// Create a copy of Tool
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? displayIcon = null,Object? id = freezed,Object? mode = null,Object? zoomDependent = null,Object? foreground = null,Object? styleSheet = freezed,Object? scale = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? displayIcon = null,Object? id = freezed,Object? mode = null,Object? zoomDependent = null,Object? foreground = null,Object? styleSheet = freezed,Object? scale = null,Object? onLines = null,}) {
   return _then(LabelTool(
 name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,displayIcon: null == displayIcon ? _self.displayIcon : displayIcon // ignore: cast_nullable_to_non_nullable
@@ -643,7 +644,8 @@ as LabelMode,zoomDependent: null == zoomDependent ? _self.zoomDependent : zoomDe
 as bool,foreground: null == foreground ? _self.foreground : foreground // ignore: cast_nullable_to_non_nullable
 as SRGBColor,styleSheet: freezed == styleSheet ? _self.styleSheet : styleSheet // ignore: cast_nullable_to_non_nullable
 as NamedItem<TextStyleSheet>?,scale: null == scale ? _self.scale : scale // ignore: cast_nullable_to_non_nullable
-as double,
+as double,onLines: null == onLines ? _self.onLines : onLines // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

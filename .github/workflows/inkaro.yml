@@ -3,6 +3,7 @@ name: Inkaro
 on:
   push:
     branches: [main]
+    paths-ignore: ['README.md', 'ANFORDERUNGEN.md', 'docs/**']
   pull_request:
   workflow_dispatch:
 
@@ -19,6 +20,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
+      - name: Pakete
+        run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libx11-dev libxi-dev libsecret-1-dev libpulse-dev
       - uses: actions-rust-lang/setup-rust-toolchain@v2
         with:
           rust-src-dir: app
@@ -121,3 +124,36 @@ jobs:
           name: Inkaro-Android
           path: app/Inkaro.apk
           if-no-files-found: error
+
+  # Die Seite, von der man die App herunterlädt. Nur wenn beide Pakete und
+  # alle Tests in Ordnung sind.
+  veroeffentlichen:
+    name: Download-Seite
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: [test, windows, android]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          path: pakete
+          merge-multiple: true
+      - name: Dateien ablegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          titel="Inkaro, Bau ${{ github.run_number }}"
+          text="Immer der neueste Stand, bei dem alle Tests bestanden sind.
+
+          Windows: Inkaro-Setup.exe
+          Android: Inkaro.apk"
+          text="$(sed 's/^ *//' <<< "$text")"
+          if gh release view aktuell > /dev/null 2>&1; then
+            gh api -X PATCH "repos/$GH_REPO/git/refs/tags/aktuell" -f sha="$GITHUB_SHA" -F force=true > /dev/null
+            gh release upload aktuell pakete/* --clobber
+            gh release edit aktuell --title "$titel" --notes "$text" --prerelease
+          else
+            gh release create aktuell pakete/* --target "$GITHUB_SHA" --title "$titel" --notes "$text" --prerelease
+          fi
