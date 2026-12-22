@@ -133,11 +133,15 @@ jobs:
       - run: flutter pub get
       - name: App bauen
         run: |
-          flutter build apk --release --flavor production \
-            --target-platform android-arm64 \
-            --build-number ${{ github.run_number }} \
-            --dart-define=GOOGLE_CLIENT_ID="$GOOGLE_CLIENT_ID" \
-            --dart-define=GOOGLE_CLIENT_SECRET="$GOOGLE_CLIENT_SECRET"
+          build() {
+            flutter build apk --release --flavor production \
+              --target-platform android-arm64 \
+              --build-number ${{ github.run_number }} \
+              --dart-define=GOOGLE_CLIENT_ID="$GOOGLE_CLIENT_ID" \
+              --dart-define=GOOGLE_CLIENT_SECRET="$GOOGLE_CLIENT_SECRET"
+          }
+          # Der Paketserver weist manchmal kurz ab.
+          build || { sleep 60; build; } || { sleep 180; build; }
           cp build/app/outputs/flutter-apk/app-production-release.apk Inkaro.apk
       - uses: actions/upload-artifact@v7
         with:

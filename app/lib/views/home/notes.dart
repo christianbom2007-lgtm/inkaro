@@ -503,12 +503,13 @@ class NotesHomeState extends State<NotesHome> {
                     const AppLogo(size: 36),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Text(
-                        shortApplicationName,
-                        maxLines: 1,
-                        softWrap: false,
-                        overflow: TextOverflow.fade,
-                        style: TextTheme.of(context).titleLarge,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Text(
+                          shortApplicationName,
+                          style: TextTheme.of(context).titleLarge,
+                        ),
                       ),
                     ),
                     const _ThemeSwitch(),
