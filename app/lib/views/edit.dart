@@ -135,9 +135,7 @@ class _EditToolbarState extends State<EditToolbar> {
         },
       ),
     );
-    return widget.edgeAttached
-        ? MenuTheme(data: kFloatingEditorMenuTheme, child: toolbar)
-        : toolbar;
+    return toolbar;
   }
 
   Widget _buildIcon(PhosphorIconData data, double size, [Color? color]) =>

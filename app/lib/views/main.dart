@@ -932,27 +932,7 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
                                                           )
                                                         : null,
                                                   ),
-                                            body: floatingEditor
-                                                ? MenuTheme(
-                                                    data:
-                                                        kFloatingEditorMenuTheme,
-                                                    child: PopupMenuTheme(
-                                                      data:
-                                                          PopupMenuTheme.of(
-                                                            context,
-                                                          ).copyWith(
-                                                            shape:
-                                                                kFloatingEditorMenuTheme
-                                                                    .style!
-                                                                    .shape!
-                                                                    .resolve(
-                                                                      {},
-                                                                    ),
-                                                          ),
-                                                      child: body,
-                                                    ),
-                                                  )
-                                                : body,
+                                            body: body,
                                           ),
                                         ),
                                       ),

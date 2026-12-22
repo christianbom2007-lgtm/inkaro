@@ -59,15 +59,6 @@ import 'package:lw_file_system/lw_file_system.dart';
 const _floatingNameBorder = UnderlineInputBorder(
   borderRadius: BorderRadius.all(Radius.circular(10)),
 );
-const kFloatingEditorMenuTheme = MenuThemeData(
-  style: MenuStyle(
-    shape: WidgetStatePropertyAll(
-      RoundedRectangleBorder(
-        borderRadius: BorderRadius.all(Radius.circular(12)),
-      ),
-    ),
-  ),
-);
 
 class PadAppBar extends StatelessWidget implements PreferredSizeWidget {
   final GlobalKey viewportKey;
@@ -99,12 +90,7 @@ class PadAppBar extends StatelessWidget implements PreferredSizeWidget {
     return RepaintBoundary(
       child: Directionality(
         textDirection: .ltr,
-        child: floating
-            ? MenuTheme(
-                data: kFloatingEditorMenuTheme,
-                child: _buildFloatingBar(context),
-              )
-            : windowTitleBar,
+        child: floating ? _buildFloatingBar(context) : windowTitleBar,
       ),
     );
   }
@@ -1395,13 +1381,6 @@ class MainPopupMenu extends StatelessWidget {
                         ],
                       ],
                       style: MenuStyle(
-                        shape: WidgetStateProperty.all(
-                          RoundedRectangleBorder(
-                            borderRadius: BorderRadius.all(
-                              Radius.circular(floating ? 20 : 16),
-                            ),
-                          ),
-                        ),
                         maximumSize: WidgetStateProperty.all(
                           Size(
                             (size.width - 32).clamp(100.0, 300.0),

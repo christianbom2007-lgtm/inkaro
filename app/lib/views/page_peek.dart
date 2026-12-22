@@ -164,7 +164,10 @@ class _PeekWindowState extends State<_PeekWindow> with WidgetsBindingObserver {
     _files = context.read<DriveSync?>()?.filesChanged.listen((_) {
       if (!_isOwn) unawaited(_load());
     });
-    unawaited(_load());
+    // The size of the screen is only known after the first frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(_load());
+    });
   }
 
   @override

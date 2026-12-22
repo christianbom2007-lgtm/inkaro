@@ -1,3 +1,4 @@
+import 'package:butterfly/views/page_peek.dart';
 import 'package:butterfly/views/diagram.dart';
 import 'package:butterfly/models/paper.dart';
 import 'package:butterfly/services/page_strip.dart';
@@ -329,6 +330,70 @@ void main() {
     );
     await tester.pumpAndSettle();
   }
+
+  testWidgets('a second page stands beside the open one and follows it', (
+    tester,
+  ) async {
+    addTearDown(() => pagePeek.value = null);
+    var note = DocumentDefaults.createDocument(name: 'Mathe');
+    final first = note.getPages(true).single;
+    note = note.addPage(const DocumentPage(), 'Formeln').$1;
+    await openEditor(tester, document: note);
+    final bloc = observer.lastDocumentBloc!;
+    DocumentLoadSuccess state() => bloc.state as DocumentLoadSuccess;
+    final formulas = state().data.resolvePageId('Formeln')!;
+    Finder picture() => find.descendant(
+      of: find.byType(PagePeekLayer),
+      matching: find.byType(RawImage),
+    );
+
+    /// Drawing a page takes real time.
+    Future<void> drawn(bool Function() condition, String what) async {
+      for (var i = 0; i < 100 && !condition(); i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 20)),
+        );
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(condition(), true, reason: what);
+    }
+
+    pagePeek.value = PeekTarget(page: formulas);
+    await tester.pump();
+    await drawn(() => picture().evaluate().isNotEmpty, 'peek');
+    expect(find.text('Formeln'), findsWidgets);
+    expect(find.text('2 / 2'), findsOneWidget);
+    // Looking at another page does not leave the open one.
+    expect(state().pageName, isNot(formulas));
+
+    await tester.tap(find.byTooltip('Vorige Seite'));
+    await drawn(
+      () => find.text('1 / 2').evaluate().isNotEmpty,
+      'the page before',
+    );
+    await tester.pumpAndSettle();
+    final before = tester.widget<RawImage>(picture()).image;
+    bloc.add(
+      ElementsCreated([
+        PenElement(points: const [PathPoint(10, 10), PathPoint(200, 200)]),
+      ]),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await drawn(
+      () => tester.widget<RawImage>(picture()).image != before,
+      'the new stroke',
+    );
+    expect(state().pageName, first);
+
+    await tester.tap(find.byTooltip('Schließen'));
+    await tester.pumpAndSettle();
+    expect(picture(), findsNothing);
+    // Until the new stroke is saved.
+    await tester.pump(const Duration(seconds: 15));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('an ER model grows with taps on the page', (tester) async {
     final editor = await openEditor(tester);

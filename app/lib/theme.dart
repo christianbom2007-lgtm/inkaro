@@ -179,6 +179,7 @@ ThemeData getThemeData(
     menuTheme: MenuThemeData(
       style: (theme.menuTheme.style ?? const MenuStyle()).copyWith(
         padding: const WidgetStatePropertyAll(EdgeInsets.all(6)),
+        side: WidgetStatePropertyAll(edge),
         shape: WidgetStatePropertyAll(
           RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         ),

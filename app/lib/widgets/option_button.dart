@@ -107,66 +107,78 @@ class _OptionButtonState extends State<OptionButton>
                     _tooltipKey.currentState?.ensureTooltipVisible();
                     widget.onLongPressed?.call();
                   },
-            child: AnimatedBuilder(
-              animation: _animation,
-              builder: (context, child) {
-                final outline = widget.highlighted
-                    ? colors.primary
-                    : widget.focussed && !fillSelected
-                    ? colors.outlineVariant
-                    : null;
-                final decoration = fillSelected || outline != null
-                    ? BoxDecoration(
-                        color: fillSelected ? colors.primaryContainer : null,
-                        border: outline == null
-                            ? null
-                            : Border.all(
-                                color: outline,
-                                width: 2 * _animation.value,
+            // What was just chosen springs up once, then it keeps still.
+            child: TweenAnimationBuilder<double>(
+              key: ValueKey(widget.selected),
+              tween: Tween(begin: widget.selected ? .78 : 1, end: 1),
+              duration: motion(context, 260),
+              curve: Curves.easeOutBack,
+              builder: (context, scale, child) =>
+                  Transform.scale(scale: scale, child: child),
+              child: AnimatedBuilder(
+                animation: _animation,
+                builder: (context, child) {
+                  final outline = widget.highlighted
+                      ? colors.primary
+                      : widget.focussed && !fillSelected
+                      ? colors.outlineVariant
+                      : null;
+                  final decoration = fillSelected || outline != null
+                      ? BoxDecoration(
+                          color: fillSelected ? colors.primaryContainer : null,
+                          border: outline == null
+                              ? null
+                              : Border.all(
+                                  color: outline,
+                                  width: 2 * _animation.value,
+                                ),
+                          borderRadius: shape,
+                        )
+                      : null;
+                  final inset = outline == null
+                      ? const EdgeInsets.all(2)
+                      : EdgeInsets.zero;
+                  return Padding(
+                    padding: inset,
+                    child: fillSelected
+                        ? Ink(decoration: decoration, child: child)
+                        : Container(decoration: decoration, child: child),
+                  );
+                },
+                child: Padding(
+                  padding: const EdgeInsets.all(4),
+                  child: IconTheme(
+                    data: Theme.of(context).iconTheme.copyWith(
+                      size: 28,
+                      color: widget.selected ? selectedColor : null,
+                    ),
+                    child: Column(
+                      mainAxisAlignment: .center,
+                      children: [
+                        Stack(
+                          children: [
+                            if (widget.leadingIcon != null)
+                              Align(
+                                alignment: Alignment.topLeft,
+                                child: widget.leadingIcon!,
                               ),
-                        borderRadius: shape,
-                      )
-                    : null;
-                final inset = outline == null
-                    ? const EdgeInsets.all(2)
-                    : EdgeInsets.zero;
-                return Padding(
-                  padding: inset,
-                  child: fillSelected
-                      ? Ink(decoration: decoration, child: child)
-                      : Container(decoration: decoration, child: child),
-                );
-              },
-              child: Padding(
-                padding: const EdgeInsets.all(4),
-                child: IconTheme(
-                  data: Theme.of(context).iconTheme.copyWith(
-                    size: 28,
-                    color: widget.selected ? selectedColor : null,
-                  ),
-                  child: Column(
-                    mainAxisAlignment: .center,
-                    children: [
-                      Stack(
-                        children: [
-                          if (widget.leadingIcon != null)
-                            Align(
-                              alignment: Alignment.topLeft,
-                              child: widget.leadingIcon!,
-                            ),
-                          widget.selected
-                              ? (widget.selectedIcon ?? widget.icon)
-                              : widget.icon,
-                        ],
-                      ),
-                      SizeTransition(
-                        axis: .vertical,
-                        sizeFactor: _animation,
-                        child: Column(
-                          children: [const SizedBox(height: 4), selectedBottom],
+                            widget.selected
+                                ? (widget.selectedIcon ?? widget.icon)
+                                : widget.icon,
+                          ],
                         ),
-                      ),
-                    ],
+                        SizeTransition(
+                          axis: .vertical,
+                          sizeFactor: _animation,
+                          child: Column(
+                            children: [
+                              const SizedBox(height: 4),
+                              selectedBottom,
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
