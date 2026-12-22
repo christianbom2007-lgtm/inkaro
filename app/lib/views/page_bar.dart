@@ -1,0 +1,100 @@
+import 'package:butterfly/bloc/document_bloc.dart';
+import 'package:butterfly/cubits/editor_controller.dart';
+import 'package:butterfly/cubits/settings.dart';
+import 'package:butterfly/services/page_strip.dart';
+import 'package:butterfly/views/app_bar.dart';
+import 'package:butterfly/widgets/look.dart';
+import 'package:butterfly_api/butterfly_api.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_leap/material_leap.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
+
+/// A small bar at the lower edge: where you are, one page up or down, and a new
+/// sheet right behind the current one.
+class PageBar extends StatelessWidget {
+  final DocumentLoaded state;
+  const PageBar({super.key, required this.state});
+
+  @override
+  Widget build(BuildContext context) {
+    final state = this.state;
+    final save = context.read<EditorController>().saveCubit.state;
+    if (state is! DocumentLoadSuccess ||
+        save.embedding != null ||
+        !context.select<SettingsCubit, bool>((e) => e.state.showPageBar)) {
+      return const SizedBox.shrink();
+    }
+    final pages = state.data.getPages(true);
+    final index = pages.indexOf(state.pageName);
+    if (index < 0 || pages.length < 2 && sheetOf(state.page) == null) {
+      return const SizedBox.shrink();
+    }
+    void go(int target) {
+      final bloc = context.read<DocumentBloc>();
+      final strip = bloc.transformCubit.strip;
+      if (strip != null && strip.active) return strip.go(target);
+      bloc.add(PageChanged(pages[target]));
+    }
+
+    return Align(
+      alignment: Alignment.bottomLeft,
+      child: SafeArea(
+        minimum: EdgeInsets.fromLTRB(
+          8 +
+              (context.read<DocumentBloc>().transformCubit.strip?.insets.left ??
+                  0),
+          8,
+          8,
+          8,
+        ),
+        child: GlassCard(
+          margin: EdgeInsets.zero,
+          shape: const StadiumBorder(),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: 'Eine Seite zurück',
+                  icon: const Icon(PhosphorIconsLight.caretUp),
+                  onPressed: index > 0 ? () => go(index - 1) : null,
+                ),
+                Tooltip(
+                  message: 'Alle Seiten zeigen',
+                  child: TextButton(
+                    onPressed: () {
+                      final view = context.read<EditorViewCubit>();
+                      final open =
+                          view.state.navigatorEnabled &&
+                          view.state.navigatorPage == .pages;
+                      final aside =
+                          MediaQuery.sizeOf(context).width >=
+                          LeapBreakpoints.expanded;
+                      view.setNavigator(page: .pages, enabled: aside && !open);
+                      if (!aside) showNavigatorPanel(context);
+                    },
+                    child: Text('${index + 1} / ${pages.length}'),
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Eine Seite weiter',
+                  icon: const Icon(PhosphorIconsLight.caretDown),
+                  onPressed: index < pages.length - 1
+                      ? () => go(index + 1)
+                      : null,
+                ),
+                IconButton(
+                  tooltip: 'Neue Seite dahinter',
+                  icon: const Icon(PhosphorIconsLight.filePlus),
+                  onPressed: () => addSheet(context, index: index + 1),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -7,7 +7,7 @@ class const EditorViewState({
   final bool areaNavigatorExact = true,
   final bool areaNavigatorAsk = false,
   final bool navigatorEnabled = false,
-  final NavigatorPage navigatorPage = .waypoints,
+  final NavigatorPage navigatorPage = .pages,
   final String userName = '',
   final DisplayCalibrationProfile? displayCalibration,
 }) with _$EditorViewState {}

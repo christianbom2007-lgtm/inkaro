@@ -12,9 +12,6 @@ class DocumentSelection extends Selection<EditorController> {
       AppLocalizations.of(context).document;
 
   @override
-  List<String> get help => ['utilities'];
-
-  @override
   List<Widget> buildProperties(BuildContext context) {
     final cubit = selected.first;
     final viewState = cubit.viewCubit.state;

@@ -615,10 +615,10 @@
   },
   "webDavUrlDescription": "Copy the full WebDAV address from your storage provider. For Nextcloud, open Files settings and copy the WebDAV URL.\n\nExample: https://cloud.example.com/remote.php/dav/files/USERNAME/",
   "connectionUsernameDescription": "输入您的 WebDAV 帐户的登录名。对于以 /files/USERNAME/结尾的下一个云端URL，请使用替代USERNAME 显示的值。",
-  "connectionPasswordDescription": "使用您的 WebDAV 密码或您的提供商的应用密码。 对于下一个云端，打开个人设置 -> 安全，创建一个名为Butterfly的应用程序密码并将其粘贴到这里。",
+  "connectionPasswordDescription": "使用您的 WebDAV 密码或您的提供商的应用密码。 对于下一个云端，打开个人设置 -> 安全，创建一个名为Inkaro的应用程序密码并将其粘贴到这里。",
   "connectionSyncRootDescription": "保持整个文档目录的离线可用，包括其子文件夹。例如，启用此选项可以在没有互联网连接的情况下访问您的所有便笺。",
   "deleteConnection": "删除连接",
-  "deleteConnectionDescription": "Remove the connection \"{name}\" from Butterfly? Files stored in this connection will not be deleted.",
+  "deleteConnectionDescription": "Remove the connection \"{name}\" from Inkaro? Files stored in this connection will not be deleted.",
   "@deleteConnectionDescription": {
     "placeholders": {
       "name": {
@@ -641,8 +641,8 @@
   "symmetric": "对齐",
   "perSide": "每面",
   "directory": "目录",
-  "connectionNameDescription": "Choose a name to recognize this connection in Butterfly. It does not rename any folders on your device or server.\n\nExample: Nextcloud.",
-  "connectionDirectoryDescription": "在您的 WebDAV 存储库中选择一个基础文件夹，例如Butterfly。 注释默认情况下存储在其文档子文件夹中。更改高级下的子文件夹名称。",
+  "connectionNameDescription": "Choose a name to recognize this connection in Inkaro. It does not rename any folders on your device or server.\n\nExample: Nextcloud.",
+  "connectionDirectoryDescription": "在您的 WebDAV 存储库中选择一个基础文件夹，例如Inkaro。 注释默认情况下存储在其文档子文件夹中。更改高级下的子文件夹名称。",
   "localConnectionDirectoryDescription": "使用文件夹按钮选择此设备上的基本文件夹，或输入其完整路径，例如/path/to/folder或 C:\\path\\to\\folder。 注释默认情况下存储在其文档子文件夹中。更改高级下的子文件夹名称。",
   "connectionPathDescription": "选择存储此类型内容的地点。例如，文档使用基本文件夹的子文件夹。 使用基本文件夹本身，空值禁用此类型。 您也可以输入一个完整路径。对于没有基础文件夹的本地连接，每个启用类型需要一个完整路径。",
   "connectionPathRequired": "选择一个绝对的基础文件夹，或使用启用的目录类型的绝对路径",
@@ -1747,7 +1747,7 @@
   "platformThemeDescription": "让您使用桌面或移动版布局，而不是通常为您的设备选择布局。",
   "densityDescription": "更改接口元素的间隔和大小。它不改变您的笔记内容的大小。",
   "highContrastDescription": "使用更强的颜色差异使控制和文本更容易区分。",
-  "nativeTitleBarDescription": "使用操作系统的标准窗口标题栏而不是Butterfly的自定义标题栏。",
+  "nativeTitleBarDescription": "使用操作系统的标准窗口标题栏而不是Inkaro的自定义标题栏。",
   "propertiesDescription": "选择编辑所选工具或元素的面板出现。",
   "navigationRailDescription": "在宽屏幕上显示永久导航栏，以便更快地访问应用部分。",
   "optionsPanelPositionDescription": "选择工具选项出现在画布上方还是在画布以下。",

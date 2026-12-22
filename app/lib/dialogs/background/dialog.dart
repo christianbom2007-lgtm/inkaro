@@ -99,13 +99,7 @@ class _BackgroundDialogState extends State<BackgroundDialog>
       ),
       title: Text(AppLocalizations.of(context).background),
       leading: const PhosphorIcon(PhosphorIconsLight.image),
-      headerActions: [
-        IconButton(
-          tooltip: AppLocalizations.of(context).help,
-          icon: const PhosphorIcon(PhosphorIconsLight.sealQuestion),
-          onPressed: () => openHelp(['background']),
-        ),
-      ],
+      headerActions: [],
       content: Column(
         children: [
           Row(

@@ -53,9 +53,12 @@ class EditorInputCubit(
     return state.sessionPenOnlyInput;
   }
 
+  /// Whether fingers move the page instead of using the tool. Two fingers
+  /// always do; one is enough as soon as somebody writes with a pen.
   bool get moveEnabled =>
-      (settingsCubit.state.inputGestures && state.pointers.length > 1) &&
-      settingsCubit.state.moveOnGesture;
+      settingsCubit.state.inputGestures &&
+      settingsCubit.state.moveOnGesture &&
+      (state.pointers.length > 1 || effectivePenOnlyInput);
 
   void detectPen(bool detected) {
     if (state.penDetected == detected) return;

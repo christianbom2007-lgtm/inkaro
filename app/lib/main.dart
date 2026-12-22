@@ -467,7 +467,6 @@ const shortApplicationName = isNightly ? 'Inkaro Test' : 'Inkaro';
 const applicationName = shortApplicationName;
 const logoAsset = isNightly ? 'images/nightly.png' : 'images/logo.png';
 
-const applicationVersionName = 'Dreamy Duskywing';
 const applicationMinorVersion = '2.6';
 
 Future<String> getCurrentVersion() async {

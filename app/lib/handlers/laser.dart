@@ -178,7 +178,7 @@ class LaserHandler extends Handler<LaserTool> with ColoredHandler {
     _hideCursorWhileDrawing = context.getSettings().hideCursorWhileDrawing;
     context.refreshForegrounds();
     final cubit = context.getEditorController();
-    if (cubit.inputCubit.moveEnabled && event.kind != .stylus) {
+    if (cubit.inputCubit.moveEnabled && event.kind == .touch) {
       _elements.clear();
       return;
     }

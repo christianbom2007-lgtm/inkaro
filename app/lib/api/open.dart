@@ -51,17 +51,6 @@ Future<bool> openReleaseNotes() {
   );
 }
 
-Future<bool> openHelp(List<String> pageLocation, [String? fragment]) {
-  return launchUrl(
-    Uri(
-      scheme: 'https',
-      host: 'butterfly.linwood.dev',
-      fragment: fragment,
-      pathSegments: ['docs', 'v2', ...pageLocation],
-    ),
-  );
-}
-
 Future<(Uint8List, String, String)> readImportFile(SelectedFile file) async {
   final data = await file.readAsBytes();
   final fileName = file.name;

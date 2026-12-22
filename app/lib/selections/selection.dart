@@ -130,8 +130,6 @@ abstract class Selection<T> {
     return Selection.from(element);
   }
 
-  List<String> get help => <String>[];
-
   Selection? remove(dynamic selected) {
     final selections = List.from(this.selected);
     var success = selections.remove(selected);

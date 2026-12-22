@@ -1,7 +1,7 @@
 part of '../home.dart';
 
 final _connectionsSettingsPage = SettingsLeapPage<ButterflySettings>(
-  displayName: (context) => AppLocalizations.of(context).connections,
+  displayName: (context) => 'Orte für Sicherungen',
   icon: PhosphorIconsLight.cloud,
   enabled: (context, state) => !kIsWeb,
   actionsBuilder: buildConnectionsSettingsActions,
@@ -76,11 +76,6 @@ List<Widget> buildConnectionsSettingsActions(
   BuildContext context,
   ButterflySettings state,
 ) => [
-  IconButton(
-    icon: const PhosphorIcon(PhosphorIconsLight.sealQuestion),
-    tooltip: AppLocalizations.of(context).help,
-    onPressed: () => openHelp(['storage'], 'remote'),
-  ),
   IconButton(
     icon: state.defaultRemote.isEmpty
         ? const PhosphorIcon(PhosphorIconsFill.house)
@@ -443,14 +438,7 @@ class __AddRemoteDialogState extends State<_AddRemoteDialog> {
     return ResponsiveAlertDialog(
       constraints: const BoxConstraints(maxWidth: 640, maxHeight: 800),
       title: Text(AppLocalizations.of(context).addConnection),
-      headerActions: [
-        IconButton(
-          icon: const PhosphorIcon(PhosphorIconsLight.sealQuestion),
-          tooltip: AppLocalizations.of(context).help,
-          onPressed: () =>
-              openHelp(['storage'], _isRemote ? 'remote' : 'local'),
-        ),
-      ],
+      headerActions: [],
       content: ListView(
         shrinkWrap: true,
         children: [

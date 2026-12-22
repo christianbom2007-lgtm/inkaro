@@ -328,14 +328,14 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
   void onPointerDown(PointerDownEvent event, EventContext context) {
     final cubit = context.getEditorController();
     cubit.rendererCubit.cancelDelayedBake();
-    isDrawing = true;
     changeStartedDrawing(context);
     _hideCursorWhileDrawing = context.getSettings().hideCursorWhileDrawing;
-    if (cubit.inputCubit.moveEnabled && event.kind != .stylus) {
+    if (cubit.inputCubit.moveEnabled && event.kind == .touch) {
       elements.clear();
       context.refreshForegrounds();
       return;
     }
+    isDrawing = true;
     elements.remove(event.pointer);
     _elementPoints.remove(event.pointer);
     _resetScribble();

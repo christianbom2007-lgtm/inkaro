@@ -115,11 +115,6 @@ class _ExportDialogHeader extends StatelessWidget {
       leading: const PhosphorIcon(PhosphorIconsLight.export),
       actions: [
         if (MediaQuery.sizeOf(context).width >= 650) ...[
-          IconButton(
-            tooltip: l.help,
-            icon: const PhosphorIcon(PhosphorIconsLight.sealQuestion),
-            onPressed: () => openHelp(['exporting']),
-          ),
           if (onPin != null)
             IconButton(
               tooltip: l.pin,
@@ -129,13 +124,6 @@ class _ExportDialogHeader extends StatelessWidget {
         ] else
           MenuAnchor(
             menuChildren: [
-              MenuItemButton(
-                leadingIcon: const PhosphorIcon(
-                  PhosphorIconsLight.sealQuestion,
-                ),
-                onPressed: () => openHelp(['exporting']),
-                child: Text(l.help),
-              ),
               if (onPin != null)
                 MenuItemButton(
                   leadingIcon: const PhosphorIcon(PhosphorIconsLight.pushPin),

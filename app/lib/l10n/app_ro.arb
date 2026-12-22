@@ -234,7 +234,7 @@
   },
   "backupConnection": "Copie de rezervă conexiune",
   "automaticBackups": "Backup-uri automate",
-  "automaticBackupsDescription": "Creează copii de rezervă în timp ce Butterfly rulează.",
+  "automaticBackupsDescription": "Creează copii de rezervă în timp ce Inkaro rulează.",
   "backupInterval": "Interval backup",
   "backupNow": "Backup acum",
   "lastBackup": "Ultima copie de rezervă",
@@ -478,7 +478,7 @@
   "@text": {
     "description": "Text tool"
   },
-  "welcome": "Hei, acesta este Linwood Butterfly {codeName}",
+  "welcome": "Hei, acesta este Inkaro {codeName}",
   "@welcome": {
     "placeholders": {
       "codeName": {
@@ -615,10 +615,10 @@
   },
   "webDavUrlDescription": "Copiați adresa completă WebDAV de pe furnizorul de stocare. Pentru Nextcloud, deschideți setările fișierelor și copiați URL-ul WebDAV.\n\nExemplu: https://cloud.example.com/remote.php/dav/files/USERNAME/",
   "connectionUsernameDescription": "Introduceți numele de conectare pentru contul WebDAV. Pentru o adresă URL Nextcloud care se termină în /fișiere/USERNAME/, utilizați valoarea afișată în locul USERNAME.",
-  "connectionPasswordDescription": "Folosiți parola WebDAV sau o parolă a aplicației de la furnizor. Pentru Nextcloud, deschideți setările personale → Securitate, creați o parolă a aplicației numită Butterfly, și lipiți-o aici.",
+  "connectionPasswordDescription": "Folosiți parola WebDAV sau o parolă a aplicației de la furnizor. Pentru Nextcloud, deschideți setările personale → Securitate, creați o parolă a aplicației numită Inkaro, și lipiți-o aici.",
   "connectionSyncRootDescription": "Păstrați disponibil offline întregul dosar de documente, inclusiv subdosarele sale. De exemplu, activați acest lucru pentru a accesa toate notele fără conexiune la internet.",
   "deleteConnection": "Ştergeţi conexiunea",
-  "deleteConnectionDescription": "Eliminați conexiunea \"{name}\" din Butterfly? Fișierele stocate în această conexiune nu vor fi șterse.",
+  "deleteConnectionDescription": "Eliminați conexiunea \"{name}\" din Inkaro? Fișierele stocate în această conexiune nu vor fi șterse.",
   "@deleteConnectionDescription": {
     "placeholders": {
       "name": {
@@ -641,8 +641,8 @@
   "symmetric": "Simetric",
   "perSide": "Pe parte",
   "directory": "Director",
-  "connectionNameDescription": "Alegeți un nume pentru a recunoaște această conexiune în Butterfly. Nu redenumește niciun dosar pe dispozitivul sau serverul dumneavoastră.\n\nExemplu: Nextcloud.",
-  "connectionDirectoryDescription": "Alegeți un folder de bază în interiorul stocării WebDAV, de exemplu Butterfly. Notele sunt stocate în subdosarul său de documente în mod implicit. Modificați numele subdosarelor sub Advanced.",
+  "connectionNameDescription": "Alegeți un nume pentru a recunoaște această conexiune în Inkaro. Nu redenumește niciun dosar pe dispozitivul sau serverul dumneavoastră.\n\nExemplu: Nextcloud.",
+  "connectionDirectoryDescription": "Alegeți un folder de bază în interiorul stocării WebDAV, de exemplu Inkaro. Notele sunt stocate în subdosarul său de documente în mod implicit. Modificați numele subdosarelor sub Advanced.",
   "localConnectionDirectoryDescription": "Alegeți un dosar de bază pe acest dispozitiv cu butonul de dosar sau introduceți calea completă, de exemplu /path/to/folder sau C:\\path\\to\\folder. Notele sunt stocate în subdosarul său de documente în mod implicit. Modificați numele subdosarelor sub Advanced.",
   "connectionPathDescription": "Alegeți unde să fie stocat acest tip de conținut. De exemplu, documentele utilizează un subdosar al dosarului de bază, . folosește directorul de bază în sine, iar o valoare goală dezactivează acest tip. De asemenea, puteți introduce o cale completă. Pentru o conexiune locală fără un dosar de bază, fiecare tip activat necesită o cale completă.",
   "connectionPathRequired": "Alegeți un dosar de bază absolută, sau folosiți căi absolute pentru tipurile de directoare activate",
@@ -673,7 +673,7 @@
     "description": "Release channel"
   },
   "checkForUpdates": "Verifică pentru actualizări",
-  "checkForUpdatesWarning": "Verificarea actualizărilor se va conecta la site-ul Butterfly pentru a obţine informaţiile.",
+  "checkForUpdatesWarning": "Verificarea actualizărilor se va conecta la site-ul Inkaro pentru a obţine informaţiile.",
   "usingLatestStable": "Folosești cea mai recentă versiune stabilă",
   "usingLatestNightly": "Folosești ultima versiune nocturnă",
   "currentVersion": "Versiunea curentă",
@@ -1717,8 +1717,8 @@
   "autosaveDisabledDescription": "Salvează doar când folosești comanda de salvare.",
   "hideCursorWhileDrawingDescription": "Ascunde cursorul mouse-ului în timp ce desenezi, astfel încât să nu acopere șmecheria.",
   "onStartupHomeScreenDescription": "Deschide ecranul de start la pornirea butonului.",
-  "onStartupLastNoteDescription": "Redeschide cea mai recentă notă folosită atunci când Butterfly pornește.",
-  "onStartupNewNoteDescription": "Creează o nouă notă atunci când Butterfly începe.",
+  "onStartupLastNoteDescription": "Redeschide cea mai recentă notă folosită atunci când Inkaro pornește.",
+  "onStartupNewNoteDescription": "Creează o nouă notă atunci când Inkaro începe.",
   "floatingEditor": "Editor plutitor",
   "floatingEditorDescription": "Floează editorul controlează pe pânză pe ecrane mari.",
   "smoothNavigationDescription": "Face să se simtă mai liniştite prin simplificarea pânzei în timp ce se mişcă.",
@@ -1742,9 +1742,9 @@
   "persistentStateDeleteOlderThanDaysDescription": "Ştergeţi statele stocate mai vechi de atâtea zile",
   "contentViewportDescription": "Limitează cât de departe poți scăpa de conținutul notei tale.",
   "limitViewportPositiveDescription": "Păstraţi pânzele în interiorul zonei la dreapta şi dedesubtul punctului de plecare.",
-  "startInFullScreenDescription": "Deschide Butterfly în modul ecran complet când este suportat.",
-  "designDescription": "Schimbă stilul vizual general al Butterfly fără a schimba dacă aplicația folosește culori luminoase sau întunecate.",
-  "platformThemeDescription": "Vă permite să utilizaţi aspectul desktop sau mobil în loc de aspectul Butterfly în mod normal alege pentru dispozitivul dvs.",
+  "startInFullScreenDescription": "Deschide Inkaro în modul ecran complet când este suportat.",
+  "designDescription": "Schimbă stilul vizual general al Inkaro fără a schimba dacă aplicația folosește culori luminoase sau întunecate.",
+  "platformThemeDescription": "Vă permite să utilizaţi aspectul desktop sau mobil în loc de aspectul Inkaro în mod normal alege pentru dispozitivul dvs.",
   "densityDescription": "Modifică spațierea și dimensiunea elementelor de interfață. Nu schimbă dimensiunea conținutului notelor tale.",
   "highContrastDescription": "Folosește diferențe de culoare mai mari pentru a face comenzile și textul mai ușor de diferențiat.",
   "nativeTitleBarDescription": "Foloseşte bara standard de titlu a ferestrei în loc de bara de titlu personalizată a butterfle.",
@@ -1753,7 +1753,7 @@
   "optionsPanelPositionDescription": "Alegeți dacă opțiunile de instrumente apar deasupra sau sub pânză.",
   "simpleToolbarVisibilityDescription": "Controlează când apare bara de instrumente mai mică, simplificată în timp ce editează o notă.",
   "penOnlyInputDescription": "Previne semnele accidentale din mâna ta sau mouse-ul alegând când doar intrarea de stylus poate fi desenată.",
-  "showPenOnlyToggleDescription": "Arată un întrerupător rapid doar de stylus în editor după ce Butterfly detectează un stylus.",
+  "showPenOnlyToggleDescription": "Arată un întrerupător rapid doar de stylus în editor după ce Inkaro detectează un stylus.",
   "ignorePressureDescription": "Controlează dacă presiunea stylusului modifică accidentul vascular cerebral şi acţionează în jurul valorilor inexacte ale presiunii din unele stylus.",
   "moveOnGestureDescription": "Lasă gesturi multi-touch să mute pânza în loc să interacționeze cu conținutul notei.",
   "spreadPagesDescription": "Împarte importurile în mai multe pagini pe pagini separate de note, în loc să plasezi totul pe o singură pagină.",

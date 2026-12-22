@@ -29,6 +29,10 @@ class _ViewportInputCoordinator {
   int? _rulerPointer;
   ({int pointer, Offset center, Offset previous})? _rotationDrag;
   bool _cameraRotationGesture = false;
+  (int, Offset)? _newSheetTap;
+
+  /// The finger is on the sheet that adds a page, which no tool may use.
+  bool _ignoreGestures = false;
 
   bool _rotationShortcutPressed(HardwareKeyboard keyboard) {
     final activator = keybinder.getActivator(rotateDragShortcut.id);
@@ -120,6 +124,7 @@ class _ViewportInputCoordinator {
   }
 
   Future<void> handleGesture(VoidCallback callback) => _withInputLock(() {
+    if (_ignoreGestures) return;
     if (_cameraRotationGesture) return;
     callback();
   });
@@ -128,6 +133,19 @@ class _ViewportInputCoordinator {
     for (final entry in _activePointers.entries) {
       if (entry.value == .touch) {
         GestureBinding.instance.cancelPointer(entry.key);
+      }
+    }
+  }
+
+  /// The hand usually lies on the screen before the pen arrives. Once the pen
+  /// touches down, whatever the hand had begun ends and it no longer counts.
+  /// This happens at once so that no gesture ever mixes the two.
+  void _releasePalm() {
+    for (final entry in _activePointers.entries.toList()) {
+      if (entry.value == .touch) {
+        GestureBinding.instance.handlePointerEvent(
+          PointerCancelEvent(pointer: entry.key),
+        );
       }
     }
   }
@@ -142,6 +160,9 @@ class _ViewportInputCoordinator {
             (kind) => kind == .stylus || kind == .invertedStylus,
           )) {
         return false;
+      }
+      if (event.kind == .stylus || event.kind == .invertedStylus) {
+        _releasePalm();
       }
       _activePointers[pointer] = event.kind;
       if (_unsettledPointers++ == 0) {
@@ -187,6 +208,28 @@ class _ViewportInputCoordinator {
     final cubit = input.cubit;
     final getHandler = input.getHandler;
     final getEventContext = input.getEventContext;
+    final strip = cubit.transformCubit.strip;
+    if (cubit.inputCubit.state.pointers.isEmpty) _ignoreGestures = false;
+    if (strip != null &&
+        strip.active &&
+        cubit.inputCubit.state.pointers.isEmpty) {
+      _settleSlide(cubit.transformCubit);
+      final place = cubit.transformCubit.state.localToGlobal(
+        event.localPosition,
+      );
+      final scrolls = event.kind == .touch && cubit.inputCubit.moveEnabled;
+      _newSheetTap = strip.isNewSheet(place)
+          ? (event.pointer, event.localPosition)
+          : null;
+      if (_newSheetTap != null) {
+        _ignoreGestures = true;
+        if (!scrolls && getHandler() is! GeneralHandHandler) return;
+      } else if (!scrolls && !cubit.isEditingText) {
+        // Write on the sheet the pen touches, not on the one that was current.
+        await strip.makeCurrent(strip.indexAt(place));
+        if (!_isCurrentInput(generation)) return;
+      }
+    }
     if (!skipShortcuts && cubit.inputCubit.state.pointers.isEmpty) {
       _cameraRotationGesture = false;
       final keyboard = HardwareKeyboard.instance;
@@ -326,6 +369,13 @@ class _ViewportInputCoordinator {
   }) async {
     final generation = _inputGeneration;
     final cubit = input.cubit;
+    final tap = _newSheetTap;
+    if (tap != null && tap.$1 == event.pointer) {
+      _newSheetTap = null;
+      if ((event.localPosition - tap.$2).distance < 16) {
+        addSheet(input.context);
+      }
+    }
     if (_cameraRotationGesture) {
       if (_rotationDrag?.pointer != event.pointer) return;
       _rotationDrag = null;
@@ -447,7 +497,7 @@ class _ViewportInputCoordinator {
     ButterflySettings settings,
     VoidCallback delayBake,
   ) {
-    if (!settings.hasFlag('smoothNavigation')) delayBake();
+    if (!settings.coasting) delayBake();
   }
 
   Future<void> handleScaleStart(
@@ -478,7 +528,11 @@ class _ViewportInputCoordinator {
     _gestureHandler = handler;
     final eventContext = input.getEventContext();
 
-    _handlerHandlesScaleGesture ??= !_isTouchMoveGesture(cubit);
+    _handlerHandlesScaleGesture ??=
+        !_isTouchMoveGesture(cubit) ||
+        (details.pointerCount == 1 &&
+            handler is SelectHandler &&
+            handler.holdsSelection);
 
     if (_rulerPointer == null) {
       _ruler = RulerHandler.getInteractiveRuler(

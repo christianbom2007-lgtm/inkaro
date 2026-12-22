@@ -13,8 +13,32 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_leap/material_leap.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
-import '../../api/open.dart';
 import '../../bloc/document_bloc.dart';
+
+/// What the dialog is sorted by. Rare things stay folded at the end.
+enum _Group {
+  insert('Einfügen', PhosphorIconsLight.imageSquare),
+  pens('Stifte', PhosphorIconsLight.pen),
+  shapes('Formen', PhosphorIconsLight.shapes),
+  helpers('Hilfen', PhosphorIconsLight.ruler),
+  more('Weitere Werkzeuge', PhosphorIconsLight.dotsThree);
+
+  final String title;
+  final IconData icon;
+  const _Group(this.title, this.icon);
+
+  static _Group of(Tool tool) => switch (tool) {
+    PenTool() || EraserTool() => pens,
+    ShapeTool() || PolygonTool() => shapes,
+    ImportTool() || AssetTool() || LabelTool() || TableTool() => insert,
+    SelectTool() ||
+    RulerTool() ||
+    GridTool() ||
+    LaserTool() ||
+    SpacerTool() => helpers,
+    _ => more,
+  };
+}
 
 class AddDialog extends StatefulWidget {
   const AddDialog({super.key});
@@ -155,7 +179,6 @@ class _AddDialogState extends State<AddDialog> {
   }
 
   Widget _buildHeader(BuildContext context, {required bool isMobile}) {
-    final localizations = AppLocalizations.of(context);
     final textTheme = Theme.of(context).textTheme;
 
     return Padding(
@@ -175,7 +198,7 @@ class _AddDialogState extends State<AddDialog> {
               ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: isMobile ? 220 : 360),
                 child: Text(
-                  localizations.addTool,
+                  'Hinzufügen',
                   overflow: .ellipsis,
                   style: textTheme.headlineSmall,
                 ),
@@ -183,11 +206,6 @@ class _AddDialogState extends State<AddDialog> {
             ],
           ),
           middle: isMobile ? null : _buildSearchBar(context),
-          trailing: IconButton(
-            onPressed: () => openHelp(['add']),
-            icon: const PhosphorIcon(PhosphorIconsLight.sealQuestion),
-            tooltip: localizations.help,
-          ),
         ),
       ),
     );
@@ -304,7 +322,7 @@ class _AddDialogState extends State<AddDialog> {
       final handler = Handler.fromTool(tool);
       final caption = tool.getLocalizedCaption(context);
       final status = handler.getStatus(bloc);
-      final useCoreLayout = preset.pack.parent != null && tool.name.isEmpty;
+      final useCoreLayout = preset.pack.parent != null;
       final title = useCoreLayout ? tool.getDisplay(context) : preset.key;
       final type = tool.getLocalizedName(context);
       final details = [
@@ -426,34 +444,32 @@ class _AddDialogState extends State<AddDialog> {
                   .map((preset) => buildTool(preset, showFavorite: false))
                   .toList();
 
-              final categorizedTools = {
-                for (final category in ToolCategory.values)
-                  category: <PackItem<Tool>>[],
+              final groups = {
+                for (final group in _Group.values) group: <PackItem<Tool>>[],
               };
 
               for (final preset in toolPresets) {
-                categorizedTools[preset.item.category]!.add(preset);
+                groups[_Group.of(preset.item)]!.add(preset);
               }
 
               final sections = <Widget>[
                 if (favoriteTiles.isNotEmpty)
                   _buildSection(
                     context,
-                    title: 'Favorites',
+                    title: 'Favoriten',
                     icon: PhosphorIconsLight.star,
                     children: favoriteTiles,
                   ),
-                for (final category in ToolCategory.values)
+                for (final group in _Group.values)
                   _buildSection(
                     context,
-                    title: category.getLocalizedName(context),
-                    icon: category.icon(),
-                    children: category == .import
-                        ? [
-                            ...importItems,
-                            ...categorizedTools[category]!.map(buildTool),
-                          ]
-                        : categorizedTools[category]!.map(buildTool).toList(),
+                    title: group.title,
+                    icon: group.icon,
+                    folded: group == .more && search.isEmpty,
+                    children: [
+                      if (group == .insert) ...importItems,
+                      ...groups[group]!.map(buildTool),
+                    ],
                   ),
               ].where((section) => section is! SizedBox).toList();
 
@@ -502,7 +518,7 @@ class _AddDialogState extends State<AddDialog> {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 64),
         child: Text(
-          'Failed to load elements',
+          'Die Werkzeuge konnten nicht geladen werden.',
           textAlign: .center,
           style: Theme.of(context).textTheme.bodyLarge,
         ),
@@ -515,8 +531,17 @@ class _AddDialogState extends State<AddDialog> {
     required String title,
     required IconData icon,
     required List<Widget> children,
+    bool folded = false,
   }) {
     if (children.isEmpty) return const SizedBox.shrink();
+    if (folded) {
+      return ExpansionTile(
+        leading: PhosphorIcon(icon, size: 18),
+        title: Text(title),
+        shape: const Border(),
+        children: [Wrap(spacing: _gap, runSpacing: _gap, children: children)],
+      );
+    }
 
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),

@@ -1,4 +1,7 @@
-import 'package:butterfly/api/open.dart';
+import 'dart:math';
+
+import 'package:butterfly/bloc/document_bloc.dart';
+import 'package:butterfly/services/page_strip.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/views/navigator/areas.dart';
@@ -16,12 +19,24 @@ import 'layers.dart';
 import 'pages.dart';
 
 enum NavigatorPage {
-  waypoints,
-  areas,
-  layers,
   pages,
+  files,
+  layers,
   components,
-  files;
+  waypoints,
+  areas;
+
+  /// Areas and waypoints help to find the way on an endless surface. A sheet
+  /// of paper needs neither.
+  static List<NavigatorPage> of(DocumentState state, {bool embedded = false}) {
+    final sheet = state is DocumentLoaded && sheetOf(state.page) != null;
+    return [
+      for (final page in values)
+        if (!(embedded && page == .files) &&
+            !(sheet && (page == .areas || page == .waypoints)))
+          page,
+    ];
+  }
 
   String getLocalizedName(BuildContext context) => switch (this) {
     .waypoints => AppLocalizations.of(context).waypoints,
@@ -30,15 +45,6 @@ enum NavigatorPage {
     .pages => AppLocalizations.of(context).pages,
     .files => AppLocalizations.of(context).files,
     .components => AppLocalizations.of(context).components,
-  };
-
-  (List<String>, String?) getHelp() => switch (this) {
-    .waypoints => (['waypoints'], null),
-    .areas => (['areas'], null),
-    .layers => (['layers'], null),
-    .pages => (['pages'], null),
-    .files => (['storage'], null),
-    .components => (['pack'], 'components'),
   };
 
   PhosphorIconData icon({bool filled = false}) => switch (this) {
@@ -89,9 +95,10 @@ class _NavigatorViewState extends State<NavigatorView>
     final embedded = context.select<DocumentSaveCubit, bool>(
       (cubit) => cubit.state.embedding != null,
     );
-    final pages = NavigatorPage.values
-        .where((page) => !embedded || page != .files)
-        .toList();
+    final pages = NavigatorPage.of(
+      context.watch<DocumentBloc>().state,
+      embedded: embedded,
+    );
     return BlocBuilder<SettingsCubit, ButterflySettings>(
       buildWhen: (previous, current) =>
           previous.navigatorPosition != current.navigatorPosition,
@@ -101,7 +108,7 @@ class _NavigatorViewState extends State<NavigatorView>
                 previous.navigatorEnabled != current.navigatorEnabled ||
                 previous.navigatorPage != current.navigatorPage,
             builder: (context, viewState) {
-              final selected = pages.indexOf(viewState.navigatorPage);
+              final selected = max(0, pages.indexOf(viewState.navigatorPage));
               void selectPage(int index) {
                 final cubit = context.read<EditorViewCubit>();
                 if (selected == index) {
@@ -241,9 +248,13 @@ class _DocumentNavigatorState extends State<DocumentNavigator>
       buildWhen: (previous, current) =>
           previous.navigatorPage != current.navigatorPage,
       builder: (context, viewState) {
-        final page = embedded && viewState.navigatorPage == .files
-            ? NavigatorPage.waypoints
-            : viewState.navigatorPage;
+        final pages = NavigatorPage.of(
+          context.watch<DocumentBloc>().state,
+          embedded: embedded,
+        );
+        final page = pages.contains(viewState.navigatorPage)
+            ? viewState.navigatorPage
+            : pages.first;
         final VoidCallback? onNavigate = widget.asDialog
             ? _handleNavigate
             : null;
@@ -272,14 +283,14 @@ class _DocumentNavigatorState extends State<DocumentNavigator>
             automaticallyImplyLeading: false,
             title: Text(page.getLocalizedName(context)),
             actions: [
-              IconButton(
-                icon: const PhosphorIcon(PhosphorIconsLight.sealQuestion),
-                onPressed: () {
-                  final help = page.getHelp();
-                  openHelp(help.$1, help.$2);
-                },
-                tooltip: AppLocalizations.of(context).help,
-              ),
+              if (!widget.asDialog)
+                IconButton(
+                  icon: const PhosphorIcon(PhosphorIconsLight.x),
+                  tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                  onPressed: () => context.read<EditorViewCubit>().setNavigator(
+                    enabled: false,
+                  ),
+                ),
             ],
           ),
           body: SafeArea(

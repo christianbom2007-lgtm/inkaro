@@ -12,6 +12,7 @@ import 'package:butterfly/handlers/handler.dart';
 import 'package:butterfly/services/pointer_shortcuts.dart';
 import 'package:butterfly/services/import.dart';
 import 'package:butterfly/services/logger.dart';
+import 'package:butterfly/services/page_strip.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:lw_sysapi/lw_sysapi.dart';
 import 'package:butterfly_api/butterfly_api.dart';
@@ -24,6 +25,7 @@ import 'package:synchronized/synchronized.dart';
 
 import '../view_painter.dart';
 import 'note_links.dart';
+import 'page_bar.dart';
 
 part 'view/canvas.dart';
 part 'view/content.dart';

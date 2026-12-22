@@ -108,15 +108,6 @@ class ToolSelection<T extends Tool> extends Selection<T> {
         ? PhosphorIconsFill.paintRoller
         : PhosphorIconsLight.paintRoller;
   }
-
-  @override
-  List<String> get help {
-    final type = selected.first.runtimeType;
-    if (selected.any((e) => e.runtimeType != type)) {
-      return const [];
-    }
-    return selected.first.help;
-  }
 }
 
 class _HandlerRuntimeProperties extends StatelessWidget {

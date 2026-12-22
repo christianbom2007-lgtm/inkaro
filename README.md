@@ -25,7 +25,9 @@ Die aktuellen Dateien liegen auf der [Download-Seite](https://github.com/christi
 
    ![Ein Foto vor und nach dem Scannen](docs/bilder/scannen.png)
 
-5. Unten links auf der Startseite verbindet man Google Drive und den Obsidian-Vault.
+5. Ein Notizbuch läuft von oben nach unten durch. Hinter dem letzten Blatt wartet ein leeres: antippen, weiterschreiben.
+6. Sobald ein Stift benutzt wird, schreibt nur noch er. Der Finger scrollt, die aufliegende Hand zählt nicht. Zweimal auf den Radierer tippen wechselt zwischen ganzem Strich und einzelner Stelle.
+7. Unten links auf der Startseite verbindet man Google Drive und den Obsidian-Vault.
 
 Ohne Anmeldung bleiben alle Notizen auf dem Gerät.
 
@@ -43,6 +45,7 @@ Ohne Anmeldung bleiben alle Notizen auf dem Gerät.
 - Getippter Text steht genau auf den Linien des Papiers
 - Hauptfarbe frei wählbar, auf Wunsch mit Glas-Look, dazu ein paar Animationen
 - Titelblätter mit Motiven für verschiedene Fächer
+- Durchgehendes Scrollen über alle Blätter eines Notizbuchs
 - Kurze Werkzeugleiste mit wenigen festen Farben und Strichstärken
 
 ## Worauf es aufbaut

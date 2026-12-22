@@ -41,34 +41,6 @@ final _personalizationSettingsPage = SettingsLeapPage<ButterflySettings>(
           displayName: (context) => 'Hauptfarbe und Glas',
           builder: (context, state) => _LookSetting(state),
         ),
-        SettingsLeapListSetting<ButterflySettings, String>(
-          id: 'design',
-          displayName: (context) => AppLocalizations.of(context).design,
-          hintBuilder: (context) =>
-              AppLocalizations.of(context).designDescription,
-          icon: PhosphorIconsLight.palette,
-          options: [
-            SettingsLeapOption(
-              id: 'system',
-              value: '',
-              displayName: (context) =>
-                  AppLocalizations.of(context).systemTheme,
-              leadingBuilder: (context) =>
-                  ThemeBox(theme: getThemeData('', false)),
-            ),
-            for (final theme in getThemes())
-              SettingsLeapOption(
-                id: theme,
-                value: theme,
-                displayName: (context) => theme,
-                leadingBuilder: (context) =>
-                    ThemeBox(theme: getThemeData(theme, false)),
-              ),
-          ],
-          read: (state) => state.design,
-          write: (context, value) =>
-              context.read<SettingsCubit>().changeDesign(value),
-        ),
         SettingsLeapEnumSetting(
           id: 'appFont',
           displayName: (context) => AppLocalizations.of(context).appFont,

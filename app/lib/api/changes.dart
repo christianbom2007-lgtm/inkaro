@@ -1,10 +1,8 @@
 import 'dart:async';
 
-import 'package:butterfly/api/open.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 Future<NoteData?> checkFileChanges(BuildContext context, NoteData data) async {
   final metadata = data.getMetadata();
@@ -28,11 +26,6 @@ Future<NoteData?> checkFileChanges(BuildContext context, NoteData data) async {
                     .breakingChangesMessage(version, kFileVersion),
               ),
               const SizedBox(height: 8),
-              OutlinedButton.icon(
-                label: Text(AppLocalizations.of(context).documentation),
-                icon: const PhosphorIcon(PhosphorIconsLight.bookOpen),
-                onPressed: () => openHelp(['migrating']),
-              ),
             ],
           ),
         ),

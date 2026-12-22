@@ -1203,12 +1203,12 @@ class _MainBody extends StatelessWidget {
     final middle = Row(
       textDirection: .ltr,
       children: [
-        if (showNavigator && settings.navigatorPosition == .left)
-          NavigatorView(floating: floatingEditor),
         if (settings.toolbarPosition == .left &&
             !isMobile &&
             inputState.hideUi == .visible)
           spacedToolbar,
+        if (showNavigator && settings.navigatorPosition == .left)
+          NavigatorView(floating: floatingEditor),
         Expanded(
           child: floatingEditor
               ? controls.overlays
@@ -1220,10 +1220,12 @@ class _MainBody extends StatelessWidget {
                   ],
                 ),
         ),
-        if (settings.toolbarPosition == .right && inputState.hideUi == .visible)
-          spacedToolbar,
         if (showNavigator && settings.navigatorPosition == .right)
           NavigatorView(floating: floatingEditor),
+        if (settings.toolbarPosition == .right &&
+            !isMobile &&
+            inputState.hideUi == .visible)
+          spacedToolbar,
       ],
     );
 

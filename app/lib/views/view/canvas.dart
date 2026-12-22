@@ -5,11 +5,13 @@ class _ViewportCanvas extends StatefulWidget {
     super.key,
     required this.rendererState,
     required this.documentState,
+    required this.viewportSize,
     required this.delayBake,
   });
 
   final RendererRuntimeState rendererState;
   final DocumentLoaded documentState;
+  final Size viewportSize;
   final VoidCallback delayBake;
 
   @override
@@ -21,18 +23,44 @@ class _ViewportCanvasState extends State<_ViewportCanvas>
   static const _slideCurve = Curves.easeOutCubic;
 
   late final AnimationController _animationController;
+  late final PageStrip _strip;
   Animation<Offset>? _positionAnimation;
   Animation<double>? _sizeAnimation;
   int _slideAnimationId = 0;
+  DateTime? _friction;
 
   @override
   void initState() {
     super.initState();
     _animationController = AnimationController(vsync: this);
+    final bloc = context.read<DocumentBloc>();
+    final controller = context.read<EditorController>();
+    _strip = PageStrip(bloc, controller)
+      ..viewport = widget.viewportSize
+      ..pixelRatio = controller.transformCubit.state.pixelRatio
+      ..update(bloc.state);
+    controller.transformCubit.strip = _strip;
+    // Draw the neighbours once the page itself is there.
+    _strip.moved(controller.transformCubit.state);
+  }
+
+  @override
+  void didUpdateWidget(_ViewportCanvas oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _strip
+      ..viewport = widget.viewportSize
+      ..pixelRatio = MediaQuery.devicePixelRatioOf(context);
+    if (!identical(oldWidget.documentState, widget.documentState) ||
+        oldWidget.viewportSize != widget.viewportSize) {
+      _strip.update(widget.documentState);
+    }
   }
 
   @override
   void dispose() {
+    final transform = _strip.controller.transformCubit;
+    if (transform.strip == _strip) transform.strip = null;
+    _strip.dispose();
     _animationController.dispose();
     super.dispose();
   }
@@ -98,13 +126,22 @@ class _ViewportCanvasState extends State<_ViewportCanvas>
         _sizeAnimation?.value ?? 0,
       );
 
+  bool _isLoading(DocumentLoaded state) {
+    final rendered = context.read<RendererCubit>().renderedPage;
+    return rendered != null && rendered != state.pageName;
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = widget.documentState;
     return BlocListener<TransformCubit, CameraTransform>(
-      listenWhen: (previous, current) =>
-          previous.friction?.lastUpdate != current.friction?.lastUpdate,
-      listener: (_, transform) => _handleSlideAnimation(transform),
+      listener: (_, transform) {
+        if (_friction != transform.friction?.lastUpdate) {
+          _friction = transform.friction?.lastUpdate;
+          _handleSlideAnimation(transform);
+        }
+        _strip.moved(transform);
+      },
       child: BlocBuilder<TransformCubit, CameraTransform>(
         builder: (context, transform) => AnimatedBuilder(
           animation: _animationController,
@@ -120,7 +157,12 @@ class _ViewportCanvasState extends State<_ViewportCanvas>
                       state.data,
                       state.page,
                       state.info,
-                      repaint: context.read<RendererCubit>().repaint,
+                      repaint: Listenable.merge([
+                        context.read<RendererCubit>().repaint,
+                        _strip,
+                      ]),
+                      strip: _strip.active ? _strip : null,
+                      loading: _strip.active && _isLoading(state),
                       cameraViewport: widget.rendererState.cameraViewport,
                       transform: visibleTransform,
                       invisibleLayers: state.invisibleLayers,

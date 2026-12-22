@@ -1,3 +1,4 @@
+import 'package:butterfly/services/page_strip.dart';
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/helpers/brightness.dart';
 import 'package:butterfly/helpers/rect.dart';
@@ -280,6 +281,12 @@ class ViewPainter extends CustomPainter {
   final ColorScheme? colorScheme;
   final Set<String>? invisibleLayers;
 
+  /// The other pages of the notebook around this one.
+  final PageStrip? strip;
+
+  /// The elements still belong to the page before.
+  final bool loading;
+
   const ViewPainter(
     this.document,
     this.page,
@@ -291,6 +298,8 @@ class ViewPainter extends CustomPainter {
     this.renderBaked = true,
     this.renderBakedLayers = true,
     required this.cameraViewport,
+    this.strip,
+    this.loading = false,
     this.colorScheme,
     this.transform = const CameraTransform(),
   });
@@ -307,7 +316,9 @@ class ViewPainter extends CustomPainter {
         e.build(canvas, size, document, page, info, transform, colorScheme);
       }
       final sheet = currentArea?.rect;
-      if (sheet != null && colorScheme != null && isPaper(page.backgrounds)) {
+      if (sheet != null &&
+          colorScheme != null &&
+          (strip != null || isPaper(page.backgrounds))) {
         // Show one sheet lying on a desk instead of repeating the paper.
         final desk = transform.localToGlobalRect(Offset.zero & size).inflate(4);
         canvas.drawPath(
@@ -317,7 +328,12 @@ class ViewPainter extends CustomPainter {
             ..addRect(sheet),
           Paint()..color = colorScheme!.surfaceContainerHighest,
         );
+        strip?.paint(canvas, colorScheme!, loading: loading);
       }
+    }
+    if (loading) {
+      canvas.restore();
+      return;
     }
     final belowLayerImage = cameraViewport.belowLayerImage;
     final bakedRect = cameraViewport.toRect();
@@ -338,7 +354,7 @@ class ViewPainter extends CustomPainter {
     }
     final areaRect = currentArea?.rect;
     final areaSelectionWidth = 5 / transform.size;
-    if (areaRect != null && isPaper(page.backgrounds)) {
+    if (areaRect != null && (strip != null || isPaper(page.backgrounds))) {
       canvas.clipRect(areaRect);
     } else if (areaRect != null) {
       final visibleRect = transform.localToGlobalRect(Offset.zero & size);
@@ -416,6 +432,8 @@ class ViewPainter extends CustomPainter {
         !identical(document, oldDelegate.document) ||
         !identical(page, oldDelegate.page) ||
         !identical(info, oldDelegate.info) ||
+        strip != oldDelegate.strip ||
+        loading != oldDelegate.loading ||
         renderBackground != oldDelegate.renderBackground ||
         renderBaked != oldDelegate.renderBaked ||
         renderBakedLayers != oldDelegate.renderBakedLayers ||

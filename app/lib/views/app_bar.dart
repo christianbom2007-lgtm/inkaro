@@ -987,68 +987,25 @@ class MainPopupMenu extends StatelessWidget {
                           const Divider(),
                         ],
                         if (showNavigatorDialog) ...[
-                          ...NavigatorPage.values
-                              .where(
-                                (page) =>
-                                    saveState.embedding == null ||
-                                    page != .files,
-                              )
-                              .map(
-                                (e) => MenuItemButton(
-                                  leadingIcon: PhosphorIcon(e.icon()),
-                                  child: Text(e.getLocalizedName(context)),
-                                  onPressed: () {
-                                    final viewCubit = context
-                                        .read<EditorViewCubit>();
-                                    viewCubit.setNavigator(
-                                      page: e,
-                                      enabled: openNavigatorAsSidebar
-                                          ? true
-                                          : null,
-                                    );
-                                    if (openNavigatorAsSidebar) return;
-                                    final bloc = context.read<DocumentBloc>();
-                                    final transformCubit = context
-                                        .read<TransformCubit>();
-                                    showDialog(
-                                      context: context,
-                                      builder: (context) => MultiBlocProvider(
-                                        providers: [
-                                          BlocProvider.value(value: bloc),
-                                          BlocProvider.value(
-                                            value: transformCubit,
-                                          ),
-                                          if (cubit.editorSessionCubit != null)
-                                            BlocProvider.value(
-                                              value: cubit.editorSessionCubit!,
-                                            ),
-                                          BlocProvider.value(
-                                            value: cubit.rendererCubit,
-                                          ),
-                                          BlocProvider.value(
-                                            value: cubit.toolCubit,
-                                          ),
-                                          BlocProvider.value(
-                                            value: cubit.inputCubit,
-                                          ),
-                                          BlocProvider.value(
-                                            value: cubit.saveCubit,
-                                          ),
-                                          BlocProvider.value(
-                                            value: cubit.viewCubit,
-                                          ),
-                                        ],
-                                        child: RepositoryProvider.value(
-                                          value: cubit,
-                                          child: DocumentNavigator(
-                                            asDialog: true,
-                                          ),
-                                        ),
-                                      ),
-                                    );
-                                  },
-                                ),
-                              ),
+                          ...NavigatorPage.of(
+                            context.read<DocumentBloc>().state,
+                            embedded: saveState.embedding != null,
+                          ).map(
+                            (e) => MenuItemButton(
+                              leadingIcon: PhosphorIcon(e.icon()),
+                              child: Text(e.getLocalizedName(context)),
+                              onPressed: () {
+                                final viewCubit = context
+                                    .read<EditorViewCubit>();
+                                viewCubit.setNavigator(
+                                  page: e,
+                                  enabled: openNavigatorAsSidebar ? true : null,
+                                );
+                                if (openNavigatorAsSidebar) return;
+                                showNavigatorPanel(context);
+                              },
+                            ),
+                          ),
                           const Divider(),
                         ],
                         if (saveState.embedding == null) ...[
@@ -1265,4 +1222,31 @@ class MainPopupMenu extends StatelessWidget {
       },
     );
   }
+}
+
+/// The navigator as a dialog, for screens without room for it at the side.
+Future<void> showNavigatorPanel(BuildContext context) {
+  final cubit = context.read<EditorController>();
+  final bloc = context.read<DocumentBloc>();
+  final transformCubit = context.read<TransformCubit>();
+  return showDialog(
+    context: context,
+    builder: (context) => MultiBlocProvider(
+      providers: [
+        BlocProvider.value(value: bloc),
+        BlocProvider.value(value: transformCubit),
+        if (cubit.editorSessionCubit != null)
+          BlocProvider.value(value: cubit.editorSessionCubit!),
+        BlocProvider.value(value: cubit.rendererCubit),
+        BlocProvider.value(value: cubit.toolCubit),
+        BlocProvider.value(value: cubit.inputCubit),
+        BlocProvider.value(value: cubit.saveCubit),
+        BlocProvider.value(value: cubit.viewCubit),
+      ],
+      child: RepositoryProvider.value(
+        value: cubit,
+        child: DocumentNavigator(asDialog: true),
+      ),
+    ),
+  );
 }

@@ -95,16 +95,7 @@ class _HomePageState extends State<HomePage> {
                     hasNewerVersion);
             final appBar = WindowTitleBar<SettingsCubit, ButterflySettings>(
               title: isMobile
-                  ? Column(
-                      crossAxisAlignment: .start,
-                      children: [
-                        Text(shortApplicationName),
-                        Text(
-                          applicationVersionName,
-                          style: TextTheme.of(context).labelMedium,
-                        ),
-                      ],
-                    )
+                  ? Text(shortApplicationName)
                   : Text(applicationName),
               onlyShowOnDesktop: true,
               actions: [
@@ -122,11 +113,6 @@ class _HomePageState extends State<HomePage> {
                         context.read<SettingsCubit>().updateLastVersion();
                       },
                     ),
-                  IconButton(
-                    icon: const PhosphorIcon(PhosphorIconsLight.bookOpen),
-                    tooltip: AppLocalizations.of(context).documentation,
-                    onPressed: () => openHelp(['intro']),
-                  ),
                   if (!isMobile)
                     IconButton(
                       icon: const PhosphorIcon(PhosphorIconsLight.gear),

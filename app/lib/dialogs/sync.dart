@@ -1,5 +1,4 @@
 import 'package:butterfly/dialogs/bug_report.dart';
-import 'package:butterfly/api/open.dart';
 import 'package:butterfly/visualizer/connection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -64,11 +63,6 @@ class _SyncDialogState extends State<SyncDialog> {
                 Header(
                   title: Text(status.getLocalizedName(context)),
                   actions: [
-                    IconButton(
-                      icon: const PhosphorIcon(PhosphorIconsLight.sealQuestion),
-                      tooltip: AppLocalizations.of(context).help,
-                      onPressed: () => openHelp(['storage'], 'offline'),
-                    ),
                     IconButton(
                       icon: const PhosphorIcon(PhosphorIconsLight.gear),
                       onPressed: selectedSync == null

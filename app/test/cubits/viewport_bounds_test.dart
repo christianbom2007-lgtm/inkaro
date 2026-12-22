@@ -85,7 +85,7 @@ void main() {
 
   test('inertia can move back into a rotated viewport from either limit', () {
     when(() => settings.state)
-        .thenReturn(settings.state.copyWith(flags: ['smoothNavigation']));
+        .thenReturn(settings.state.copyWith(flags: const []));
     transform.rotate(3 * pi / 4);
     final bounds = transform.calculateViewportBounds(runtime: runtime)!;
 

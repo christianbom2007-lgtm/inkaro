@@ -1,4 +1,4 @@
-import 'package:butterfly/models/cover.dart';
+import 'package:butterfly/services/page_strip.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/widgets/document_page_preview.dart';
@@ -218,39 +218,7 @@ class _PagesViewState extends State<PagesView> {
         final currentName = state.pageName;
         final pages = state.data.getPagesWithNames();
         final index = state.data.getPageIndex(state.pageName);
-        final currentArea = state.currentArea;
-        void addPage([int? index]) {
-          // A new sheet looks like the current one. Behind the title page it
-          // looks like the first sheet.
-          var source = state.page;
-          if (isCoverPage(source)) {
-            source =
-                state.data
-                    .getPages(true)
-                    .map(state.data.getPage)
-                    .nonNulls
-                    .where((e) => !isCoverPage(e))
-                    .firstOrNull ??
-                source;
-          }
-          final details = PageAddedDetails(
-            index: index,
-            name: AppLocalizations.of(context)
-                .pageIndex(state.data.getPages().length + 1),
-            initialArea: currentArea != null
-                ? InitialAreaDetails(
-                    width: currentArea.width,
-                    height: currentArea.height,
-                    name: AppLocalizations.of(context).areaIndex(1),
-                  )
-                : null,
-          );
-          context.read<DocumentBloc>().add(
-            PagesAdded([
-              details.copyWith(page: details.resolvePage(source.backgrounds)),
-            ]),
-          );
-        }
+        void addPage([int? index]) => addSheet(context, index: index);
 
         return Column(
           children: [

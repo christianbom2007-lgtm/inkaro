@@ -11,9 +11,9 @@ import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/api/open.dart';
 import 'package:butterfly/api/system_information.dart';
 import 'package:butterfly/dialogs/bug_report.dart';
+import 'package:butterfly/dialogs/connections.dart';
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/dialogs/input.dart';
-import 'package:butterfly/dialogs/collaboration/options.dart';
 import 'package:butterfly/main.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:butterfly/services/document_state.dart';
@@ -49,7 +49,6 @@ part 'pages/behaviors/home.dart';
 part 'pages/behaviors/persistence.dart';
 part 'pages/connections.dart';
 part 'pages/data.dart';
-part 'pages/experiments.dart';
 part 'pages/general.dart';
 part 'pages/inputs.dart';
 part 'pages/logs.dart';
@@ -57,14 +56,12 @@ part 'pages/personalization.dart';
 part 'pages/view.dart';
 
 final settingsTree = SettingsLeapTree<ButterflySettings>({
-  'general': _generalSettingsPage,
-  'data': _dataSettingsPage,
-  'behaviors': _behaviorsSettingsPage,
-  'inputs': _inputsSettingsPage,
   'personalization': _personalizationSettingsPage,
   'view': _viewSettingsPage,
-  'connections': _connectionsSettingsPage,
-  'experiments': _experimentsSettingsPage,
+  'inputs': _inputsSettingsPage,
+  'data': _dataSettingsPage,
+  'behaviors': _behaviorsSettingsPage,
+  'general': _generalSettingsPage,
   'logs': _logsSettingsPage,
 }, appBarBuilder: settingsLeapWindowAppBar<SettingsCubit, ButterflySettings>);
 

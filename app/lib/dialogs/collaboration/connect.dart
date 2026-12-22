@@ -56,13 +56,6 @@ class ConnectCollaborationDialogState
             },
           ),
         ),
-        IconButton(
-          icon: const Icon(PhosphorIconsLight.sealQuestion),
-          onPressed: () {
-            openHelp(['collaboration']);
-          },
-          tooltip: AppLocalizations.of(context).help,
-        ),
       ],
       constraints: const BoxConstraints(maxWidth: 400, maxHeight: 400),
       content: Form(

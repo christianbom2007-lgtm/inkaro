@@ -204,13 +204,6 @@ class _ViewCollaborationDialogState extends State<ViewCollaborationDialog> {
             onSessionSettingsChanged: service.setSessionSettings,
           ),
         ),
-        IconButton(
-          icon: const Icon(PhosphorIconsLight.sealQuestion),
-          onPressed: () {
-            openHelp(['collaboration']);
-          },
-          tooltip: AppLocalizations.of(context).help,
-        ),
       ],
       leading: IconButton.outlined(
         icon: const Icon(PhosphorIconsLight.x),

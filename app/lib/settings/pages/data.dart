@@ -6,7 +6,6 @@ final _dataSettingsPage = SettingsLeapPage<ButterflySettings>(
   onReset: (context, state) => _resetSettingsPage(
     context,
     (current, defaults) => current.copyWith(
-      syncMode: defaults.syncMode,
       automaticBackup: defaults.automaticBackup,
       backupRemote: defaults.backupRemote,
       backupIntervalMinutes: defaults.backupIntervalMinutes,
@@ -15,25 +14,27 @@ final _dataSettingsPage = SettingsLeapPage<ButterflySettings>(
       defaultFileName: defaults.defaultFileName,
     ),
   ),
+  children: {'connections': _connectionsSettingsPage},
   sections: {
     'storage': SettingsLeapSection(
       settings: [
-        SettingsLeapEnumSetting(
-          displayName: (context) => AppLocalizations.of(context).syncMode,
-          icon: PhosphorIconsLight.cloudArrowDown,
+        SettingsLeapActionSetting(
+          displayName: (context) => 'Abgleich und Obsidian',
+          hintBuilder: (context) => 'Notizbücher auf allen Geräten gleich halten und in Obsidian lesen',
+          icon: PhosphorIconsLight.arrowsClockwise,
           enabled: (context, state) => !kIsWeb,
-          values: SyncMode.values,
-          read: (state) => state.syncMode,
-          write: (context, value) =>
-              context.read<SettingsCubit>().changeSyncMode(value),
-          valueLabel: (context, value) => value.getLocalizedName(context),
-          valueDescription: (context, value) => switch (value) {
-            .always => AppLocalizations.of(context).syncModeAlwaysDescription,
-            .noMobile => AppLocalizations.of(
-              context,
-            ).syncModeNoMobileDescription,
-            .manual => AppLocalizations.of(context).syncModeManualDescription,
-          },
+          onTap: (context) => showDialog(
+            context: context,
+            builder: (_) => const ConnectionsDialog(),
+          ),
+        ),
+        SettingsLeapActionSetting(
+          displayName: (context) => 'Orte für Sicherungen',
+          hintBuilder: (context) =>
+              'Ordner oder Server, auf die zusätzlich gesichert wird',
+          icon: PhosphorIconsLight.cloud,
+          enabled: (context, state) => !kIsWeb,
+          onTap: (context) => openSettingsPage(context, 'data.connections'),
         ),
         SettingsLeapCustomSetting(
           displayName: (context) => AppLocalizations.of(context).backup,

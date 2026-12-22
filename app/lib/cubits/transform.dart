@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:butterfly/services/page_strip.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/cubits/editor_runtime.dart';
 import 'package:butterfly/cubits/settings.dart';
@@ -181,6 +182,21 @@ class TransformCubit(double pixelRatio, [Offset? position])
     extends Cubit<CameraTransform> {
   this : super(CameraTransform(pixelRatio, position ?? .zero));
 
+  /// The sheets of the open notebook, if they lie below each other.
+  PageStrip? strip;
+
+  /// Moves the camera into the coordinates of another page. A movement that is
+  /// still going on continues.
+  void shift(Offset delta) => emit(
+    CameraTransform(
+      state.pixelRatio,
+      state.position - delta,
+      state.size,
+      state.rotation,
+      state.friction,
+    ),
+  );
+
   double toCameraScale(double percent, double reference) {
     if (percent <= kMinZoom / reference * 100) return kMinZoom;
     if (percent >= kMaxZoom / reference * 100) return kMaxZoom;
@@ -294,6 +310,33 @@ class TransformCubit(double pixelRatio, [Offset? position])
     final settings = runtime.settingsCubit.state;
     var multiplier = settings.limitViewportMultiplier;
     final positive = settings.limitViewportPositive;
+
+    final sheets = strip;
+    final area = sheets?.bounds;
+    if (area != null) {
+      final view = (customTransform ?? state).withPosition(Offset.zero);
+      final visible = view.localToGlobalRect(
+        sheets!.insets.deflateRect(Offset.zero & sheets.viewport),
+      );
+      (double, double) range(double a, double b, double from, double to) {
+        final low = a - from, high = b - to;
+        return low <= high ? (low, high) : ((low + high) / 2, (low + high) / 2);
+      }
+
+      final (left, right) = range(
+        area.left,
+        area.right,
+        visible.left,
+        visible.right,
+      );
+      final (top, bottom) = range(
+        area.top,
+        area.bottom,
+        visible.top,
+        visible.bottom,
+      );
+      return Rect.fromLTRB(left, top, right, bottom);
+    }
 
     if (multiplier == null && !positive && currentArea == null) return null;
 
@@ -545,8 +588,7 @@ class TransformCubit(double pixelRatio, [Offset? position])
             dy = 1;
           }
 
-          if ((dx != 0 || dy != 0) &&
-              runtime.settingsCubit.state.hasFlag('edgePanAreaSwitching')) {
+          if ((dx != 0 || dy != 0) && strip?.active != true) {
             final area = getRelativeArea(
               docState: docState,
               viewCubit: runtime.viewCubit,
@@ -635,7 +677,7 @@ class TransformCubit(double pixelRatio, [Offset? position])
     Area? currentArea,
   }) {
     final settings = runtime.settingsCubit.state;
-    if (!settings.hasFlag('smoothNavigation')) return;
+    if (!settings.coasting) return;
     final locks = runtime.viewCubit.state.locks;
     Rect? bounds;
     var outOfBounds = false;

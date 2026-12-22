@@ -53,3 +53,17 @@
 - [ ] Einstellungen: mehr zum Anpassen, aber übersichtlich geordnet
 - [ ] Weitere Dienste für Abgleich und Export, z. B. OneDrive, Dropbox, Nextcloud, eigener Ordner
 - [ ] Android: fester Schlüssel, damit Updates ohne Neuinstallation gehen
+
+## Nach dem ersten Ausprobieren
+
+- [x] Radierer schnell umschalten: zweimal antippen
+- [x] Notizbuch durchgehend von oben nach unten scrollen
+- [x] Neue Seite mit einem Tipp hinter dem letzten Blatt
+- [x] Werkzeuge rechts, Seitenübersicht nur bei Bedarf
+- [x] „Hinzufügen“ nach Gruppen geordnet
+- [x] Tablet startet mit dem Stift, Computer mit der Hand zum Lesen und dem Textwerkzeug vorn
+- [x] Mit aufliegender Hand auswählen und schreiben; ein Finger scrollt, sobald ein Stift benutzt wird
+- [x] Einstellungen und Verweise entfernt, die nur zu Butterfly gehörten
+- [ ] Jede verbliebene Einstellung einzeln prüfen
+- [ ] Flüssigkeit auf dem echten Tablet messen
+- [ ] Stift, Stifttaste und Kamera auf dem echten Tablet prüfen

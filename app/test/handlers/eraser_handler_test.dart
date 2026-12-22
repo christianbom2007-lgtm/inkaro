@@ -166,7 +166,7 @@ void main() {
     };
 
     Future<void> down([double x = 0]) => handler.onPointerDown(
-      PointerDownEvent(position: Offset(x, 0)),
+      PointerDownEvent(kind: PointerDeviceKind.stylus, position: Offset(x, 0)),
       context,
     );
     Future<void> move(double x) => handler.onPointerMove(

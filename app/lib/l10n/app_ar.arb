@@ -234,7 +234,7 @@
   },
   "backupConnection": "اتصال النسخ الاحتياطي",
   "automaticBackups": "النسخ الاحتياطي التلقائي",
-  "automaticBackupsDescription": "يقوم بإنشاء نُسخ احتياطية بينما يعمل Butterfly.",
+  "automaticBackupsDescription": "يقوم بإنشاء نُسخ احتياطية بينما يعمل Inkaro.",
   "backupInterval": "الفاصل الزمني للنسخ الاحتياطي",
   "backupNow": "نسخ احتياطي الآن",
   "lastBackup": "آخر نسخة احتياطية",
@@ -478,7 +478,7 @@
   "@text": {
     "description": "Text tool"
   },
-  "welcome": "مرحباً، هذه Linwood Butterfly {codeName}",
+  "welcome": "مرحباً، هذه Inkaro {codeName}",
   "@welcome": {
     "placeholders": {
       "codeName": {
@@ -641,7 +641,7 @@
   "symmetric": "متماثل",
   "perSide": "لكل جانب",
   "directory": "المُجلد",
-  "connectionNameDescription": "Choose a name to recognize this connection in Butterfly. It does not rename any folders on your device or server.\n\nExample: Nextcloud.",
+  "connectionNameDescription": "Choose a name to recognize this connection in Inkaro. It does not rename any folders on your device or server.\n\nExample: Nextcloud.",
   "connectionDirectoryDescription": "اختر مجلد قاعدة داخل وحدة تخزين WebDAV الخاصة بك، على سبيل المثال الفراشة. يتم تخزين الملاحظات في مجلد الوثائق الفرعي بشكل افتراضي. قم بتغيير أسماء المجلد الفرعي تحت المتقدم.",
   "localConnectionDirectoryDescription": "اختر مجلد أساسي على هذا الجهاز مع زر المجلد، أو أدخل المسار الكامل، على سبيل المثال /path/to/volder أو C:\\path\\to\\folder. يتم تخزين الملاحظات في مجلد الوثائق الفرعي بشكل افتراضي. قم بتغيير أسماء المجلد الفرعي تحت المتقدم.",
   "connectionPathDescription": "اختر مكان تخزين هذا النوع من المحتوى. على سبيل المثال، الوثائق تستخدم مجلد فرعي من المجلد القاعدة. يستخدم المجلد الأساسي نفسه، وتعطل قيمة فارغة هذا النوع. يمكنك أيضًا إدخال المسار الكامل. لاتصال محلي بدون مجلد قاعد، كل نوع ممكن يحتاج إلى مسار كامل.",
@@ -1742,18 +1742,18 @@
   "persistentStateDeleteOlderThanDaysDescription": "حذف الدول المخزنة الأقدم من هذه الأيام العديدة",
   "contentViewportDescription": "يحد من المدى الذي يمكنك أن تبتعد عنه من محتوى ملاحظتك.",
   "limitViewportPositiveDescription": "يُبقي اللوحة ضمن المنطقة الواقعة إلى يمين نقطة البداية وأسفلها.",
-  "startInFullScreenDescription": "فتح Butterfly في وضع ملء الشاشة إذا أمكن.",
+  "startInFullScreenDescription": "فتح Inkaro في وضع ملء الشاشة إذا أمكن.",
   "designDescription": "يغير نمط الألوان مستقلًا عن الوضع الفاتح أو الداكن المحدد.",
   "platformThemeDescription": "استخدم تخطيط سطح المكتب أو الجوال بدلاً من التخطيط الافتراضي لجهازك.",
   "densityDescription": "يغير المسافة وحجم عناصر الواجهة. لا يغير حجم محتوى ملاحظتك.",
   "highContrastDescription": "يستخدم تباينات لونية أكثر وضوحًا ليسهل تمييز عناصر التحكم والنصوص.",
-  "nativeTitleBarDescription": "يستخدم شريط عنوان النظام بدلاً من شريط العنوان الخاص بـ Butterfly.",
+  "nativeTitleBarDescription": "يستخدم شريط عنوان النظام بدلاً من شريط العنوان الخاص بـ Inkaro.",
   "propertiesDescription": "يحدد مكان لوحة تعديل الأداة أو العنصر المحدد.",
   "navigationRailDescription": "يعرض شريط تنقل دائم على الشاشات الواسعة للوصول السريع إلى أقسام التطبيقات.",
   "optionsPanelPositionDescription": "يحدد ما إذا كانت خيارات الأداة تظهر أعلى أو أسفل اللوحة.",
   "simpleToolbarVisibilityDescription": "يحدد متى يظهر شريط الأدوات الأصغر حجمًا والمبسط أثناء تحرير الملاحظة.",
   "penOnlyInputDescription": "يمنع ظهور علامات غير مقصودة ناتجة عن يدك أو الفأرة من خلال تحديد متى يمّكن وضع \"القلم فقط\".",
-  "showPenOnlyToggleDescription": "يعرض تبديلاً سريعاً إلى وضع  ”القلم فقط“ في المحرر عندما يكتشف Butterfly وجود قلم.",
+  "showPenOnlyToggleDescription": "يعرض تبديلاً سريعاً إلى وضع  ”القلم فقط“ في المحرر عندما يكتشف Inkaro وجود قلم.",
   "ignorePressureDescription": "يحدد ما إذا كان لضغط القلم تأثير على شكل الخط، كما يقلل من تأثير قراءات الضغط الغير الدقيقة التي تنتج من بعض الأقلام.",
   "moveOnGestureDescription": "يتيح لإيماءات اللمس تحريك اللوحة بدلاً من التفاعل مع محتوى الملاحظة.",
   "spreadPagesDescription": "يقوم بتقسيم عمليات الاستيراد المكونة من عدة صفحات إلى صفحات منفصلة بدلاً من وضع كل شيء في صفحة واحدة.",

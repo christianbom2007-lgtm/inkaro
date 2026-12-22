@@ -1,6 +1,7 @@
+import 'package:butterfly/models/paper.dart';
+import 'package:butterfly/services/page_strip.dart';
 import 'package:butterfly/models/label.dart';
 import 'package:butterfly/models/writing_lines.dart';
-import 'package:butterfly/models/paper.dart';
 
 import 'dart:async';
 import 'dart:io';
@@ -106,6 +107,8 @@ void main() {
 
     when(() => settingsCubit.state).thenReturn(
       const ButterflySettings(
+        navigationRail: true,
+        toolbarPosition: ToolbarPosition.inline,
         cameraControlsVisibility: CameraControlsVisibility.mobile,
         defaultTemplate: 'default',
       ),
@@ -306,6 +309,340 @@ void main() {
     await tester.pumpAndSettle();
   }
 
+  Future<void> useSelection(WidgetTester tester) async {
+    final bloc = observer.lastDocumentBloc!;
+    final tools = (bloc.state as DocumentLoadSuccess).info.tools;
+    await bloc.editorController.toolCubit.changeTool(
+      bloc.editorController,
+      bloc,
+      index: tools.indexWhere((tool) => tool is SelectTool),
+      allowBake: false,
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('a notebook scrolls from sheet to sheet', (tester) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    when(() => settingsCubit.state).thenReturn(
+      const ButterflySettings(
+        cameraControlsVisibility: CameraControlsVisibility.mobile,
+        defaultTemplate: 'default',
+      ),
+    );
+    final paper = Paper.all.first;
+    final sheet = DocumentPage(
+      backgrounds: [paper.toBackground()],
+      areas: [paper.toArea('Blatt')],
+    );
+    var data = DocumentDefaults.createDocument(name: 'Heft', page: sheet);
+    data = data.addPage(sheet, 'Seite').$1;
+    data = data.addPage(sheet, 'Seite').$1;
+    await fileSystem.buildDocumentSystem().updateFile(
+      'lifecycle.bfly',
+      data.toFile(),
+    );
+    await tester.pumpWidget(buildApp(readLocalFile: true));
+    await tester.tap(find.byKey(const ValueKey('open-document')));
+    await pumpUntil(
+      tester,
+      () => observer.lastDocumentBloc?.state is DocumentLoadSuccess,
+      'document open',
+    );
+    await tester.pumpAndSettle();
+    final bloc = observer.lastDocumentBloc!;
+    DocumentLoadSuccess state() => bloc.state as DocumentLoadSuccess;
+    final transform = bloc.editorController.transformCubit;
+    final strip = transform.strip!;
+    final pages = state().data.getPages(true);
+    expect(pages, hasLength(3));
+    expect(strip.active, isTrue);
+    expect(state().pageName, pages.first);
+    expect(find.text('1 / 3'), findsOneWidget);
+
+    Future<void> settle() async {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pumpAndSettle();
+    }
+
+    // Scroll until the second sheet has the middle of the view.
+    final sheetHeight = sheetOf(sheet)!.height + PageStrip.gap;
+    transform.moveConstrained(
+      Offset(0, sheetHeight * .95),
+      runtime: bloc.editorController,
+    );
+    final before = transform.state.position.dy;
+    await settle();
+    expect(state().pageName, pages[1]);
+    expect(transform.state.position.dy, closeTo(before - sheetHeight, .01));
+
+    // The pen writes on the sheet it touches, even if that is the one above.
+    transform.moveConstrained(
+      Offset(0, sheetOf(sheet)!.top - 500 - transform.state.position.dy),
+      runtime: bloc.editorController,
+    );
+    await tester.pump();
+    final viewport = find.byType(MainViewViewport);
+    final stroke = await tester.startGesture(
+      tester.getTopLeft(viewport) + const Offset(500, 90),
+      kind: PointerDeviceKind.stylus,
+    );
+    await settle();
+    await stroke.moveBy(const Offset(60, 10));
+    await stroke.moveBy(const Offset(60, 10));
+    await stroke.up();
+    await settle();
+    expect(state().pageName, pages.first);
+    expect(state().page.content, hasLength(1));
+
+    // Behind the last sheet waits an empty one.
+    bloc.add(PageChanged(pages.last));
+    await settle();
+    transform.moveConstrained(
+      Offset(0, sheetHeight * 2),
+      runtime: bloc.editorController,
+    );
+    await tester.pump();
+    final place = transform.state.globalToLocal(strip.newSheet!.center);
+    await tester.tapAt(tester.getTopLeft(viewport) + place);
+    await settle();
+    expect(state().data.getPages(true), hasLength(4));
+    expect(state().pageName, state().data.getPages(true).last);
+    expect(sheetOf(state().page)!.size, sheetOf(sheet)!.size);
+    expect(state().page.content, isEmpty);
+
+    // Tapping the eraser twice switches between its two kinds.
+    EraserTool eraser() => state().info.tools.whereType<EraserTool>().single;
+    final mode = eraser().mode;
+    final button = find.byTooltip('Radierer: nur die Stelle');
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(eraser().mode, mode);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(eraser().mode, isNot(mode));
+    await tester.pump(const Duration(seconds: 4));
+  });
+
+  testWidgets('writing works while the palm rests on the screen', (
+    tester,
+  ) async {
+    final editor = await openEditor(tester);
+    final bloc = observer.lastDocumentBloc!;
+    DocumentLoadSuccess state() => bloc.state as DocumentLoadSuccess;
+    await editor.toolCubit.changeTool(
+      editor,
+      bloc,
+      index: state().info.tools.indexWhere((tool) => tool is PenTool),
+      allowBake: false,
+    );
+    await tester.pumpAndSettle();
+    final center = tester.getCenter(find.byType(MainViewViewport));
+
+    Future<void> write(Offset from) async {
+      final pen = await tester.startGesture(
+        from,
+        kind: PointerDeviceKind.stylus,
+      );
+      for (var i = 0; i < 8; i++) {
+        await pen.moveBy(const Offset(12, 3));
+        await tester.pump(const Duration(milliseconds: 8));
+      }
+      await pen.up();
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    await write(center - const Offset(100, 100));
+    await tester.pumpAndSettle();
+    expect(state().page.content, hasLength(1));
+    final camera = editor.transformCubit.state;
+
+    // The hand comes first, shifts a little and stays for two strokes.
+    final palm = await tester.startGesture(
+      center + const Offset(80, 120),
+      kind: PointerDeviceKind.touch,
+    );
+    await tester.pump(const Duration(milliseconds: 40));
+    await write(center - const Offset(100, 40));
+    await palm.moveBy(const Offset(4, 6));
+    await write(center - const Offset(100, 0));
+    await palm.up();
+    await tester.pumpAndSettle();
+    expect(state().page.content, hasLength(3));
+    expect(editor.transformCubit.state.size, camera.size);
+    expect(
+      (editor.transformCubit.state.position - camera.position).distance,
+      lessThan(10),
+    );
+    expect(editor.inputCubit.state.pointers, isEmpty);
+    await tester.pump(const Duration(seconds: 4));
+  });
+
+  for (final slides in [false, true]) {
+    testWidgets('the pen selects and writes although the palm '
+        '${slides ? 'slid' : 'rests'}', (tester) async {
+      final editor = await openEditor(tester);
+      final bloc = observer.lastDocumentBloc!;
+      DocumentLoadSuccess state() => bloc.state as DocumentLoadSuccess;
+      Future<void> use(bool Function(Tool) test) async {
+        await editor.toolCubit.changeTool(
+          editor,
+          bloc,
+          index: state().info.tools.indexWhere(test),
+          allowBake: false,
+        );
+        await tester.pumpAndSettle();
+      }
+
+      final center = tester.getCenter(find.byType(MainViewViewport));
+      Future<void> draw(List<Offset> path) async {
+        final pen = await tester.startGesture(
+          center + path.first,
+          kind: PointerDeviceKind.stylus,
+        );
+        for (final point in path.skip(1)) {
+          await pen.moveTo(center + point);
+          await tester.pump(const Duration(milliseconds: 8));
+        }
+        await pen.up();
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+
+      Future<TestGesture> rest() async {
+        final palm = await tester.startGesture(
+          center + const Offset(80, 120),
+          kind: PointerDeviceKind.touch,
+        );
+        await tester.pump(const Duration(milliseconds: 20));
+        if (slides) {
+          for (var i = 0; i < 4; i++) {
+            await palm.moveBy(const Offset(0, 10));
+            await tester.pump(const Duration(milliseconds: 8));
+          }
+        }
+        return palm;
+      }
+
+      const line = [
+        Offset(-100, -60),
+        Offset(-80, -58),
+        Offset(-50, -56),
+        Offset(-20, -55),
+      ];
+      await use((tool) => tool is PenTool);
+      await draw(line);
+      await tester.pumpAndSettle();
+      expect(state().page.content, hasLength(1));
+      var palm = await rest();
+      final camera = editor.transformCubit.state;
+      await draw([for (final point in line) point + const Offset(0, 30)]);
+      await palm.moveBy(const Offset(0, 30));
+      await tester.pump(const Duration(milliseconds: 8));
+      expect(editor.transformCubit.state.position, camera.position);
+      await palm.up();
+      await tester.pumpAndSettle();
+      expect(state().page.content, hasLength(2));
+
+      await use((tool) => tool is SelectTool);
+      palm = await rest();
+      await draw(const [
+        Offset(-140, -120),
+        Offset(-60, -125),
+        Offset(20, -120),
+        Offset(25, -60),
+        Offset(20, 40),
+        Offset(-60, 45),
+        Offset(-140, 40),
+        Offset(-145, -40),
+        Offset(-140, -118),
+      ]);
+      await palm.up();
+      await tester.pumpAndSettle();
+      final handler = editor.toolCubit.state.handler as SelectHandler;
+      expect(handler.selected, hasLength(2));
+      expect(editor.inputCubit.state.pointers, isEmpty);
+      await tester.pump(const Duration(seconds: 4));
+    });
+  }
+
+  testWidgets('after writing with the pen one finger scrolls', (tester) async {
+    final editor = await openEditor(tester);
+    final bloc = observer.lastDocumentBloc!;
+    DocumentLoadSuccess state() => bloc.state as DocumentLoadSuccess;
+    // The text tool blinks, so waiting for complete silence would never end.
+    Future<void> settle() async {
+      for (var i = 0; i < 20; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+
+    Future<void> use(bool Function(Tool) test) async {
+      await tester.runAsync(
+        () => editor.toolCubit.changeTool(
+          editor,
+          bloc,
+          index: state().info.tools.indexWhere(test),
+          allowBake: false,
+        ),
+      );
+      await settle();
+    }
+
+    final center = tester.getCenter(find.byType(MainViewViewport));
+    Future<void> drag(Offset from, Offset by, PointerDeviceKind kind) async {
+      final gesture = await tester.startGesture(center + from, kind: kind);
+      for (var i = 0; i < 10; i++) {
+        await gesture.moveBy(by / 10);
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await tester.pump(const Duration(milliseconds: 200));
+      await gesture.up();
+      await settle();
+    }
+
+    Offset camera() => editor.transformCubit.state.position;
+    await use((tool) => tool is PenTool);
+    await drag(const Offset(-50, 0), const Offset(100, 5), .stylus);
+    expect(state().page.content, hasLength(1));
+
+    for (final test in <bool Function(Tool)>[
+      (tool) => tool is PenTool,
+      (tool) => tool is EraserTool,
+      (tool) => tool is SelectTool,
+      (tool) => tool is LabelTool,
+    ]) {
+      await use(test);
+      final before = camera();
+      await drag(const Offset(0, 2), const Offset(0, -80), .touch);
+      expect(camera().dy, greaterThan(before.dy + 30));
+      await drag(const Offset(0, -80), const Offset(0, 80), .touch);
+      expect(state().page.content, hasLength(1));
+    }
+
+    // Only a selection can still be moved with the finger.
+    await use((tool) => tool is SelectTool);
+    final handler = editor.toolCubit.state.handler as SelectHandler;
+    handler.selectAll(bloc);
+    await settle();
+    final rect = handler.getSelectionRect()!;
+    final still = camera();
+    await drag(
+      editor.transformCubit.state.globalToLocal(rect.center) +
+          tester.getTopLeft(find.byType(MainViewViewport)) -
+          center +
+          const Offset(-25, 0),
+      const Offset(0, 60),
+      .touch,
+    );
+    expect(camera(), still);
+    expect(handler.getSelectionRect()!.center.dy, greaterThan(rect.center.dy));
+    await tester.pump(const Duration(seconds: 4));
+  });
+
   testWidgets('floating editor flag updates the canvas layout live', (
     tester,
   ) async {
@@ -314,6 +651,8 @@ void main() {
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
     var settings = const ButterflySettings(
+      navigationRail: true,
+      toolbarPosition: ToolbarPosition.inline,
       cameraControlsVisibility: CameraControlsVisibility.mobile,
       defaultTemplate: 'default',
     );
@@ -356,6 +695,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     when(() => settingsCubit.state).thenReturn(
       const ButterflySettings(
+        navigationRail: true,
+        toolbarPosition: ToolbarPosition.inline,
         cameraControlsVisibility: CameraControlsVisibility.mobile,
         defaultTemplate: 'default',
         flags: ['floatingEditor'],
@@ -395,6 +736,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     when(() => settingsCubit.state).thenReturn(
       const ButterflySettings(
+        navigationRail: true,
+        toolbarPosition: ToolbarPosition.inline,
         defaultTemplate: 'default',
         delayedAutosave: false,
       ),
@@ -471,6 +814,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     when(() => settingsCubit.state).thenReturn(
       const ButterflySettings(
+        navigationRail: true,
+        toolbarPosition: ToolbarPosition.inline,
         cameraControlsVisibility: CameraControlsVisibility.mobile,
         defaultTemplate: 'default',
         flags: ['floatingEditor'],
@@ -501,6 +846,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     when(() => settingsCubit.state).thenReturn(
       const ButterflySettings(
+        navigationRail: true,
+        toolbarPosition: ToolbarPosition.inline,
         cameraControlsVisibility: CameraControlsVisibility.mobile,
         defaultTemplate: 'default',
         flags: ['floatingEditor'],
@@ -540,6 +887,7 @@ void main() {
       final top = edge == OptionsPanelPosition.top;
       when(() => settingsCubit.state).thenReturn(
         ButterflySettings(
+          navigationRail: true,
           cameraControlsVisibility: CameraControlsVisibility.mobile,
           defaultTemplate: 'default',
           flags: const ['floatingEditor'],
@@ -605,6 +953,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     when(() => settingsCubit.state).thenReturn(
       const ButterflySettings(
+        navigationRail: true,
+        toolbarPosition: ToolbarPosition.inline,
         cameraControlsVisibility: CameraControlsVisibility.mobile,
         defaultTemplate: 'default',
         flags: ['floatingEditor'],
@@ -695,6 +1045,8 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
     when(() => settingsCubit.state).thenReturn(
       const ButterflySettings(
+        navigationRail: true,
+        toolbarPosition: ToolbarPosition.inline,
         cameraControlsVisibility: CameraControlsVisibility.mobile,
         defaultTemplate: 'default',
         flags: ['floatingEditor'],
@@ -748,6 +1100,8 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       when(() => settingsCubit.state).thenReturn(
         const ButterflySettings(
+          navigationRail: true,
+          toolbarPosition: ToolbarPosition.inline,
           cameraControlsVisibility: CameraControlsVisibility.mobile,
           defaultTemplate: 'default',
           flags: ['floatingEditor'],
@@ -794,6 +1148,8 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       when(() => settingsCubit.state).thenReturn(
         const ButterflySettings(
+          navigationRail: true,
+          toolbarPosition: ToolbarPosition.inline,
           cameraControlsVisibility: CameraControlsVisibility.mobile,
           defaultTemplate: 'default',
           autosave: false,
@@ -853,6 +1209,8 @@ void main() {
       addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       when(() => settingsCubit.state).thenReturn(
         const ButterflySettings(
+          navigationRail: true,
+          toolbarPosition: ToolbarPosition.inline,
           defaultTemplate: 'default',
           flags: ['floatingEditor'],
           nativeTitleBar: true,
@@ -878,6 +1236,8 @@ void main() {
   ) async {
     when(() => settingsCubit.state).thenReturn(
       const ButterflySettings(
+        navigationRail: true,
+        toolbarPosition: ToolbarPosition.inline,
         cameraControlsVisibility: CameraControlsVisibility.mobile,
         defaultTemplate: 'default',
         autosave: false,
@@ -930,6 +1290,8 @@ void main() {
   ) async {
     when(() => settingsCubit.state).thenReturn(
       const ButterflySettings(
+        navigationRail: true,
+        toolbarPosition: ToolbarPosition.inline,
         cameraControlsVisibility: CameraControlsVisibility.mobile,
         defaultTemplate: 'default',
         autosave: false,
@@ -992,6 +1354,8 @@ void main() {
     ) async {
       when(() => settingsCubit.state).thenReturn(
         ButterflySettings(
+          navigationRail: true,
+          toolbarPosition: ToolbarPosition.inline,
           cameraControlsVisibility: CameraControlsVisibility.mobile,
           defaultTemplate: 'default',
           autosave: false,
@@ -1099,6 +1463,8 @@ void main() {
       }
       when(() => settingsCubit.state).thenReturn(
         const ButterflySettings(
+          navigationRail: true,
+          toolbarPosition: ToolbarPosition.inline,
           cameraControlsVisibility: CameraControlsVisibility.mobile,
           defaultTemplate: 'default',
           delayedAutosave: false,
@@ -1343,6 +1709,8 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       when(() => settingsCubit.state).thenReturn(
         ButterflySettings(
+          navigationRail: true,
+          toolbarPosition: ToolbarPosition.inline,
           cameraControlsVisibility: CameraControlsVisibility.mobile,
           defaultTemplate: 'default',
           zoomPanelControls: controls,
@@ -1392,6 +1760,8 @@ void main() {
   ) async {
     when(() => settingsCubit.state).thenReturn(
       const ButterflySettings(
+        navigationRail: true,
+        toolbarPosition: ToolbarPosition.inline,
         cameraControlsVisibility: CameraControlsVisibility.mobile,
         defaultTemplate: 'default',
         zoomPanelControls: ZoomPanelControls.buttons,
@@ -1833,6 +2203,8 @@ void main() {
     (tester) async {
       when(() => settingsCubit.state).thenReturn(
         const ButterflySettings(
+          navigationRail: true,
+          toolbarPosition: ToolbarPosition.inline,
           cameraControlsVisibility: CameraControlsVisibility.mobile,
           defaultTemplate: 'default',
           zoomStep: 0.1,
@@ -2007,6 +2379,8 @@ void main() {
     (tester) async {
       when(() => settingsCubit.state).thenReturn(
         const ButterflySettings(
+          navigationRail: true,
+          toolbarPosition: ToolbarPosition.inline,
           cameraControlsVisibility: CameraControlsVisibility.mobile,
           defaultTemplate: 'default',
           zoomPanelControls: ZoomPanelControls.slider,
@@ -2057,6 +2431,7 @@ void main() {
       });
       addTearDown(() => keybinder.resetBinding(rotateDragShortcut.id));
       final editor = await openEditor(tester);
+      await useSelection(tester);
       final center = tester.getCenter(find.byType(MainViewViewport));
 
       Future<void> drag() async {
@@ -2151,9 +2526,11 @@ void main() {
           (tester) async {
             when(() => settingsCubit.state).thenReturn(
               ButterflySettings(
+                navigationRail: true,
+                toolbarPosition: ToolbarPosition.inline,
                 cameraControlsVisibility: CameraControlsVisibility.mobile,
                 defaultTemplate: 'default',
-                flags: [if (smoothNavigation) 'smoothNavigation'],
+                flags: [if (!smoothNavigation) 'ohneSchwung'],
                 inputConfiguration: InputConfiguration(
                   holdShortcuts: [
                     HoldShortcut(
@@ -2169,7 +2546,9 @@ void main() {
             await editor.toolCubit.changeTool(
               editor,
               bloc,
-              index: 1,
+              index: (bloc.state as DocumentLoadSuccess).info.tools.indexWhere(
+                (tool) => tool is PenTool,
+              ),
               allowBake: false,
             );
             await tester.pumpAndSettle();
@@ -2359,6 +2738,8 @@ void main() {
   ) async {
     when(() => settingsCubit.state).thenReturn(
       const ButterflySettings(
+        navigationRail: true,
+        toolbarPosition: ToolbarPosition.inline,
         cameraControlsVisibility: CameraControlsVisibility.mobile,
         defaultTemplate: 'default',
         autosave: false,
@@ -2414,6 +2795,8 @@ void main() {
   ) async {
     when(() => settingsCubit.state).thenReturn(
       const ButterflySettings(
+        navigationRail: true,
+        toolbarPosition: ToolbarPosition.inline,
         cameraControlsVisibility: CameraControlsVisibility.mobile,
         defaultTemplate: 'default',
         delayedAutosave: false,
@@ -2467,6 +2850,8 @@ void main() {
   ) async {
     when(() => settingsCubit.state).thenReturn(
       const ButterflySettings(
+        navigationRail: true,
+        toolbarPosition: ToolbarPosition.inline,
         cameraControlsVisibility: CameraControlsVisibility.mobile,
         defaultTemplate: 'default',
         autosave: false,
@@ -2500,6 +2885,8 @@ void main() {
   testWidgets('new documents retain their target save folder', (tester) async {
     when(() => settingsCubit.state).thenReturn(
       const ButterflySettings(
+        navigationRail: true,
+        toolbarPosition: ToolbarPosition.inline,
         cameraControlsVisibility: CameraControlsVisibility.mobile,
         defaultTemplate: 'default',
         delayedAutosave: false,
@@ -2533,6 +2920,8 @@ void main() {
   ) async {
     when(() => settingsCubit.state).thenReturn(
       const ButterflySettings(
+        navigationRail: true,
+        toolbarPosition: ToolbarPosition.inline,
         cameraControlsVisibility: CameraControlsVisibility.mobile,
         defaultTemplate: 'default',
         delayedAutosave: false,
@@ -2576,6 +2965,8 @@ void main() {
     (tester) async {
       when(() => settingsCubit.state).thenReturn(
         const ButterflySettings(
+          navigationRail: true,
+          toolbarPosition: ToolbarPosition.inline,
           cameraControlsVisibility: CameraControlsVisibility.mobile,
           defaultTemplate: 'default',
           autosave: false,
@@ -2640,6 +3031,8 @@ void main() {
       var referencesMoved = false;
       when(() => settingsCubit.state).thenReturn(
         const ButterflySettings(
+          navigationRail: true,
+          toolbarPosition: ToolbarPosition.inline,
           cameraControlsVisibility: CameraControlsVisibility.mobile,
           defaultTemplate: 'default',
           autosave: false,
@@ -2709,6 +3102,8 @@ void main() {
     tester,
   ) async {
     var settings = const ButterflySettings(
+      navigationRail: true,
+      toolbarPosition: ToolbarPosition.inline,
       cameraControlsVisibility: CameraControlsVisibility.mobile,
       defaultTemplate: 'default',
       imageCacheSizeMiB: 768,
@@ -2755,6 +3150,8 @@ void main() {
   testWidgets('backgrounding flushes a delayed autosave', (tester) async {
     when(() => settingsCubit.state).thenReturn(
       const ButterflySettings(
+        navigationRail: true,
+        toolbarPosition: ToolbarPosition.inline,
         cameraControlsVisibility: CameraControlsVisibility.mobile,
         defaultTemplate: 'default',
         autosaveDelaySeconds: 1800,
@@ -3083,6 +3480,8 @@ void main() {
   ) async {
     when(() => settingsCubit.state).thenReturn(
       const ButterflySettings(
+        navigationRail: true,
+        toolbarPosition: ToolbarPosition.inline,
         cameraControlsVisibility: CameraControlsVisibility.mobile,
         defaultTemplate: 'default',
         inputConfiguration: InputConfiguration(doubleTouchShortcut: 'undo'),
@@ -3149,9 +3548,11 @@ void main() {
   ) async {
     when(() => settingsCubit.state).thenReturn(
       const ButterflySettings(
+        navigationRail: true,
+        toolbarPosition: ToolbarPosition.inline,
         cameraControlsVisibility: CameraControlsVisibility.mobile,
         defaultTemplate: 'default',
-        flags: ['smoothNavigation'],
+        flags: [],
       ),
     );
     await tester.pumpWidget(buildApp());
@@ -3204,10 +3605,12 @@ void main() {
       (tester) async {
         when(() => settingsCubit.state).thenReturn(
           const ButterflySettings(
+            navigationRail: true,
+            toolbarPosition: ToolbarPosition.inline,
             cameraControlsVisibility: CameraControlsVisibility.mobile,
             defaultTemplate: 'default',
             penOnlyInput: false,
-            flags: ['smoothNavigation'],
+            flags: [],
             inputConfiguration: InputConfiguration(
               firstPenButton: InputMapping(InputMapping.handToolValue),
             ),
@@ -3278,9 +3681,11 @@ void main() {
   ) async {
     when(() => settingsCubit.state).thenReturn(
       const ButterflySettings(
+        navigationRail: true,
+        toolbarPosition: ToolbarPosition.inline,
         cameraControlsVisibility: CameraControlsVisibility.mobile,
         defaultTemplate: 'default',
-        flags: ['smoothNavigation'],
+        flags: [],
       ),
     );
     await tester.pumpWidget(buildApp());
@@ -3346,6 +3751,8 @@ void main() {
   testWidgets('hold shortcut resets when the key is released', (tester) async {
     when(() => settingsCubit.state).thenReturn(
       ButterflySettings(
+        navigationRail: true,
+        toolbarPosition: ToolbarPosition.inline,
         cameraControlsVisibility: CameraControlsVisibility.mobile,
         defaultTemplate: 'default',
         inputConfiguration: InputConfiguration(
@@ -3566,6 +3973,8 @@ void main() {
       expect(editor.toolCubit.state.temporaryHandler, isA<ImportHandler>());
       when(() => settingsCubit.state).thenReturn(
         const ButterflySettings(
+          navigationRail: true,
+          toolbarPosition: ToolbarPosition.inline,
           cameraControlsVisibility: CameraControlsVisibility.mobile,
           defaultTemplate: 'default',
           inputConfiguration: InputConfiguration(leftMouse: InputMapping(1)),
@@ -3623,6 +4032,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await useSelection(tester);
     final documentBloc = observer.lastDocumentBloc!;
     final editorController = documentBloc.editorController;
     expect(editorController.toolCubit.state.handler, isA<SelectHandler>());
@@ -3680,6 +4090,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    await useSelection(tester);
     await tester.sendKeyDownEvent(LogicalKeyboardKey.contextMenu);
     await tester.pumpAndSettle();
 
@@ -3809,6 +4220,7 @@ void main() {
       addTearDown(tester.view.resetDevicePixelRatio);
       when(() => settingsCubit.state).thenReturn(
         const ButterflySettings(
+          toolbarPosition: ToolbarPosition.inline,
           cameraControlsVisibility: CameraControlsVisibility.mobile,
           defaultTemplate: 'default',
           navigationRail: false,

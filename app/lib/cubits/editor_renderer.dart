@@ -132,6 +132,10 @@ class RendererCubit(
   _RendererSpatialIndex? _spatialIndex;
   List<Renderer<PadElement>>? _indexedRenderers;
   Set<Renderer<PadElement>>? _indexedUnbaked;
+
+  /// The page whose elements are loaded. For a moment after a page was changed
+  /// this is still the old one.
+  String? renderedPage;
   bool _useDirectRendering = kIsWeb && !kIsWasm;
 
   @visibleForTesting
@@ -1358,6 +1362,7 @@ class RendererCubit(
       visibleElements: visibleElements,
       backgrounds: backgrounds,
     );
+    rendererCubit.renderedPage = docState.pageName;
     rendererCubit.setViewport(newViewport);
     await rendererCubit.updateOnVisible(controller, newViewport, docState);
     controller.saveCubit.setSaveState(

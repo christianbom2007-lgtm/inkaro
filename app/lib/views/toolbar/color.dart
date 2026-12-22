@@ -265,8 +265,16 @@ class EraserToolbarView extends StatelessWidget implements PreferredSizeWidget {
         SegmentedButton<EraserMode>(
           showSelectedIcon: false,
           segments: const [
-            ButtonSegment(value: .stroke, label: Text('Ganzer Strich')),
-            ButtonSegment(value: .path, label: Text('Nur die Stelle')),
+            ButtonSegment(
+              value: .path,
+              icon: PhosphorIcon(PhosphorIconsLight.eraser),
+              label: Text('Nur die Stelle'),
+            ),
+            ButtonSegment(
+              value: .stroke,
+              icon: PhosphorIcon(PhosphorIconsLight.broom),
+              label: Text('Ganzer Strich'),
+            ),
           ],
           selected: {tool.mode},
           onSelectionChanged: (value) =>

@@ -14,6 +14,11 @@ class SelectHandler extends Handler<SelectTool> {
 
   SelectHandler(super.data);
 
+  List<Renderer<PadElement>> get selected => List.unmodifiable(_selected);
+
+  /// Whether the pointer that just came down took hold of the selection.
+  bool get holdsSelection => _pendingTransform != null;
+
   bool get _isMovingSelection =>
       _selectionManager.isTransforming && !_duplicate;
 

@@ -86,7 +86,7 @@ Widget _currentVersionSetting(BuildContext context, ButterflySettings state) {
     future: getCurrentVersion(),
     builder: (context, snapshot) {
       final currentVersion = snapshot.data ?? '?';
-      final currentVersionName = '$applicationVersionName $currentVersion';
+      final currentVersionName = 'Inkaro $currentVersion';
       return ListTile(
         title: Text(AppLocalizations.of(context).currentVersion),
         subtitle: Text(currentVersionName),

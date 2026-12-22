@@ -275,7 +275,7 @@ _ButterflySettings _$ButterflySettingsFromJson(Map json) => _ButterflySettings(
   defaultRemote: json['defaultRemote'] as String? ?? '',
   nativeTitleBar: json['nativeTitleBar'] as bool? ?? false,
   startInFullScreen: json['startInFullScreen'] as bool? ?? false,
-  navigationRail: json['navigationRail'] as bool? ?? true,
+  navigationRail: json['navigationRail'] as bool? ?? false,
   ignorePressure:
       $enumDecodeNullable(_$IgnorePressureEnumMap, json['ignorePressure']) ??
       IgnorePressure.first,
@@ -317,7 +317,7 @@ _ButterflySettings _$ButterflySettingsFromJson(Map json) => _ButterflySettings(
       NavigatorPosition.right,
   toolbarPosition:
       $enumDecodeNullable(_$ToolbarPositionEnumMap, json['toolbarPosition']) ??
-      ToolbarPosition.inline,
+      ToolbarPosition.right,
   toolbarSize:
       $enumDecodeNullable(_$ToolbarSizeEnumMap, json['toolbarSize']) ??
       ToolbarSize.normal,

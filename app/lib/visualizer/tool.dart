@@ -64,13 +64,13 @@ extension SelectModeVisualizer on SelectMode {
 
 extension EraserModeVisualizer on EraserMode {
   String getLocalizedName(BuildContext context) => switch (this) {
-    .stroke => AppLocalizations.of(context).stroke,
-    .path => AppLocalizations.of(context).path,
+    .stroke => 'Ganzer Strich',
+    .path => 'Nur die Stelle',
   };
 
   PhosphorIconData icon({bool filled = false}) => switch (this) {
-    .stroke => filled ? PhosphorIconsFill.eraser : PhosphorIconsLight.eraser,
-    .path => filled ? PhosphorIconsFill.path : PhosphorIconsLight.path,
+    .stroke => filled ? PhosphorIconsFill.broom : PhosphorIconsLight.broom,
+    .path => filled ? PhosphorIconsFill.eraser : PhosphorIconsLight.eraser,
   };
 }
 
@@ -205,43 +205,6 @@ extension ToolVisualizer on Tool {
     PolygonTool() =>
       filled ? PhosphorIconsFill.polygon : PhosphorIconsLight.polygon,
   };
-
-  List<String> get help {
-    final page = switch (this) {
-      RedoTool() => 'redo',
-      UndoTool() => 'undo',
-      PenTool() => 'pen',
-      LaserTool() => 'laser',
-      ShapeTool() => 'shape',
-      TableTool() => 'table',
-      StampTool() => 'stamp',
-      EraserTool e => switch (e.mode) {
-        .stroke => 'eraser',
-        .path => 'path_eraser',
-      },
-      LabelTool() => 'label',
-      AreaTool() => 'area',
-      HandTool() => 'hand',
-      SelectTool() => 'select',
-      TextureTool() => 'texture',
-      CollectionTool() => 'collection',
-      PresentationTool() => 'presentation',
-      FullScreenTool() => 'full_screen',
-      ImportTool() => 'importing',
-      SpacerTool() => 'spacer',
-      AssetTool() => 'importing',
-      ExportTool() => 'exporting',
-      EyeDropperTool() => 'eye_dropper',
-      GridTool() => 'grid',
-      RulerTool() => 'ruler',
-      BarcodeTool() => 'barcode',
-      PolygonTool() => 'polygon',
-    };
-    if (this is ImportTool || this is AssetTool || this is ExportTool) {
-      return [page];
-    }
-    return ['tools', page];
-  }
 
   bool isAction() {
     return switch (this) {

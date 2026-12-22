@@ -74,11 +74,6 @@ class _PacksDialogState extends State<PacksDialog> {
           title: Text(loc.packs),
           clipBehavior: .antiAlias,
           headerActions: [
-            IconButton(
-              icon: const PhosphorIcon(PhosphorIconsLight.sealQuestion),
-              tooltip: loc.help,
-              onPressed: () => openHelp(['pack']),
-            ),
             MenuAnchor(
               menuChildren: [
                 MenuItemButton(

@@ -180,7 +180,6 @@ final _mouseSettingsPage = SettingsLeapPage<ButterflySettings>(
     ),
     'shortcuts': SettingsLeapSection(
       displayName: (context) => AppLocalizations.of(context).shortcuts,
-      headerBuilder: _shortcutsHelpHeader,
       settings: [
         _inputMappingSetting(
           id: 'leftMouse',
@@ -392,7 +391,6 @@ final _touchSettingsPage = SettingsLeapPage<ButterflySettings>(
     ),
     'shortcuts': SettingsLeapSection(
       displayName: (context) => AppLocalizations.of(context).shortcuts,
-      headerBuilder: _shortcutsHelpHeader,
       settings: [
         _inputMappingSetting(
           id: 'touch',
@@ -461,16 +459,7 @@ final _keyboardSettingsPage = SettingsLeapPage<ButterflySettings>(
     ]);
   },
   sections: {
-    'help': SettingsLeapSection(
-      settings: [
-        SettingsLeapActionSetting(
-          id: 'shortcuts',
-          displayName: (context) => AppLocalizations.of(context).shortcuts,
-          icon: PhosphorIconsLight.keyboard,
-          onTap: (context) => openHelp(['shortcuts'], 'keyboard'),
-        ),
-      ],
-    ),
+    'help': SettingsLeapSection(settings: []),
     'holdShortcuts': SettingsLeapSection(
       wrapBuilder: false,
       builder: (context, state, child) =>
@@ -639,7 +628,6 @@ final _stylusSettingsPage = SettingsLeapPage<ButterflySettings>(
     ),
     'shortcuts': SettingsLeapSection(
       displayName: (context) => AppLocalizations.of(context).shortcuts,
-      headerBuilder: _shortcutsHelpHeader,
       settings: [
         _inputMappingSetting(
           id: 'pen',
@@ -762,14 +750,6 @@ final _repeatedTapShortcutsNote = SettingsLeapCustomSetting<ButterflySettings>(
     ),
   ),
 );
-
-Widget _shortcutsHelpHeader(BuildContext context, ButterflySettings state) {
-  return IconButton(
-    icon: const PhosphorIcon(PhosphorIconsLight.sealQuestion),
-    tooltip: AppLocalizations.of(context).help,
-    onPressed: () => openHelp(['shortcuts'], 'configure'),
-  );
-}
 
 String _getDoubleName(BuildContext context, String inputName) =>
     '${AppLocalizations.of(context).double} $inputName';

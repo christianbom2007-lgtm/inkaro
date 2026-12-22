@@ -76,7 +76,7 @@ class EditorController(
     initial: EditorViewState(
       locks: editorSessionCubit?.state.locks ?? const PersistentLockState(),
       navigatorEnabled: editorSessionCubit?.state.navigator.enabled ?? false,
-      navigatorPage: editorSessionCubit?.navigatorPage ?? .waypoints,
+      navigatorPage: editorSessionCubit?.navigatorPage ?? .pages,
       areaNavigatorCreate:
           editorSessionCubit?.state.areaNavigator.create ?? true,
       areaNavigatorExact: editorSessionCubit?.state.areaNavigator.exact ?? true,

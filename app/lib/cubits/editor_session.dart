@@ -1,5 +1,7 @@
+import 'dart:math';
 import 'dart:async';
 
+import 'package:butterfly/helpers/device_role.dart';
 import 'package:butterfly/cubits/transform.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:butterfly/services/document_state.dart';
@@ -113,14 +115,20 @@ class EditorSessionCubit({
     if (index != null && index >= 0 && index < info.tools.length) {
       return index;
     }
-    return 0;
+    // A notebook opens with a pen on the tablet, and ready to read elsewhere.
+    return max(
+      0,
+      info.tools.indexWhere(
+        (tool) => isWritingDevice ? tool is PenTool : tool is HandTool,
+      ),
+    );
   }
 
   NavigatorPage get navigatorPage =>
       NavigatorPage.values.firstWhereOrNull(
         (e) => e.name == state.navigator.page,
       ) ??
-      NavigatorPage.waypoints;
+      NavigatorPage.pages;
 
   void _onTransformChanged(CameraTransform transform) {
     // Ignore events queued before the current camera was restored.
@@ -144,7 +152,7 @@ class EditorSessionCubit({
     _dirty = true;
   }
 
-  void updatePage(String pageName) {
+  void updatePage(String pageName, {bool moveCamera = true}) {
     if (state.pageName == pageName) return;
     _onTransformChanged(_transformCubit.state);
     final camera = service.persistCamera
@@ -160,12 +168,13 @@ class EditorSessionCubit({
         },
       ),
     );
+    _dirty = true;
+    if (!moveCamera) return;
     _transformCubit.teleport(
       Offset(camera.positionX, camera.positionY),
       camera.zoom,
       camera.rotation,
     );
-    _dirty = true;
   }
 
   void renamePages(Map<String, String> names) {

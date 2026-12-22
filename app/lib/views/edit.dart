@@ -332,6 +332,11 @@ class _EditToolbarState extends State<EditToolbar> {
                             if (tooltip.isEmpty) {
                               tooltip = tool.getLocalizedName(context);
                             }
+                            if (tool is EraserTool) {
+                              tooltip = tool.mode == .stroke
+                                  ? 'Radierer: ganzer Strich'
+                                  : 'Radierer: nur die Stelle';
+                            }
                             final status = handler.getStatus(bloc);
                             final theme = Theme.of(context);
                             final color = switch (status) {
@@ -353,11 +358,6 @@ class _EditToolbarState extends State<EditToolbar> {
                                     : () => context
                                           .read<ToolCubit>()
                                           .insertSelection(tool, true),
-                                onDoubleTap: highlighted || selected
-                                    ? () => context
-                                          .read<ToolCubit>()
-                                          .insertSelection(tool, true)
-                                    : null,
                                 onSecondaryPressed: () => context
                                     .read<ToolCubit>()
                                     .changeSelection(tool),
@@ -367,12 +367,12 @@ class _EditToolbarState extends State<EditToolbar> {
                                     currentIndex.toggleableHandlers.containsKey(
                                       i,
                                     ),
-                                showBottom: selected || tool.isAction(),
+                                showBottom: selected && !tool.isAction(),
                                 highlighted: highlighted,
-                                bottomIcon: selected || tool.isAction()
+                                bottomIcon: selected && !tool.isAction()
                                     ? PhosphorIcon(
-                                        tool.isAction()
-                                            ? PhosphorIconsLight.playCircle
+                                        tool is EraserTool
+                                            ? PhosphorIconsLight.swap
                                             : isMobile
                                             ? PhosphorIconsLight.caretUp
                                             : switch (settings
@@ -386,9 +386,6 @@ class _EditToolbarState extends State<EditToolbar> {
                                                 .right =>
                                                   PhosphorIconsLight.caretLeft,
                                               },
-                                        textDirection: tool.isAction()
-                                            ? .ltr
-                                            : null,
                                       )
                                     : null,
                                 selectedIcon: _buildIcon(
@@ -411,6 +408,18 @@ class _EditToolbarState extends State<EditToolbar> {
                                       bloc,
                                       index: i,
                                       context: context,
+                                    );
+                                  } else if (tool is EraserTool) {
+                                    // Tapping the eraser again switches between
+                                    // whole strokes and the touched spot.
+                                    bloc.add(
+                                      ToolsChanged([
+                                        tool.copyWith(
+                                          mode: tool.mode == .stroke
+                                              ? .path
+                                              : .stroke,
+                                        ),
+                                      ]),
                                     );
                                   } else {
                                     cubit.toolCubit.changeSelection(tool, true);
@@ -452,21 +461,6 @@ class _EditToolbarState extends State<EditToolbar> {
                 child: BlocBuilder<WindowCubit, WindowState>(
                   builder: (context, windowState) {
                     final children = [
-                      IconButton(
-                        icon: const PhosphorIcon(PhosphorIconsLight.wrench),
-                        tooltip: AppLocalizations.of(context).document,
-                        selectedIcon: const PhosphorIcon(
-                          PhosphorIconsFill.wrench,
-                        ),
-                        isSelected:
-                            currentIndex.selection?.selected.any(
-                              (element) => element is EditorController,
-                            ) ??
-                            false,
-                        onPressed: () {
-                          cubit.toolCubit.changeSelection(cubit);
-                        },
-                      ),
                       BlocBuilder<EditorViewCubit, EditorViewState>(
                         builder: (context, viewState) {
                           final locks = viewState.locks;
@@ -485,9 +479,9 @@ class _EditToolbarState extends State<EditToolbar> {
                           );
                           final menuButtonBuilder = defaultMenuButton(
                             icon: const PhosphorIcon(
-                              PhosphorIconsLight.lockKey,
+                              PhosphorIconsLight.dotsThreeVertical,
                             ),
-                            tooltip: AppLocalizations.of(context).lock,
+                            tooltip: 'Mehr',
                           );
 
                           return MenuAnchor(
@@ -495,50 +489,71 @@ class _EditToolbarState extends State<EditToolbar> {
                                 ? const Offset(0, kFloatingEditorInset)
                                 : Offset.zero,
                             menuChildren: [
-                              buildButton(
-                                locks.lockCollection,
-                                () => locks.copyWith(
-                                  lockCollection: !locks.lockCollection,
+                              MenuItemButton(
+                                leadingIcon: const PhosphorIcon(
+                                  PhosphorIconsLight.wrench,
                                 ),
-                                PhosphorIconsLight.folder,
-                                AppLocalizations.of(context).collection,
-                              ),
-                              buildButton(
-                                locks.lockLayer,
-                                () =>
-                                    locks.copyWith(lockLayer: !locks.lockLayer),
-                                PhosphorIconsLight.folder,
-                                AppLocalizations.of(context).layer,
-                              ),
-                              buildButton(
-                                locks.lockZoom,
-                                () => locks.copyWith(lockZoom: !locks.lockZoom),
-                                PhosphorIconsLight.magnifyingGlassPlus,
-                                AppLocalizations.of(context).zoom,
-                              ),
-                              buildButton(
-                                locks.lockRotation,
-                                () => locks.copyWith(
-                                  lockRotation: !locks.lockRotation,
+                                onPressed: () =>
+                                    cubit.toolCubit.changeSelection(cubit),
+                                child: Text(
+                                  AppLocalizations.of(context).document,
                                 ),
-                                PhosphorIconsLight.arrowClockwise,
-                                AppLocalizations.of(context).rotation,
                               ),
-                              buildButton(
-                                locks.lockHorizontal,
-                                () => locks.copyWith(
-                                  lockHorizontal: !locks.lockHorizontal,
+                              SubmenuButton(
+                                leadingIcon: const PhosphorIcon(
+                                  PhosphorIconsLight.lockKey,
                                 ),
-                                PhosphorIconsLight.arrowsHorizontal,
-                                AppLocalizations.of(context).horizontal,
-                              ),
-                              buildButton(
-                                locks.lockVertical,
-                                () => locks.copyWith(
-                                  lockVertical: !locks.lockVertical,
-                                ),
-                                PhosphorIconsLight.arrowsVertical,
-                                AppLocalizations.of(context).vertical,
+                                menuChildren: [
+                                  buildButton(
+                                    locks.lockCollection,
+                                    () => locks.copyWith(
+                                      lockCollection: !locks.lockCollection,
+                                    ),
+                                    PhosphorIconsLight.folder,
+                                    AppLocalizations.of(context).collection,
+                                  ),
+                                  buildButton(
+                                    locks.lockLayer,
+                                    () => locks.copyWith(
+                                      lockLayer: !locks.lockLayer,
+                                    ),
+                                    PhosphorIconsLight.folder,
+                                    AppLocalizations.of(context).layer,
+                                  ),
+                                  buildButton(
+                                    locks.lockZoom,
+                                    () => locks.copyWith(
+                                      lockZoom: !locks.lockZoom,
+                                    ),
+                                    PhosphorIconsLight.magnifyingGlassPlus,
+                                    AppLocalizations.of(context).zoom,
+                                  ),
+                                  buildButton(
+                                    locks.lockRotation,
+                                    () => locks.copyWith(
+                                      lockRotation: !locks.lockRotation,
+                                    ),
+                                    PhosphorIconsLight.arrowClockwise,
+                                    AppLocalizations.of(context).rotation,
+                                  ),
+                                  buildButton(
+                                    locks.lockHorizontal,
+                                    () => locks.copyWith(
+                                      lockHorizontal: !locks.lockHorizontal,
+                                    ),
+                                    PhosphorIconsLight.arrowsHorizontal,
+                                    AppLocalizations.of(context).horizontal,
+                                  ),
+                                  buildButton(
+                                    locks.lockVertical,
+                                    () => locks.copyWith(
+                                      lockVertical: !locks.lockVertical,
+                                    ),
+                                    PhosphorIconsLight.arrowsVertical,
+                                    AppLocalizations.of(context).vertical,
+                                  ),
+                                ],
+                                child: Text(AppLocalizations.of(context).lock),
                               ),
                             ],
                             style: const MenuStyle(

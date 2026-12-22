@@ -16,8 +16,7 @@ import 'package:pdfrx/pdfrx.dart';
 
 typedef PageImage = ({Uint8List jpeg, double width, double height});
 
-/// Draws one page of a notebook without opening it. Sheets are drawn whole,
-/// whiteboards as far as something is on them.
+/// One page of a notebook as a picture, without opening it.
 Future<PageImage?> renderPage(
   NoteData note,
   String pageId, {
@@ -25,6 +24,33 @@ Future<PageImage?> renderPage(
 }) async {
   final page = note.getPage(pageId);
   if (page == null) return null;
+  late double scale;
+  final image = await drawPage(
+    note,
+    page,
+    // Very large whiteboards get a coarser picture instead of none.
+    scaleFor: (bounds) => scale = min(quality, 6000 / bounds.longestSide),
+  );
+  final width = image.width, height = image.height;
+  final bytes = await image.toByteData(
+    format: ui.ImageByteFormat.rawStraightRgba,
+  );
+  image.dispose();
+  final jpeg = await compute(_encodeJpeg, (
+    bytes!.buffer.asUint8List(),
+    width,
+    height,
+  ));
+  return (jpeg: jpeg, width: width / scale, height: height / scale);
+}
+
+/// Sheets are drawn whole, whiteboards as far as something is on them.
+Future<ui.Image> drawPage(
+  NoteData note,
+  DocumentPage page, {
+  required double Function(ui.Rect bounds) scaleFor,
+  Set<String> invisibleLayers = const {},
+}) async {
   final assets = AssetService();
   final transform = TransformCubit(1);
   CameraViewport? viewport;
@@ -32,12 +58,14 @@ Future<PageImage?> renderPage(
     viewport = await CameraViewport.build(transform, note, assets, page);
     for (final renderer in viewport.unbakedElements) {
       if (renderer is PdfRenderer) {
-        await renderer.loadFor(assets, note, quality);
+        await renderer.loadFor(assets, note, 2);
       } else if (renderer is ImageRenderer) {
         await renderer.loadFor(assets, note);
       }
     }
-    final sheet = isPaper(page.backgrounds) ? page.areas.firstOrNull : null;
+    final sheet = isPaper(page.backgrounds) || page.areas.length == 1
+        ? page.areas.firstOrNull
+        : null;
     ui.Rect? bounds = sheet?.rect;
     if (bounds == null) {
       for (final renderer in viewport.unbakedElements) {
@@ -46,8 +74,7 @@ Future<PageImage?> renderPage(
       }
       bounds = bounds?.inflate(40) ?? const ui.Rect.fromLTWH(0, 0, 1000, 700);
     }
-    // Very large whiteboards get a coarser picture instead of none.
-    final scale = min(quality, 6000 / bounds.longestSide);
+    final scale = scaleFor(bounds);
     final width = (bounds.width * scale).ceil();
     final height = (bounds.height * scale).ceil();
     final recorder = ui.PictureRecorder();
@@ -57,22 +84,14 @@ Future<PageImage?> renderPage(
       page,
       note.getInfo() ?? const DocumentInfo(),
       currentArea: sheet,
+      invisibleLayers: invisibleLayers,
       cameraViewport: viewport.unbake(rendererStates: const {}),
       transform: CameraTransform(scale, bounds.topLeft, 1),
     ).paint(canvas, bounds.size);
     final picture = recorder.endRecording();
     final image = await picture.toImage(width, height);
     picture.dispose();
-    final bytes = await image.toByteData(
-      format: ui.ImageByteFormat.rawStraightRgba,
-    );
-    image.dispose();
-    final jpeg = await compute(_encodeJpeg, (
-      bytes!.buffer.asUint8List(),
-      width,
-      height,
-    ));
-    return (jpeg: jpeg, width: bounds.width, height: bounds.height);
+    return image;
   } finally {
     for (final renderer in [
       ...?viewport?.backgrounds,

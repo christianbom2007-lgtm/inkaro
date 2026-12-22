@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:archive/archive.dart';
 import 'package:butterfly/helpers/color.dart';
+import 'package:butterfly/helpers/device_role.dart';
 import 'package:butterfly/models/paper.dart';
 import 'package:butterfly/visualizer/preset.dart';
 import 'package:material_ui/material_ui.dart';
@@ -71,15 +72,22 @@ class DocumentDefaults {
 
   static List<Tool> createTools([SRGBColor? background]) =>
       [
-            SelectTool(mode: SelectMode.lasso, id: createUniqueId()),
+            // What the device is used for comes first.
+            if (!isWritingDevice) ...[
+              HandTool(id: createUniqueId()),
+              LabelTool(id: createUniqueId()),
+            ],
             fountainPen,
             ballpointPen,
             highlighter,
             EraserTool(id: createUniqueId(), mode: EraserMode.path),
-            LabelTool(id: createUniqueId()),
+            SelectTool(mode: SelectMode.lasso, id: createUniqueId()),
+            if (isWritingDevice) ...[
+              LabelTool(id: createUniqueId()),
+              HandTool(id: createUniqueId()),
+            ],
             UndoTool(id: createUniqueId()),
             RedoTool(id: createUniqueId()),
-            HandTool(id: createUniqueId()),
           ]
           .map(
             (e) =>
@@ -91,7 +99,8 @@ class DocumentDefaults {
     'hand': Tool.hand(),
     for (final mode in SelectMode.values)
       'select-${mode.name}': Tool.select(mode: mode),
-    'pen': Tool.pen(),
+    'fountain': fountainPen,
+    'pen': ballpointPen,
     'marker': highlighter,
     'laser': Tool.laser(),
     'label': Tool.label(),

@@ -1,7 +1,6 @@
 import 'dart:math';
 
 import 'package:butterfly/api/file_system.dart';
-import 'package:butterfly/api/open.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/cubits/settings.dart';
@@ -175,7 +174,6 @@ class _PropertyCardState extends State<_PropertyCard> {
   Widget build(BuildContext context) {
     final selection = widget.selection;
     final caption = selection.getLocalizedCaption(context);
-    final help = selection.help;
     final multi = selection.selected.length != 1;
     final selected = selection.selected.first;
     final icon = selection.icon(filled: multi);
@@ -323,14 +321,6 @@ class _PropertyCardState extends State<_PropertyCard> {
                                 force: true,
                               );
                             },
-                          ),
-                        if (help.isNotEmpty)
-                          IconButton(
-                            tooltip: AppLocalizations.of(context).help,
-                            icon: const PhosphorIcon(
-                              PhosphorIconsLight.sealQuestion,
-                            ),
-                            onPressed: () => openHelp(help),
                           ),
                         const SizedBox(height: 42, child: VerticalDivider()),
                         if (!widget.isMobile)

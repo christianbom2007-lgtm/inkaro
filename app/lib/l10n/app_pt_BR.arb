@@ -615,7 +615,7 @@
   },
   "webDavUrlDescription": "Copie o endereço WebDAV completo do seu provedor de armazenamento. Para Nextcloud, abra Configurações de Arquivos e copie a URL WebDAV.\n\nExemplo: https://cloud.example.com/remote.php/dav/files/USERNAME/",
   "connectionUsernameDescription": "Digite o nome de login para sua conta WebDAV. Para uma URL na nuvem seguinte terminada em /files/USERNAME/, use o valor mostrado no lugar do USERNAME.",
-  "connectionPasswordDescription": "Use sua senha WebDAV ou uma senha de aplicativo do seu provedor. Para a próxima nuvem, abra as configurações pessoais → Segurança, crie uma senha de aplicativo chamada Butterfly, e cole-a aqui.",
+  "connectionPasswordDescription": "Use sua senha WebDAV ou uma senha de aplicativo do seu provedor. Para a próxima nuvem, abra as configurações pessoais → Segurança, crie uma senha de aplicativo chamada Inkaro, e cole-a aqui.",
   "connectionSyncRootDescription": "Mantenha o diretório de documentos completo disponível offline, incluindo suas subpastas. Por exemplo, permita que isso acesse todas as suas anotações sem uma conexão com a internet.",
   "deleteConnection": "Excluir conexão",
   "deleteConnectionDescription": "Remover a conexão \"{name}\" de Borboleta? Arquivos armazenados nesta conexão não serão excluídos.",
@@ -673,7 +673,7 @@
     "description": "Release channel"
   },
   "checkForUpdates": "Verificar se há atualizações",
-  "checkForUpdatesWarning": "Ao realizar uma verificação se há atualizações você conectará ao site Butterfly para obter as informações.",
+  "checkForUpdatesWarning": "Ao realizar uma verificação se há atualizações você conectará ao site Inkaro para obter as informações.",
   "usingLatestStable": "Você está usando a última versão estável",
   "usingLatestNightly": "Você está usando a última versão noturna",
   "currentVersion": "Versão atual",

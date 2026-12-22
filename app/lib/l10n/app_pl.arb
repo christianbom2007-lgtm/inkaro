@@ -478,7 +478,7 @@
   "@text": {
     "description": "Text tool"
   },
-  "welcome": "Hej, to jest Linwood Butterfly {codeName}",
+  "welcome": "Hej, to jest Inkaro {codeName}",
   "@welcome": {
     "placeholders": {
       "codeName": {
@@ -615,7 +615,7 @@
   },
   "webDavUrlDescription": "Skopiuj pełny adres WebDAV od dostawcy pamięci. Dla Nextcloud otwórz ustawienia plików i skopiuj adres URL WebDAV.\n\nPrzykład: https://cloud.example.com/remote.php/dav/files/USERNAME/",
   "connectionUsernameDescription": "Wprowadź nazwę użytkownika dla konta WebDAV. Dla adresu URL Nextcloud kończącego się w /files/USERNAME/, użyj wartości pokazanej zamiast USERNAME.",
-  "connectionPasswordDescription": "Użyj hasła WebDAV lub hasła aplikacji od dostawcy. Dla Nextcloud otwórz osobiste ustawienia → Bezpieczeństwo, utwórz hasło aplikacji Butterfly i wklej je tutaj.",
+  "connectionPasswordDescription": "Użyj hasła WebDAV lub hasła aplikacji od dostawcy. Dla Nextcloud otwórz osobiste ustawienia → Bezpieczeństwo, utwórz hasło aplikacji Inkaro i wklej je tutaj.",
   "connectionSyncRootDescription": "Zachowaj cały katalog dokumentów dostępny w trybie offline, w tym jego podfoldery. Na przykład włącz ten katalog aby uzyskać dostęp do wszystkich notatek bez połączenia internetowego.",
   "deleteConnection": "Usuń połączenie",
   "deleteConnectionDescription": "Usunąć połączenie \"{name}\" z Motylki? Pliki przechowywane w tym połączeniu nie zostaną usunięte.",
@@ -641,8 +641,8 @@
   "symmetric": "Symetryczny",
   "perSide": "Na stronę",
   "directory": "Katalog",
-  "connectionNameDescription": "Wybierz nazwę, aby rozpoznać to połączenie w Butterfly. Nie zmienia nazwy żadnych folderów na Twoim urządzeniu lub serwerze.\n\nPrzykład: Nextcloud.",
-  "connectionDirectoryDescription": "Wybierz folder podstawowy wewnątrz pamięci WebDAV, na przykład Butterfly. Notatki są domyślnie przechowywane w podfolderze dokumentów. Zmień nazwy podfolderów w Zaawansowane.",
+  "connectionNameDescription": "Wybierz nazwę, aby rozpoznać to połączenie w Inkaro. Nie zmienia nazwy żadnych folderów na Twoim urządzeniu lub serwerze.\n\nPrzykład: Nextcloud.",
+  "connectionDirectoryDescription": "Wybierz folder podstawowy wewnątrz pamięci WebDAV, na przykład Inkaro. Notatki są domyślnie przechowywane w podfolderze dokumentów. Zmień nazwy podfolderów w Zaawansowane.",
   "localConnectionDirectoryDescription": "Wybierz folder podstawowy na tym urządzeniu z przyciskiem folderu lub wprowadź jego pełną ścieżkę, na przykład /path/to/folder lub C:\\path\\to\\folder. Notatki są domyślnie przechowywane w podfolderze dokumentów. Zmień nazwy podfolderów w Zaawansowane.",
   "connectionPathDescription": "Wybierz, gdzie przechowywać ten typ treści. Na przykład dokumenty używają podfolderu bazowego. używa samego folderu podstawowego, a pusta wartość wyłącza ten typ. Możesz również wprowadzić pełną ścieżkę. Dla połączenia lokalnego bez folderu podstawowego każdy włączony typ wymaga pełnej ścieżki.",
   "connectionPathRequired": "Wybierz katalog bezwzględny lub użyj ścieżek bezwzględnych dla włączonych typów katalogów",
@@ -1747,13 +1747,13 @@
   "platformThemeDescription": "Pozwala na korzystanie z pulpitu lub układu mobilnego zamiast układu Motylka wybiera normalnie dla Twojego urządzenia.",
   "densityDescription": "Zmienia rozstaw i rozmiar elementów interfejsu. Nie zmienia rozmiaru zawartości notatki.",
   "highContrastDescription": "Używa silniejszych różnic kolorów, aby ułatwić odróżnienie tekstu i kontrolę.",
-  "nativeTitleBarDescription": "Używa standardowego paska tytułowego okna systemu operacyjnego zamiast paska tytułowego Butterfly.",
+  "nativeTitleBarDescription": "Używa standardowego paska tytułowego okna systemu operacyjnego zamiast paska tytułowego Inkaro.",
   "propertiesDescription": "Wybiera, gdzie pojawi się panel do edycji wybranego narzędzia lub elementu.",
   "navigationRailDescription": "Pokazuje stały pasek nawigacyjny na szerokich ekranach, aby szybciej uzyskać dostęp do sekcji aplikacji.",
   "optionsPanelPositionDescription": "Wybiera, czy opcje narzędzia pojawiają się powyżej czy poniżej płótna.",
   "simpleToolbarVisibilityDescription": "Kontroluje wyświetlanie mniejszego, uproszczonego paska narzędzi podczas edycji notatki.",
   "penOnlyInputDescription": "Zapobiega przypadkowym oznakowaniom z dłoni lub myszy, wybierając kiedy tylko rysowanie może narysować.",
-  "showPenOnlyToggleDescription": "Pokazuje szybki przełącznik stylu tylko w edytorze po wykryciu stylu Butterfly.",
+  "showPenOnlyToggleDescription": "Pokazuje szybki przełącznik stylu tylko w edytorze po wykryciu stylu Inkaro.",
   "ignorePressureDescription": "Kontroluje czy ciśnienie rysika zmienia uderzenie i działa wokół niedokładnych odczytów ciśnienia z niektórych stylów.",
   "moveOnGestureDescription": "Pozwala na przenoszenie gestów z wielu dotyków zamiast interakcji z treścią notatki.",
   "spreadPagesDescription": "Dzieli wiele stron importu na oddzielne strony notatki, zamiast umieszczać wszystko na jednej stronie.",

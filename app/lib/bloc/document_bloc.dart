@@ -323,6 +323,9 @@ class DocumentBloc extends ReplayBloc<DocumentEvent, DocumentState> {
           addNumber: details.addNumber,
         );
       }
+      final camera = page == null
+          ? null
+          : (transformCubit.strip?..keepCurrent())?.cameraFor(page);
       _saveState(
         emit,
         state: current.copyWith(
@@ -332,6 +335,8 @@ class DocumentBloc extends ReplayBloc<DocumentEvent, DocumentState> {
           currentAreaName: getInitialArea(page),
         ),
         reset: true,
+        cameraPosition: camera?.position.toPoint(),
+        cameraZoom: camera?.size,
       );
     });
     on<PageChanged>((event, emit) async {
@@ -371,6 +376,11 @@ class DocumentBloc extends ReplayBloc<DocumentEvent, DocumentState> {
       }
       if (page == null || emit.isDone) return;
       final data = current.data.setRawPage(encodedPage, current.pageName).$1;
+      final strip = transformCubit.strip?..keepCurrent();
+      final shift = strip?.shiftTo(event.pageName, page);
+      final camera = shift == null && event.position == null
+          ? strip?.cameraFor(page)
+          : null;
       await _saveState(
         emit,
         state: current.copyWith(
@@ -381,8 +391,9 @@ class DocumentBloc extends ReplayBloc<DocumentEvent, DocumentState> {
         ),
         reset: true,
         documentChanged: false,
-        cameraPosition: event.position,
-        cameraZoom: event.zoom,
+        cameraPosition: event.position ?? camera?.position.toPoint(),
+        cameraZoom: event.zoom ?? camera?.size,
+        cameraShift: shift,
       );
       // Reload disposes the old page renderers before evicting their sources.
       // A superseded page change must not evict assets for the newer page.
@@ -1987,6 +1998,7 @@ class DocumentBloc extends ReplayBloc<DocumentEvent, DocumentState> {
     bool documentChanged = true,
     Point<double>? cameraPosition,
     double? cameraZoom,
+    Offset? cameraShift,
   }) async {
     if (this.state is! DocumentLoadSuccess && state == null) return;
     if (resetAll != null) {
@@ -2000,12 +2012,14 @@ class DocumentBloc extends ReplayBloc<DocumentEvent, DocumentState> {
     if (oldState != null && oldState.pageName != state.pageName) {
       final session = editorController.editorSessionCubit;
       if (session != null) {
-        session.updatePage(state.pageName);
-      } else if (reset) {
+        session.updatePage(state.pageName, moveCamera: cameraShift == null);
+      } else if (reset && cameraShift == null) {
         editorController.transformCubit.reset();
       }
     }
-    if (cameraPosition != null) {
+    if (cameraShift != null) {
+      transformCubit.shift(cameraShift);
+    } else if (cameraPosition != null) {
       transformCubit.teleport(cameraPosition.toOffset(), cameraZoom);
     }
     emit(state);

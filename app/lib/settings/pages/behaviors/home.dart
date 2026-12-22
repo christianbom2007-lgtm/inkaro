@@ -21,7 +21,6 @@ final _behaviorsSettingsPage = SettingsLeapPage<ButterflySettings>(
       imageScale: defaults.imageScale,
       rotationStep: defaults.rotationStep,
       zoomStep: defaults.zoomStep,
-      collaboration: defaults.collaboration,
     ),
   ),
   children: {'persistence': _persistenceSettingsPage},
@@ -109,14 +108,6 @@ final _behaviorsSettingsPage = SettingsLeapPage<ButterflySettings>(
           icon: PhosphorIconsLight.database,
           onTap: _openPersistenceSettings,
         ),
-        SettingsLeapActionSetting(
-          displayName: (context) =>
-              AppLocalizations.of(context).collaborationOptions,
-          hintBuilder: (context) =>
-              AppLocalizations.of(context).collaborationOptionsDescription,
-          icon: PhosphorIconsLight.chatTeardrop,
-          onTap: (context) => showCollaborationOptionsDialog(context),
-        ),
         SettingsLeapBoolSetting(
           displayName: (context) =>
               AppLocalizations.of(context).startInFullScreen,
@@ -131,8 +122,7 @@ final _behaviorsSettingsPage = SettingsLeapPage<ButterflySettings>(
           id: 'contentViewport',
           displayName: (context) =>
               AppLocalizations.of(context).contentViewport,
-          hintBuilder: (context) =>
-              AppLocalizations.of(context).contentViewportDescription,
+          hintBuilder: (context) => 'Wie weit man auf einem Whiteboard über den Inhalt hinaus schieben kann',
           icon: PhosphorIconsLight.appWindow,
           options: [
             SettingsLeapOption(
@@ -170,7 +160,7 @@ final _behaviorsSettingsPage = SettingsLeapPage<ButterflySettings>(
           displayName: (context) =>
               AppLocalizations.of(context).limitViewportToPositiveCoordinates,
           hintBuilder: (context) =>
-              AppLocalizations.of(context).limitViewportPositiveDescription,
+              'Auf Whiteboards nur nach rechts und unten schieben',
           icon: PhosphorIconsLight.plusSquare,
           read: (state) => state.limitViewportPositive,
           write: (context, value) =>

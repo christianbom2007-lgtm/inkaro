@@ -96,6 +96,8 @@ void main() {
     when(() => controller.viewCubit).thenReturn(view);
     when(() => controller.isEditingText).thenReturn(false);
     when(() => settings.stream).thenAnswer((_) => const Stream.empty());
+    when(() => bloc.isClosed).thenReturn(false);
+    when(() => bloc.delayedBake(testTransform: true)).thenAnswer((_) async {});
     when(() => bloc.state).thenReturn(loaded);
     when(() => bloc.stream).thenAnswer((_) => const Stream.empty());
     when(() => bloc.refresh(allowBake: false)).thenAnswer((_) async {});
@@ -156,7 +158,7 @@ void main() {
         limitViewportMultiplier: limitViewportMultiplier,
         limitViewportPositive: limitViewportPositive,
         touchRotationDeadzone: touchRotationDeadzone,
-        flags: ['smoothNavigation'],
+        flags: ['einzelseiten', 'ohneSeitenleiste'],
         inputConfiguration: InputConfiguration(
           touch: touch,
           invertedPen: invertedPen,

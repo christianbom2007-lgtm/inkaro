@@ -168,6 +168,7 @@ class _LoadedViewport extends StatelessWidget {
             key: canvasKey,
             rendererState: rendererState,
             documentState: state,
+            viewportSize: viewportSize,
             delayBake: delayBake,
           ),
           gestures,
@@ -182,6 +183,7 @@ class _LoadedViewport extends StatelessWidget {
       children: [
         surface,
         if (!editsLinks) NoteLinkLayer(rendererState.cameraViewport),
+        PageBar(state: state),
       ],
     );
   }

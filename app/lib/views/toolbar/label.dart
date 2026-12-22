@@ -38,6 +38,7 @@ class LabelToolbarView extends StatefulWidget implements PreferredSizeWidget {
 
 class _LabelToolbarViewState extends State<LabelToolbarView> {
   final ScrollController _scrollController = .new();
+  bool _more = false;
 
   final TextEditingController _sizeController = .new(),
       _scaleController = TextEditingController();
@@ -276,330 +277,6 @@ class _LabelToolbarViewState extends State<LabelToolbarView> {
               crossAxisAlignment: .center,
               textDirection: .ltr,
               children: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4.0),
-                  child: Row(
-                    children: [
-                      IconButton(
-                        icon: const PhosphorIcon(PhosphorIconsLight.package),
-                        tooltip: AppLocalizations.of(context).selectAsset,
-                        onPressed: () async {
-                          final bloc = context.read<DocumentBloc>();
-                          final result =
-                              await showDialog<PackItem<text.TextStyleSheet>>(
-                                context: context,
-                                builder: (context) => BlocProvider.value(
-                                  value: bloc,
-                                  child: SelectPackAssetDialog(
-                                    selectedItem: named,
-                                    getItems: (pack) => pack.getNamedStyles(),
-                                  ),
-                                ),
-                              );
-                          if (result == null) return;
-                          if (value.element == null) {
-                            widget.onChanged(
-                              value.copyWith(
-                                tool: value.tool.copyWith(
-                                  styleSheet: result.toNamed(),
-                                ),
-                              ),
-                            );
-                            return;
-                          }
-                          final resultNamed = result.toNamed();
-                          var newValue = value.copyWith(
-                            tool: value.tool.copyWith(styleSheet: resultNamed),
-                          );
-                          newValue = switch (value) {
-                            TextContext e => e.copyWith(
-                              element: e.element?.copyWith(
-                                styleSheet: resultNamed,
-                              ),
-                            ),
-                            MarkdownContext e => e.copyWith(
-                              element: e.element?.copyWith(
-                                styleSheet: resultNamed,
-                              ),
-                            ),
-                          };
-                          widget.onChanged(newValue);
-                        },
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton(
-                        icon: const PhosphorIcon(
-                          PhosphorIconsLight.textAUnderline,
-                        ),
-                        selectedIcon: const PhosphorIcon(
-                          PhosphorIconsFill.textAUnderline,
-                        ),
-                        isSelected: value.tool.onLines,
-                        tooltip: 'Auf den Linien schreiben',
-                        onPressed: () => widget.onChanged(
-                          value.copyWith(
-                            tool: value.tool.copyWith(
-                              onLines: !widget.value.tool.onLines,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      IconButton(
-                        icon: const PhosphorIcon(
-                          PhosphorIconsLight.magnifyingGlass,
-                        ),
-                        selectedIcon: const PhosphorIcon(
-                          PhosphorIconsFill.magnifyingGlass,
-                        ),
-                        isSelected: value.tool.zoomDependent,
-                        tooltip: AppLocalizations.of(context).zoomDependent,
-                        onPressed: () => widget.onChanged(
-                          value.copyWith(
-                            tool: value.tool.copyWith(
-                              zoomDependent: !widget.value.tool.zoomDependent,
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      MenuAnchor(
-                        menuChildren: LabelMode.values
-                            .map(
-                              (e) => MenuItemButton(
-                                leadingIcon: Icon(e.icon()),
-                                child: Text(e.getLocalizedName(context)),
-                                onPressed: () =>
-                                    widget.onChanged(value.toMode(e)),
-                              ),
-                            )
-                            .toList(),
-                        builder: defaultMenuButton(
-                          icon: PhosphorIcon(mode.icon()),
-                          tooltip: AppLocalizations.of(context).chooseLabelMode,
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      SizedBox(
-                        width: 100,
-                        child: TextFormField(
-                          decoration: InputDecoration(
-                            labelText: AppLocalizations.of(context).scale,
-                            filled: true,
-                            floatingLabelAlignment:
-                                FloatingLabelAlignment.center,
-                            alignLabelWithHint: true,
-                          ),
-                          textAlign: .center,
-                          keyboardType: TextInputType.number,
-                          controller: _scaleController,
-                          onFieldSubmitted: (current) {
-                            final newScale = parseDoubleInput(current);
-                            if (newScale == null) return;
-                            final element = value.element;
-                            if (element == null) {
-                              widget.onChanged(
-                                value.copyWith(
-                                  tool: value.tool.copyWith(scale: newScale),
-                                ),
-                              );
-                              return;
-                            }
-                            widget.onChanged(switch (value) {
-                              TextContext e => e.copyWith(
-                                element: e.element!.copyWith(scale: newScale),
-                              ),
-                              MarkdownContext e => e.copyWith(
-                                element: e.element!.copyWith(scale: newScale),
-                              ),
-                            });
-                          },
-                        ),
-                      ),
-                      if (value is TextContext) ...[
-                        const SizedBox(width: 8),
-                        IconButton(
-                          icon: const PhosphorIcon(
-                            PhosphorIconsLight.article,
-                            textDirection: .ltr,
-                          ),
-                          selectedIcon: const PhosphorIcon(
-                            PhosphorIconsFill.article,
-                            textDirection: .ltr,
-                          ),
-                          tooltip: AppLocalizations.of(context).paragraph,
-                          isSelected: value.isParagraph(),
-                          onPressed: value.area == null
-                              ? null
-                              : () => widget.onChanged(
-                                  value.copyWith(
-                                    forceParagraph: !value.isParagraph(),
-                                  ),
-                                ),
-                        ),
-                        const SizedBox(width: 8),
-                        value.isParagraph()
-                            ? DropdownMenu<String>(
-                                key: _paragraphKey,
-                                dropdownMenuEntries: paragraphSelections.map((
-                                  e,
-                                ) {
-                                  final isSpecial =
-                                      DocumentDefaults.getParagraphTranslations(
-                                        context,
-                                      ).containsKey(e);
-                                  return DropdownMenuEntry<String>(
-                                    value: e,
-                                    label: DocumentDefaults.translateParagraph(
-                                      e,
-                                      context,
-                                    ),
-                                    style: isSpecial
-                                        ? ButtonStyle(
-                                            foregroundColor:
-                                                WidgetStateProperty.all(
-                                                  Theme.of(context)
-                                                      .colorScheme
-                                                      .primary,
-                                                ),
-                                          )
-                                        : null,
-                                  );
-                                }).toList(),
-                                initialSelection: paragraphSelection,
-                                onSelected: (name) {
-                                  if (name == null) return;
-                                  widget.onChanged(
-                                    value.copyWith(
-                                      forcedProperty:
-                                          text.ParagraphProperty.named(name),
-                                      element: value.element?.copyWith(
-                                        area: value.element!.area.copyWith(
-                                          paragraph: value
-                                              .element!
-                                              .area
-                                              .paragraph
-                                              .copyWith(
-                                                property:
-                                                    text.ParagraphProperty.named(
-                                                      name,
-                                                    ),
-                                              ),
-                                        ),
-                                      ),
-                                    ),
-                                  );
-                                },
-                                label: Text(AppLocalizations.of(context).style),
-                                trailingIcon: value.modified(document)
-                                    ? const PhosphorIcon(
-                                        PhosphorIconsLight.star,
-                                      )
-                                    : null,
-                              )
-                            : DropdownMenu<String>(
-                                key: _spanKey,
-                                dropdownMenuEntries: spanSelections.map((e) {
-                                  final isSpecial =
-                                      DocumentDefaults.getSpanTranslations(
-                                        context,
-                                      ).containsKey(e);
-                                  return DropdownMenuEntry<String>(
-                                    value: e,
-                                    label: DocumentDefaults.translateBlock(
-                                      e,
-                                      context,
-                                    ),
-                                    style: isSpecial
-                                        ? ButtonStyle(
-                                            foregroundColor:
-                                                WidgetStateProperty.all(
-                                                  Theme.of(context)
-                                                      .colorScheme
-                                                      .primary,
-                                                ),
-                                          )
-                                        : null,
-                                  );
-                                }).toList(),
-                                initialSelection: spanSelection,
-                                onSelected: (name) {
-                                  if (name == null) return;
-                                  widget.onChanged(
-                                    value.copyWith(
-                                      forcedSpanProperty:
-                                          text.SpanProperty.named(name),
-                                      element: value.element?.copyWith.area(
-                                        paragraph: value.element!.area.paragraph
-                                            .applyStyle(
-                                              text.SpanProperty.named(name),
-                                              value.selection.start,
-                                              value.selection.end -
-                                                  value.selection.start,
-                                            ),
-                                      ),
-                                    ),
-                                  );
-                                },
-                                label: Text(AppLocalizations.of(context).style),
-                                trailingIcon: value.modified(document)
-                                    ? const PhosphorIcon(
-                                        PhosphorIconsLight.star,
-                                      )
-                                    : null,
-                              ),
-                        const SizedBox(width: 8),
-                        IconButton(
-                          icon: const PhosphorIcon(PhosphorIconsLight.eraser),
-                          selectedIcon: const PhosphorIcon(
-                            PhosphorIconsFill.eraser,
-                          ),
-                          tooltip: AppLocalizations.of(context).clearStyle,
-                          isSelected: value.isParagraph()
-                              ? switch (value.getProperty()) {
-                                  text.UndefinedParagraphProperty _ => true,
-                                  _ => false,
-                                }
-                              : switch (value.paragraph
-                                    ?.getSpan(value.selection.start)
-                                    ?.property) {
-                                  text.UndefinedSpanProperty _ => true,
-                                  _ => false,
-                                },
-                          onPressed: () async {
-                            if (value.isParagraph()) {
-                              widget.onChanged(
-                                value.copyWith(
-                                  forcedProperty: null,
-                                  element: value.element?.copyWith.area.paragraph(
-                                    property:
-                                        const text.ParagraphProperty.undefined(),
-                                  ),
-                                ),
-                              );
-                            } else {
-                              widget.onChanged(
-                                value.copyWith(
-                                  forcedSpanProperty: null,
-                                  element: value.element?.copyWith.area(
-                                    paragraph: value.element!.area.paragraph
-                                        .applyStyle(
-                                          const text.SpanProperty.undefined(),
-                                          value.selection.start,
-                                          value.selection.end -
-                                              value.selection.start,
-                                        ),
-                                  ),
-                                ),
-                              );
-                            }
-                          },
-                        ),
-                        _buildMathWidget(context, value),
-                      ],
-                    ],
-                  ),
-                ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 4.0),
                   child: switch (value) {
@@ -946,6 +623,348 @@ class _LabelToolbarViewState extends State<LabelToolbarView> {
                     ),
                   },
                 ),
+                IconButton(
+                  icon: const PhosphorIcon(PhosphorIconsLight.textAUnderline),
+                  selectedIcon: const PhosphorIcon(
+                    PhosphorIconsFill.textAUnderline,
+                  ),
+                  isSelected: value.tool.onLines,
+                  tooltip: 'Auf den Linien schreiben',
+                  onPressed: () => widget.onChanged(
+                    value.copyWith(
+                      tool: value.tool.copyWith(
+                        onLines: !widget.value.tool.onLines,
+                      ),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  icon: const PhosphorIcon(PhosphorIconsLight.dotsThree),
+                  selectedIcon: const PhosphorIcon(
+                    PhosphorIconsLight.caretLeft,
+                  ),
+                  isSelected: _more,
+                  tooltip: _more ? 'Weniger' : 'Mehr',
+                  onPressed: () => setState(() => _more = !_more),
+                ),
+                if (_more)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4.0),
+                    child: Row(
+                      children: [
+                        IconButton(
+                          icon: const PhosphorIcon(PhosphorIconsLight.package),
+                          tooltip: AppLocalizations.of(context).selectAsset,
+                          onPressed: () async {
+                            final bloc = context.read<DocumentBloc>();
+                            final result =
+                                await showDialog<PackItem<text.TextStyleSheet>>(
+                                  context: context,
+                                  builder: (context) => BlocProvider.value(
+                                    value: bloc,
+                                    child: SelectPackAssetDialog(
+                                      selectedItem: named,
+                                      getItems: (pack) => pack.getNamedStyles(),
+                                    ),
+                                  ),
+                                );
+                            if (result == null) return;
+                            if (value.element == null) {
+                              widget.onChanged(
+                                value.copyWith(
+                                  tool: value.tool.copyWith(
+                                    styleSheet: result.toNamed(),
+                                  ),
+                                ),
+                              );
+                              return;
+                            }
+                            final resultNamed = result.toNamed();
+                            var newValue = value.copyWith(
+                              tool: value.tool.copyWith(
+                                styleSheet: resultNamed,
+                              ),
+                            );
+                            newValue = switch (value) {
+                              TextContext e => e.copyWith(
+                                element: e.element?.copyWith(
+                                  styleSheet: resultNamed,
+                                ),
+                              ),
+                              MarkdownContext e => e.copyWith(
+                                element: e.element?.copyWith(
+                                  styleSheet: resultNamed,
+                                ),
+                              ),
+                            };
+                            widget.onChanged(newValue);
+                          },
+                        ),
+                        const SizedBox(width: 8),
+                        IconButton(
+                          icon: const PhosphorIcon(
+                            PhosphorIconsLight.magnifyingGlass,
+                          ),
+                          selectedIcon: const PhosphorIcon(
+                            PhosphorIconsFill.magnifyingGlass,
+                          ),
+                          isSelected: value.tool.zoomDependent,
+                          tooltip: AppLocalizations.of(context).zoomDependent,
+                          onPressed: () => widget.onChanged(
+                            value.copyWith(
+                              tool: value.tool.copyWith(
+                                zoomDependent: !widget.value.tool.zoomDependent,
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        MenuAnchor(
+                          menuChildren: LabelMode.values
+                              .map(
+                                (e) => MenuItemButton(
+                                  leadingIcon: Icon(e.icon()),
+                                  child: Text(e.getLocalizedName(context)),
+                                  onPressed: () =>
+                                      widget.onChanged(value.toMode(e)),
+                                ),
+                              )
+                              .toList(),
+                          builder: defaultMenuButton(
+                            icon: PhosphorIcon(mode.icon()),
+                            tooltip: AppLocalizations.of(context)
+                                .chooseLabelMode,
+                          ),
+                        ),
+                        const SizedBox(width: 16),
+                        SizedBox(
+                          width: 100,
+                          child: TextFormField(
+                            decoration: InputDecoration(
+                              labelText: AppLocalizations.of(context).scale,
+                              filled: true,
+                              floatingLabelAlignment:
+                                  FloatingLabelAlignment.center,
+                              alignLabelWithHint: true,
+                            ),
+                            textAlign: .center,
+                            keyboardType: TextInputType.number,
+                            controller: _scaleController,
+                            onFieldSubmitted: (current) {
+                              final newScale = parseDoubleInput(current);
+                              if (newScale == null) return;
+                              final element = value.element;
+                              if (element == null) {
+                                widget.onChanged(
+                                  value.copyWith(
+                                    tool: value.tool.copyWith(scale: newScale),
+                                  ),
+                                );
+                                return;
+                              }
+                              widget.onChanged(switch (value) {
+                                TextContext e => e.copyWith(
+                                  element: e.element!.copyWith(scale: newScale),
+                                ),
+                                MarkdownContext e => e.copyWith(
+                                  element: e.element!.copyWith(scale: newScale),
+                                ),
+                              });
+                            },
+                          ),
+                        ),
+                        if (value is TextContext) ...[
+                          const SizedBox(width: 8),
+                          IconButton(
+                            icon: const PhosphorIcon(
+                              PhosphorIconsLight.article,
+                              textDirection: .ltr,
+                            ),
+                            selectedIcon: const PhosphorIcon(
+                              PhosphorIconsFill.article,
+                              textDirection: .ltr,
+                            ),
+                            tooltip: AppLocalizations.of(context).paragraph,
+                            isSelected: value.isParagraph(),
+                            onPressed: value.area == null
+                                ? null
+                                : () => widget.onChanged(
+                                    value.copyWith(
+                                      forceParagraph: !value.isParagraph(),
+                                    ),
+                                  ),
+                          ),
+                          const SizedBox(width: 8),
+                          value.isParagraph()
+                              ? DropdownMenu<String>(
+                                  key: _paragraphKey,
+                                  dropdownMenuEntries: paragraphSelections.map((
+                                    e,
+                                  ) {
+                                    final isSpecial =
+                                        DocumentDefaults.getParagraphTranslations(
+                                          context,
+                                        ).containsKey(e);
+                                    return DropdownMenuEntry<String>(
+                                      value: e,
+                                      label:
+                                          DocumentDefaults.translateParagraph(
+                                            e,
+                                            context,
+                                          ),
+                                      style: isSpecial
+                                          ? ButtonStyle(
+                                              foregroundColor:
+                                                  WidgetStateProperty.all(
+                                                    Theme.of(context)
+                                                        .colorScheme
+                                                        .primary,
+                                                  ),
+                                            )
+                                          : null,
+                                    );
+                                  }).toList(),
+                                  initialSelection: paragraphSelection,
+                                  onSelected: (name) {
+                                    if (name == null) return;
+                                    widget.onChanged(
+                                      value.copyWith(
+                                        forcedProperty:
+                                            text.ParagraphProperty.named(name),
+                                        element: value.element?.copyWith(
+                                          area: value.element!.area.copyWith(
+                                            paragraph: value
+                                                .element!
+                                                .area
+                                                .paragraph
+                                                .copyWith(
+                                                  property:
+                                                      text.ParagraphProperty.named(
+                                                        name,
+                                                      ),
+                                                ),
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                  label: Text(
+                                    AppLocalizations.of(context).style,
+                                  ),
+                                  trailingIcon: value.modified(document)
+                                      ? const PhosphorIcon(
+                                          PhosphorIconsLight.star,
+                                        )
+                                      : null,
+                                )
+                              : DropdownMenu<String>(
+                                  key: _spanKey,
+                                  dropdownMenuEntries: spanSelections.map((e) {
+                                    final isSpecial =
+                                        DocumentDefaults.getSpanTranslations(
+                                          context,
+                                        ).containsKey(e);
+                                    return DropdownMenuEntry<String>(
+                                      value: e,
+                                      label: DocumentDefaults.translateBlock(
+                                        e,
+                                        context,
+                                      ),
+                                      style: isSpecial
+                                          ? ButtonStyle(
+                                              foregroundColor:
+                                                  WidgetStateProperty.all(
+                                                    Theme.of(context)
+                                                        .colorScheme
+                                                        .primary,
+                                                  ),
+                                            )
+                                          : null,
+                                    );
+                                  }).toList(),
+                                  initialSelection: spanSelection,
+                                  onSelected: (name) {
+                                    if (name == null) return;
+                                    widget.onChanged(
+                                      value.copyWith(
+                                        forcedSpanProperty:
+                                            text.SpanProperty.named(name),
+                                        element: value.element?.copyWith.area(
+                                          paragraph: value
+                                              .element!
+                                              .area
+                                              .paragraph
+                                              .applyStyle(
+                                                text.SpanProperty.named(name),
+                                                value.selection.start,
+                                                value.selection.end -
+                                                    value.selection.start,
+                                              ),
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                  label: Text(
+                                    AppLocalizations.of(context).style,
+                                  ),
+                                  trailingIcon: value.modified(document)
+                                      ? const PhosphorIcon(
+                                          PhosphorIconsLight.star,
+                                        )
+                                      : null,
+                                ),
+                          const SizedBox(width: 8),
+                          IconButton(
+                            icon: const PhosphorIcon(PhosphorIconsLight.eraser),
+                            selectedIcon: const PhosphorIcon(
+                              PhosphorIconsFill.eraser,
+                            ),
+                            tooltip: AppLocalizations.of(context).clearStyle,
+                            isSelected: value.isParagraph()
+                                ? switch (value.getProperty()) {
+                                    text.UndefinedParagraphProperty _ => true,
+                                    _ => false,
+                                  }
+                                : switch (value.paragraph
+                                      ?.getSpan(value.selection.start)
+                                      ?.property) {
+                                    text.UndefinedSpanProperty _ => true,
+                                    _ => false,
+                                  },
+                            onPressed: () async {
+                              if (value.isParagraph()) {
+                                widget.onChanged(
+                                  value.copyWith(
+                                    forcedProperty: null,
+                                    element: value.element?.copyWith.area.paragraph(
+                                      property:
+                                          const text.ParagraphProperty.undefined(),
+                                    ),
+                                  ),
+                                );
+                              } else {
+                                widget.onChanged(
+                                  value.copyWith(
+                                    forcedSpanProperty: null,
+                                    element: value.element?.copyWith.area(
+                                      paragraph: value.element!.area.paragraph
+                                          .applyStyle(
+                                            const text.SpanProperty.undefined(),
+                                            value.selection.start,
+                                            value.selection.end -
+                                                value.selection.start,
+                                          ),
+                                    ),
+                                  ),
+                                );
+                              }
+                            },
+                          ),
+                          _buildMathWidget(context, value),
+                        ],
+                      ],
+                    ),
+                  ),
               ],
             ),
           ),

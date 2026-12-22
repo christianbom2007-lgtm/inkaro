@@ -119,6 +119,10 @@ class EraserHandler extends Handler<EraserTool> {
   ) async {
     super.onPointerDown(event, context);
     if (_disposed) return;
+    if (event.kind == .touch &&
+        context.getEditorController().inputCubit.moveEnabled) {
+      return;
+    }
     resetInput(context.getDocumentBloc());
     _currentPos = event.localPosition;
     context.refreshForegrounds();

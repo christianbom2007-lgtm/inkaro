@@ -97,11 +97,6 @@ class _HeaderHomeViewState extends State<_HeaderHomeView>
       mainAxisSize: .min,
       mainAxisAlignment: .center,
       children: [
-        TextButton.icon(
-          onPressed: () => openHelp(['intro']),
-          icon: const PhosphorIcon(PhosphorIconsLight.bookOpen),
-          label: Text(AppLocalizations.of(context).documentation),
-        ),
         IconButton(
           onPressed: () => openSettings(context),
           icon: const PhosphorIcon(PhosphorIconsLight.gear),
@@ -170,7 +165,7 @@ class _HeaderHomeViewState extends State<_HeaderHomeView>
             mainAxisSize: .min,
             children: [
               Text(
-                AppLocalizations.of(context).welcome(applicationVersionName),
+                applicationName,
                 style: TextTheme.of(context).titleLarge
                     ?.copyWith(color: colorScheme.onSecondary),
                 overflow: .clip,

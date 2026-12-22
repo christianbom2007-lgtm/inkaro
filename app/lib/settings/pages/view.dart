@@ -25,94 +25,40 @@ final _viewSettingsPage = SettingsLeapPage<ButterflySettings>(
     ),
   ),
   sections: {
-    'interface': SettingsLeapSection(
+    'scrolling': SettingsLeapSection(
+      displayName: (context) => 'Blättern',
       settings: [
-        SettingsLeapCustomSetting(
-          id: 'displayCalibration',
-          enabled: (context, state) => state.hasFlag('calibratedZoom'),
-          displayName: (context) =>
-              AppLocalizations.of(context).calibrateDisplay,
-          builder: (context, state) => const DisplayCalibrationSetting(),
-        ),
-        SettingsLeapEnumSetting(
-          id: 'zoomControl',
-          displayName: (context) => AppLocalizations.of(context).zoomControl,
-          hintBuilder: (context) =>
-              AppLocalizations.of(context).cameraControlsVisibilityDescription,
-          icon: PhosphorIconsLight.magnifyingGlass,
-          values: CameraControlsVisibility.values,
-          read: (state) => state.cameraControlsVisibility,
-          write: (context, value) => context
-              .read<SettingsCubit>()
-              .changeCameraControlsVisibility(value),
-          valueLabel: (context, value) => value.getLocalizedName(context),
-        ),
-        SettingsLeapEnumSetting(
-          id: 'zoomPosition',
-          displayName: (context) => AppLocalizations.of(context).zoomPosition,
-          icon: PhosphorIconsLight.arrowsOutCardinal,
-          values: ZoomPosition.values,
-          read: (state) => state.zoomPosition,
+        SettingsLeapBoolSetting(
+          displayName: (context) => 'Seiten untereinander',
+          hintBuilder: (context) => 'Durch das ganze Notizbuch scrollen. Aus: eine Seite nach der anderen.',
+          icon: PhosphorIconsLight.scroll,
+          read: (state) => !state.hasFlag('einzelseiten'),
           write: (context, value) =>
-              context.read<SettingsCubit>().changeZoomPosition(value),
-          valueLabel: (context, value) => value.getLocalizedName(context),
+              _changeFlag(context, 'einzelseiten', !value),
         ),
-        SettingsLeapMultiSelectSetting<ButterflySettings, ZoomPanelControls>(
-          id: 'zoomPanelControls',
-          displayName: (context) =>
-              AppLocalizations.of(context).zoomPanelControls,
+        SettingsLeapBoolSetting(
+          displayName: (context) => 'Mit Schwung',
           hintBuilder: (context) =>
-              AppLocalizations.of(context).zoomPanelControlsDescription,
-          icon: PhosphorIconsLight.slidersHorizontal,
-          options: [
-            SettingsLeapOption(
-              id: 'slider',
-              value: ZoomPanelControls.slider,
-              displayName: (context) =>
-                  AppLocalizations.of(context).zoomPanelSlider,
-            ),
-            SettingsLeapOption(
-              id: 'input',
-              value: ZoomPanelControls.input,
-              displayName: (context) =>
-                  AppLocalizations.of(context).zoomPanelInput,
-            ),
-            SettingsLeapOption(
-              id: 'buttons',
-              value: ZoomPanelControls.buttons,
-              displayName: (context) =>
-                  AppLocalizations.of(context).zoomPanelButtons,
-            ),
-          ],
-          read: (state) => {
-            if (state.zoomPanelControls.showSlider) ZoomPanelControls.slider,
-            if (state.zoomPanelControls.showInput) ZoomPanelControls.input,
-            if (state.zoomPanelControls.showButtons) ZoomPanelControls.buttons,
-          },
-          write: (context, values) =>
-              context.read<SettingsCubit>().changeZoomPanelControls(
-                ZoomPanelControls.none.copyWith(
-                  showSlider: values.contains(ZoomPanelControls.slider),
-                  showInput: values.contains(ZoomPanelControls.input),
-                  showButtons: values.contains(ZoomPanelControls.buttons),
-                ),
-              ),
-          emptySelectionLabel: (context) =>
-              AppLocalizations.of(context).zoomPanelResetOnly,
-        ),
-        SettingsLeapEnumSetting(
-          id: 'rotationDisplay',
-          displayName: (context) =>
-              AppLocalizations.of(context).rotationDisplay,
-          hintBuilder: (context) =>
-              AppLocalizations.of(context).rotationDisplayDescription,
-          icon: PhosphorIconsLight.arrowClockwise,
-          values: RotationDisplay.values,
-          read: (state) => state.rotationDisplay,
+              'Die Seite gleitet nach dem Loslassen weiter',
+          icon: PhosphorIconsLight.wind,
+          read: (state) => !state.hasFlag('ohneSchwung'),
           write: (context, value) =>
-              context.read<SettingsCubit>().changeRotationDisplay(value),
-          valueLabel: (context, value) => value.getLocalizedName(context),
+              _changeFlag(context, 'ohneSchwung', !value),
         ),
+        SettingsLeapBoolSetting(
+          displayName: (context) => 'Seitenanzeige',
+          hintBuilder: (context) =>
+              'Kleine Leiste mit Seitenzahl und Knopf für eine neue Seite',
+          icon: PhosphorIconsLight.files,
+          read: (state) => !state.hasFlag('ohneSeitenleiste'),
+          write: (context, value) =>
+              _changeFlag(context, 'ohneSeitenleiste', !value),
+        ),
+      ],
+    ),
+    'interface': SettingsLeapSection(
+      displayName: (context) => 'Leisten',
+      settings: [
         SettingsLeapEnumSetting(
           displayName: (context) => AppLocalizations.of(context).properties,
           hintBuilder: (context) =>
@@ -203,6 +149,115 @@ final _viewSettingsPage = SettingsLeapPage<ButterflySettings>(
           read: (state) => state.showNavigatorPreviews,
           write: (context, value) =>
               context.read<SettingsCubit>().changeShowNavigatorPreviews(value),
+        ),
+        SettingsLeapBoolSetting(
+          displayName: (context) => 'Schwebende Leisten',
+          hintBuilder: (context) =>
+              AppLocalizations.of(context).floatingEditorDescription,
+          icon: PhosphorIconsLight.cards,
+          read: (state) => state.hasFlag('floatingEditor'),
+          write: (context, value) =>
+              _changeFlag(context, 'floatingEditor', value),
+        ),
+      ],
+    ),
+    'zoom': SettingsLeapSection(
+      displayName: (context) => 'Zoom und Drehung',
+      settings: [
+        SettingsLeapCustomSetting(
+          id: 'displayCalibration',
+          enabled: (context, state) => state.hasFlag('calibratedZoom'),
+          displayName: (context) =>
+              AppLocalizations.of(context).calibrateDisplay,
+          builder: (context, state) => const DisplayCalibrationSetting(),
+        ),
+        SettingsLeapEnumSetting(
+          id: 'zoomControl',
+          displayName: (context) => AppLocalizations.of(context).zoomControl,
+          hintBuilder: (context) =>
+              AppLocalizations.of(context).cameraControlsVisibilityDescription,
+          icon: PhosphorIconsLight.magnifyingGlass,
+          values: CameraControlsVisibility.values,
+          read: (state) => state.cameraControlsVisibility,
+          write: (context, value) => context
+              .read<SettingsCubit>()
+              .changeCameraControlsVisibility(value),
+          valueLabel: (context, value) => value.getLocalizedName(context),
+        ),
+        SettingsLeapEnumSetting(
+          id: 'zoomPosition',
+          displayName: (context) => AppLocalizations.of(context).zoomPosition,
+          icon: PhosphorIconsLight.arrowsOutCardinal,
+          values: ZoomPosition.values,
+          read: (state) => state.zoomPosition,
+          write: (context, value) =>
+              context.read<SettingsCubit>().changeZoomPosition(value),
+          valueLabel: (context, value) => value.getLocalizedName(context),
+        ),
+        SettingsLeapMultiSelectSetting<ButterflySettings, ZoomPanelControls>(
+          id: 'zoomPanelControls',
+          displayName: (context) =>
+              AppLocalizations.of(context).zoomPanelControls,
+          hintBuilder: (context) =>
+              AppLocalizations.of(context).zoomPanelControlsDescription,
+          icon: PhosphorIconsLight.slidersHorizontal,
+          options: [
+            SettingsLeapOption(
+              id: 'slider',
+              value: ZoomPanelControls.slider,
+              displayName: (context) =>
+                  AppLocalizations.of(context).zoomPanelSlider,
+            ),
+            SettingsLeapOption(
+              id: 'input',
+              value: ZoomPanelControls.input,
+              displayName: (context) =>
+                  AppLocalizations.of(context).zoomPanelInput,
+            ),
+            SettingsLeapOption(
+              id: 'buttons',
+              value: ZoomPanelControls.buttons,
+              displayName: (context) =>
+                  AppLocalizations.of(context).zoomPanelButtons,
+            ),
+          ],
+          read: (state) => {
+            if (state.zoomPanelControls.showSlider) ZoomPanelControls.slider,
+            if (state.zoomPanelControls.showInput) ZoomPanelControls.input,
+            if (state.zoomPanelControls.showButtons) ZoomPanelControls.buttons,
+          },
+          write: (context, values) =>
+              context.read<SettingsCubit>().changeZoomPanelControls(
+                ZoomPanelControls.none.copyWith(
+                  showSlider: values.contains(ZoomPanelControls.slider),
+                  showInput: values.contains(ZoomPanelControls.input),
+                  showButtons: values.contains(ZoomPanelControls.buttons),
+                ),
+              ),
+          emptySelectionLabel: (context) =>
+              AppLocalizations.of(context).zoomPanelResetOnly,
+        ),
+        SettingsLeapEnumSetting(
+          id: 'rotationDisplay',
+          displayName: (context) =>
+              AppLocalizations.of(context).rotationDisplay,
+          hintBuilder: (context) =>
+              AppLocalizations.of(context).rotationDisplayDescription,
+          icon: PhosphorIconsLight.arrowClockwise,
+          values: RotationDisplay.values,
+          read: (state) => state.rotationDisplay,
+          write: (context, value) =>
+              context.read<SettingsCubit>().changeRotationDisplay(value),
+          valueLabel: (context, value) => value.getLocalizedName(context),
+        ),
+        SettingsLeapBoolSetting(
+          displayName: (context) => AppLocalizations.of(context).calibratedZoom,
+          hintBuilder: (context) =>
+              AppLocalizations.of(context).calibratedZoomDescription,
+          icon: PhosphorIconsLight.ruler,
+          read: (state) => state.hasFlag('calibratedZoom'),
+          write: (context, value) =>
+              _changeFlag(context, 'calibratedZoom', value),
         ),
       ],
     ),

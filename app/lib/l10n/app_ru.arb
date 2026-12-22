@@ -234,7 +234,7 @@
   },
   "backupConnection": "Резервное подключение",
   "automaticBackups": "Автоматическое резервное копирование",
-  "automaticBackupsDescription": "Создает резервные копии во время работы Butterfly.",
+  "automaticBackupsDescription": "Создает резервные копии во время работы Inkaro.",
   "backupInterval": "Интервал резервного копирования",
   "backupNow": "Резервное копирование",
   "lastBackup": "Последняя резервная копия",
@@ -478,7 +478,7 @@
   "@text": {
     "description": "Text tool"
   },
-  "welcome": "Эй, это Linwood Butterfly {codeName}",
+  "welcome": "Эй, это Inkaro {codeName}",
   "@welcome": {
     "placeholders": {
       "codeName": {
@@ -615,7 +615,7 @@
   },
   "webDavUrlDescription": "Скопируйте полный WebDAV адрес из вашего поставщика хранения. Для Nextcloud, откройте настройки файлов и скопируйте WebDAV URL.\n\nПример: https://cloud.example.com/remote.php/dav/files/USERNAME/",
   "connectionUsernameDescription": "Введите имя логина для вашей учетной записи в WebDAV. Для URL-адреса Nextcloud заканчивающегося в /files/USERNAME/, используйте значение, показанное вместо USERNAME.",
-  "connectionPasswordDescription": "Используйте ваш WebDAV пароль или пароль от вашего провайдера. Для NextCloud откройте Персональные настройки → Безопасность, создайте пароль приложения под названием Butterfly и вставьте его здесь.",
+  "connectionPasswordDescription": "Используйте ваш WebDAV пароль или пароль от вашего провайдера. Для NextCloud откройте Персональные настройки → Безопасность, создайте пароль приложения под названием Inkaro и вставьте его здесь.",
   "connectionSyncRootDescription": "Держите весь каталог документов в автономном режиме, включая подпапки. Например, включите доступ к заметкам без подключения к интернету.",
   "deleteConnection": "Удалить соединение",
   "deleteConnectionDescription": "Удалить соединение \"{name}\" из Бабочки? Файлы, хранящиеся в этом соединении, не будут удалены.",
@@ -641,8 +641,8 @@
   "symmetric": "Симметричный",
   "perSide": "На стороне",
   "directory": "Каталог",
-  "connectionNameDescription": "Choose a name to recognize this connection in Butterfly. It does not rename any folders on your device or server.\n\nExample: Nextcloud.",
-  "connectionDirectoryDescription": "Выберите базовую папку внутри вашего хранилища WebDAV, например Butterfly. Заметки хранятся в папке Документы по умолчанию. Измените имена подпапок в разделе Дополнительно.",
+  "connectionNameDescription": "Choose a name to recognize this connection in Inkaro. It does not rename any folders on your device or server.\n\nExample: Nextcloud.",
+  "connectionDirectoryDescription": "Выберите базовую папку внутри вашего хранилища WebDAV, например Inkaro. Заметки хранятся в папке Документы по умолчанию. Измените имена подпапок в разделе Дополнительно.",
   "localConnectionDirectoryDescription": "Выберите базовую папку на этом устройстве с помощью кнопки папки или введите полный путь, например /path/to/folder или C:\\path\\to\\folder. Заметки хранятся в папке Документы по умолчанию. Измените имена подпапок в разделе Дополнительно.",
   "connectionPathDescription": "Выберите, где хранить этот тип содержимого. Например, в Documents используется подпапка базовой папки, . использует базовую папку, а пустое значение отключает этот тип. Вы также можете ввести полный путь. Для локального соединения без базовой папки для каждого включенного типа необходим полный путь.",
   "connectionPathRequired": "Выберите абсолютную базовую папку, или используйте абсолютные пути для включённых типов каталогов",
@@ -673,7 +673,7 @@
     "description": "Release channel"
   },
   "checkForUpdates": "Проверить обновления",
-  "checkForUpdatesWarning": "Проверка обновлений будет проходить через веб-сайт Butterfly для получения информации.",
+  "checkForUpdatesWarning": "Проверка обновлений будет проходить через веб-сайт Inkaro для получения информации.",
   "usingLatestStable": "Вы используете последнюю стабильную версию",
   "usingLatestNightly": "Вы используете последнюю ночную версию",
   "currentVersion": "Текущая версия",
@@ -1727,7 +1727,7 @@
   "verbose": "Verbose",
   "showVerboseLogsDescription": "Включает подробные диагностические сообщения в журнал просмотра и консоли. Эти сообщения могут помочь при диагностике проблемы.",
   "bringMovedElementsToFrontDescription": "Размещает элемент над перекрывающимися элементами после его перемещения.",
-  "persistenceDocumentStatesDescription": "Контролирует какие части вашей рабочей области Butterfly запоминаются для каждой записи, такой как текущая страница, масштаб и выбранный инструмент.",
+  "persistenceDocumentStatesDescription": "Контролирует какие части вашей рабочей области Inkaro запоминаются для каждой записи, такой как текущая страница, масштаб и выбранный инструмент.",
   "persistentStatesEnabledDescription": "Сохранять информацию о состоянии документа между сессиями приложения",
   "persistentStateCurrentPageDescription": "Запомнить текущую страницу при повторном открытии файла",
   "persistentStateViewportDescription": "Запомнить позицию, масштаб и вращение для каждой страницы",
@@ -1744,7 +1744,7 @@
   "limitViewportPositiveDescription": "Сохраняет холст вправо и под его начальной точкой.",
   "startInFullScreenDescription": "Открывает Бабочку в полноэкранном режиме при поддержке.",
   "designDescription": "Изменяет общий визуальный стиль Бабочки без изменения того, использует ли приложение светлые или темные цвета.",
-  "platformThemeDescription": "Позволяет использовать рабочий стол или мобильный макет вместо макета Butterfly обычно выбирается для вашего устройства.",
+  "platformThemeDescription": "Позволяет использовать рабочий стол или мобильный макет вместо макета Inkaro обычно выбирается для вашего устройства.",
   "densityDescription": "Изменяет интервал между элементами интерфейса и его размер не изменяет их размера.",
   "highContrastDescription": "Использует более сильные цветовые различия, чтобы облегчить выделение элементов управления и текста.",
   "nativeTitleBarDescription": "Использует стандартную строку заголовка окна вашей операционной системы вместо пользовательской строки заголовка бабочки.",

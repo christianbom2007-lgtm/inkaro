@@ -518,6 +518,13 @@ enum ToolbarPosition {
   };
 }
 
+/// Experiments of the original program that Inkaro replaced or left out.
+const _removedFlags = {
+  'collaboration',
+  'smoothNavigation',
+  'edgePanAreaSwitching',
+};
+
 enum CameraControlsVisibility {
   mobile,
   hidden,
@@ -751,7 +758,7 @@ sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
     @Default('') String defaultRemote,
     @Default(false) bool nativeTitleBar,
     @Default(false) bool startInFullScreen,
-    @Default(true) bool navigationRail,
+    @Default(false) bool navigationRail,
     @Default(IgnorePressure.first) IgnorePressure ignorePressure,
     @Default(SyncMode.noMobile) SyncMode syncMode,
     @Default(false) bool automaticBackup,
@@ -765,7 +772,7 @@ sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
     @Default('') String defaultTemplate,
     @Default(kDefaultFileName) String defaultFileName,
     @Default(NavigatorPosition.right) NavigatorPosition navigatorPosition,
-    @Default(ToolbarPosition.inline) ToolbarPosition toolbarPosition,
+    @Default(ToolbarPosition.right) ToolbarPosition toolbarPosition,
     @Default(ToolbarSize.normal) ToolbarSize toolbarSize,
     @Default(SortBy.modified) SortBy sortBy,
     @Default(SortOrder.descending) SortOrder sortOrder,
@@ -984,14 +991,18 @@ sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
       defaultFileName: storedDefaultFileName?.isNotEmpty ?? false
           ? storedDefaultFileName!
           : kDefaultFileName,
-      toolbarPosition: prefs.containsKey('toolbar_position')
+      // The tools moved to the right side, where the navigation used to be.
+      // Bars stored before that are put there once.
+      toolbarPosition: prefs.getBool('leisten_geordnet') == true
           ? _enumByNameOr(
               ToolbarPosition.values,
               prefs.getString('toolbar_position'),
-              ToolbarPosition.inline,
+              ToolbarPosition.right,
             )
-          : ToolbarPosition.inline,
-      navigationRail: prefs.getBool('navigation_rail') ?? true,
+          : ToolbarPosition.right,
+      navigationRail:
+          prefs.getBool('leisten_geordnet') == true &&
+          prefs.getBool('navigation_rail') == true,
       sortBy: prefs.containsKey('sort_by')
           ? _enumByNameOr(
               SortBy.values,
@@ -1025,7 +1036,10 @@ sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
               .whereType<SRGBColor>()
               .toList() ??
           const <SRGBColor>[],
-      flags: prefs.getStringList('flags') ?? [],
+      flags: [
+        for (final flag in prefs.getStringList('flags') ?? <String>[])
+          if (!_removedFlags.contains(flag)) flag,
+      ],
       spreadPages: prefs.getBool('spread_pages') ?? false,
       highContrast: prefs.getBool('high_contrast') ?? false,
       gridView: prefs.getBool('grid_view') ?? false,
@@ -1240,6 +1254,7 @@ sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
     await prefs.setString('default_file_name', defaultFileName);
     await prefs.setString('toolbar_position', toolbarPosition.name);
     await prefs.setBool('navigation_rail', navigationRail);
+    await prefs.setBool('leisten_geordnet', true);
     await prefs.setString('sort_by', sortBy.name);
     await prefs.setString('sort_order', sortOrder.name);
     await prefs.setDouble('image_scale', imageScale);
@@ -1329,6 +1344,15 @@ sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
   }
 
   bool hasFlag(String s) => flags.contains(s);
+
+  /// The page glides on after the finger lets go.
+  bool get coasting => !hasFlag('ohneSchwung');
+
+  /// Turn pages one by one instead of scrolling through the notebook.
+  bool get singlePages => hasFlag('einzelseiten');
+
+  /// The small bar with the page number.
+  bool get showPageBar => !hasFlag('ohneSeitenleiste');
 }
 
 class SettingsCubit(SharedPreferences prefs)
