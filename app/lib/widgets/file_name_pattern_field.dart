@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/api/save.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,7 +13,7 @@ Future<String?> showFileNamePatternDialog(
 }) {
   final formKey = GlobalKey<FormState>();
   var value = initialValue;
-  return showDialog<String>(
+  return openDialog<String>(
     context: context,
     builder: (context) => AlertDialog(
       title: Text(label),

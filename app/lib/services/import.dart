@@ -1,3 +1,5 @@
+import 'package:butterfly/widgets/feel.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
@@ -345,7 +347,7 @@ class ImportService(
   Future<void> _showImportError(Object error, StackTrace stackTrace) {
     if (rethrowImportErrors) Error.throwWithStackTrace(error, stackTrace);
     if (!context.mounted) return Future.value();
-    return showDialog<void>(
+    return openDialog<void>(
       context: context,
       builder: (context) => UnknownImportConfirmationDialog(
         message: error.toString(),
@@ -425,7 +427,7 @@ class ImportService(
           element.name.toLowerCase() == normalizedType,
     );
     if (fileType == null) {
-      await showDialog(
+      await openDialog(
         context: context,
         builder: (context) => UnknownImportConfirmationDialog(
           message: AppLocalizations.of(context).unknownImportType,
@@ -599,7 +601,7 @@ class ImportService(
       if (encrypted) {
         data = file.load(password: password);
         if (!(data?.isValid ?? false)) {
-          password = await showDialog<String>(
+          password = await openDialog<String>(
             context: context,
             builder: (context) => NameDialog(
               title: AppLocalizations.of(context).encrypted,
@@ -618,7 +620,7 @@ class ImportService(
           final archive = ZipDecoder().decodeBytes(bytes);
           return await _importArchive(archive) ? _handled() : null;
         }
-        await showDialog(
+        await openDialog(
           context: context,
           builder: (context) => UnknownImportConfirmationDialog(
             message: AppLocalizations.of(context).unknownImportType,
@@ -635,7 +637,7 @@ class ImportService(
         ),
         .template => _importTemplate(data, templateSystem),
         .pack => _importPack(data, document, packSystem, name),
-        _ => showDialog(
+        _ => openDialog(
           context: context,
           builder: (context) => UnknownImportConfirmationDialog(
             message: AppLocalizations.of(context).unknownImportType,
@@ -656,7 +658,7 @@ class ImportService(
     var pages = data.getPages();
     var packs = data.getBundledPacks().toList();
     if (advanced) {
-      final callback = await showDialog<NoteDialogCallback>(
+      final callback = await openDialog<NoteDialogCallback>(
         context: context,
         builder: (context) => NoteImportDialog(pages: pages, packs: packs),
       );
@@ -731,7 +733,7 @@ class ImportService(
     final metadata = template.getMetadata();
     templateSystem ??= getTemplateFileSystem();
     if (metadata == null) return null;
-    final result = await showDialog<bool>(
+    final result = await openDialog<bool>(
       context: context,
       builder: (context) =>
           TemplateImportConfirmationDialog(template: metadata),
@@ -750,7 +752,7 @@ class ImportService(
   ]) async {
     final metadata = pack.getMetadata();
     if (metadata == null) return null;
-    final result = await showDialog<bool>(
+    final result = await openDialog<bool>(
       context: context,
       builder: (context) => PackImportConfirmationDialog(pack: metadata),
     );
@@ -958,7 +960,7 @@ class ImportService(
           final executableMissing =
               conversionError is XpsToPdfNotInstalledException;
           hideLoading();
-          final fallback = await showDialog<_OneNoteXpsFallback>(
+          final fallback = await openDialog<_OneNoteXpsFallback>(
             context: context,
             builder: (context) => AlertDialog(
               title: Text(
@@ -1010,7 +1012,7 @@ class ImportService(
         String? message;
         while (context.mounted) {
           hideLoading();
-          final action = await showDialog<_OneNoteManualXpsAction>(
+          final action = await openDialog<_OneNoteManualXpsAction>(
             context: context,
             barrierDismissible: false,
             builder: (context) => AlertDialog(
@@ -1309,7 +1311,7 @@ class ImportService(
         }
         dialog?.close();
         dialog = null;
-        final callback = await showDialog<PageDialogCallback>(
+        final callback = await openDialog<PageDialogCallback>(
           context: context,
           builder: (context) => ImportPagesDialog(pages: images, name: name),
         );
@@ -1396,7 +1398,7 @@ class ImportService(
             y += height;
           }
         } catch (e, stackTrace) {
-          showDialog(
+          openDialog(
             context: context,
             builder: (context) => UnknownImportConfirmationDialog(
               message: e.toString(),

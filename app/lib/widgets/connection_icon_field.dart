@@ -1,3 +1,5 @@
+import 'package:butterfly/widgets/feel.dart';
+
 import 'dart:typed_data';
 
 import 'package:butterfly/dialogs/bug_report.dart';
@@ -35,7 +37,7 @@ class ConnectionIconField extends StatelessWidget {
       if (!context.mounted) return;
     }
     if (!context.mounted) return;
-    await showDialog<void>(
+    await openDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(loc.error),

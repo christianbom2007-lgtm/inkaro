@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:material_leap/material_leap.dart';
@@ -15,7 +16,7 @@ Future<void> showCollaborationOptionsDialog(
   void Function(CollaborationSettings?)? onSessionSettingsChanged,
 }) async {
   final cubit = context.read<SettingsCubit>();
-  final result = await showDialog<CollaborationOptionsResult>(
+  final result = await openDialog<CollaborationOptionsResult>(
     context: context,
     builder: (context) => CollaborationOptionsDialog(
       initialSettings: initialSettings ?? cubit.state.collaboration,

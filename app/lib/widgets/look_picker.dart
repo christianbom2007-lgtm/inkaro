@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/theme.dart';
 import 'package:butterfly/widgets/look.dart';
@@ -22,7 +23,7 @@ class SettingsLookPicker extends StatelessWidget {
       onGlass: (glass) =>
           glass ? cubit.addFlag(glassFlag) : cubit.removeFlag(glassFlag),
       pickColor: () async {
-        final response = await showDialog<ColorPickerResponse<void>>(
+        final response = await openDialog<ColorPickerResponse<void>>(
           context: context,
           builder: (_) =>
               ColorPicker<void>(value: accentOfDesign(state.design).toSRGB()),

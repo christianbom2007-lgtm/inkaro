@@ -42,7 +42,14 @@ Ohne Anmeldung bleiben alle Notizen auf dem Gerät.
 - Mindmaps, Tabellen, Lineal und Geodreieck, Klebeband zum Abdecken, Taschenrechner
 - Gestrichelte und gepunktete Linien, gefüllte Formen
 - Eine Seite oder das ganze Notizbuch als PDF oder Bild, mit wählbarer Dateigröße
-- Notizbücher und Aufgaben in Obsidian, Aufgaben aus Google Tasks
+- Eigener Bereich für Aufgaben mit Widget für den Android-Startbildschirm, dazu Aufgaben aus Google Tasks und Obsidian
+- Notizbücher in Obsidian lesen
+- Tagesseite mit Datum und offenen Aufgaben, Landkarte aller Notizen und ihrer Verknüpfungen
+- Eine zweite Seite im kleinen Fenster neben der eigenen, etwa die Formelsammlung
+- QR-Code auf dem Ausdruck, der beim Scannen zur Seite zurückführt
+- Lesbare PDFs zusätzlich zu den Notizdateien in Google Drive
+- Tabellen und ER-Modelle, die mit der Schrift zusammen verschoben werden
+- Umblättern, Radierkrümel, nasse Tinte und leuchtende Textmarker, jeweils einzeln abschaltbar
 - Scanner mit Weißabgleich, Bilder zuschneiden und entzerren
 - Ausschnitte aus Bildern und PDFs kopieren, aus PDFs auch den Text
 - PDFs und Bilder mit einem Schalter dunkel lesen, wobei Farben ihren Ton behalten

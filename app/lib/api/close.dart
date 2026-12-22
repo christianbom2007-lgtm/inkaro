@@ -1,3 +1,5 @@
+import 'package:butterfly/widgets/feel.dart';
+
 import 'dart:async';
 
 import 'package:butterfly/api/close_stub.dart'
@@ -39,7 +41,7 @@ Future<bool> confirmClose(
     }
     if (!context.mounted) return false;
   }
-  final decision = await showDialog<_CloseDecision>(
+  final decision = await openDialog<_CloseDecision>(
     context: context,
     builder: (context) => AlertDialog(
       title: Text(AppLocalizations.of(context).sureClose),

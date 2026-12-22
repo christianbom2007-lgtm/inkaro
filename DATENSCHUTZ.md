@@ -9,6 +9,9 @@ Stand: 22. Dezember 2026. Diese Seite beschreibt die Inkaro-App für Android und
 - Notizbücher, Bilder, Scans und Einstellungen liegen im Speicher der App oder in dem Ordner, den du ausgewählt hast.
 - Das Fehlerprotokoll entsteht nur auf dem Gerät. Es kann Dateinamen enthalten. Weitergegeben wird es erst, wenn du es selbst kopierst oder teilst.
 - Die Kamera läuft nur, solange der Scanner offen ist. Ton nimmt die App nicht auf.
+- Der QR-Code auf einem Ausdruck enthält den Namen des Notizbuchs und der Seite. Wer das Blatt scannt, kann beides lesen, den Inhalt des Notizbuchs aber nicht. Ohne das Häkchen beim Export gibt es keinen Code.
+- Aufgaben ohne Konto und das Widget liegen nur auf dem Gerät. Was im Widget steht, ist auf dem Startbildschirm sichtbar.
+- Für die Titelblätter liest die Startseite den Lagesensor des Tablets. Die Werte werden nicht gespeichert, und der Effekt lässt sich abschalten.
 - Zugänge zu Google und zu eigenen Servern liegen im geschützten Speicher des Betriebssystems.
 - Ist die Sicherung von Android eingeschaltet, kann Android App-Daten in deinem Google-Konto sichern. Das steuerst du in den Einstellungen des Geräts.
 
@@ -18,7 +21,7 @@ Nur in diesen Fällen, und immer erst, nachdem du es eingeschaltet oder angetipp
 
 | Anlass | Empfänger | Was übertragen wird |
 |---|---|---|
-| Google Drive verbinden | Google | Anmeldung, danach deine Notizbücher und ihre Dateinamen |
+| Google Drive verbinden | Google | Anmeldung, danach deine Notizbücher und ihre Dateinamen, auf Wunsch zusätzlich als PDF |
 | Nextcloud oder WebDAV-Server verbinden | der Server, den du einträgst | Anmeldung, danach deine Notizbücher und ihre Dateinamen |
 | Google Tasks verbinden | Google | Anmeldung, danach deine Aufgaben |
 | Eigenen Server als Ort für Sicherungen eintragen | der Server, den du einträgst | Zugangsdaten und Notizen |
@@ -35,7 +38,7 @@ Schreibst du Notizen in einen Obsidian-Ordner, liegen dort gewöhnliche Dateien.
 ## Google-Daten im Einzelnen
 
 - **Drive:** Inkaro bittet nur um das Recht `drive.file`. Damit sieht die App ausschließlich Dateien, die sie selbst angelegt hat oder die du mit ihr öffnest, nicht den Rest deines Drive.
-- **Tasks:** Das Recht `tasks` erlaubt, Aufgaben zu lesen und zu ändern. Es wird gebraucht, um sie anzuzeigen und abzuhaken.
+- **Tasks:** Das Recht `tasks` erlaubt, Aufgaben zu lesen und zu ändern. Es wird gebraucht, um sie anzuzeigen, anzulegen, zu ändern und abzuhaken.
 - **E-Mail-Adresse:** Sie wird auf dem Gerät gespeichert, damit die App anzeigen kann, welches Konto verbunden ist.
 
 Die Daten wandern direkt zwischen deinem Gerät und Google. Sie werden für nichts anderes verwendet, nicht verkauft, nicht für Werbung oder das Training von KI benutzt und von niemandem aus dem Projekt gelesen. Die Nutzung von Daten aus Google-Schnittstellen hält sich an die [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy) einschließlich der Anforderungen zur eingeschränkten Nutzung (Limited Use).

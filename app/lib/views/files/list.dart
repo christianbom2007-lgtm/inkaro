@@ -1,3 +1,5 @@
+import 'package:butterfly/widgets/feel.dart';
+
 import 'dart:typed_data';
 
 import 'package:butterfly/api/file_system.dart';
@@ -393,7 +395,7 @@ class FileEntityListTile extends StatelessWidget {
                             ),
                             IconButton(
                               onPressed: () =>
-                                  showDialog(
+                                  openDialog(
                                     context: context,
                                     builder: (context) =>
                                         FileSystemAssetMoveDialog(

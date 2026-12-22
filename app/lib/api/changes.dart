@@ -1,3 +1,5 @@
+import 'package:butterfly/widgets/feel.dart';
+
 import 'dart:async';
 
 import 'package:butterfly_api/butterfly_api.dart';
@@ -11,7 +13,7 @@ Future<NoteData?> checkFileChanges(BuildContext context, NoteData data) async {
   if (version != null &&
       version >= 0 &&
       (version > kFileVersion || version < kBreakingChangesVersion)) {
-    final result = await showDialog<bool>(
+    final result = await openDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(AppLocalizations.of(context).breakingChangesTitle),

@@ -1,3 +1,5 @@
+import 'package:butterfly/widgets/feel.dart';
+
 import 'dart:io';
 
 import 'package:args/args.dart';
@@ -309,7 +311,7 @@ class ButterflyApp extends StatelessWidget {
                   data: data,
                 );
               }
-              return const Center(child: CircularProgressIndicator());
+              return const Loading();
             },
           );
         },

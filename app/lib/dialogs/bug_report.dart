@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/api/system_information.dart';
 import 'package:butterfly/services/logger.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
@@ -62,7 +63,7 @@ Future<void> showBugReportDialog(
   final info = await SystemInformation.read();
   if (!context.mounted) return;
   final l10n = AppLocalizations.of(context);
-  await showDialog<void>(
+  await openDialog<void>(
     context: context,
     builder: (context) {
       void openReport(bool includeSystemInfo) {

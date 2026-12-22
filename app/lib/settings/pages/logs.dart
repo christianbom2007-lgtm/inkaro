@@ -145,22 +145,17 @@ class _LogsSettingsContentState extends State<LogsSettingsContent> {
                     ),
                   ),
 
-                IconButton(
+                CopyButton(
                   icon: const PhosphorIcon(PhosphorIconsLight.copy),
                   tooltip: AppLocalizations.of(context).copy,
-                  onPressed: () {
+                  onCopy: () {
                     final sourceLogs = _selectedFile == null
                         ? talker.history
                         : _selectedArchivedLogs;
                     final text = sourceLogs
                         .map((e) => e.generateTextMessage())
                         .join('\n');
-                    Clipboard.setData(ClipboardData(text: text));
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(AppLocalizations.of(context).copyTitle),
-                      ),
-                    );
+                    return Clipboard.setData(ClipboardData(text: text));
                   },
                 ),
                 IconButton(
@@ -228,17 +223,13 @@ class _LogTile extends StatelessWidget {
         overflow: .ellipsis,
       ),
       subtitle: Text(DateFormat('HH:mm:ss').format(log.time)),
-      trailing: IconButton(
+      trailing: CopyButton(
         icon: const PhosphorIcon(PhosphorIconsLight.copy),
-        onPressed: () {
-          Clipboard.setData(ClipboardData(text: log.generateTextMessage()));
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text(AppLocalizations.of(context).copyTitle)),
-          );
-        },
+        onCopy: () =>
+            Clipboard.setData(ClipboardData(text: log.generateTextMessage())),
       ),
       onTap: () {
-        showDialog(
+        openDialog(
           context: context,
           builder: (context) => AlertDialog(
             title: Text(log.title ?? 'Log'),

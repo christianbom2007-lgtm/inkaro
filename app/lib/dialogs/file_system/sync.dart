@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/visualizer/connection.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
@@ -46,7 +47,7 @@ class SyncButton extends StatelessWidget {
           tooltip:
               '${status.getLocalizedName(context)}$percentage · '
               '$cachedFiles ${AppLocalizations.of(context).caches}',
-          onPressed: () => showDialog<void>(
+          onPressed: () => openDialog<void>(
             context: context,
             builder: (context) => SyncDialog(selectedRemote: selectedRemote),
           ),

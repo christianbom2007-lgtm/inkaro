@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/dialogs/packs/color_pick.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:material_ui/material_ui.dart';
@@ -23,7 +24,7 @@ class PalettesPackView extends StatelessWidget {
       icon: PhosphorIconsLight.palette,
       action: ElevatedButton.icon(
         onPressed: () async {
-          final name = await showDialog<String>(
+          final name = await openDialog<String>(
             context: context,
             builder: (context) => NameDialog(
               validator: defaultFileNameValidator(
@@ -47,7 +48,7 @@ class PalettesPackView extends StatelessWidget {
               child: ListTile(
                 leading: const PhosphorIcon(PhosphorIconsLight.palette),
                 title: Text(name),
-                onTap: () => showDialog(
+                onTap: () => openDialog(
                   context: context,
                   builder: (context) => ColorPalettePickerDialog(
                     palette: value.getPalette(name),

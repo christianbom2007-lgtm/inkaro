@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/widgets/error_trace.dart';
 import 'package:butterfly/dialogs/bug_report.dart';
 import 'package:material_ui/material_ui.dart';
@@ -41,12 +42,11 @@ class ErrorPage extends StatelessWidget {
                               textAlign: .center,
                             ),
                           ),
-                          IconButton(
+                          CopyButton(
                             icon: const PhosphorIcon(PhosphorIconsLight.copy),
                             tooltip: AppLocalizations.of(context).copy,
-                            onPressed: () {
-                              Clipboard.setData(ClipboardData(text: message));
-                            },
+                            onCopy: () =>
+                                Clipboard.setData(ClipboardData(text: message)),
                           ),
                         ],
                       ),

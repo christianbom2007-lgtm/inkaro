@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/cubits/settings.dart';
@@ -139,7 +140,7 @@ class _ToolbarsViewState extends State<ToolbarsView> {
                         onTap: () async {
                           final settingsCubit = context.read<SettingsCubit>();
                           final bloc = context.read<DocumentBloc>();
-                          final result = await showDialog<PackAssetLocation>(
+                          final result = await openDialog<PackAssetLocation>(
                             context: context,
                             builder: (context) => MultiBlocProvider(
                               providers: [

@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/models/defaults.dart';
 import 'package:butterfly_api/butterfly_text.dart' as text;
 import 'package:collection/collection.dart';
@@ -102,7 +103,7 @@ class _ParagraphsStyleViewState extends State<ParagraphsStyleView> {
               icon: const PhosphorIcon(PhosphorIconsLight.plus),
               tooltip: AppLocalizations.of(context).add,
               onPressed: () async {
-                final name = await showDialog<String>(
+                final name = await openDialog<String>(
                   context: context,
                   builder: (context) => NameDialog(
                     validator: defaultFileNameValidator(
@@ -158,7 +159,7 @@ class _ParagraphsStyleViewState extends State<ParagraphsStyleView> {
                 icon: const PhosphorIcon(PhosphorIconsLight.pencil),
                 tooltip: AppLocalizations.of(context).rename,
                 onPressed: () async {
-                  final name = await showDialog<String>(
+                  final name = await openDialog<String>(
                     context: context,
                     builder: (context) => NameDialog(
                       value: _currentStyle,
@@ -191,7 +192,7 @@ class _ParagraphsStyleViewState extends State<ParagraphsStyleView> {
                 icon: const PhosphorIcon(PhosphorIconsLight.trash),
                 tooltip: AppLocalizations.of(context).delete,
                 onPressed: () async {
-                  final result = await showDialog<bool>(
+                  final result = await openDialog<bool>(
                     context: context,
                     builder: (ctx) => const DeleteDialog(),
                   );

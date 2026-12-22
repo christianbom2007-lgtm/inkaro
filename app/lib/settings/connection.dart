@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/dialogs/password.dart';
@@ -16,7 +17,7 @@ Future<bool> showDeleteConnectionDialog(
   BuildContext context,
   String name,
 ) async =>
-    await showDialog<bool>(
+    await openDialog<bool>(
       context: context,
       builder: (context) {
         final loc = AppLocalizations.of(context);
@@ -139,7 +140,7 @@ class _ConnectionSettingsPageState extends State<ConnectionSettingsPage>
     final settingsCubit = context.read<SettingsCubit>();
     final pathController = TextEditingController();
     final success =
-        await showDialog<bool>(
+        await openDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
             title: Text(AppLocalizations.of(context).createCache),

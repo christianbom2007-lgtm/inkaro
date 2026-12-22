@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/widgets/look_picker.dart';
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/dialogs/connections.dart';
@@ -13,7 +14,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 Future<void> showWelcome(BuildContext context) async {
-  await showDialog<void>(
+  await openDialog<void>(
     context: context,
     barrierDismissible: false,
     builder: (_) => const WelcomeDialog(),
@@ -323,7 +324,7 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
           FilledButton.icon(
             icon: const Icon(PhosphorIconsLight.plugsConnected),
             label: const Text('Speicher und Obsidian verbinden'),
-            onPressed: () => showDialog<void>(
+            onPressed: () => openDialog<void>(
               context: context,
               builder: (_) => const ConnectionsDialog(),
             ),

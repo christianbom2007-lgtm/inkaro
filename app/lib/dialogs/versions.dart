@@ -1,3 +1,5 @@
+import 'package:butterfly/widgets/feel.dart';
+
 import 'dart:typed_data';
 
 import 'package:butterfly/api/open.dart';
@@ -19,7 +21,7 @@ String _format(DateTime time) =>
 
 /// Shows what [path] looked like before. Returns whether the note changed.
 Future<bool> showVersionsDialog(BuildContext context, String path) async =>
-    await showDialog<bool>(
+    await openDialog<bool>(
       context: context,
       builder: (_) =>
           VersionsDialog(path: path.replaceFirst(RegExp('^/+'), '')),
@@ -158,7 +160,7 @@ class _VersionsDialogState extends State<VersionsDialog> {
             }
             final versions = snapshot.data;
             if (versions == null) {
-              return const Center(child: CircularProgressIndicator());
+              return const Loading();
             }
             if (versions.isEmpty) {
               return const Center(
@@ -256,7 +258,7 @@ class _VersionPreview extends StatelessWidget {
         return const Center(child: Text('Diese Fassung ist nicht lesbar.'));
       }
       final data = snapshot.data;
-      if (data == null) return const Center(child: CircularProgressIndicator());
+      if (data == null) return const Loading();
       final megabytes = data.size / (1024 * 1024);
       return Column(
         children: [

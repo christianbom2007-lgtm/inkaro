@@ -1,3 +1,5 @@
+import 'package:butterfly/widgets/feel.dart';
+
 import 'dart:math' show Point;
 
 import 'package:archive/archive.dart';
@@ -177,7 +179,7 @@ class _TemplateDialogState extends State<TemplateDialog> {
             return Text(snapshot.error.toString());
           }
           if (!snapshot.hasData) {
-            return const Center(child: CircularProgressIndicator());
+            return const Loading();
           }
           final userTemplates =
               snapshot.data![0] as List<FileSystemFile<NoteData>>;
@@ -620,7 +622,7 @@ class _TemplateDialogState extends State<TemplateDialog> {
                                     tooltip: AppLocalizations.of(context)
                                         .delete,
                                     onPressed: () async {
-                                      final result = await showDialog<bool>(
+                                      final result = await openDialog<bool>(
                                         context: context,
                                         builder: (ctx) => const DeleteDialog(),
                                       );
@@ -691,7 +693,7 @@ class _TemplateDialogState extends State<TemplateDialog> {
       initialName = state.metadata.name;
     }
     String name = initialName, directory = '', fileName = '';
-    return showDialog<void>(
+    return openDialog<void>(
       context: context,
       builder: (context) {
         return AlertDialog(
@@ -1358,7 +1360,7 @@ List<Widget> _buildTemplateMenuChildren(
         ),
         child: Text(AppLocalizations.of(context).replace),
         onPressed: () async {
-          final result = await showDialog<bool>(
+          final result = await openDialog<bool>(
             context: context,
             builder: (ctx) => AlertDialog(
               title: Text(AppLocalizations.of(context).areYouSure),
@@ -1387,7 +1389,7 @@ List<Widget> _buildTemplateMenuChildren(
         onPressed: () async {
           final state = bloc.state;
           if (state is! DocumentLoadSuccess) return;
-          final selectedPageNames = await showDialog<List<String>>(
+          final selectedPageNames = await openDialog<List<String>>(
             context: context,
             builder: (context) => SelectPagesDialog(
               pages: state.data.getPagesWithNames(),
@@ -1405,7 +1407,7 @@ List<Widget> _buildTemplateMenuChildren(
         onPressed: () async {
           final state = bloc.state;
           if (state is! DocumentLoadSuccess) return;
-          final selectedPageNames = await showDialog<List<String>>(
+          final selectedPageNames = await openDialog<List<String>>(
             context: context,
             builder: (context) => SelectPagesDialog(
               pages: state.data.getPagesWithNames(),
@@ -1441,7 +1443,7 @@ List<Widget> _buildTemplateMenuChildren(
       leadingIcon: const PhosphorIcon(PhosphorIconsLight.copy),
       child: Text(AppLocalizations.of(context).duplicate),
       onPressed: () async {
-        final result = await showDialog<String>(
+        final result = await openDialog<String>(
           context: context,
           builder: (ctx) => NameDialog(
             value: file.fileNameWithoutExtension,
@@ -1488,7 +1490,7 @@ List<Widget> _buildTemplateMenuChildren(
         leadingIcon: const PhosphorIcon(PhosphorIconsLight.trash),
         child: Text(AppLocalizations.of(context).delete),
         onPressed: () async {
-          final result = await showDialog<bool>(
+          final result = await openDialog<bool>(
             context: context,
             builder: (ctx) => const DeleteDialog(),
           );

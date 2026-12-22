@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/dialogs/packs/color_pick.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,7 +15,7 @@ class ColorPaletteAction extends Action<ColorPaletteIntent> {
 
   @override
   Future<void> invoke(ColorPaletteIntent intent) {
-    return showDialog<void>(
+    return openDialog<void>(
       context: context,
       builder: (ctx) => ColorPalettePickerDialog(
         viewMode: true,

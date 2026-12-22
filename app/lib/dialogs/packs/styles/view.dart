@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:butterfly_api/butterfly_text.dart' as text;
 import 'package:material_ui/material_ui.dart';
@@ -24,7 +25,7 @@ class StylesPackView extends StatelessWidget {
       icon: PhosphorIconsLight.pencilCircle,
       action: ElevatedButton.icon(
         onPressed: () async {
-          final name = await showDialog<String>(
+          final name = await openDialog<String>(
             context: context,
             builder: (ctx) => NameDialog(
               validator: defaultFileNameValidator(
@@ -51,7 +52,7 @@ class StylesPackView extends StatelessWidget {
                 onTap: () async {
                   var name = style.name;
                   var sheet = style.item;
-                  final result = await showDialog<bool>(
+                  final result = await openDialog<bool>(
                     context: context,
                     builder: (ctx) => StyleDialog(
                       value: style.item,

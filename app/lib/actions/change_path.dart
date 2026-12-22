@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/dialogs/file_system/move.dart';
@@ -57,7 +58,7 @@ class ChangePathAction extends Action<ChangePathIntent> {
     var asset = await fileSystem.getAsset(location.path);
     if (asset == null) return;
     if (context.mounted) {
-      var newLocations = await showDialog<List<AssetLocation>>(
+      var newLocations = await openDialog<List<AssetLocation>>(
         context: context,
         builder: (context) => FileSystemAssetMoveDialog(
           assets: [asset.location],

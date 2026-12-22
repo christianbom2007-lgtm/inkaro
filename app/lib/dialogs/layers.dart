@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:butterfly_api/butterfly_api.dart';
@@ -54,7 +55,7 @@ class MoveToLayerDialogState extends State<MoveToLayerDialog> {
         ),
         TextButton(
           onPressed: () async {
-            final result = await showDialog<String>(
+            final result = await openDialog<String>(
               context: context,
               builder: (context) => NameDialog(
                 validator: defaultNameValidator(

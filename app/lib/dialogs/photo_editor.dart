@@ -1,3 +1,5 @@
+import 'package:butterfly/widgets/feel.dart';
+
 import 'dart:math';
 import 'dart:ui' as ui;
 
@@ -278,7 +280,7 @@ class _PhotoEditorState extends State<PhotoEditor> {
                     child: Padding(
                       padding: const EdgeInsets.all(28),
                       child: _busy || _image == null
-                          ? const Center(child: CircularProgressIndicator())
+                          ? const Loading()
                           : _showPreview
                           ? Center(
                               child: _preview == null
@@ -404,7 +406,7 @@ class _PhotoEditorState extends State<PhotoEditor> {
                 ),
               ),
               if (_searching)
-                const Center(child: CircularProgressIndicator())
+                const Loading()
               else
                 for (var i = 0; i < handles.length; i++)
                   Positioned(

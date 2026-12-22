@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:material_leap/material_leap.dart';
@@ -9,7 +10,7 @@ Future<String?> showPasswordDialog(
   required String passwordLabel,
   bool confirm = false,
   String? warning,
-}) => showDialog<String>(
+}) => openDialog<String>(
   context: context,
   builder: (context) => _PasswordDialog(
     title: title,

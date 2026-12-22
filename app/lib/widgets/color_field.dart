@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_leap/material_leap.dart';
@@ -36,13 +37,13 @@ class ColorField extends StatelessWidget {
         onOpen?.call();
         SRGBColor? nextColor;
         if (custom) {
-          final response = await showDialog<ColorPickerResponse>(
+          final response = await openDialog<ColorPickerResponse>(
             context: context,
             builder: (ctx) => ColorPicker(value: value),
           );
           nextColor = response?.toSRGB();
         } else {
-          nextColor = await showDialog<SRGBColor>(
+          nextColor = await openDialog<SRGBColor>(
             context: context,
             builder: (ctx) => ColorPalettePickerDialog(
               value: value,

@@ -1,3 +1,5 @@
+import 'package:butterfly/widgets/feel.dart';
+
 import 'dart:math';
 
 import 'package:butterfly/widgets/look.dart';
@@ -1446,7 +1448,7 @@ Future<void> showNavigatorPanel(BuildContext context) {
   final cubit = context.read<EditorController>();
   final bloc = context.read<DocumentBloc>();
   final transformCubit = context.read<TransformCubit>();
-  return showDialog(
+  return openDialog(
     context: context,
     builder: (context) => MultiBlocProvider(
       providers: [

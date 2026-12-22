@@ -217,7 +217,11 @@ class _ExportDialogFooter extends StatelessWidget {
     required this.exporting,
     this.onShare,
     this.onExport,
+    this.missing,
   });
+
+  /// Why nothing can be exported right now.
+  final String? missing;
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -251,15 +255,18 @@ class _ExportDialogFooter extends StatelessWidget {
             ],
           );
           final share = TextButton(onPressed: onShare, child: Text(l.share));
-          final export = FilledButton.icon(
-            onPressed: onExport,
-            icon: exporting
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const PhosphorIcon(PhosphorIconsLight.export),
-            label: Text(l.export),
+          final export = SaysWhy(
+            reason: exporting ? null : missing,
+            child: FilledButton.icon(
+              onPressed: onExport,
+              icon: exporting
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const PhosphorIcon(PhosphorIconsLight.export),
+              label: Text(l.export),
+            ),
           );
           if (constraints.maxWidth < 650) {
             return Column(
@@ -325,7 +332,7 @@ class _ExportPresetsDialogState extends State<_ExportPresetsDialog> {
                 tooltip: LeapLocalizations.of(context).create,
                 icon: const PhosphorIcon(PhosphorIconsLight.plus),
                 onPressed: () async {
-                  final name = await showDialog<String>(
+                  final name = await openDialog<String>(
                     context: context,
                     builder: (context) => NameDialog(
                       validator: defaultNameValidator(
@@ -369,7 +376,7 @@ class _ExportPresetsDialogState extends State<_ExportPresetsDialog> {
                       tooltip: AppLocalizations.of(context).remove,
                       icon: const PhosphorIcon(PhosphorIconsLight.trash),
                       onPressed: () async {
-                        final delete = await showDialog<bool>(
+                        final delete = await openDialog<bool>(
                           context: context,
                           builder: (context) => const DeleteDialog(),
                         );

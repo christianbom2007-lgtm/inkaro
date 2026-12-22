@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/cubits/settings.dart';
@@ -415,7 +416,7 @@ class _AddDialogState extends State<AddDialog> {
             future: _dialogItemsFuture,
             builder: (context, snapshot) {
               if (snapshot.connectionState != .done) {
-                return const Center(child: CircularProgressIndicator());
+                return const Loading();
               }
 
               if (snapshot.hasError) {

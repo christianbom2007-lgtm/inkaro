@@ -1,3 +1,5 @@
+import 'package:butterfly/widgets/feel.dart';
+
 import 'dart:convert';
 
 import 'package:butterfly/cubits/transform.dart';
@@ -55,7 +57,7 @@ Future<bool> calibrateDisplay(BuildContext context) async {
   if (!context.mounted) return false;
   final settings = context.read<SettingsCubit>();
   final saved = settings.state.getDisplayCalibration(profile.key);
-  final zoom = await showDialog<double>(
+  final zoom = await openDialog<double>(
     context: context,
     builder: (_) => DisplayCalibrationDialog(
       initialZoom: saved ?? profile.automaticZoom,

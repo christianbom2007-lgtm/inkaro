@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/dialogs/import/confirmation.dart';
@@ -105,7 +106,7 @@ class _BundledPacksDialogState extends State<BundledPacksDialog> {
                           .buildDefaultPackSystem();
                       final metadata = pack?.getMetadata();
                       if (pack == null || metadata == null) return;
-                      final result = await showDialog(
+                      final result = await openDialog(
                         context: context,
                         builder: (context) =>
                             PackImportConfirmationDialog(pack: metadata),

@@ -1,3 +1,5 @@
+import 'package:butterfly/widgets/feel.dart';
+
 import 'dart:async';
 
 import 'package:butterfly/cubits/settings.dart';
@@ -135,7 +137,7 @@ Future<void> _changeBackupInterval(
   final controller = TextEditingController(text: amount.toString());
   final formKey = GlobalKey<FormState>();
   final localizations = AppLocalizations.of(context);
-  final result = await showDialog<Duration>(
+  final result = await openDialog<Duration>(
     context: context,
     builder: (context) => StatefulBuilder(
       builder: (context, setState) => AlertDialog(
@@ -209,7 +211,7 @@ Future<void> _runBackupNow(BuildContext context) async {
   final messenger = ScaffoldMessenger.of(context);
   final localizations = AppLocalizations.of(context);
   unawaited(
-    showDialog<void>(
+    openDialog<void>(
       context: context,
       barrierDismissible: false,
       builder: (context) => AlertDialog(
@@ -226,9 +228,7 @@ Future<void> _runBackupNow(BuildContext context) async {
     final fileName = await context.read<BackupService>().backupNow();
     if (navigator.mounted) navigator.pop();
     if (!context.mounted) return;
-    messenger.showSnackBar(
-      SnackBar(content: Text('${localizations.backupCreated}: $fileName')),
-    );
+    celebrate(context, '${localizations.backupCreated}\n$fileName');
   } catch (error) {
     if (navigator.mounted) navigator.pop();
     if (!context.mounted) return;

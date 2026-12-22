@@ -1,3 +1,5 @@
+import 'package:butterfly/widgets/feel.dart';
+
 import 'dart:convert';
 import 'dart:io';
 
@@ -131,7 +133,7 @@ Future<void> _showDirectoryError(
   BuildContext context,
   String message, [
   StackTrace? stackTrace,
-]) => showDialog<void>(
+]) => openDialog<void>(
   context: context,
   builder: (context) => AlertDialog(
     title: Text(AppLocalizations.of(context).error),
@@ -162,7 +164,7 @@ Future<void> changePath(
     movedPath = defaultPath;
   }
 
-  final confirm = await showDialog<bool>(
+  final confirm = await openDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
       title: Text(AppLocalizations.of(context).warning),
@@ -270,7 +272,7 @@ Future<void> openSyncModeModal(BuildContext context) => showLeapBottomSheet(
               IconButton.filledTonal(
                 onPressed: () async {
                   Navigator.of(context).pop();
-                  final result = await showDialog<String>(
+                  final result = await openDialog<String>(
                     context: context,
                     builder: (_) => NameDialog(
                       title: AppLocalizations.of(context).enterUrl,
@@ -307,11 +309,11 @@ Future<void> openSyncModeModal(BuildContext context) => showLeapBottomSheet(
   } */
 
 void openTemplatesDialog(BuildContext context) {
-  showDialog(context: context, builder: (ctx) => const TemplateDialog());
+  openDialog(context: context, builder: (ctx) => const TemplateDialog());
 }
 
 void openPacksDialog(BuildContext context) {
-  showDialog(
+  openDialog(
     context: context,
     builder: (ctx) => MultiBlocProvider(
       providers: [
@@ -345,7 +347,7 @@ Future<void> exportData(BuildContext context) async {
   bool exportTemplates = true;
   double? exportProgress;
 
-  await showDialog(
+  await openDialog(
     context: context,
     barrierDismissible: false,
     builder: (context) {

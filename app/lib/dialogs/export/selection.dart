@@ -235,7 +235,7 @@ class _ExportSelectionPane extends StatelessWidget {
         child: Padding(
           padding: const EdgeInsets.all(12),
           child: loading
-              ? const Center(child: CircularProgressIndicator())
+              ? const Loading()
               : previewImage == null
               ? const Center(child: PhosphorIcon(PhosphorIconsLight.image))
               : Image.memory(

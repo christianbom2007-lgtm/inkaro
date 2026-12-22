@@ -96,7 +96,7 @@ Future<void> showImportAssetWizard(
       return importWithDialog([AssetFileType.svg]);
     case .svgText:
       final controller = TextEditingController();
-      final result = await showDialog<bool>(
+      final result = await openDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
           title: Text(AppLocalizations.of(context).import),

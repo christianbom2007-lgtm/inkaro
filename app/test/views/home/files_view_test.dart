@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:archive/archive.dart';
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/services/trash.dart';
 import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/cubits/settings.dart';
@@ -505,7 +506,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       expect(item('Alpha'), findsNothing);
       expect(find.byTooltip('Deselect'), findsNothing);
-      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(find.byType(Loading), findsOneWidget);
       barrier.complete();
       await tester.pumpAndSettle();
       expect(asset('Other/Child.bfly'), findsOneWidget);

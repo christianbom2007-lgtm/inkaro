@@ -1,3 +1,5 @@
+import 'package:butterfly/widgets/feel.dart';
+
 import 'dart:ui' show FlutterView, ViewPadding;
 import 'dart:async';
 import 'dart:math';
@@ -201,7 +203,7 @@ class MainViewViewportState extends State<MainViewViewport>
             return BlocBuilder<DocumentBloc, DocumentState>(
               builder: (context, state) {
                 if (state is! DocumentLoaded) {
-                  return const Center(child: CircularProgressIndicator());
+                  return const Loading();
                 }
                 return _LoadedViewport(
                   bloc: bloc,

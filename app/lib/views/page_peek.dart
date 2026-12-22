@@ -1,3 +1,5 @@
+import 'package:butterfly/widgets/feel.dart';
+
 import 'dart:async';
 import 'dart:math';
 import 'dart:ui' as ui;
@@ -50,7 +52,7 @@ Future<void> choosePagePeek(BuildContext context) async {
       ? state.data.getPagesWithNames()
       : const <(String, String)>[];
   final current = state is DocumentLoadSuccess ? state.pageName : null;
-  final target = await showDialog<PeekTarget>(
+  final target = await openDialog<PeekTarget>(
     context: context,
     builder: (context) => SimpleDialog(
       title: const Text('Seite daneben zeigen'),

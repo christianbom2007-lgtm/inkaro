@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter/foundation.dart';
@@ -65,7 +66,7 @@ class _LayersViewState extends State<LayersView> {
                   avatar: const PhosphorIcon(PhosphorIconsLight.trash),
                   onPressed: () async {
                     if (controller.selectedIds.isEmpty) return;
-                    final result = await showDialog<bool>(
+                    final result = await openDialog<bool>(
                       context: context,
                       builder: (context) => const DeleteDialog(),
                     );
@@ -260,7 +261,7 @@ class _LayersViewState extends State<LayersView> {
                                 ),
                                 onPressed: () {
                                   final bloc = context.read<DocumentBloc>();
-                                  showDialog(
+                                  openDialog(
                                     context: context,
                                     builder: (context) => BlocProvider.value(
                                       value: bloc,
@@ -289,7 +290,7 @@ class _LayersViewState extends State<LayersView> {
                           onPressed: currentLayer == layer
                               ? null
                               : () async {
-                                  final result = await showDialog<bool>(
+                                  final result = await openDialog<bool>(
                                     context: context,
                                     builder: (context) => const DeleteDialog(),
                                   );

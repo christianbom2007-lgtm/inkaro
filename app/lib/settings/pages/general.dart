@@ -123,7 +123,7 @@ class _UpdateCheckSettingState extends State<_UpdateCheckSetting> {
     builder: (context, snapshot) {
       final loc = AppLocalizations.of(context);
       if (snapshot.connectionState == ConnectionState.waiting) {
-        return const Center(child: CircularProgressIndicator());
+        return const Loading();
       }
       final newer = snapshot.data;
       if (newer == true) {

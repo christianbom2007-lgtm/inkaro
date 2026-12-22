@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:material_ui/material_ui.dart';
@@ -44,7 +45,7 @@ class ComponentsPackView extends StatelessWidget {
             onTap: () async {
               final component = value.getComponent(name);
               if (component == null) return;
-              final result = await showDialog<String>(
+              final result = await openDialog<String>(
                 context: context,
                 builder: (ctx) => NameDialog(
                   value: name,

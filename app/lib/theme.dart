@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/widgets/motion.dart';
 import 'package:flex_color_scheme/flex_color_scheme.dart';
 import 'package:material_ui/material_ui.dart';
@@ -145,6 +146,12 @@ ThemeData getThemeData(
   }
   final colors = theme.colorScheme;
   final edge = BorderSide(color: colors.outlineVariant);
+  ButtonStyle soft(ButtonStyle? style, {bool shape = true}) =>
+      (style ?? const ButtonStyle()).copyWith(
+        foregroundBuilder: givingWay,
+        shape: shape ? softShape : null,
+        animationDuration: const Duration(milliseconds: 160),
+      );
   return theme.copyWith(
     pageTransitionsTheme: PageTransitionsTheme(
       builders: {
@@ -152,6 +159,37 @@ ThemeData getThemeData(
           if (platform != TargetPlatform.iOS)
             platform: const GrowTransitionsBuilder(),
       },
+    ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: soft(theme.filledButtonTheme.style),
+    ),
+    elevatedButtonTheme: ElevatedButtonThemeData(
+      style: soft(theme.elevatedButtonTheme.style),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: soft(theme.outlinedButtonTheme.style),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: soft(theme.textButtonTheme.style),
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style: soft(theme.iconButtonTheme.style, shape: false),
+    ),
+    // What is chosen in a menu has the same round corners as the menu.
+    menuTheme: MenuThemeData(
+      style: (theme.menuTheme.style ?? const MenuStyle()).copyWith(
+        padding: const WidgetStatePropertyAll(EdgeInsets.all(6)),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        ),
+      ),
+    ),
+    menuButtonTheme: MenuButtonThemeData(
+      style: (theme.menuButtonTheme.style ?? const ButtonStyle()).copyWith(
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        ),
+      ),
     ),
     // Hints look like the rest of the app instead of flashing up inverted.
     snackBarTheme: theme.snackBarTheme.copyWith(

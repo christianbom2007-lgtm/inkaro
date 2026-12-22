@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/dialogs/packs/select.dart';
@@ -88,7 +89,7 @@ class _InputMappingOptionsState extends State<InputMappingOptions> {
 
   Future<void> _selectPreset() async {
     final fileSystem = context.read<ButterflyFileSystem>();
-    final result = await showDialog<PackItem>(
+    final result = await openDialog<PackItem>(
       context: context,
       builder: (context) => RepositoryProvider.value(
         value: fileSystem,

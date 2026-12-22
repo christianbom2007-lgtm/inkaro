@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/models/quick_colors.dart';
 import 'package:butterfly/views/toolbar/view.dart';
@@ -71,7 +72,7 @@ class _ColorToolbarViewState extends State<ColorToolbarView> {
     final settingsCubit = context.read<SettingsCubit>();
     final loc = AppLocalizations.of(context);
     final response =
-        await showDialog<ColorPickerResponse<ColorPickerToolbarAction>>(
+        await openDialog<ColorPickerResponse<ColorPickerToolbarAction>>(
           context: context,
           builder: (context) => ColorPicker<ColorPickerToolbarAction>(
             value: value,

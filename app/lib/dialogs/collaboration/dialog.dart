@@ -1,3 +1,5 @@
+import 'package:butterfly/widgets/feel.dart';
+
 import 'dart:io';
 
 import 'package:butterfly/api/open.dart';
@@ -27,7 +29,7 @@ Future<void> showCollaborationDialog(BuildContext context) {
   final editorController = context.read<EditorController>();
   final settingsCubit = context.read<SettingsCubit>();
 
-  return showDialog(
+  return openDialog(
     context: context,
     builder: (context) => MultiBlocProvider(
       providers: [

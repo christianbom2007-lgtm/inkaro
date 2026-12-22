@@ -1,3 +1,5 @@
+import 'package:butterfly/widgets/feel.dart';
+
 import 'dart:math';
 
 import 'package:butterfly/dialogs/packs/color_pick.dart';
@@ -394,7 +396,7 @@ class _LabelToolbarViewState extends State<LabelToolbarView> {
                             ),
                           ),
                           onTap: () async {
-                            final result = await showDialog<SRGBColor>(
+                            final result = await openDialog<SRGBColor>(
                               context: context,
                               builder: (_) => ColorPalettePickerDialog(
                                 value: property.getColor(paragraph),
@@ -658,7 +660,7 @@ class _LabelToolbarViewState extends State<LabelToolbarView> {
                           onPressed: () async {
                             final bloc = context.read<DocumentBloc>();
                             final result =
-                                await showDialog<PackItem<text.TextStyleSheet>>(
+                                await openDialog<PackItem<text.TextStyleSheet>>(
                                   context: context,
                                   builder: (context) => BlocProvider.value(
                                     value: bloc,

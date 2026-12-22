@@ -1,3 +1,5 @@
+import 'package:butterfly/widgets/feel.dart';
+
 import 'dart:typed_data';
 
 import 'package:butterfly/services/trash.dart';
@@ -480,7 +482,7 @@ class ContextFileRegion extends StatelessWidget {
           ),
         MenuItemButton(
           onPressed: () =>
-              showDialog(
+              openDialog(
                 context: context,
                 builder: (context) => FileSystemAssetMoveDialog(
                   assets: [entity.location],

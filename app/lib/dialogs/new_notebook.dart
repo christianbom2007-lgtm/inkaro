@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/api/open.dart';
 import 'package:butterfly/models/cover.dart';
@@ -30,7 +31,7 @@ Future<void> showNewNotebookDialog(
   ExternalStorage? storage,
   Paper? paper,
 }) async {
-  final result = await showDialog<(String, Paper, Cover?)>(
+  final result = await openDialog<(String, Paper, Cover?)>(
     context: context,
     builder: (_) => NewNotebookDialog(paper: paper),
   );

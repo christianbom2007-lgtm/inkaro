@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -15,10 +16,10 @@ class ErrorTrace extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     return ExpansionTile(
       title: Text(l10n.stackTrace),
-      leading: IconButton(
+      leading: CopyButton(
         tooltip: l10n.copy,
         icon: const PhosphorIcon(PhosphorIconsLight.copy),
-        onPressed: () => Clipboard.setData(ClipboardData(text: trace)),
+        onCopy: () => Clipboard.setData(ClipboardData(text: trace)),
       ),
       children: [
         SelectableText(trace, style: Theme.of(context).textTheme.bodySmall),

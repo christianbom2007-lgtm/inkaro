@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/api/save.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
@@ -46,7 +47,7 @@ class NewAction extends Action<NewIntent> {
     final settingsCubit = context.read<SettingsCubit>();
     final settings = settingsCubit.state;
     if (intent.fromTemplate && context.mounted) {
-      await showDialog(
+      await openDialog(
         context: context,
         builder: (context) => TemplateDialog(bloc: bloc),
       );

@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/cubits/settings.dart';
@@ -450,7 +451,7 @@ class _AreasViewState extends State<AreasView> {
                               ),
                               onPressed: () async {
                                 if (controller.selectedIds.isEmpty) return;
-                                final result = await showDialog<bool>(
+                                final result = await openDialog<bool>(
                                   context: context,
                                   builder: (context) => const DeleteDialog(),
                                 );

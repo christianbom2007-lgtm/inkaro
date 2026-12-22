@@ -1,3 +1,5 @@
+import 'package:butterfly/widgets/feel.dart';
+
 import 'dart:math';
 
 import 'package:butterfly/services/note_map.dart';
@@ -89,7 +91,7 @@ class _NoteMapState extends State<NoteMap> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final sky = _sky;
-    if (sky == null) return const Center(child: CircularProgressIndicator());
+    if (sky == null) return const Loading();
     if (sky.stars.isEmpty) {
       return const Center(
         child: Text('Mit der ersten Notiz geht hier ein Stern auf.'),

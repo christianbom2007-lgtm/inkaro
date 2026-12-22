@@ -1,3 +1,5 @@
+import 'package:butterfly/widgets/feel.dart';
+
 import 'dart:async';
 
 import 'package:archive/archive.dart';
@@ -281,7 +283,7 @@ class FilesViewState extends State<FilesView> {
     template ??= await DocumentDefaults.createTemplate();
     if (!mounted) return;
     final suffix = isTextBased ? '.tbfly' : '.bfly';
-    final name = await showDialog<String>(
+    final name = await openDialog<String>(
       context: context,
       builder: (context) => CreateNoteDialog(suffix: suffix),
     );
@@ -615,7 +617,7 @@ class FilesViewState extends State<FilesView> {
         }
         if (snapshot.connectionState == ConnectionState.waiting &&
             !(_filesStream?.hasValue ?? false)) {
-          return box(const Center(child: CircularProgressIndicator()));
+          return box(const Loading());
         }
         final entity = snapshot.data;
         if (entity != null && entity is! FileSystemDirectory<NoteFile>) {
@@ -741,7 +743,7 @@ class FilesViewState extends State<FilesView> {
                         ),
                         child: Text(AppLocalizations.of(context).newFolder),
                         onPressed: () async {
-                          final name = await showDialog<String>(
+                          final name = await openDialog<String>(
                             context: context,
                             builder: (context) => NameDialog(
                               validator: defaultFileNameValidator(context),
@@ -929,7 +931,7 @@ class FilesViewState extends State<FilesView> {
                             PhosphorIconsLight.shareNetwork,
                           ),
                           child: Text(AppLocalizations.of(context).connect),
-                          onPressed: () => showDialog(
+                          onPressed: () => openDialog(
                             context: context,
                             builder: (context) => ConnectCollaborationDialog(),
                           ),
@@ -1055,7 +1057,7 @@ class FilesViewState extends State<FilesView> {
                             ),
                             tooltip: AppLocalizations.of(context).move,
                             onPressed: () =>
-                                showDialog(
+                                openDialog(
                                   context: context,
                                   builder: (context) =>
                                       FileSystemAssetMoveDialog(

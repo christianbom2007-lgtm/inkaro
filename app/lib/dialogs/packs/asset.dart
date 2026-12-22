@@ -1,3 +1,5 @@
+import 'package:butterfly/widgets/feel.dart';
+
 import 'dart:typed_data';
 
 import 'package:butterfly/api/file_system.dart';
@@ -45,7 +47,7 @@ class _AssetDialogState extends State<AssetDialog> {
       _packSystem.initialize().then((_) => _packSystem.getFiles());
 
   Future<void> _createPack() async {
-    final pack = await showDialog<NoteData>(
+    final pack = await openDialog<NoteData>(
       context: context,
       builder: (context) => const PackDialog(),
     );
@@ -158,7 +160,7 @@ Future<void> addToPack(
       .buildDefaultPackSystem();
   final state = bloc.state;
   if (state is! DocumentLoadSuccess) return;
-  final result = await showDialog<PackAssetLocation>(
+  final result = await openDialog<PackAssetLocation>(
     context: context,
     builder: (context) => MultiBlocProvider(
       providers: [

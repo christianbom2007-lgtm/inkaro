@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:archive/archive.dart';
 import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/api/open.dart';
@@ -164,7 +165,7 @@ class _PacksDialogState extends State<PacksDialog> {
           label: Text(loc.bundledPacks),
           onPressed: () async {
             final bloc = context.read<DocumentBloc>();
-            await showDialog(
+            await openDialog(
               context: context,
               builder: (context) => BlocProvider.value(
                 value: bloc,
@@ -378,7 +379,7 @@ class _PacksDialogState extends State<PacksDialog> {
 
   Future<void> _createPack() async {
     final storage = _storage;
-    final pack = await showDialog<NoteData>(
+    final pack = await openDialog<NoteData>(
       context: context,
       builder: (_) => const PackDialog(),
     );
@@ -388,7 +389,7 @@ class _PacksDialogState extends State<PacksDialog> {
   Future<void> _editPack(FileSystemFile<NoteData> file) async {
     final system = _packSystem;
     final bloc = context.read<DocumentBloc?>();
-    final pack = await showDialog<NoteData>(
+    final pack = await openDialog<NoteData>(
       context: context,
       builder: (_) {
         final dialog = PackDialog(pack: file.data);
@@ -413,7 +414,7 @@ class _PacksDialogState extends State<PacksDialog> {
     final pack = NoteData.fromData(data);
     final metadata = pack.getMetadata();
     if (metadata?.type != NoteFileType.pack) return;
-    final success = await showDialog<bool>(
+    final success = await openDialog<bool>(
       context: context,
       builder: (context) => PackImportConfirmationDialog(pack: metadata!),
     );

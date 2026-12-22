@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/api/open.dart';
 import 'package:butterfly/helpers/svg.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
@@ -70,7 +71,7 @@ class TexturesPackView extends StatelessWidget {
             title: Text(name),
             onTap: () async {
               if (data == null) return;
-              final result = await showDialog<String>(
+              final result = await openDialog<String>(
                 context: context,
                 builder: (ctx) => NameDialog(
                   value: name,

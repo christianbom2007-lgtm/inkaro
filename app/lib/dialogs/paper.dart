@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/dialogs/background/dialog.dart';
 import 'package:butterfly/dialogs/new_notebook.dart';
@@ -15,7 +16,7 @@ bool canChangePaper(DocumentState state) =>
 
 /// Offers other paper on a sheet, and the background settings elsewhere.
 Future<void> showPaperDialog(BuildContext context, DocumentBloc bloc) =>
-    showDialog<void>(
+    openDialog<void>(
       context: context,
       builder: (_) => BlocProvider.value(
         value: bloc,
@@ -243,7 +244,7 @@ class _PaperDialogState extends State<PaperDialog> {
           icon: const Icon(PhosphorIconsLight.image),
           onPressed: () {
             final navigator = Navigator.of(context)..pop();
-            showDialog<void>(
+            openDialog<void>(
               context: navigator.context,
               builder: (_) => BlocProvider.value(
                 value: _bloc,
@@ -257,9 +258,12 @@ class _PaperDialogState extends State<PaperDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Abbrechen'),
         ),
-        FilledButton(
-          onPressed: _paper == null ? null : _apply,
-          child: const Text('Wechseln'),
+        SaysWhy(
+          reason: _paper == null ? 'Wähle zuerst ein anderes Papier' : null,
+          child: FilledButton(
+            onPressed: _paper == null ? null : _apply,
+            child: const Text('Wechseln'),
+          ),
         ),
       ],
     );

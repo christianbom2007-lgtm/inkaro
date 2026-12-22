@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/dialogs/delete.dart';
@@ -77,7 +78,7 @@ class _CollectionsDialogState extends State<CollectionsDialog> {
                     onPressed: () async {
                       final bloc = context.read<DocumentBloc>();
                       final current = bloc.state.currentCollection ?? '';
-                      final name = await showDialog<String>(
+                      final name = await openDialog<String>(
                         context: context,
                         builder: (context) => NameDialog(
                           value: current,
@@ -125,7 +126,7 @@ class _CollectionsDialogState extends State<CollectionsDialog> {
                     onPressed: () async {
                       final bloc = context.read<DocumentBloc>();
                       final current = bloc.state.currentCollection ?? '';
-                      final name = await showDialog<String>(
+                      final name = await openDialog<String>(
                         context: context,
                         builder: (context) => NameDialog(
                           value: current,
@@ -151,7 +152,7 @@ class _CollectionsDialogState extends State<CollectionsDialog> {
                     onPressed: () async {
                       final bloc = context.read<DocumentBloc>();
                       final current = bloc.state.currentCollection ?? '';
-                      final result = await showDialog<bool>(
+                      final result = await openDialog<bool>(
                         context: context,
                         builder: (context) => const DeleteDialog(),
                       );
@@ -177,7 +178,7 @@ class _CollectionsDialogState extends State<CollectionsDialog> {
                           .map((e) => e.id)
                           .nonNulls
                           .toList();
-                      await showDialog<void>(
+                      await openDialog<void>(
                         builder: (context) => BlocProvider.value(
                           value: bloc,
                           child: MoveToLayerDialog(elementIds: elementIds),

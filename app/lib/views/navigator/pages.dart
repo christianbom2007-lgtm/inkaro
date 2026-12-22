@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/services/page_strip.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/cubits/settings.dart';
@@ -193,7 +194,7 @@ class _PagesViewState extends State<PagesView> {
 
   Future<void> _deleteSelectedPages(BuildContext context) async {
     if (_selectionController.selectedIds.isEmpty) return;
-    final result = await showDialog<bool>(
+    final result = await openDialog<bool>(
       context: context,
       builder: (context) => const DeleteDialog(),
     );
@@ -720,7 +721,7 @@ class _PageEntityListTile extends StatelessWidget {
                   onPressed: data.getPages(true).length < 2
                       ? null
                       : () async {
-                          final result = await showDialog<bool>(
+                          final result = await openDialog<bool>(
                             context: context,
                             builder: (context) => const DeleteDialog(),
                           );

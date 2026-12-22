@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/api/file_system.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:lw_file_system/lw_file_system.dart';
@@ -138,7 +139,7 @@ class FileSystemDirectoryTreeViewState
   Future<void> _newFolder() async {
     String name = '';
     final success =
-        await showDialog<bool>(
+        await openDialog<bool>(
           context: context,
           builder: (context) {
             return AlertDialog(

@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:material_ui/material_ui.dart';
@@ -101,7 +102,7 @@ class _WaypointsViewState extends State<WaypointsView> {
                                     ),
                                     onPressed: () async {
                                       final bloc = context.read<DocumentBloc>();
-                                      showDialog<void>(
+                                      openDialog<void>(
                                         builder: (context) =>
                                             BlocProvider.value(
                                               value: bloc,
@@ -124,7 +125,7 @@ class _WaypointsViewState extends State<WaypointsView> {
                                       onPressed: () async {
                                         final bloc = context
                                             .read<DocumentBloc>();
-                                        showDialog<void>(
+                                        openDialog<void>(
                                           context: context,
                                           builder: (context) => AlertDialog(
                                             title: Text(
@@ -255,7 +256,7 @@ class _WaypointsViewState extends State<WaypointsView> {
                                           onPressed: () async {
                                             final bloc = context
                                                 .read<DocumentBloc>();
-                                            showDialog<void>(
+                                            openDialog<void>(
                                               builder: (context) =>
                                                   BlocProvider.value(
                                                     value: bloc,
@@ -277,7 +278,7 @@ class _WaypointsViewState extends State<WaypointsView> {
                                           ),
                                           onPressed: () async {
                                             final result =
-                                                await showDialog<bool>(
+                                                await openDialog<bool>(
                                                   context: context,
                                                   builder: (context) =>
                                                       const DeleteDialog(),
@@ -321,7 +322,7 @@ class _WaypointsViewState extends State<WaypointsView> {
                                 ),
                                 onPressed: () {
                                   final bloc = context.read<DocumentBloc>();
-                                  showDialog<String>(
+                                  openDialog<String>(
                                     builder: (context) => BlocProvider.value(
                                       value: bloc,
                                       child: const WaypointCreateDialog(),

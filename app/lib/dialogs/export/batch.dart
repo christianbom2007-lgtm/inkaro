@@ -1,3 +1,5 @@
+import 'package:butterfly/widgets/feel.dart';
+
 import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -66,7 +68,7 @@ Future<void> showExportDialog(
           ),
         ];
   if (!context.mounted) return;
-  return showDialog<void>(
+  return openDialog<void>(
     context: context,
     builder: (context) => BatchExportDialog(
       source: source,
@@ -247,7 +249,7 @@ class _BatchExportDialogState extends State<BatchExportDialog> {
           );
           return;
         }
-        final selected = await showDialog<ExportItem>(
+        final selected = await openDialog<ExportItem>(
           context: context,
           builder: (context) =>
               _ExportAreaSelectionDialog(source: widget.source, items: all),
@@ -301,7 +303,7 @@ class _BatchExportDialogState extends State<BatchExportDialog> {
 
   Future<void> _savePreset() async {
     final areas = _currentAreas;
-    final name = await showDialog<String>(
+    final name = await openDialog<String>(
       context: context,
       builder: (context) => NameDialog(
         validator: defaultNameValidator(
@@ -318,7 +320,7 @@ class _BatchExportDialogState extends State<BatchExportDialog> {
   }
 
   Future<void> _showPresets() async {
-    final preset = await showDialog<ExportPreset>(
+    final preset = await openDialog<ExportPreset>(
       context: context,
       builder: (context) =>
           _ExportPresetsDialog(source: widget.source, areas: _currentAreas),
@@ -390,6 +392,7 @@ class _BatchExportDialogState extends State<BatchExportDialog> {
       count: _items.length,
       fileName: exportFileName(widget.source, _items, _format),
       exporting: _exporting,
+      missing: _items.isEmpty ? 'Wähle zuerst eine Seite aus' : _constraint,
       onShare: _canExport ? () => _output(true) : null,
       onExport: _canExport ? () => _output(false) : null,
     ),

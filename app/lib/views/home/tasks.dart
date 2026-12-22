@@ -1,3 +1,5 @@
+import 'package:butterfly/widgets/feel.dart';
+
 import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
@@ -239,7 +241,7 @@ class _TasksViewState extends State<TasksView> {
 
   Future<void> _edit(_Item item) async {
     final own = context.read<OwnTasks>(), google = context.read<GoogleTasks>();
-    final result = await showDialog<_Edited>(
+    final result = await openDialog<_Edited>(
       context: context,
       builder: (_) => _EditDialog(item),
     );

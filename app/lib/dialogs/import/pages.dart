@@ -1,3 +1,5 @@
+import 'package:butterfly/widgets/feel.dart';
+
 import 'dart:ui' as ui;
 
 import 'package:butterfly/cubits/settings.dart';
@@ -73,7 +75,7 @@ class _ImportPagesDialogState extends State<ImportPagesDialog> {
 
   Future<void> _selectPages() async {
     final loc = AppLocalizations.of(context);
-    final selected = await showDialog<List<String>>(
+    final selected = await openDialog<List<String>>(
       context: context,
       builder: (context) => SelectPagesDialog(
         pages: [
@@ -167,10 +169,17 @@ class _ImportPagesDialogState extends State<ImportPagesDialog> {
                       MaterialLocalizations.of(context).cancelButtonLabel,
                     ),
                   ),
-                  FilledButton.icon(
-                    onPressed: _selected.isEmpty ? null : _submit,
-                    icon: const PhosphorIcon(PhosphorIconsLight.arrowSquareIn),
-                    label: Text(loc.import),
+                  SaysWhy(
+                    reason: _selected.isEmpty
+                        ? 'Wähle mindestens eine Seite aus'
+                        : null,
+                    child: FilledButton.icon(
+                      onPressed: _selected.isEmpty ? null : _submit,
+                      icon: const PhosphorIcon(
+                        PhosphorIconsLight.arrowSquareIn,
+                      ),
+                      label: Text(loc.import),
+                    ),
                   ),
                 ],
               ),

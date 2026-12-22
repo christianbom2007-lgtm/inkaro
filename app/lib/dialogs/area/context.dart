@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/cubits/settings.dart';
@@ -34,7 +35,7 @@ ContextMenuBuilder buildAreaContextMenu(
         label: AppLocalizations.of(context).rename,
         onPressed: () async {
           if (pop) Navigator.of(context).pop();
-          final name = await showDialog<String>(
+          final name = await openDialog<String>(
             context: context,
             builder: (context) => NameDialog(
               value: area.name,
@@ -78,7 +79,7 @@ ContextMenuBuilder buildAreaContextMenu(
       icon: const PhosphorIcon(PhosphorIconsLight.copySimple),
       label: AppLocalizations.of(context).duplicate,
       onPressed: () async {
-        final selectedPages = await showDialog<List<String>>(
+        final selectedPages = await openDialog<List<String>>(
           context: context,
           builder: (context) => SelectPagesDialog(
             pages: state.data
@@ -143,7 +144,7 @@ ContextMenuBuilder buildGeneralAreaContextMenu(
       ContextMenuItem(
         onPressed: () async {
           if (pop) Navigator.of(context).pop(true);
-          final result = await showDialog<String>(
+          final result = await openDialog<String>(
             builder: (context) =>
                 NameDialog(button: AppLocalizations.of(context).update),
             context: context,
@@ -166,7 +167,7 @@ ContextMenuBuilder buildGeneralAreaContextMenu(
       ContextMenuItem(
         onPressed: () async {
           if (pop) Navigator.of(context).pop(true);
-          showDialog<void>(
+          openDialog<void>(
             builder: (context) => BlocProvider.value(
               value: bloc,
               child: MoveToLayerDialog(

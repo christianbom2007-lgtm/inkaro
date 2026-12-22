@@ -1,3 +1,5 @@
+import 'package:butterfly/widgets/feel.dart';
+
 import 'dart:async';
 import 'dart:io';
 
@@ -188,7 +190,7 @@ class _ConnectionsDialogState extends State<ConnectionsDialog> {
   }
 
   Future<void> _confirmDeletion() async {
-    final sure = await showDialog<bool>(
+    final sure = await openDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Löschungen übernehmen?'),

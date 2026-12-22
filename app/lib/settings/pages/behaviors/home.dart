@@ -270,7 +270,7 @@ Widget _imageCacheSizeSetting(BuildContext context, ButterflySettings state) {
         (size / step).ceil() * step,
       );
       var extended = size > standardMax;
-      final result = await showDialog<int>(
+      final result = await openDialog<int>(
         context: context,
         builder: (context) => Dialog(
           constraints: const BoxConstraints(maxWidth: 400),

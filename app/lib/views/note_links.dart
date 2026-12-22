@@ -1,3 +1,5 @@
+import 'package:butterfly/widgets/feel.dart';
+
 import 'dart:math';
 
 import 'package:butterfly/api/file_system.dart';
@@ -120,7 +122,7 @@ Future<void> insertNoteLink(BuildContext context) async {
       .toList();
   if (!context.mounted) return;
   const fresh = '';
-  var path = await showDialog<String>(
+  var path = await openDialog<String>(
     context: context,
     builder: (context) => SimpleDialog(
       title: const Text('Verknüpfen mit'),

@@ -1,3 +1,5 @@
+import 'package:butterfly/widgets/feel.dart';
+
 import 'dart:math';
 
 import 'package:butterfly/cubits/transform.dart';
@@ -253,7 +255,7 @@ class _PresentationToolbarViewState extends State<PresentationToolbarView> {
   Future<void> _configureTransition() async {
     final animation = _animation;
     if (animation == null) return;
-    final duration = await showDialog<double>(
+    final duration = await openDialog<double>(
       context: context,
       builder: (context) =>
           TransitionDurationDialog(duration: _transitionDuration),
@@ -282,7 +284,7 @@ class _PresentationToolbarViewState extends State<PresentationToolbarView> {
     final animation = _animation;
     final frames = _slideFrames;
     if (animation == null || !frames.contains(_frame)) return;
-    final remove = await showDialog<bool>(
+    final remove = await openDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: Text(AppLocalizations.of(context).deleteSlide),
@@ -341,7 +343,7 @@ class _PresentationToolbarViewState extends State<PresentationToolbarView> {
 
   Future<void> _configureKeyframe(CameraTransform transform) async {
     if (_animation == null) return;
-    final configured = await showDialog<AnimationKey>(
+    final configured = await openDialog<AnimationKey>(
       context: context,
       builder: (context) => KeyframeConfigurationDialog(
         keyframe: _key ?? const AnimationKey(),
@@ -404,7 +406,7 @@ class _PresentationToolbarViewState extends State<PresentationToolbarView> {
                               ),
                               onPressed: () async {
                                 final bloc = context.read<DocumentBloc>();
-                                final name = await showDialog<String>(
+                                final name = await openDialog<String>(
                                   context: context,
                                   builder: (context) => NameDialog(
                                     validator: defaultFileNameValidator(
@@ -433,7 +435,7 @@ class _PresentationToolbarViewState extends State<PresentationToolbarView> {
                                   ? null
                                   : () async {
                                       final bloc = context.read<DocumentBloc>();
-                                      final name = await showDialog<String>(
+                                      final name = await openDialog<String>(
                                         context: context,
                                         builder: (context) => NameDialog(
                                           validator: defaultFileNameValidator(
@@ -470,7 +472,7 @@ class _PresentationToolbarViewState extends State<PresentationToolbarView> {
                                   ? null
                                   : () async {
                                       final bloc = context.read<DocumentBloc>();
-                                      final name = await showDialog<String>(
+                                      final name = await openDialog<String>(
                                         context: context,
                                         builder: (context) => NameDialog(
                                           value: _animation!.name,
@@ -507,7 +509,7 @@ class _PresentationToolbarViewState extends State<PresentationToolbarView> {
                               onPressed: _animation == null
                                   ? null
                                   : () async {
-                                      final remove = await showDialog<bool>(
+                                      final remove = await openDialog<bool>(
                                         context: context,
                                         builder: (context) => AlertDialog(
                                           title: Text(
@@ -907,7 +909,7 @@ class _PresentationToolbarViewState extends State<PresentationToolbarView> {
                                   final fullScreen = await isFullScreen();
                                   if (context.mounted) {
                                     final requestedFullScreen =
-                                        await showDialog<bool>(
+                                        await openDialog<bool>(
                                           context: context,
                                           builder: (context) =>
                                               PresentationControlsDialog(

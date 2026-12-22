@@ -23,7 +23,7 @@ final _dataSettingsPage = SettingsLeapPage<ButterflySettings>(
           hintBuilder: (context) => 'Notizbücher auf allen Geräten gleich halten und in Obsidian lesen',
           icon: PhosphorIconsLight.arrowsClockwise,
           enabled: (context, state) => !kIsWeb,
-          onTap: (context) => showDialog(
+          onTap: (context) => openDialog(
             context: context,
             builder: (_) => const ConnectionsDialog(),
           ),
@@ -95,7 +95,7 @@ final _dataSettingsPage = SettingsLeapPage<ButterflySettings>(
 
 Future<void> _resetAllSettings(BuildContext context) async {
   final localizations = AppLocalizations.of(context);
-  final confirmed = await showDialog<bool>(
+  final confirmed = await openDialog<bool>(
     context: context,
     builder: (context) => AlertDialog(
       title: Text(localizations.resetAllSettings),

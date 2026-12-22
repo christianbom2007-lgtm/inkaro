@@ -1,3 +1,5 @@
+import 'package:butterfly/widgets/feel.dart';
+
 import 'dart:math';
 
 import 'package:butterfly/widgets/look.dart';
@@ -157,7 +159,7 @@ class _PropertyCardState extends State<_PropertyCard> {
     final fileSystem = context.read<ButterflyFileSystem>();
     final packSystem = fileSystem.buildDefaultPackSystem();
     final bloc = context.read<DocumentBloc>();
-    final result = await showDialog<PackAssetLocation>(
+    final result = await openDialog<PackAssetLocation>(
       context: context,
       builder: (context) => BlocProvider.value(
         value: bloc,

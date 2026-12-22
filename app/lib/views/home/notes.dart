@@ -1,3 +1,5 @@
+import 'package:butterfly/widgets/feel.dart';
+
 import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
@@ -366,7 +368,7 @@ class NotesHomeState extends State<NotesHome> {
   }, 'Verschieben in den Papierkorb ging nicht');
 
   Future<String?> _askName(String title, [String initial = '']) =>
-      showDialog<String>(
+      openDialog<String>(
         context: context,
         builder: (context) => _NameDialog(title, initial),
       );
@@ -382,7 +384,7 @@ class NotesHomeState extends State<NotesHome> {
   }
 
   Future<void> _move(FileSystemEntity<NoteFile> entity) async {
-    await showDialog(
+    await openDialog(
       context: context,
       builder: (_) => FileSystemAssetMoveDialog(
         assets: [entity.location],
@@ -712,7 +714,7 @@ class NotesHomeState extends State<NotesHome> {
                           failed: state.status != DriveStatus.idle,
                           onPressed: context.read<DriveSync>().syncNow,
                         ),
-                  onTap: () => showDialog(
+                  onTap: () => openDialog(
                     context: context,
                     builder: (_) => const ConnectionsDialog(),
                   ),
@@ -797,7 +799,7 @@ class NotesHomeState extends State<NotesHome> {
         builder: (context, snapshot) {
           final infos = snapshot.data;
           if (infos == null || infos.length != files.length) {
-            return const Center(child: CircularProgressIndicator());
+            return const Loading();
           }
           final marked = [
             for (final (index, file) in files.indexed)

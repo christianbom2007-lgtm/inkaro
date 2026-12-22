@@ -1,3 +1,5 @@
+import 'package:butterfly/widgets/feel.dart';
+
 import 'dart:async';
 import 'dart:math';
 
@@ -520,7 +522,7 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
 
   Future<void> _leave() async {
     if (_sheets.isEmpty) return Navigator.of(context).pop();
-    final leave = await showDialog<bool>(
+    final leave = await openDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Scans verwerfen?'),

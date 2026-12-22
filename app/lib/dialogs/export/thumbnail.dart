@@ -1,3 +1,5 @@
+import 'package:butterfly/widgets/feel.dart';
+
 import 'dart:math';
 
 import 'package:butterfly/bloc/document_bloc.dart';
@@ -183,7 +185,7 @@ class _ThumbnailCaptureDialogState extends State<ThumbnailCaptureDialog> {
                     }
                   });
 
-                  return const Center(child: CircularProgressIndicator());
+                  return const Loading();
                 }
 
                 Rect restrictRect(Rect rect) {

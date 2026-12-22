@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/cubits/transform.dart';
 import 'package:material_ui/material_ui.dart';
@@ -32,7 +33,7 @@ class PacksAction extends Action<PacksIntent> {
   Future<dynamic> invoke(PacksIntent intent) {
     var bloc = context.read<DocumentBloc>();
     var transformCubit = context.read<TransformCubit>();
-    return showDialog(
+    return openDialog(
       context: context,
       builder: (context) => MultiBlocProvider(
         providers: [

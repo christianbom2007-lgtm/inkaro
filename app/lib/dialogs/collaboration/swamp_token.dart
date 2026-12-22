@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/api/swamp.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:material_leap/material_leap.dart';
@@ -6,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 Future<SwampAccessToken?> showSwampJoinTokenDialog(
   BuildContext context, {
   String? savedToken,
-}) => showDialog<SwampAccessToken>(
+}) => openDialog<SwampAccessToken>(
   context: context,
   builder: (context) => _SwampJoinTokenDialog(savedToken: savedToken),
 );
