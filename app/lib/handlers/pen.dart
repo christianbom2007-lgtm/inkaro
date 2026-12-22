@@ -19,6 +19,13 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
   Offset? lastPosit;
   Offset? localPos;
 
+  final _scribble = ScribbleDetector();
+  int? _scribblePointer;
+  int _scribbleChecked = 0;
+
+  /// Strokes that disappear if the pen is lifted now.
+  List<Renderer<PadElement>> _scribbled = const [];
+
   PenHandler(super.data);
 
   // Create foregrounds for rendering the PenRendere
@@ -29,14 +36,33 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
     DocumentPage page,
     DocumentInfo info, [
     Area? currentArea,
-  ]) => [...elements.values, ..._submittedElements]
-      .map(
-        (e) => e.points.length > 1
-            ? PenRenderer(e.copyWith(id: createUniqueId()))
-            : null,
-      )
-      .whereType<Renderer>()
-      .toList();
+  ]) => [
+    // Fade out what the scribble would delete.
+    for (final renderer in _scribbled)
+      if (renderer.element case final PenElement e)
+        PenRenderer(
+          e.copyWith(
+            id: createUniqueId(),
+            combineId: null,
+            property: e.property.copyWith(
+              strokeWidth: e.property.strokeWidth * 1.15,
+              paint: ElementPaint.solid(
+                color:
+                    (page.backgrounds.firstOrNull?.defaultColor ??
+                            SRGBColor.white)
+                        .withValues(a: 0xE4),
+              ),
+            ),
+          ),
+        ),
+    ...[...elements.values, ..._submittedElements]
+        .map(
+          (e) => e.points.length > 1
+              ? PenRenderer(e.copyWith(id: createUniqueId()))
+              : null,
+        )
+        .whereType<Renderer>(),
+  ];
 
   // Reset the input for the handler.
   @override
@@ -49,10 +75,12 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
     lastPosition.clear();
     points.clear();
     lastPosit = null;
+    _resetScribble();
   }
 
   @override
   void onPointerCancel(PointerCancelEvent event, EventContext context) {
+    if (event.pointer == _scribblePointer) _resetScribble();
     if (elements.remove(event.pointer) == null) return;
     _elementPoints.remove(event.pointer);
     lastPosition.remove(event.pointer);
@@ -83,9 +111,81 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
       refresh: false,
     );
     lastPosition.remove(event.pointer);
+    if (_finishScribble(event, context)) {
+      points.clear();
+      lastPosit = null;
+      return;
+    }
     submitElements(context.getDocumentBloc(), [event.pointer]);
     points.clear();
     lastPosit = null;
+  }
+
+  void _resetScribble() {
+    _scribble.clear();
+    _scribblePointer = null;
+    _scribbleChecked = 0;
+    _scribbled = const [];
+  }
+
+  bool get _isHighlighter => (data.property.paint.realColor?.a ?? 255) < 0xE0;
+
+  void _trackScribble(PointerEvent event, EventContext context) {
+    if (event.pointer != _scribblePointer) return;
+    _scribble.add(event.localPosition, event.timeStamp);
+    // Checking every point would cost time while writing.
+    if (_scribble.points.length < _scribbleChecked + 6) return;
+    _scribbleChecked = _scribble.points.length;
+    _scribbled = _findScribbled(context);
+  }
+
+  List<Renderer<PadElement>> _findScribbled(EventContext context) {
+    if (!_scribble.isScribble) return const [];
+    final state = context.getState();
+    if (state == null) return const [];
+    final transform = context.getCameraTransform();
+    final hull = convexHull(_scribble.points);
+    var bounds = Rect.fromPoints(
+      transform.localToGlobal(hull.first),
+      transform.localToGlobal(hull.first),
+    );
+    for (final point in hull) {
+      final global = transform.localToGlobal(point);
+      bounds = bounds.expandToInclude(Rect.fromPoints(global, global));
+    }
+    return [
+      for (final renderer
+          in context.getEditorController().rendererCubit.visibleRenderers(
+            bounds,
+          ))
+        if (renderer.element case final PenElement element
+            when element.id != null &&
+                element.rotation == 0 &&
+                !state.invisibleLayers.contains(renderer.layer) &&
+                _scribble.coversIn([
+                  for (final point in element.points)
+                    transform.globalToLocal(point.toOffset()),
+                ], hull))
+          renderer,
+    ];
+  }
+
+  /// Deletes what was scribbled over. Undo brings it back in one step.
+  bool _finishScribble(PointerUpEvent event, EventContext context) {
+    if (event.pointer != _scribblePointer) return false;
+    _scribble.add(event.localPosition, event.timeStamp);
+    final ids = _findScribbled(context)
+        .map((e) => e.element.id)
+        .nonNulls
+        .toList();
+    _resetScribble();
+    if (ids.isEmpty) return false;
+    elements.remove(event.pointer);
+    _elementPoints.remove(event.pointer);
+    final bloc = context.getDocumentBloc();
+    bloc.add(ElementsRemoved(ids, pageName: bloc.state.pageName));
+    context.refreshForegrounds();
+    return true;
   }
 
   DocumentBloc? _bloc;
@@ -238,6 +338,11 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
     }
     elements.remove(event.pointer);
     _elementPoints.remove(event.pointer);
+    _resetScribble();
+    if (!_isHighlighter && elements.isEmpty) {
+      _scribblePointer = event.pointer;
+      _scribble.add(event.localPosition, event.timeStamp);
+    }
     addPoint(
       context.buildContext,
       event.pointer,
@@ -265,6 +370,7 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
         _tickShapeDetection(event.pointer, context, event.localPosition);
       },
     );
+    _trackScribble(event, context);
     // Call the addPoint function to add a point to the current brush stroke.
     addPoint(
       context.buildContext,
@@ -295,11 +401,18 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
     EventContext context,
     Offset localPosition,
   ) {
-    if (!data.shapeDetectionEnabled) return;
+    if (!data.shapeDetectionEnabled || _scribbled.isNotEmpty) return;
     final element = elements[pointer];
     if (element == null || points.length > 600 || points.isEmpty) {
       return;
     }
+
+    // A pause within a small letter must not turn it into a shape.
+    var bounds = Rect.fromPoints(points.first, points.first);
+    for (final point in points) {
+      bounds = bounds.expandToInclude(Rect.fromPoints(point, point));
+    }
+    if (bounds.longestSide < 60) return;
 
     final transform = context.getCameraTransform();
     final creationTransform = CameraTransform(

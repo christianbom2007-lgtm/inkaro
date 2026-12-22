@@ -3,10 +3,12 @@ import 'dart:ui' as ui;
 
 import 'package:archive/archive.dart';
 import 'package:butterfly/helpers/color.dart';
+import 'package:butterfly/models/paper.dart';
 import 'package:butterfly/visualizer/preset.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:material_leap/material_leap.dart';
 
@@ -36,10 +38,43 @@ class DocumentDefaults {
     }
   }
 
+  static PenTool get fountainPen => PenTool(
+    id: createUniqueId(),
+    name: 'Füller',
+    displayIcon: 'penNib',
+    shapeDetectionEnabled: true,
+    shapeDetectionTime: .6,
+    property: const PenProperty(strokeWidth: 2.6, thinning: .55),
+  );
+
+  static PenTool get ballpointPen => PenTool(
+    id: createUniqueId(),
+    name: 'Kugelschreiber',
+    shapeDetectionEnabled: true,
+    shapeDetectionTime: .6,
+    property: const PenProperty(strokeWidth: 1.9, thinning: .08),
+  );
+
+  /// Overlapping strokes do not get darker, and a held stroke turns straight.
+  static PenTool get highlighter => PenTool(
+    id: createUniqueId(),
+    name: 'Marker',
+    displayIcon: 'highlighterCircle',
+    combinePaths: true,
+    shapeDetectionEnabled: true,
+    property: const PenProperty(
+      strokeWidth: 18,
+      thinning: 0,
+      paint: ElementPaint.solid(color: SRGBColor(0x80FFD60A)),
+    ),
+  );
+
   static List<Tool> createTools([SRGBColor? background]) =>
       [
             SelectTool(mode: SelectMode.lasso, id: createUniqueId()),
-            PenTool(id: createUniqueId()),
+            fountainPen,
+            ballpointPen,
+            highlighter,
             EraserTool(id: createUniqueId(), mode: EraserMode.path),
             UndoTool(id: createUniqueId()),
             RedoTool(id: createUniqueId()),
@@ -165,6 +200,10 @@ class DocumentDefaults {
     }
 
     return Future.wait([
+      for (final paper in Paper.all)
+        if (background == null ||
+            (background == PatternBackground.dark) == paper.dark)
+          createPaperTemplate(paper),
       ...PatternTemplate.values
           .where((e) => background == null || e.background == background)
           .map((e) async {
@@ -286,6 +325,42 @@ class DocumentDefaults {
     final metadata = createMetadata(type: NoteFileType.pack);
     final data = NoteData(Archive()).setMetadata(metadata);
     return data;
+  }
+
+  static final _paperThumbnails = <String, Uint8List>{};
+
+  static Future<Uint8List> _paperThumbnail(Paper paper) async {
+    final cached = _paperThumbnails[paper.name];
+    if (cached != null) return cached;
+    final info = await vg.loadPicture(SvgStringLoader(paper.toSvg()), null);
+    const width = kThumbnailWidth, height = kThumbnailHeight;
+    final recorder = ui.PictureRecorder();
+    // The upper part of the sheet, large enough to tell the rulings apart.
+    ui.Canvas(recorder)
+      ..scale(width / info.size.width)
+      ..drawPicture(info.picture);
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(width, height);
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    info.picture.dispose();
+    picture.dispose();
+    image.dispose();
+    return _paperThumbnails[paper.name] = bytes!.buffer.asUint8List();
+  }
+
+  static Future<NoteData> createPaperTemplate(Paper paper) async {
+    final page = DocumentPage(
+      backgrounds: [paper.toBackground()],
+      areas: [paper.toArea('Blatt 1')],
+    );
+    return NoteData(Archive())
+        .setMetadata(
+          createMetadata(type: NoteFileType.template, name: paper.name),
+        )
+        .setInfo(createInfo(paper.color))
+        .setPage(page)
+        .$1
+        .setThumbnail(await _paperThumbnail(paper));
   }
 
   static Future<NoteData> createTemplate({

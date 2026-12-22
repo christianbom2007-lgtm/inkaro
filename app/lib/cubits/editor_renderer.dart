@@ -649,6 +649,13 @@ class RendererCubit(
     }
 
     if (cameraViewport.unbakedElements.isEmpty && !reset) return;
+    if (!reset &&
+        cameraViewport.unbakedElements.any(
+          (e) => e is PenRenderer && e.isHighlighter,
+        )) {
+      // A highlighter goes below ink that is already part of the image.
+      reset = true;
+    }
     final currentLayer = blocState.currentLayer;
     List<Renderer<PadElement>> visibleElements;
     final oldVisible = cameraViewport.visibleElements;

@@ -1,5 +1,6 @@
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/helpers/rect.dart';
+import 'package:butterfly/models/paper.dart';
 import 'package:butterfly/models/viewport.dart';
 import 'package:butterfly/renderers/renderer.dart';
 import 'package:butterfly/views/navigator/constants.dart';
@@ -41,6 +42,31 @@ void _paintRenderer(
   if (transformed) canvas.restore();
 }
 
+/// Puts highlighter strokes below the ink, but above the pictures and PDF pages
+/// they were drawn on.
+List<Renderer> orderHighlighters(List<Renderer> renderers) {
+  if (!renderers.any((e) => e is PenRenderer && e.isHighlighter)) {
+    return renderers;
+  }
+  final result = <Renderer>[];
+  var position = 0;
+  for (final renderer in renderers) {
+    if (renderer is PenRenderer && renderer.isHighlighter) {
+      result.insert(position++, renderer);
+      continue;
+    }
+    result.add(renderer);
+    if (renderer.element
+        case PdfElement() ||
+            ImageElement() ||
+            SvgElement() ||
+            TextureElement()) {
+      position = result.length;
+    }
+  }
+  return result;
+}
+
 Rect? _groupBounds(Iterable<PenRenderer> renderers) {
   Rect? bounds;
   for (final renderer in renderers) {
@@ -68,9 +94,9 @@ void _paintRenderers(
   Iterable<Renderer> renderers, {
   bool foreground = false,
 }) {
-  final rendererList = renderers is List<Renderer>
-      ? renderers
-      : renderers.toList();
+  final rendererList = orderHighlighters(
+    renderers is List<Renderer> ? renderers : renderers.toList(),
+  );
   Map<String, List<PenRenderer>>? groups;
   for (final renderer in rendererList.whereType<PenRenderer>()) {
     final combineId = renderer.element.combineId;
@@ -129,7 +155,13 @@ void _paintRenderers(
       );
       continue;
     }
-    canvas.saveLayer(_groupBounds(group), Paint());
+    canvas.saveLayer(
+      _groupBounds(group),
+      Paint()
+        ..blendMode = group.every((e) => e.isHighlighter)
+            ? BlendMode.multiply
+            : BlendMode.srcOver,
+    );
     for (final groupedRenderer in group) {
       _paintRenderer(
         canvas,
@@ -258,6 +290,18 @@ class ViewPainter extends CustomPainter {
     if (renderBackground) {
       for (final e in cameraViewport.backgrounds) {
         e.build(canvas, size, document, page, info, transform, colorScheme);
+      }
+      final sheet = currentArea?.rect;
+      if (sheet != null && colorScheme != null && isPaper(page.backgrounds)) {
+        // Show one sheet lying on a desk instead of repeating the paper.
+        final desk = transform.localToGlobalRect(Offset.zero & size).inflate(4);
+        canvas.drawPath(
+          Path()
+            ..fillType = PathFillType.evenOdd
+            ..addRect(desk)
+            ..addRect(sheet),
+          Paint()..color = colorScheme!.surfaceContainerHighest,
+        );
       }
     }
     final belowLayerImage = cameraViewport.belowLayerImage;

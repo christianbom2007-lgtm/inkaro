@@ -15,6 +15,7 @@ import 'package:butterfly/dialogs/collaboration/swamp_token.dart';
 import 'package:butterfly/embed/embedding.dart';
 import 'package:butterfly/embed/view_state.dart';
 import 'package:butterfly/models/defaults.dart';
+import 'package:butterfly/models/paper.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:butterfly/renderers/renderer.dart';
 import 'package:butterfly/services/document_state.dart';
@@ -470,7 +471,11 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
               await fileSystem
                   .buildTemplateSystem(remote)
                   .getDefaultFile(defaultTemplate) ??
-              await DocumentDefaults.createTemplate();
+              await DocumentDefaults.createPaperTemplate(
+                Theme.of(context).brightness == Brightness.dark
+                    ? Paper.standardDark
+                    : Paper.standard,
+              );
           document = template.createDocument(
             name: name,
             createdAt: DateTime.now(),

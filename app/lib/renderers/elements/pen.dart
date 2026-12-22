@@ -16,6 +16,17 @@ class PenRenderer extends Renderer<PenElement> {
       element.property.paint.previewColor.a > 0 &&
       element.property.fillPaint.previewColor.a > 0;
 
+  /// Translucent strokes mark something. They belong between the page and the
+  /// ink, so that writing and printed text stay fully readable.
+  bool get isHighlighter {
+    final paint = element.property.paint;
+    return paint is SolidElementPaint &&
+        paint.blur == 0 &&
+        paint.color.a > 0 &&
+        paint.color.a < 0xE0 &&
+        element.property.fillPaint.previewColor.a == 0;
+  }
+
   Path? _cachedFillPath;
   Path? _cachedStrokePath;
   Rect? _paintBounds;
@@ -212,6 +223,8 @@ class PenRenderer extends Renderer<PenElement> {
         );
         paint.blendMode = BlendMode.plus;
       }
+    } else if (isHighlighter) {
+      paint.blendMode = BlendMode.multiply;
     }
     canvas.drawPath(path, paint);
   }
