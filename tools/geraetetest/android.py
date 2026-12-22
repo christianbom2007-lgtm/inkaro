@@ -178,11 +178,12 @@ errors('beim Einrichten')
 tap('Notizbuch', exact=True)
 shot('neues-notizbuch')
 labels()
-sh('input keyevent KEYCODE_ESCAPE') if 'mInputShown=true' in sh('dumpsys input_method') else None
+# Die Tastatur bleibt offen: „Anlegen“ muss auch daneben erreichbar sein.
 if not tap('Anlegen', exact=True, tries=2):
     tap('Notizbuch', exact=True)
     tap('Anlegen', exact=True)
 time.sleep(4)
+tap('Eine Seite weiter', exact=True)
 shot('leere-seite')
 labels()
 
@@ -242,6 +243,8 @@ for seed in (1, 2, 3):
              '--ignore-security-exceptions 2500', timeout=400)
     check(f'2500 zufällige Eingaben, Runde {seed}', 'CRASH' not in out and 'NOT RESPONDING' not in out,
           out.strip()[-300:] if 'CRASH' in out or 'NOT RESPONDING' in out else '')
+    sh('cmd statusbar collapse')
+    time.sleep(5)
     shot(f'zufall-{seed}')
     print('Speicher', memory(), 'MB')
     errors(f'bei Zufallseingaben {seed}')

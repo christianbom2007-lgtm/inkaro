@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:butterfly/widgets/look.dart';
@@ -504,7 +505,10 @@ class NotesHomeState extends State<NotesHome> {
                     Expanded(
                       child: Text(
                         shortApplicationName,
-                        style: TextTheme.of(context).headlineSmall,
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.fade,
+                        style: TextTheme.of(context).titleLarge,
                       ),
                     ),
                     const _ThemeSwitch(),
@@ -790,6 +794,77 @@ class NotesHomeState extends State<NotesHome> {
     await (await openNoteStore()).deleteForever(entry);
   }, 'Löschen ging nicht');
 
+  /// Held upright or beside another app, the buttons get a row of their own.
+  Widget _titleBar(String title, double width) {
+    final text = Text(
+      title,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: TextTheme.of(context).headlineMedium,
+    );
+    final labels = width >= 440;
+    final actions = [
+      SearchExpand(
+        width: math.min(220, math.max(120, width - 210)),
+        onChanged: (value) => setState(() => _search = value),
+      ),
+      IconButton(
+        icon: const Icon(PhosphorIconsLight.arrowClockwise),
+        tooltip: 'Aktualisieren',
+        onPressed: reload,
+      ),
+      IconButton(
+        icon: const Icon(PhosphorIconsLight.downloadSimple),
+        tooltip: 'Dateien importieren',
+        onPressed: _import,
+      ),
+      if (labels) ...[
+        const SizedBox(width: 8),
+        OutlinedButton.icon(
+          onPressed: _newWhiteboard,
+          icon: const Icon(PhosphorIconsLight.graph),
+          label: const Text('Whiteboard'),
+        ),
+        const SizedBox(width: 8),
+        FilledButton.icon(
+          onPressed: _newNotebook,
+          icon: const Icon(PhosphorIconsLight.plus),
+          label: const Text('Notizbuch'),
+        ),
+      ] else ...[
+        IconButton(
+          icon: const Icon(PhosphorIconsLight.graph),
+          tooltip: 'Whiteboard',
+          onPressed: _newWhiteboard,
+        ),
+        IconButton.filled(
+          icon: const Icon(PhosphorIconsLight.plus),
+          tooltip: 'Notizbuch',
+          onPressed: _newNotebook,
+        ),
+      ],
+    ];
+    if (width >= 700) {
+      return Row(
+        children: [
+          Expanded(child: text),
+          ...actions,
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        text,
+        const SizedBox(height: 8),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(children: actions),
+        ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final title = _section == NotesSection.folder
@@ -807,41 +882,9 @@ class NotesHomeState extends State<NotesHome> {
                 children: [
                   Padding(
                     padding: const EdgeInsets.fromLTRB(28, 18, 28, 12),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            title,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextTheme.of(context).headlineMedium,
-                          ),
-                        ),
-                        SearchExpand(
-                          onChanged: (value) => setState(() => _search = value),
-                        ),
-                        IconButton(
-                          icon: const Icon(PhosphorIconsLight.arrowClockwise),
-                          tooltip: 'Aktualisieren',
-                          onPressed: reload,
-                        ),
-                        IconButton(
-                          icon: const Icon(PhosphorIconsLight.downloadSimple),
-                          tooltip: 'Dateien importieren',
-                          onPressed: _import,
-                        ),
-                        const SizedBox(width: 8),
-                        OutlinedButton.icon(
-                          onPressed: _newWhiteboard,
-                          icon: const Icon(PhosphorIconsLight.graph),
-                          label: const Text('Whiteboard'),
-                        ),
-                        const SizedBox(width: 8),
-                        FilledButton.icon(
-                          onPressed: _newNotebook,
-                          icon: const Icon(PhosphorIconsLight.plus),
-                          label: const Text('Notizbuch'),
-                        ),
-                      ],
+                    child: LayoutBuilder(
+                      builder: (context, constraints) =>
+                          _titleBar(title, constraints.maxWidth),
                     ),
                   ),
                   Expanded(

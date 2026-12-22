@@ -186,7 +186,9 @@ class MainViewViewportState extends State<MainViewViewport>
   @override
   Widget build(BuildContext context) {
     return SizedBox.expand(
-      child: RepaintBoundary(
+      // The painters fill whatever they are given. Without an edge they would
+      // show below the canvas while the keyboard makes it smaller.
+      child: ClipRect(
         child: LayoutBuilder(
           builder: (context, constraints) {
             final viewportSize = constraints.biggest;

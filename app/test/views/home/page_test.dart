@@ -13,6 +13,7 @@ import 'package:butterfly/views/home/page.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_leap/l10n/leap_localizations.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -127,6 +128,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
   });
+
+  for (final width in [600.0, 660.0, 780.0, 800.0, 960.0, 1280.0]) {
+    testWidgets('alle Knöpfe sind bei Breite $width erreichbar', (
+      tester,
+    ) async {
+      await openHome(tester, Size(width, 1000));
+      expect(tester.takeException(), isNull);
+      expect(tester.getSize(find.text('Inkaro').first).height, lessThan(40));
+      for (final icon in [
+        PhosphorIconsLight.arrowClockwise,
+        PhosphorIconsLight.downloadSimple,
+        PhosphorIconsLight.graph,
+        PhosphorIconsLight.plus,
+      ]) {
+        final box = tester.getRect(find.byIcon(icon).first);
+        expect(box.right, lessThan(width), reason: '$icon');
+        expect(box.left, greaterThan(276), reason: '$icon');
+      }
+      await tester.tap(find.byIcon(PhosphorIconsLight.magnifyingGlass).first);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   testWidgets('Seitenleiste zeigt alle Bereiche', (tester) async {
     await openHome(tester, const Size(1920, 1080));
