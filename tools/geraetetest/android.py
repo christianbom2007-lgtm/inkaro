@@ -14,9 +14,18 @@ APP = 'de.inkaro.app'
 DATA = f'/sdcard/Android/data/{APP}/files/Inkaro'
 
 
-def adb(*args, binary=False, timeout=120):
-    done = subprocess.run(['adb', *args], capture_output=True, timeout=timeout)
-    return done.stdout if binary else (done.stdout + done.stderr).decode(errors='replace')
+def adb(*args, binary=False, timeout=60):
+    for attempt in range(3):
+        try:
+            done = subprocess.run(['adb', *args], capture_output=True, timeout=timeout)
+            if b'device offline' not in done.stderr:
+                return done.stdout if binary else (done.stdout + done.stderr).decode(errors='replace')
+        except subprocess.TimeoutExpired:
+            pass
+        print('Emulator antwortet nicht:', ' '.join(args)[:80], flush=True)
+        subprocess.run(['adb', 'reconnect', 'offline'], capture_output=True, timeout=30)
+        time.sleep(10)
+    return b'' if binary else ''
 
 
 def sh(command, **kw):
@@ -134,19 +143,7 @@ sh('settings put system accelerometer_rotation 0; settings put secure immersive_
 sh('settings put global hide_error_dialogs 0; svc power stayon true; wm dismiss-keyguard')
 print('Android', sh('getprop ro.build.version.release').strip(), sh('wm size').strip(), sh('wm density').strip())
 
-# 1. Genau die Datei von der Download-Seite, über die Übersetzung für ARM.
-out = adb('install', '-r', '--abi', 'arm64-v8a', 'echt.apk', timeout=300)
-if check('Datei der Download-Seite lässt sich installieren', 'Success' in out, out.strip()[-200:]):
-    adb('logcat', '-c')
-    start(25)
-    alive = bool(pid())
-    print('Datei der Download-Seite läuft (übersetzt):', alive)
-    shot('echt')
-    if not alive:
-        print(adb('logcat', '-d', '-v', 'brief', '-t', '60')[-5000:])
-    adb('uninstall', APP)
-
-# 2. Dieselbe App für diesen Prozessor.
+# 1. Die App für diesen Prozessor.
 out = adb('install', 'x64.apk', timeout=300)
 check('Installation', 'Success' in out, out.strip()[-200:])
 adb('logcat', '-c')
@@ -242,4 +239,18 @@ for path in notes():
     check(f'Datei lesbar: {path.split("/")[-1]}', is_notebook(content), f'{len(content)} Bytes')
 
 print(sh(f"cat /sdcard/Android/data/{APP}/files/logs.json /data/data/{APP}/files/logs.json 2>/dev/null")[-3000:])
+adb('uninstall', APP)
+
+# 3. Genau die Datei von der Download-Seite, über die Übersetzung für ARM.
+out = adb('install', '-r', '--abi', 'arm64-v8a', 'echt.apk', timeout=300)
+if check('Datei der Download-Seite lässt sich installieren', 'Success' in out, out.strip()[-200:]):
+    adb('logcat', '-c')
+    start(25)
+    alive = bool(pid())
+    print('Datei der Download-Seite läuft (übersetzt):', alive)
+    shot('echt')
+    if not alive:
+        print(adb('logcat', '-d', '-v', 'brief', '-t', '60')[-5000:])
+    adb('uninstall', APP)
+
 finish()

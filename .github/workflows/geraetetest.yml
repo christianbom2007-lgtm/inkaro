@@ -93,6 +93,7 @@ jobs:
       - name: Tablet starten
         timeout-minutes: 8
         run: |
+          pkill java || true; free -m | sed -n 2p
           sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost "$AGENT_TOOLSDIRECTORY/CodeQL"
           df -h / | tail -1; ls -l /dev/kvm
           export ANDROID_AVD_HOME="$HOME/.android/avd"; mkdir -p "$ANDROID_AVD_HOME"
@@ -103,7 +104,7 @@ jobs:
           yes | "$tools/sdkmanager" --install "$image" platform-tools emulator > sdk.log 2>&1 || tail -20 sdk.log
           echo no | "$tools/avdmanager" create avd -n tablet -k "$image" -d pixel_tablet
           nohup "$ANDROID_HOME/emulator/emulator" -avd tablet -no-window -no-audio -no-boot-anim -no-snapshot \
-            -gpu swiftshader_indirect -memory 6144 -cores 4 > emulator.log 2>&1 &
+            -gpu swiftshader_indirect -memory 4096 -cores 3 > emulator.log 2>&1 &
           sleep 25; tail -15 emulator.log
           timeout 120 "$ANDROID_HOME/platform-tools/adb" wait-for-device || { tail -40 emulator.log; exit 1; }
           for i in $(seq 120); do
@@ -116,7 +117,7 @@ jobs:
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           pip install --quiet pillow
           curl -sSL -o echt.apk "https://github.com/$GITHUB_REPOSITORY/releases/download/aktuell/Inkaro.apk"
-          python3 -u tools/geraetetest/android.py
+          python3 -u tools/geraetetest/android.py || { e=$?; tail -15 emulator.log; exit $e; }
 
   windows:
     name: Windows
