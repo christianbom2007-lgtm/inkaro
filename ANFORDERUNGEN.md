@@ -23,4 +23,4 @@
 - [x] Obsidian unter Windows: Notizen als PDF und Markdown in den Vault, Aufgaben
 - [ ] Widgets für den Startbildschirm
 - [ ] Fehlerprotokoll in den Einstellungen mit einem Knopf zum Kopieren
-- [ ] Windows- und Android-Paket: Bauanleitung in .github/workflows/inkaro.yml, noch nie gelaufen
+- [ ] Windows- und Android-Paket: Bauanleitung in .github/workflows/inkaro.yml
