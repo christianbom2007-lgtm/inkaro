@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/motion.dart';
 import 'package:butterfly/services/calculator.dart';
 import 'package:butterfly/services/calculator_tools.dart';
 import 'package:butterfly/views/calculator_tools.dart';
@@ -85,7 +86,15 @@ class _CalculatorWindowState extends State<_CalculatorWindow> {
               onDrag: (delta) => setState(
                 () => _memory.position = _position = position + delta,
               ),
-              onResize: () => setState(() {}),
+              // Grows to the left, away from the tools.
+              onResize: () => setState(
+                () => _memory.position = _position = position.translate(
+                  _memory.expanded
+                      ? _width - _expandedWidth
+                      : _expandedWidth - _width,
+                  0,
+                ),
+              ),
               onClose: () => calculatorOpen.value = false,
             ),
           ),
@@ -265,6 +274,7 @@ class _CalculatorState extends State<Calculator> {
       _memory.mode = .basic;
     });
     widget.onResize?.call();
+    _focus.requestFocus();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_expandedKey, _memory.expanded);
   }
@@ -658,15 +668,18 @@ class _CalculatorState extends State<Calculator> {
               ),
               SizedBox(
                 height: 20,
-                child: Text(
-                  _error ?? (preview == null ? '' : '= ${_show(preview)}'),
-                  textAlign: TextAlign.end,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    color: _error != null
-                        ? colors.error
-                        : colors.onSurfaceVariant,
+                child: Shake(
+                  trigger: _error,
+                  child: Text(
+                    _error ?? (preview == null ? '' : '= ${_show(preview)}'),
+                    textAlign: TextAlign.end,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: _error != null
+                          ? colors.error
+                          : colors.onSurfaceVariant,
+                    ),
                   ),
                 ),
               ),

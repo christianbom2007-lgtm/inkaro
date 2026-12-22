@@ -79,4 +79,51 @@ void main() {
     expect(pressed, 1);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('die Seite hinter einem Fenster aus Glas wird weich', (
+    tester,
+  ) async {
+    for (final glass in [true, false]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          key: ValueKey(glass),
+          theme: getThemeData('', true),
+          navigatorObservers: [GlassObserver()],
+          builder: (_, child) => Look(
+            accent: Colors.blue,
+            glass: glass,
+            strength: .5,
+            child: child!,
+          ),
+          home: Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (_) => const AlertDialog(title: Text('Fenster')),
+              ),
+              child: const Text('Auf'),
+            ),
+          ),
+        ),
+      );
+      bool soft() => tester
+          .widget<ImageFiltered>(
+            find
+                .ancestor(
+                  of: find.text('Auf'),
+                  matching: find.byType(ImageFiltered),
+                )
+                .first,
+          )
+          .enabled;
+      expect(soft(), isFalse);
+      await tester.tap(find.text('Auf'));
+      await tester.pumpAndSettle();
+      expect(find.text('Fenster'), findsOneWidget);
+      expect(soft(), glass);
+      await tester.tapAt(const Offset(5, 5));
+      await tester.pumpAndSettle();
+      expect(soft(), isFalse);
+    }
+  });
 }

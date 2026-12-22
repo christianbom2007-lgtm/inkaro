@@ -424,7 +424,7 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
   ) {
     if (!data.shapeDetectionEnabled || _scribbled.isNotEmpty) return;
     final element = elements[pointer];
-    if (element == null || points.length > 600 || points.isEmpty) {
+    if (element == null || points.length < 2) {
       return;
     }
 
@@ -442,8 +442,7 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
       transform.position.rotate(Offset.zero, transform.rotation),
       transform.size,
     );
-    // Create recognizeUnistroke
-    final recognized = recognizeUnistroke(points);
+    final recognized = recognizeShape(points);
     final state = context.getState();
     final currentCollection = state!.currentCollection;
 

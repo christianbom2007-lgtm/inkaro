@@ -165,6 +165,18 @@ public class MainActivity extends FlutterActivity {
                     } else if (call.method.equals("setSymbol")) {
                         wantedSymbol = call.arguments();
                         result.success(null);
+                    } else if (call.method.equals("stayAwake")) {
+                        try {
+                            if (Boolean.TRUE.equals(call.arguments())) {
+                                SignInService.start(this);
+                            } else {
+                                SignInService.stop(this);
+                            }
+                            result.success(null);
+                        } catch (RuntimeException error) {
+                            // The sign-in also works without, if it is quick.
+                            result.error("stayAwake", error.toString(), null);
+                        }
                     } else {
                         result.notImplemented();
                     }

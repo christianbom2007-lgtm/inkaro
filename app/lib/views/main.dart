@@ -1270,14 +1270,22 @@ class _MainBody extends StatelessWidget {
     BuildContext context,
     ToolRuntimeState toolState,
   ) {
+    final selection = toolState.selection;
+    // The settings of a pen close as soon as the pen touches the page, and that
+    // stroke already counts. Nobody has to tap twice to go on writing.
+    final writes =
+        selection != null && selection.selected.every((e) => e is Tool);
+    void close() {
+      if (toolState.pinned) return;
+      context.read<ToolCubit>().resetSelection();
+    }
+
     return Listener(
-      behavior: toolState.pinned || toolState.selection == null
+      behavior: toolState.pinned || selection == null || writes
           ? HitTestBehavior.translucent
           : .opaque,
-      onPointerUp: (details) {
-        if (toolState.pinned) return;
-        context.read<ToolCubit>().resetSelection();
-      },
+      onPointerDown: writes ? (_) => close() : null,
+      onPointerUp: writes ? null : (_) => close(),
     );
   }
 

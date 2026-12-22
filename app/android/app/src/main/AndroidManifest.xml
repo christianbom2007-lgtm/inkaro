@@ -354,6 +354,12 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- Keeps the app awake while the person signs in with the browser -->
+        <service
+            android:name=".SignInService"
+            android:exported="false"
+            android:foregroundServiceType="shortService" />
+
         <!-- Flutter plugin registrant -->
         <meta-data
             android:name="flutterEmbedding"
@@ -368,6 +374,7 @@
         </intent>
     </queries>
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 </manifest>

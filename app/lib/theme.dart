@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/motion.dart';
 import 'package:flex_color_scheme/flex_color_scheme.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -145,6 +146,13 @@ ThemeData getThemeData(
   final colors = theme.colorScheme;
   final edge = BorderSide(color: colors.outlineVariant);
   return theme.copyWith(
+    pageTransitionsTheme: PageTransitionsTheme(
+      builders: {
+        for (final platform in TargetPlatform.values)
+          if (platform != TargetPlatform.iOS)
+            platform: const GrowTransitionsBuilder(),
+      },
+    ),
     // Hints look like the rest of the app instead of flashing up inverted.
     snackBarTheme: theme.snackBarTheme.copyWith(
       behavior: SnackBarBehavior.floating,

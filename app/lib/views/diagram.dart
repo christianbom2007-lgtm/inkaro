@@ -104,6 +104,11 @@ class DiagramPalette extends StatelessWidget implements PreferredSizeWidget {
           IconButton(
             tooltip: diagramShapeName(value),
             isSelected: value == shape,
+            style: value == shape
+                ? IconButton.styleFrom(
+                    backgroundColor: ColorScheme.of(context).primaryContainer,
+                  )
+                : null,
             onPressed: () => onChanged(value),
             icon: DiagramSymbol(value),
           ),
@@ -187,6 +192,18 @@ class _DiagramLayerState extends State<DiagramLayer> {
     _saving?.cancel();
     _keys.dispose();
     super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(DiagramLayer oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    // Another tool was taken, so the work on the symbol is over.
+    if (oldWidget.handler is DiagramHandler &&
+        widget.handler is! DiagramHandler) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => diagramFocus.value = null,
+      );
+    }
   }
 
   void _onFocus() {
@@ -803,7 +820,7 @@ class _DiagramLayerState extends State<DiagramLayer> {
     }
     final width = min(
       size.width - 16,
-      focus.connect ? 300.0 : buttons.length * 48.0 + 12,
+      focus.connect ? 300.0 : buttons.length * 44.0 + 12,
     );
     final above = anchor.top - height - 14;
     final top = above >= 72 ? above : anchor.bottom + 14;

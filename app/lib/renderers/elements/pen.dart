@@ -266,10 +266,18 @@ class PenRenderer extends Renderer<PenElement> {
   /// center of the points.
   List<List<Offset>> _getOutlines() {
     final property = element.property;
-    if (property.strokeStyle == .solid || element.points.length < 2) {
-      return [_getOutlinePoints(element.points)];
-    }
     final width = max(.1, property.strokeWidth);
+    // A tap has no direction to work out a line from.
+    if (_pointRect.longestSide == 0) return [_dot(Offset.zero, width)];
+    if (property.strokeStyle == .solid) {
+      final outline = _getOutlinePoints(element.points);
+      // Nothing is left of tiny loops that end where they began, like the dot
+      // of an i. They have to be seen all the same.
+      if (_pointRect.longestSide < width * 2 && _extent(outline) < width * .5) {
+        return [_dot(Offset.zero, width + _pointRect.longestSide / 2)];
+      }
+      return [outline];
+    }
     final (dash, gap) = strokePattern(property.strokeStyle);
     // The round ends stick out on both sides, so they are taken off here.
     final dashes = splitIntoDashes(
@@ -277,19 +285,28 @@ class PenRenderer extends Renderer<PenElement> {
       dash: (dash - 1) * width,
       gap: (gap + 1) * width,
     );
-    final center = _pointRect.center;
     return [
       for (final points in dashes)
         if (points.length == 1)
-          [
-            for (var i = 0; i <= 13; i++)
-              points.single.toOffset() -
-                  center +
-                  Offset.fromDirection(i * pi / 6, width / 2),
-          ]
+          _dot(points.single.toOffset() - _pointRect.center, width)
         else
           _getOutlinePoints(points, even: true),
     ];
+  }
+
+  static List<Offset> _dot(Offset center, double width) => [
+    for (var i = 0; i <= 13; i++)
+      center + Offset.fromDirection(i * pi / 6, width / 2),
+  ];
+
+  /// The larger side of the box around [points].
+  static double _extent(List<Offset> points) {
+    if (points.isEmpty) return 0;
+    var bounds = Rect.fromPoints(points.first, points.first);
+    for (final point in points) {
+      bounds = bounds.expandToInclude(Rect.fromPoints(point, point));
+    }
+    return bounds.longestSide;
   }
 
   List<Offset> _getOutlinePoints(List<PathPoint> source, {bool even = false}) {

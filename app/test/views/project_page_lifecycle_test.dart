@@ -507,6 +507,40 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
   });
 
+  testWidgets('the first stroke counts while the settings of the pen close', (
+    tester,
+  ) async {
+    final editor = await openEditor(tester);
+    final bloc = observer.lastDocumentBloc!;
+    DocumentLoadSuccess state() => bloc.state as DocumentLoadSuccess;
+    final index = state().info.tools.indexWhere((tool) => tool is PenTool);
+    await editor.toolCubit.changeTool(
+      editor,
+      bloc,
+      index: index,
+      allowBake: false,
+    );
+    editor.toolCubit.changeSelection(state().info.tools[index]);
+    await tester.pumpAndSettle();
+    expect(editor.toolCubit.state.selection, isNotNull);
+
+    final from = tester.getCenter(find.byType(MainViewViewport));
+    final pen = await tester.startGesture(
+      from - const Offset(200, 0),
+      kind: PointerDeviceKind.stylus,
+    );
+    for (var i = 0; i < 8; i++) {
+      await pen.moveBy(const Offset(12, 3));
+      await tester.pump(const Duration(milliseconds: 8));
+    }
+    await pen.up();
+    await tester.pumpAndSettle();
+    expect(editor.toolCubit.state.selection, isNull);
+    final stroke = state().page.content.single as PenElement;
+    expect(stroke.points.length, greaterThan(6));
+    await tester.pump(const Duration(seconds: 4));
+  });
+
   testWidgets('writing works while the palm rests on the screen', (
     tester,
   ) async {

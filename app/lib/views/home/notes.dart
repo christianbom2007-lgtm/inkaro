@@ -659,7 +659,10 @@ class NotesHomeState extends State<NotesHome> {
         childAspectRatio: ratio,
       ),
       itemCount: children.length,
-      itemBuilder: (_, index) => TiltTile(child: children[index]),
+      itemBuilder: (_, index) => Appear(
+        index: index,
+        child: TiltTile(child: children[index]),
+      ),
     ),
   );
 
@@ -1017,45 +1020,48 @@ class _NoteCard extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Expanded(
-          child: Material(
-            color: colors.surfaceContainerHigh,
-            clipBehavior: Clip.antiAlias,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(8),
-              side: BorderSide(color: colors.outlineVariant),
-            ),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                FutureBuilder(
-                  future: info,
-                  builder: (context, snapshot) {
-                    final image = snapshot.data?.thumbnail;
-                    return SkeletonHandoff(
-                      ready: snapshot.connectionState == ConnectionState.done,
-                      skeleton: const Skeleton(),
-                      child: image == null || image.isEmpty
-                          ? const SizedBox.expand()
-                          : Image.memory(
-                              image,
-                              fit: BoxFit.cover,
-                              gaplessPlayback: true,
-                              errorBuilder: (_, _, _) =>
-                                  const SizedBox.expand(),
-                            ),
-                    );
-                  },
-                ),
-                Material(
-                  type: MaterialType.transparency,
-                  child: InkWell(onTap: onTap),
-                ),
-                Positioned(
-                  top: 2,
-                  right: 2,
-                  child: LiquidHeart(filled: starred, onPressed: onStar),
-                ),
-              ],
+          child: Press(
+            depth: .03,
+            child: Material(
+              color: colors.surfaceContainerHigh,
+              clipBehavior: Clip.antiAlias,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+                side: BorderSide(color: colors.outlineVariant),
+              ),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  FutureBuilder(
+                    future: info,
+                    builder: (context, snapshot) {
+                      final image = snapshot.data?.thumbnail;
+                      return SkeletonHandoff(
+                        ready: snapshot.connectionState == ConnectionState.done,
+                        skeleton: const Skeleton(),
+                        child: image == null || image.isEmpty
+                            ? const SizedBox.expand()
+                            : Image.memory(
+                                image,
+                                fit: BoxFit.cover,
+                                gaplessPlayback: true,
+                                errorBuilder: (_, _, _) =>
+                                    const SizedBox.expand(),
+                              ),
+                      );
+                    },
+                  ),
+                  Material(
+                    type: MaterialType.transparency,
+                    child: InkWell(onTap: onTap),
+                  ),
+                  Positioned(
+                    top: 2,
+                    right: 2,
+                    child: LiquidHeart(filled: starred, onPressed: onStar),
+                  ),
+                ],
+              ),
             ),
           ),
         ),
@@ -1105,26 +1111,29 @@ class _PaperCard extends StatelessWidget {
     crossAxisAlignment: CrossAxisAlignment.stretch,
     children: [
       Expanded(
-        child: Material(
-          clipBehavior: Clip.antiAlias,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(8),
-            side: BorderSide(color: ColorScheme.of(context).outlineVariant),
-          ),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              FutureBuilder(
-                future: paper.toImage(),
-                builder: (_, snapshot) => snapshot.data == null
-                    ? const SizedBox.expand()
-                    : Image.memory(snapshot.data!, fit: BoxFit.contain),
-              ),
-              Material(
-                type: MaterialType.transparency,
-                child: InkWell(onTap: onTap),
-              ),
-            ],
+        child: Press(
+          depth: .03,
+          child: Material(
+            clipBehavior: Clip.antiAlias,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(8),
+              side: BorderSide(color: ColorScheme.of(context).outlineVariant),
+            ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                FutureBuilder(
+                  future: paper.toImage(),
+                  builder: (_, snapshot) => snapshot.data == null
+                      ? const SizedBox.expand()
+                      : Image.memory(snapshot.data!, fit: BoxFit.contain),
+                ),
+                Material(
+                  type: MaterialType.transparency,
+                  child: InkWell(onTap: onTap),
+                ),
+              ],
+            ),
           ),
         ),
       ),

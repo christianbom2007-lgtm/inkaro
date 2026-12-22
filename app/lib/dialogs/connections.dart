@@ -6,6 +6,7 @@ import 'package:butterfly/services/drive_sync.dart';
 import 'package:butterfly/services/google_auth.dart';
 import 'package:butterfly/services/logger.dart';
 import 'package:butterfly/services/obsidian_sync.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:http/http.dart' show ClientException;
 import 'package:lw_sysapi/lw_sysapi.dart' show SystemFileDialogs;
@@ -365,6 +366,14 @@ class _ConnectionsDialogState extends State<ConnectionsDialog> {
         icon: Icon(icon),
         label: Text(label),
       ),
+      if (_busy && defaultTargetPlatform == TargetPlatform.android)
+        const Padding(
+          padding: EdgeInsets.only(top: 8),
+          child: Text(
+            'Fertig im Browser, aber die Seite lädt weiter? Geh einfach '
+            'zurück zu Inkaro, dann läuft die Anmeldung zu Ende.',
+          ),
+        ),
       if (_page case final page? when _busy)
         Wrap(
           alignment: WrapAlignment.center,

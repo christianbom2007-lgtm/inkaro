@@ -148,6 +148,22 @@ jobs:
           name: Inkaro-Android
           path: app/Inkaro.apk
           if-no-files-found: error
+      # Der Play Store nimmt nur dieses Format an.
+      - name: Paket für den Play Store bauen
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        run: |
+          flutter build appbundle --release --flavor production \
+            --target-platform android-arm,android-arm64 \
+            --build-number ${{ github.run_number }} \
+            --dart-define=GOOGLE_CLIENT_ID="$GOOGLE_CLIENT_ID" \
+            --dart-define=GOOGLE_CLIENT_SECRET="$GOOGLE_CLIENT_SECRET"
+          cp build/app/outputs/bundle/productionRelease/app-production-release.aab Inkaro.aab
+      - uses: actions/upload-artifact@v7
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          name: Inkaro-Play-Store
+          path: app/Inkaro.aab
+          if-no-files-found: error
 
   # Die Seite, von der man die App herunterlädt. Nur wenn beide Pakete und
   # alle Tests in Ordnung sind.

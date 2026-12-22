@@ -5,6 +5,7 @@ import 'dart:math';
 
 import 'package:butterfly/services/logger.dart';
 import 'package:crypto/crypto.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 import 'package:notiz_sync/notiz_sync.dart';
@@ -57,6 +58,18 @@ Future<void> _untilInFront() async {
   listener.dispose();
 }
 
+/// Asks Android not to stop this app while the browser is in front. A stopped
+/// app cannot answer the browser, which then waits forever.
+Future<void> _stayAwake(bool awake) async {
+  if (!Platform.isAndroid) return;
+  try {
+    await const MethodChannel('linwood.dev/butterfly')
+        .invokeMethod<void>('stayAwake', awake);
+  } catch (error, stackTrace) {
+    talker.warning('Google', error, stackTrace);
+  }
+}
+
 /// Signs in with Google in the browser and gets access to the files that this
 /// app itself puts into Google Drive, and to no others.
 class GoogleAuth {
@@ -73,6 +86,7 @@ class GoogleAuth {
   final Uri authorizeUrl, tokenUrl;
   final DateTime Function() now;
   final Future<void> Function() untilInFront;
+  final Future<void> Function(bool awake) stayAwake;
 
   /// How long to wait before asking again while there is no connection.
   final Duration retryAfter;
@@ -89,6 +103,7 @@ class GoogleAuth {
     Uri? tokenUrl,
     this.now = DateTime.now,
     this.untilInFront = _untilInFront,
+    this.stayAwake = _stayAwake,
     this.retryAfter = const Duration(seconds: 1),
   }) : authorizeUrl =
            authorizeUrl ??
@@ -112,6 +127,7 @@ class GoogleAuth {
     final verifier = _random(), state = _random();
     final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
     try {
+      await stayAwake(true);
       final redirect = 'http://127.0.0.1:${server.port}';
       // While Android holds the app still, an answer may already be waiting
       // when the time is up. It gets a moment to arrive.
@@ -166,6 +182,7 @@ class GoogleAuth {
       }
       return GoogleAccount(_emailOf(json['id_token']), refresh);
     } finally {
+      await stayAwake(false);
       await server.close(force: true);
     }
   }

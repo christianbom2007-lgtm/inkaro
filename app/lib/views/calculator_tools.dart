@@ -230,6 +230,14 @@ class _CalculatorPanelState extends State<CalculatorPanel> {
             _field('system-$i-r', '', width: 64),
           ]),
         _results(() {
+          if ([
+            for (var i = 0; i < size; i++)
+              for (var j = 0; j < size; j++) _in.field('system-$i-$j').text,
+          ].every((e) => e.trim().isEmpty)) {
+            throw const CalculatorException(
+              'Trage die Zahlen vor den Unbekannten ein',
+            );
+          }
           final result = solveLinear([
             for (var i = 0; i < size; i++)
               [
@@ -342,6 +350,7 @@ class _CalculatorPanelState extends State<CalculatorPanel> {
 
   List<Widget> _table() {
     List<(double, double?, double?)>? rows;
+    var curve = const <(double, double?, double?)>[];
     String? problem;
     try {
       final f = _function(_in.field('f', 'x²').text);
@@ -371,10 +380,13 @@ class _CalculatorPanelState extends State<CalculatorPanel> {
         }
       }
 
-      rows = [
-        for (var i = 0; i <= ((to - from) / step + 1e-9).floor(); i++)
+      List<(double, double?, double?)> sample(int count, double step) => [
+        for (var i = 0; i <= count; i++)
           (from + i * step, at(f, from + i * step), at(g, from + i * step)),
       ];
+      rows = sample(((to - from) / step + 1e-9).floor(), step);
+      // The curve needs more points than the table to look round.
+      curve = sample(240, (to - from) / 240);
     } on CalculatorException catch (error) {
       problem = error.message;
     }
@@ -409,7 +421,7 @@ class _CalculatorPanelState extends State<CalculatorPanel> {
           clipBehavior: Clip.antiAlias,
           child: CustomPaint(
             painter: _CurvePainter(
-              rows,
+              curve,
               colors.primary,
               colors.tertiary,
               colors.outline,

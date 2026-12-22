@@ -68,14 +68,14 @@ void changePaper(DocumentBloc bloc, Paper paper, String pageName) {
 }
 
 /// Pens that are black or white take the ink that can be seen on the new paper.
-void _changePens(DocumentBloc bloc) {
+void _changePens(DocumentBloc bloc, {required bool dark}) {
   final state = bloc.state;
   if (state is! DocumentLoadSuccess) return;
   final tools = <Tool>[];
   for (final tool in state.info.tools) {
     if (tool.id == null) continue;
     final json = tool.toJson();
-    final swapped = _swapInk(json) as Map;
+    final swapped = _swapInk(json, only: dark ? _black : _white) as Map;
     if (swapped.toString() == json.toString()) continue;
     tools.add(Tool.fromJson(Map<String, dynamic>.from(swapped)));
   }
@@ -84,16 +84,17 @@ void _changePens(DocumentBloc bloc) {
 
 const _black = 0xFF000000, _white = 0xFFFFFFFF;
 
-Object? _swapInk(Object? value) => switch (value) {
-  _black => _white,
-  _white => _black,
+/// With [only] just this ink is changed, so that nothing becomes invisible.
+Object? _swapInk(Object? value, {int? only}) => switch (value) {
+  _black when only != _white => _white,
+  _white when only != _black => _black,
   // Pictures keep their colours.
   final Map map when map.containsKey('source') => map,
   final Map map => <String, dynamic>{
     for (final MapEntry(:key, :value) in map.entries)
-      key as String: _swapInk(value),
+      key as String: _swapInk(value, only: only),
   },
-  final List list => [for (final e in list) _swapInk(e)],
+  final List list => [for (final e in list) _swapInk(e, only: only)],
   _ => value,
 };
 
@@ -140,7 +141,7 @@ class _PaperDialogState extends State<PaperDialog> {
     for (final name in pages) {
       changePaper(_bloc, paper, name);
     }
-    if (wasDark != paper.dark) _changePens(_bloc);
+    if (wasDark != paper.dark) _changePens(_bloc, dark: paper.dark);
     Navigator.of(context).pop();
   }
 

@@ -323,3 +323,63 @@ class LookPicker extends StatelessWidget {
     );
   }
 }
+
+/// Counts the open windows, so that the page behind them can turn soft.
+class GlassObserver extends NavigatorObserver {
+  static final open = ValueNotifier(0);
+
+  final _routes = <Route<dynamic>>{};
+
+  void _change(Route<dynamic>? gone, Route<dynamic>? come) {
+    if (gone != null) _routes.remove(gone);
+    if (come is DialogRoute) _routes.add(come);
+    final count = _routes.length;
+    if (open.value == count) return;
+    // A route can change while the frame is built.
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => open.value = _routes.length,
+    );
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  @override
+  void didPush(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _change(null, route);
+
+  @override
+  void didPop(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _change(route, null);
+
+  @override
+  void didRemove(Route<dynamic> route, Route<dynamic>? previousRoute) =>
+      _change(route, null);
+
+  @override
+  void didReplace({Route<dynamic>? newRoute, Route<dynamic>? oldRoute}) =>
+      _change(oldRoute, newRoute);
+}
+
+/// A page that turns soft while a window of glass is open in front of it.
+class GlassBackdrop extends StatelessWidget {
+  final Widget child;
+  const GlassBackdrop({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final look = Look.of(context);
+    final sigma = look?.glass == true ? 3 + 9 * look!.strength : 0.0;
+    return ValueListenableBuilder(
+      valueListenable: GlassObserver.open,
+      child: RepaintBoundary(child: child),
+      builder: (_, open, child) => ImageFiltered(
+        enabled: sigma > 0 && open > 0,
+        imageFilter: ui.ImageFilter.blur(
+          sigmaX: sigma,
+          sigmaY: sigma,
+          tileMode: TileMode.clamp,
+        ),
+        child: child,
+      ),
+    );
+  }
+}

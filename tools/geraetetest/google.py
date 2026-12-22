@@ -88,7 +88,15 @@ if check('Anmeldung gefunden', open_dialog()):
         check('Inkaro liegt im Hintergrund', front() == 'browser', front())
         # So lange dauert ein Passwort mit zweitem Faktor.
         time.sleep(90)
-        browser(tab, 'Page.navigate', url=f'{redirect}/?state={state}&code=erfunden')
+        services = sh(f'dumpsys activity services {APP}')
+        check('Inkaro wird während der Anmeldung wach gehalten', 'isForeground=true' in services)
+        try:
+            browser(tab, 'Page.navigate', url=f'{redirect}/?state={state}&code=erfunden')
+        except websocket.WebSocketTimeoutException:
+            # Android hält die App an: Sie antwortet erst, wenn sie vorn ist.
+            check('Inkaro antwortet dem Browser', False, sh(f'dumpsys activity processes {APP} | grep -i froz'))
+            start(4)
+            sh(f'am start {CHROME}')
         time.sleep(4)
         text = script(tab, 'document.body.innerText') or ''
         shot('google-zurueck')

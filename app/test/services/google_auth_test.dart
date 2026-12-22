@@ -98,6 +98,28 @@ void main() {
     expect(asked, 3);
   });
 
+  test('die App bleibt genau während der Anmeldung wach', () async {
+    final awake = <bool>[];
+    final auth = GoogleAuth(
+      googleClient: _client,
+      stayAwake: (value) async => awake.add(value),
+      client: MockClient((_) async => _json({'error': 'invalid_grant'}, 400)),
+    );
+    await expectLater(
+      auth.signIn((url) {
+        expect(awake, [true]);
+        return _browse(url, {'code': 'abc'});
+      }),
+      throwsA(isA<RemoteAuthException>()),
+    );
+    expect(awake, [true, false]);
+    await expectLater(
+      auth.signIn((_) async => false),
+      throwsA(isA<SignInCancelled>()),
+    );
+    expect(awake, [true, false, true, false]);
+  });
+
   test('Abbrechen beendet das Warten, danach geht es von vorn', () async {
     final auth = GoogleAuth(
       googleClient: _client,

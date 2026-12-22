@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 import 'dart:ui' as ui;
 
+import 'package:butterfly/widgets/look.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
@@ -989,4 +990,211 @@ class _OriginMenuRoute extends PopupRoute<VoidCallback> {
       );
     },
   );
+}
+
+/// Gives way under the finger and springs back when it is let go. It only
+/// listens, so what is tapped below reacts as fast as without it.
+class Press extends StatefulWidget {
+  final Widget child;
+  final double depth;
+  const Press({super.key, this.depth = .06, required this.child});
+
+  @override
+  State<Press> createState() => _PressState();
+}
+
+class _PressState extends State<Press> {
+  bool _down = false;
+
+  void _set(bool down) {
+    if (_down != down && mounted) setState(() => _down = down);
+  }
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    onPointerDown: (_) => _set(true),
+    onPointerUp: (_) => _set(false),
+    onPointerCancel: (_) => _set(false),
+    child: AnimatedScale(
+      scale: _down ? 1 - widget.depth : 1,
+      duration: motion(context, _down ? 90 : 260),
+      curve: _down ? Curves.easeOut : Curves.easeOutBack,
+      child: widget.child,
+    ),
+  );
+}
+
+/// Lets the entries of a list come in one after the other. Only the first ones
+/// do, so nobody waits for them while scrolling.
+class Appear extends StatefulWidget {
+  final int index;
+  final Widget child;
+  const Appear({super.key, required this.index, required this.child});
+
+  static const _count = 12;
+
+  @override
+  State<Appear> createState() => _AppearState();
+}
+
+class _AppearState extends State<Appear> with SingleTickerProviderStateMixin {
+  AnimationController? _controller;
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (widget.index >= Appear._count || motion(context, 1) == Duration.zero) {
+      return;
+    }
+    _controller = AnimationController(
+      vsync: this,
+      duration: Duration(milliseconds: 220 + 25 * widget.index),
+    )..forward();
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _controller;
+    if (controller == null) return widget.child;
+    final wait = 25 * widget.index / (220 + 25 * widget.index);
+    final progress = CurveTween(
+      curve: Interval(wait, 1, curve: Curves.easeOutCubic),
+    ).animate(controller);
+    return FadeTransition(
+      opacity: progress,
+      child: SlideTransition(
+        position: Tween(
+          begin: const Offset(0, .05),
+          end: Offset.zero,
+        ).animate(progress),
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// Shakes its child sideways whenever [trigger] changes to something new.
+class Shake extends StatefulWidget {
+  final Object? trigger;
+  final Widget child;
+  const Shake({super.key, required this.trigger, required this.child});
+
+  @override
+  State<Shake> createState() => _ShakeState();
+}
+
+class _ShakeState extends State<Shake> with SingleTickerProviderStateMixin {
+  late final _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 380),
+  );
+
+  @override
+  void didUpdateWidget(Shake oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.trigger != null &&
+        widget.trigger != oldWidget.trigger &&
+        motion(context, 1) != Duration.zero) {
+      _controller.forward(from: 0);
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _controller,
+    child: widget.child,
+    builder: (_, child) => Transform.translate(
+      offset: Offset(
+        sin(_controller.value * pi * 6) * 7 * (1 - _controller.value),
+        0,
+      ),
+      child: child,
+    ),
+  );
+}
+
+/// Remembers where the last tap was, so that a page can grow out of it.
+class TapOrigin extends StatelessWidget {
+  final Widget child;
+  const TapOrigin({super.key, required this.child});
+
+  static Alignment _last = Alignment.center;
+  static final _time = Stopwatch();
+  static final _routes = Expando<Alignment>();
+
+  /// Where [route] came from. It goes back to the same place.
+  static Alignment of(Route<dynamic> route) =>
+      _routes[route] ??= _time.isRunning && _time.elapsedMilliseconds < 1500
+      ? _last
+      : Alignment.center;
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    behavior: HitTestBehavior.translucent,
+    onPointerDown: (event) {
+      final size = MediaQuery.sizeOf(context);
+      _last = Alignment(
+        (event.position.dx / size.width * 2 - 1).clamp(-1, 1),
+        (event.position.dy / size.height * 2 - 1).clamp(-1, 1),
+      );
+      _time
+        ..reset()
+        ..start();
+    },
+    child: child,
+  );
+}
+
+/// A page grows out of the place that was tapped and shrinks back into it.
+class GrowTransitionsBuilder extends PageTransitionsBuilder {
+  const GrowTransitionsBuilder();
+
+  @override
+  Duration get transitionDuration => const Duration(milliseconds: 260);
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) {
+    if (motion(context, 1) == Duration.zero) {
+      return GlassBackdrop(child: child);
+    }
+    return FadeTransition(
+      opacity: CurvedAnimation(
+        parent: animation,
+        curve: const Interval(0, .6, curve: Curves.easeOut),
+        reverseCurve: Curves.easeIn,
+      ),
+      child: ScaleTransition(
+        alignment: TapOrigin.of(route),
+        scale: Tween<double>(begin: .86, end: 1).animate(
+          CurvedAnimation(
+            parent: animation,
+            curve: Curves.easeOutCubic,
+            reverseCurve: Curves.easeInCubic,
+          ),
+        ),
+        child: GlassBackdrop(child: child),
+      ),
+    );
+  }
 }

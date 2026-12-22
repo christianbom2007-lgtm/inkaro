@@ -147,7 +147,7 @@ class ButterflyApp extends StatelessWidget {
     initialLocation: initialLocation,
     initialExtra: initialExtra,
     restorationScopeId: 'router',
-    observers: [TalkerRouteObserver(talker)],
+    observers: [TalkerRouteObserver(talker), GlassObserver()],
     errorBuilder: (context, state) =>
         ErrorPage(message: state.error.toString()),
     routes: [
@@ -416,7 +416,9 @@ class ButterflyApp extends StatelessWidget {
                       accent: accentOfDesign(state.design),
                       glass: state.hasFlag(glassFlag),
                       strength: state.glassStrength,
-                      child: ThemeReveal(child: GlassTheme(child: child)),
+                      child: ThemeReveal(
+                        child: TapOrigin(child: GlassTheme(child: child)),
+                      ),
                     ),
                   ),
                 ),

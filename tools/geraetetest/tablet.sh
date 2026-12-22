@@ -7,6 +7,10 @@ cd "$(dirname "$0")/../.." || exit 1
 export PATH="$ANDROID_HOME/platform-tools:$PATH" ANDROID_AVD_HOME="$HOME/.android/avd"
 export ADB_BURST_MODE=0 ADB_DELAYED_ACK=0
 
+# Der Emulator stürzt beim Start von Apps manchmal in seiner eigenen
+# Grafikausgabe ab, vor allem mit Vulkan. Ohne Vulkan nimmt Android OpenGL.
+graphics='-feature -Vulkan'
+
 alive() { pgrep -f 'qemu-system.*tablet' > /dev/null; }
 
 start() {
@@ -14,7 +18,7 @@ start() {
   rm -f "$ANDROID_AVD_HOME"/tablet.avd/*.lock
   nohup "$ANDROID_HOME/emulator/emulator" -avd tablet -no-window -no-audio -no-boot-anim -no-snapshot \
     -camera-back none -camera-front none \
-    -gpu swiftshader_indirect -memory 4096 -cores 3 > emulator.log 2>&1 &
+    -gpu swiftshader_indirect $graphics -memory 4096 -cores 3 > emulator.log 2>&1 &
   sleep 20
   timeout 120 adb wait-for-device || { tail -40 emulator.log; return 1; }
   for _ in $(seq 120); do
@@ -33,7 +37,7 @@ start() {
 case "$1" in
   start) start || start ;;
   test)
-    for attempt in 1 2 3; do
+    for attempt in 1 2 3 4; do
       alive || start || continue
       # Reste eines abgebrochenen Versuchs.
       timeout 60 adb uninstall de.inkaro.app > /dev/null 2>&1
@@ -43,7 +47,9 @@ case "$1" in
       echo "Tablet verloren, Versuch $attempt"
       tail -5 emulator.log; sudo dmesg | grep -iE 'qemu|oom|segfault|killed' | tail -5; free -m | sed -n 2p
       pkill -9 -f 'qemu-system.*tablet'; sleep 3
+      # Beim nächsten Mal mit der jeweils anderen Einstellung.
+      if [ -n "$graphics" ]; then graphics=''; else graphics='-feature -Vulkan'; fi
     done
-    echo '::error::Der Emulator ist dreimal abgebrochen'
+    echo '::error::Der Emulator ist viermal abgebrochen'
     exit 75 ;;
 esac
