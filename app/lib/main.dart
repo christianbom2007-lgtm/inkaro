@@ -7,6 +7,7 @@ import 'package:butterfly/services/favorites.dart';
 import 'package:butterfly/services/drive_sync.dart';
 import 'package:butterfly/services/google_tasks.dart';
 import 'package:butterfly/services/own_tasks.dart';
+import 'package:butterfly/services/pdf_copies.dart';
 import 'package:butterfly/services/task_widget.dart';
 import 'package:butterfly/services/obsidian_sync.dart';
 import 'package:butterfly/api/device_memory.dart';
@@ -395,6 +396,11 @@ class ButterflyApp extends StatelessWidget {
                 )..start(),
               ),
               BlocProvider(lazy: false, create: (_) => OwnTasks()..load()),
+              BlocProvider(
+                lazy: false,
+                create: (context) =>
+                    PdfCopies(context.read<DriveSync>())..start(),
+              ),
             ],
             child: TaskWidgetLink(child: child ?? Container()),
           );

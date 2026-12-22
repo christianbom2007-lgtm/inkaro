@@ -28,10 +28,40 @@ class _Response {
 class DriveRemote implements RemoteStore {
   static const scope = 'https://www.googleapis.com/auth/drive.file';
   static const _folderType = 'application/vnd.google-apps.folder';
-  static const _marker = {'notiz': '1'};
   static const _fields =
       'id,name,mimeType,parents,md5Checksum,version,createdTime,trashed,'
       'headRevisionId,appProperties';
+
+  /// Remembers in Drive which content a copy was made from, so that every
+  /// device knows it.
+  static const _source = 'quelle';
+  final _sources = <String, String>{};
+
+  /// What [putCopy] noted for the file, as of the last [list].
+  String? sourceOf(String id) => _sources[id];
+
+  /// Stores something that was made from a note with the content [source].
+  /// Replaces [id], or makes a new file at [path].
+  Future<void> putCopy(
+    String path,
+    Uint8List data,
+    String source, {
+    String? id,
+  }) async {
+    final properties = {..._marker, _source: source};
+    if (id == null) {
+      await create(await reserveId(path), path, data, properties: properties);
+      return;
+    }
+    // The content first. If the second request gets lost, it is made again.
+    await _checked((await _upload('PATCH', 'files/$id', {}, data)).json, data);
+    await _send(
+      'PATCH',
+      _uri('files/$id', {'fields': 'id'}),
+      contentType: 'application/json; charset=utf-8',
+      body: utf8.encode(jsonEncode({'appProperties': properties})),
+    );
+  }
 
   /// Files above this size are sent as a resumable upload.
   static const _largeFile = 4 * 1024 * 1024;
@@ -39,6 +69,11 @@ class DriveRemote implements RemoteStore {
   final http.Client client;
   final AccessToken token;
   final String rootName;
+
+  /// Only files with this mark belong to this store. Two stores with different
+  /// marks do not see each other's files.
+  final String mark;
+  Map<String, String> get _marker => {mark: '1'};
   final Duration retryDelay;
   final Duration timeout, transferTimeout;
   final Random _random = Random();
@@ -51,6 +86,7 @@ class DriveRemote implements RemoteStore {
     required this.client,
     required this.token,
     this.rootName = 'Notizen',
+    this.mark = 'notiz',
     this.retryDelay = const Duration(seconds: 1),
     this.timeout = const Duration(seconds: 30),
     this.transferTimeout = const Duration(minutes: 5),
@@ -169,7 +205,7 @@ class DriveRemote implements RemoteStore {
   Future<RemoteListing> list() async {
     final items = await _listAll('files', 'files', {
       'q':
-          "trashed = false and appProperties has { key='notiz' and value='1' }",
+          "trashed = false and appProperties has { key='$mark' and value='1' }",
       'spaces': 'drive',
       'pageSize': '1000',
       'fields': 'nextPageToken,files($_fields)',
@@ -210,6 +246,7 @@ class DriveRemote implements RemoteStore {
       }
     }
     _folders = {...folderPaths};
+    _sources.clear();
     final files = <RemoteFile>[];
     for (final item in items) {
       final hash = item['md5Checksum'] as String?;
@@ -225,6 +262,9 @@ class DriveRemote implements RemoteStore {
           created: DateTime.parse(item['createdTime'] as String),
         ),
       );
+      if ((item['appProperties'] as Map?)?[_source] case final String hash) {
+        _sources[item['id'] as String] = hash;
+      }
     }
     return RemoteListing(files, folderPaths);
   }
@@ -333,7 +373,11 @@ class DriveRemote implements RemoteStore {
     Uint8List data, {
     Set<int> accept = const {},
   }) async {
-    const type = 'application/octet-stream';
+    final type =
+        data.length > 4 &&
+            ascii.decode(data.sublist(0, 4), allowInvalid: true) == '%PDF'
+        ? 'application/pdf'
+        : 'application/octet-stream';
     if (data.length <= _largeFile) {
       const boundary = 'notiz-7f3c1b9ad2e84c55';
       final body = BytesBuilder(copy: false)
@@ -378,7 +422,12 @@ class DriveRemote implements RemoteStore {
   }
 
   @override
-  Future<RemoteStat> create(String id, String path, Uint8List data) async {
+  Future<RemoteStat> create(
+    String id,
+    String path,
+    Uint8List data, {
+    Map<String, String>? properties,
+  }) async {
     final split = path.lastIndexOf('/');
     final parentPath = split < 0 ? '' : path.substring(0, split);
     var parent = await _ensureFolder(parentPath);
@@ -400,7 +449,7 @@ class DriveRemote implements RemoteStore {
         'id': id,
         'name': path.substring(split + 1),
         'parents': [parent],
-        'appProperties': _marker,
+        'appProperties': properties ?? _marker,
       },
       data,
       accept: {409},

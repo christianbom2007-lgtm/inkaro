@@ -265,6 +265,12 @@ class DriveSync extends Cubit<DriveState> with WidgetsBindingObserver {
     final auth = _auth ??= GoogleAuth(googleClient: _client, client: client);
     Future<String> token({bool refresh = false}) =>
         auth.token(account, refresh: refresh);
+    _pdfs = DriveRemote(
+      client: client,
+      token: token,
+      rootName: 'Inkaro PDF',
+      mark: 'inkaropdf',
+    );
     await _connect(
       SyncTarget.google,
       account.email,
@@ -273,6 +279,11 @@ class DriveSync extends Cubit<DriveState> with WidgetsBindingObserver {
           DriveRemote(client: client, token: token, rootName: 'Inkaro'),
     );
   }
+
+  /// The second folder in Google Drive, with a PDF of every notebook. Null for
+  /// other services and while nobody is signed in.
+  DriveRemote? pdfRemote() => _engine == null ? null : _pdfs;
+  DriveRemote? _pdfs;
 
   Future<void> _useServer(
     SyncTarget service,
@@ -313,6 +324,7 @@ class DriveSync extends Cubit<DriveState> with WidgetsBindingObserver {
     _engine = null;
     await _running;
     final store = await openStore();
+    if (service != SyncTarget.google) _pdfs = null;
     _service = service;
     _account = name;
     _engine = SyncEngine(

@@ -151,13 +151,17 @@ class FakeDrive extends FakeCloud {
         return _create(jsonDecode(request.body) as Map<String, dynamic>, null);
       }
       final parent = RegExp(r"'(.+)' in parents").firstMatch(query['q']!);
+      final mark = RegExp(r"key='(\w+)'").firstMatch(query['q']!);
       final result = [
         for (final file in files.values)
           if (!isTrashed(file) &&
+              (mark == null || file.properties[mark.group(1)] == '1') &&
               (parent == null || file.parent == parent.group(1)))
             _json(file),
       ];
-      if (parent != null) return _ok({'files': result});
+      if (parent != null || mark?.group(1) != 'notiz') {
+        return _ok({'files': result});
+      }
       final old = _oldListing;
       if (old != null && random.nextDouble() < stale)
         return _ok({'files': old});
@@ -189,6 +193,9 @@ class FakeDrive extends FakeCloud {
       final json = jsonDecode(request.body) as Map<String, dynamic>;
       if (json['trashed'] == true) file.trashed = true;
       if (json['name'] case final String name) file.name = name;
+      if (json['appProperties'] case final Map<String, dynamic> properties) {
+        file.properties = {...file.properties, ...properties};
+      }
       if (query['addParents'] case final parent?) file.parent = parent;
       _touch(file);
       return _ok(_json(file));

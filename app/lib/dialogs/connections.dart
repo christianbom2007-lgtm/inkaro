@@ -6,6 +6,7 @@ import 'package:butterfly/services/drive_sync.dart';
 import 'package:butterfly/services/google_auth.dart';
 import 'package:butterfly/services/logger.dart';
 import 'package:butterfly/services/obsidian_sync.dart';
+import 'package:butterfly/services/pdf_copies.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:http/http.dart' show ClientException;
@@ -250,8 +251,29 @@ class _ConnectionsDialogState extends State<ConnectionsDialog> {
                 child: const Text('Abmelden'),
               ),
             ],
-          )
-        else ...[
+          ),
+        if (signedIn && state.service == SyncTarget.google)
+          BlocBuilder<PdfCopies, PdfCopiesState>(
+            builder: (context, pdfs) => SwitchListTile(
+              contentPadding: const EdgeInsets.only(top: 12),
+              title: const Text('Zusätzlich als PDF in Drive ablegen'),
+              subtitle: Text(
+                !pdfs.on
+                    ? 'Zum Lesen auf jedem Gerät, auch ohne Inkaro. Die PDFs '
+                          'liegen im Ordner „Inkaro PDF“.'
+                    : pdfs.running
+                    ? 'Wird erneuert …'
+                    : pdfs.message ??
+                          (pdfs.lastUpdate == null
+                              ? 'Startet nach dem nächsten Abgleich.'
+                              : 'Erneuert ${agoOf(pdfs.lastUpdate)}. Änderungen '
+                                    'im PDF kommen nicht zurück ins Notizbuch.'),
+              ),
+              value: pdfs.on,
+              onChanged: context.read<PdfCopies>().turn,
+            ),
+          ),
+        if (!signedIn) ...[
           Wrap(
             spacing: 8,
             runSpacing: 8,

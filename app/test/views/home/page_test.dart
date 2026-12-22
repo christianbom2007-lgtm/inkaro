@@ -5,6 +5,7 @@ import 'package:butterfly/services/drive_sync.dart';
 import 'package:butterfly/services/favorites.dart';
 import 'package:butterfly/services/google_tasks.dart';
 import 'package:butterfly/services/own_tasks.dart';
+import 'package:butterfly/services/pdf_copies.dart';
 import 'package:butterfly/services/obsidian_sync.dart';
 import 'package:butterfly/settings/home.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
@@ -71,6 +72,9 @@ void main() {
             BlocProvider(create: (_) => DriveSync()),
             BlocProvider(create: (_) => ObsidianSync()),
             BlocProvider(create: (_) => OwnTasks()),
+            BlocProvider(
+              create: (context) => PdfCopies(context.read<DriveSync>()),
+            ),
             BlocProvider(
               create: (context) => GoogleTasks(
                 secrets: context.read<DriveSync>().secrets,
