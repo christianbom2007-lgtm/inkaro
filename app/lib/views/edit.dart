@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/look.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/dialogs/import/add.dart';
@@ -100,7 +101,7 @@ class _EditToolbarState extends State<EditToolbar> {
                           previous.embedding != current.embedding ||
                           previous.fullScreen != current.fullScreen,
                       builder: (context, saveState) {
-                        return Card(
+                        return GlassCard(
                           margin: widget.edgeAttached ? EdgeInsets.zero : null,
                           elevation: widget.edgeAttached ? 6 : 10,
                           shape: widget.edgeAttached

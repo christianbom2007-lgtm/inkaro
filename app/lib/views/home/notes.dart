@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:butterfly/widgets/look.dart';
 import 'package:butterfly/actions/new.dart';
 import 'package:butterfly/actions/settings.dart';
 import 'package:butterfly/api/file_system.dart';
@@ -22,6 +23,7 @@ import 'package:butterfly/services/google_tasks.dart';
 import 'package:butterfly/services/obsidian_sync.dart';
 import 'package:butterfly/views/home/tasks.dart';
 import 'package:butterfly/services/trash.dart';
+import 'package:butterfly/widgets/motion.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
@@ -32,7 +34,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 enum NotesSection {
   all('Alle Notizen', PhosphorIconsLight.notebook),
   recent('Zuletzt bearbeitet', PhosphorIconsLight.clock),
-  favorites('Favoriten', PhosphorIconsLight.star),
+  favorites('Favoriten', PhosphorIconsLight.heart),
   unsorted('Ungeordnet', PhosphorIconsLight.tray),
   highlighted('Hervorgehoben', PhosphorIconsLight.highlighterCircle),
   tasks('Aufgaben', PhosphorIconsLight.checkSquare),
@@ -366,6 +368,7 @@ class NotesHomeState extends State<NotesHome> {
   });
 
   Widget _entry(
+    Object id,
     String label,
     IconData icon,
     bool selected,
@@ -378,30 +381,33 @@ class NotesHomeState extends State<NotesHome> {
     final color = selected ? colors.onPrimaryContainer : colors.onSurface;
     return Padding(
       padding: EdgeInsets.only(left: 12 + indent, right: 12, bottom: 2),
-      child: Material(
-        color: selected ? colors.primaryContainer : Colors.transparent,
-        borderRadius: BorderRadius.circular(10),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: SizedBox(
-            height: 46,
-            child: Row(
-              children: [
-                const SizedBox(width: 12),
-                Icon(icon, size: 22, color: color),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Text(
-                    label,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(color: color, fontSize: 15),
+      child: PillEntry(
+        id: id,
+        child: Material(
+          color: Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: SizedBox(
+              height: 46,
+              child: Row(
+                children: [
+                  const SizedBox(width: 12),
+                  Icon(icon, size: 22, color: color),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      label,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: color, fontSize: 15),
+                    ),
                   ),
-                ),
-                if (count != null)
-                  Text('$count', style: TextStyle(color: color)),
-                trailing ?? const SizedBox(width: 14),
-              ],
+                  if (count != null)
+                    Text('$count', style: TextStyle(color: color)),
+                  trailing ?? const SizedBox(width: 14),
+                ],
+              ),
             ),
           ),
         ),
@@ -422,6 +428,7 @@ class NotesHomeState extends State<NotesHome> {
       _ => null,
     };
     Widget section(NotesSection section) => _entry(
+      section,
       section.label,
       section.icon,
       _section == section,
@@ -429,8 +436,9 @@ class NotesHomeState extends State<NotesHome> {
       count: countOf(section),
     );
     // Material instead of a plain colour, so that touches are visible on it.
+    final glass = Look.of(context)?.glass ?? false;
     return Material(
-      color: colors.surfaceContainerLow,
+      color: colors.surfaceContainerLow.withValues(alpha: glass ? .45 : 1),
       child: SizedBox(
         width: 276,
         child: SafeArea(
@@ -442,7 +450,7 @@ class NotesHomeState extends State<NotesHome> {
                 padding: const EdgeInsets.fromLTRB(20, 16, 12, 12),
                 child: Row(
                   children: [
-                    Image.asset(logoAsset, width: 36, height: 36),
+                    const AppLogo(size: 36),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
@@ -450,12 +458,17 @@ class NotesHomeState extends State<NotesHome> {
                         style: TextTheme.of(context).headlineSmall,
                       ),
                     ),
+                    const _ThemeSwitch(),
                     IconButton(
+                      constraints: _small,
+                      padding: EdgeInsets.zero,
                       icon: const Icon(PhosphorIconsLight.magicWand),
                       tooltip: 'Einführung',
                       onPressed: () => showWelcome(context),
                     ),
                     IconButton(
+                      constraints: _small,
+                      padding: EdgeInsets.zero,
                       icon: const Icon(PhosphorIconsLight.gear),
                       tooltip: 'Einstellungen',
                       onPressed: () => openSettings(context),
@@ -464,79 +477,92 @@ class NotesHomeState extends State<NotesHome> {
                 ),
               ),
               Expanded(
-                child: ListView(
-                  children: [
-                    section(NotesSection.all),
-                    section(NotesSection.recent),
-                    section(NotesSection.favorites),
-                    section(NotesSection.unsorted),
-                    section(NotesSection.highlighted),
-                    BlocBuilder<ObsidianSync, ObsidianState>(
-                      builder: (_, state) => state.path == null
-                          ? const SizedBox.shrink()
-                          : _entry(
-                              NotesSection.tasks.label,
-                              NotesSection.tasks.icon,
-                              _section == NotesSection.tasks,
-                              () => _show(NotesSection.tasks),
-                              count:
-                                  state.tasks.length +
-                                  context
-                                      .watch<GoogleTasks>()
-                                      .state
-                                      .tasks
-                                      .length,
-                            ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(26, 10, 12, 0),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              'Ordner',
-                              style: TextStyle(color: colors.onSurfaceVariant),
-                            ),
-                          ),
-                          IconButton(
-                            icon: const Icon(PhosphorIconsLight.folderPlus),
-                            tooltip: 'Neuer Ordner',
-                            onPressed: _createFolder,
-                          ),
-                        ],
-                      ),
-                    ),
-                    for (final folder in _folders)
-                      _entry(
-                        folder.fileName,
-                        PhosphorIconsLight.folder,
-                        _section == NotesSection.folder &&
-                            _folder == _clean(folder.path),
-                        () => _show(NotesSection.folder, _clean(folder.path)),
-                        indent:
-                            (_clean(folder.path).split('/').length - 1).clamp(
-                              0,
-                              6,
-                            ) *
-                            16.0,
-                        trailing: _EntityMenu(
-                          onNewFolder: () => _createFolder(_clean(folder.path)),
-                          onRename: () => _rename(folder),
-                          onMove: () => _move(folder),
-                          onDelete: () async {
-                            await _delete(folder);
-                            if (!mounted) return;
-                            if (_folder == _clean(folder.path)) {
-                              _show(NotesSection.all);
-                            }
-                          },
+                child: SingleChildScrollView(
+                  child: PillGlide(
+                    selected: _section == NotesSection.folder
+                        ? _folder
+                        : _section,
+                    color: colors.primaryContainer,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        section(NotesSection.all),
+                        section(NotesSection.recent),
+                        section(NotesSection.favorites),
+                        section(NotesSection.unsorted),
+                        section(NotesSection.highlighted),
+                        BlocBuilder<ObsidianSync, ObsidianState>(
+                          builder: (_, state) => state.path == null
+                              ? const SizedBox.shrink()
+                              : _entry(
+                                  NotesSection.tasks,
+                                  NotesSection.tasks.label,
+                                  NotesSection.tasks.icon,
+                                  _section == NotesSection.tasks,
+                                  () => _show(NotesSection.tasks),
+                                  count:
+                                      state.tasks.length +
+                                      context
+                                          .watch<GoogleTasks>()
+                                          .state
+                                          .tasks
+                                          .length,
+                                ),
                         ),
-                      ),
-                    const Divider(indent: 24, endIndent: 24, height: 24),
-                    section(NotesSection.stationery),
-                    section(NotesSection.trash),
-                    const SizedBox(height: 12),
-                  ],
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(26, 10, 12, 0),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  'Ordner',
+                                  style: TextStyle(
+                                    color: colors.onSurfaceVariant,
+                                  ),
+                                ),
+                              ),
+                              IconButton(
+                                icon: const Icon(PhosphorIconsLight.folderPlus),
+                                tooltip: 'Neuer Ordner',
+                                onPressed: _createFolder,
+                              ),
+                            ],
+                          ),
+                        ),
+                        for (final folder in _folders)
+                          _entry(
+                            _clean(folder.path),
+                            folder.fileName,
+                            PhosphorIconsLight.folder,
+                            _section == NotesSection.folder &&
+                                _folder == _clean(folder.path),
+                            () =>
+                                _show(NotesSection.folder, _clean(folder.path)),
+                            indent:
+                                (_clean(folder.path).split('/').length - 1)
+                                    .clamp(0, 6) *
+                                16.0,
+                            trailing: _EntityMenu(
+                              onNewFolder: () =>
+                                  _createFolder(_clean(folder.path)),
+                              onRename: () => _rename(folder),
+                              onMove: () => _move(folder),
+                              onDelete: () async {
+                                await _delete(folder);
+                                if (!mounted) return;
+                                if (_folder == _clean(folder.path)) {
+                                  _show(NotesSection.all);
+                                }
+                              },
+                            ),
+                          ),
+                        const Divider(indent: 24, endIndent: 24, height: 24),
+                        section(NotesSection.stationery),
+                        section(NotesSection.trash),
+                        const SizedBox(height: 12),
+                      ],
+                    ),
+                  ),
                 ),
               ),
               BlocBuilder<DriveSync, DriveState>(
@@ -549,12 +575,12 @@ class NotesHomeState extends State<NotesHome> {
                   ),
                   trailing: state.status == DriveStatus.signedOut
                       ? null
-                      : IconButton(
-                          icon: const Icon(PhosphorIconsLight.arrowsClockwise),
+                      : ProgressButton(
+                          icon: PhosphorIconsLight.arrowsClockwise,
                           tooltip: 'Jetzt abgleichen',
-                          onPressed: state.status == DriveStatus.syncing
-                              ? null
-                              : context.read<DriveSync>().syncNow,
+                          busy: state.status == DriveStatus.syncing,
+                          failed: state.status != DriveStatus.idle,
+                          onPressed: context.read<DriveSync>().syncNow,
                         ),
                   onTap: () => showDialog(
                     context: context,
@@ -569,16 +595,18 @@ class NotesHomeState extends State<NotesHome> {
     );
   }
 
-  Widget _grid(List<Widget> children, {double ratio = .62}) => GridView.builder(
-    padding: const EdgeInsets.fromLTRB(28, 8, 28, 28),
-    gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-      maxCrossAxisExtent: 210,
-      mainAxisSpacing: 24,
-      crossAxisSpacing: 24,
-      childAspectRatio: ratio,
+  Widget _grid(List<Widget> children, {double ratio = .62}) => VelocityTilt(
+    child: GridView.builder(
+      padding: const EdgeInsets.fromLTRB(28, 8, 28, 28),
+      gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+        maxCrossAxisExtent: 210,
+        mainAxisSpacing: 24,
+        crossAxisSpacing: 24,
+        childAspectRatio: ratio,
+      ),
+      itemCount: children.length,
+      itemBuilder: (_, index) => TiltTile(child: children[index]),
     ),
-    itemCount: children.length,
-    itemBuilder: (_, index) => children[index],
   );
 
   Widget _empty(IconData icon, String message) => Center(
@@ -601,6 +629,10 @@ class NotesHomeState extends State<NotesHome> {
       changed: file.lastModified,
       info: _infoOf(file),
       starred: settings.state.isStarred(file.location),
+      onStar: () async {
+        await settings.toggleStarred(file.location);
+        if (mounted) setState(() {});
+      },
       onTap: () async {
         await openFile(context, false, file.location);
         if (mounted) await reload();
@@ -686,10 +718,11 @@ class NotesHomeState extends State<NotesHome> {
                   }, 'Wiederherstellen ging nicht'),
                   child: const Text('Wiederherstellen'),
                 ),
-                IconButton(
-                  icon: const Icon(PhosphorIconsLight.x),
-                  tooltip: 'Endgültig löschen',
-                  onPressed: () => _deleteForever(entry),
+                const SizedBox(width: 8),
+                HoldToConfirm(
+                  icon: PhosphorIconsLight.trash,
+                  label: 'Endgültig löschen',
+                  onConfirmed: () => _deleteForever(entry),
                 ),
               ],
             ),
@@ -698,116 +731,120 @@ class NotesHomeState extends State<NotesHome> {
     );
   }
 
-  Future<void> _deleteForever(TrashEntry entry) async {
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Endgültig löschen?'),
-        content: Text('„${entry.path}“ lässt sich danach nicht zurückholen.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Behalten'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Endgültig löschen'),
-          ),
-        ],
-      ),
-    );
-    if (sure != true) return;
-    await _perform(() async {
-      await (await openNoteStore()).deleteForever(entry);
-    }, 'Löschen ging nicht');
-  }
+  Future<void> _deleteForever(TrashEntry entry) => _perform(() async {
+    await (await openNoteStore()).deleteForever(entry);
+  }, 'Löschen ging nicht');
 
   @override
   Widget build(BuildContext context) {
     final title = _section == NotesSection.folder
         ? _folder.replaceAll('/', ' › ')
         : _section.label;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        _sidebar(),
-        Expanded(
-          child: SafeArea(
-            left: false,
-            child: Column(
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(28, 18, 28, 12),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          title,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextTheme.of(context).headlineMedium,
-                        ),
-                      ),
-                      SizedBox(
-                        width: 200,
-                        child: TextField(
-                          decoration: const InputDecoration(
-                            hintText: 'Suchen',
-                            isDense: true,
-                            prefixIcon: Icon(
-                              PhosphorIconsLight.magnifyingGlass,
-                            ),
+    return GlassGround(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _sidebar(),
+          Expanded(
+            child: SafeArea(
+              left: false,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(28, 18, 28, 12),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            title,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextTheme.of(context).headlineMedium,
                           ),
-                          onChanged: (value) =>
-                              setState(() => _search = value.trim()),
                         ),
-                      ),
-                      IconButton(
-                        icon: const Icon(PhosphorIconsLight.arrowClockwise),
-                        tooltip: 'Aktualisieren',
-                        onPressed: reload,
-                      ),
-                      IconButton(
-                        icon: const Icon(PhosphorIconsLight.downloadSimple),
-                        tooltip: 'Dateien importieren',
-                        onPressed: _import,
-                      ),
-                      const SizedBox(width: 8),
-                      OutlinedButton.icon(
-                        onPressed: _newWhiteboard,
-                        icon: const Icon(PhosphorIconsLight.graph),
-                        label: const Text('Whiteboard'),
-                      ),
-                      const SizedBox(width: 8),
-                      FilledButton.icon(
-                        onPressed: _newNotebook,
-                        icon: const Icon(PhosphorIconsLight.plus),
-                        label: const Text('Notizbuch'),
-                      ),
-                    ],
+                        SearchExpand(
+                          onChanged: (value) => setState(() => _search = value),
+                        ),
+                        IconButton(
+                          icon: const Icon(PhosphorIconsLight.arrowClockwise),
+                          tooltip: 'Aktualisieren',
+                          onPressed: reload,
+                        ),
+                        IconButton(
+                          icon: const Icon(PhosphorIconsLight.downloadSimple),
+                          tooltip: 'Dateien importieren',
+                          onPressed: _import,
+                        ),
+                        const SizedBox(width: 8),
+                        OutlinedButton.icon(
+                          onPressed: _newWhiteboard,
+                          icon: const Icon(PhosphorIconsLight.graph),
+                          label: const Text('Whiteboard'),
+                        ),
+                        const SizedBox(width: 8),
+                        FilledButton.icon(
+                          onPressed: _newNotebook,
+                          icon: const Icon(PhosphorIconsLight.plus),
+                          label: const Text('Notizbuch'),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                Expanded(
-                  child: _loading
-                      ? const Center(child: CircularProgressIndicator())
-                      : _error != null
-                      ? _empty(
-                          PhosphorIconsLight.warning,
-                          'Die Notizen konnten nicht gelesen werden.\n$_error',
-                        )
-                      : _search.isNotEmpty
-                      ? _notes()
-                      : switch (_section) {
-                          NotesSection.trash => _trashList(),
-                          NotesSection.tasks => const TasksView(),
-                          NotesSection.stationery => _stationery(),
-                          _ => _notes(),
-                        },
-                ),
-              ],
+                  Expanded(
+                    child: SkeletonHandoff(
+                      ready: !_loading,
+                      skeleton: _grid([
+                        for (var i = 0; i < 8; i++)
+                          const Padding(
+                            padding: EdgeInsets.only(bottom: 46),
+                            child: Skeleton(radius: 8),
+                          ),
+                      ]),
+                      child: _error != null
+                          ? _empty(
+                              PhosphorIconsLight.warning,
+                              'Die Notizen konnten nicht gelesen werden.\n$_error',
+                            )
+                          : _search.isNotEmpty
+                          ? _notes()
+                          : switch (_section) {
+                              NotesSection.trash => _trashList(),
+                              NotesSection.tasks => const TasksView(),
+                              NotesSection.stationery => _stationery(),
+                              _ => _notes(),
+                            },
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+const _small = BoxConstraints.tightFor(width: 36, height: 40);
+
+/// Light or dark. The new colours spread from here over the whole window.
+class _ThemeSwitch extends StatelessWidget {
+  const _ThemeSwitch();
+
+  @override
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return IconButton(
+      constraints: _small,
+      padding: EdgeInsets.zero,
+      icon: Icon(dark ? PhosphorIconsLight.sun : PhosphorIconsLight.moon),
+      tooltip: dark ? 'Hell' : 'Dunkel',
+      onPressed: () => ThemeReveal.from(
+        context,
+        () => context.read<SettingsCubit>().changeTheme(
+          dark ? ThemeMode.light : ThemeMode.dark,
+          context,
         ),
-      ],
+      ),
     );
   }
 }
@@ -829,21 +866,21 @@ class _EntityMenu extends StatelessWidget {
   });
 
   @override
-  Widget build(BuildContext context) => PopupMenuButton<VoidCallback>(
+  Widget build(BuildContext context) => OriginMenu(
     tooltip: 'Mehr',
-    icon: const Icon(PhosphorIconsLight.dotsThreeVertical, size: 20),
-    onSelected: (action) => action(),
-    itemBuilder: (_) => [
+    icon: PhosphorIconsLight.dotsThreeVertical,
+    entries: [
       if (onNewFolder != null)
-        PopupMenuItem(value: onNewFolder, child: const Text('Unterordner')),
+        ('Unterordner', PhosphorIconsLight.folderPlus, onNewFolder!),
       if (onStar != null)
-        PopupMenuItem(
-          value: onStar,
-          child: Text(starred ? 'Kein Favorit mehr' : 'Zu den Favoriten'),
+        (
+          starred ? 'Kein Favorit mehr' : 'Zu den Favoriten',
+          PhosphorIconsLight.heart,
+          onStar!,
         ),
-      PopupMenuItem(value: onRename, child: const Text('Umbenennen')),
-      PopupMenuItem(value: onMove, child: const Text('Verschieben')),
-      PopupMenuItem(value: onDelete, child: const Text('In den Papierkorb')),
+      ('Umbenennen', PhosphorIconsLight.pencilSimple, onRename),
+      ('Verschieben', PhosphorIconsLight.folderOpen, onMove),
+      ('In den Papierkorb', PhosphorIconsLight.trash, onDelete),
     ],
   );
 }
@@ -853,7 +890,7 @@ class _NoteCard extends StatelessWidget {
   final DateTime? changed;
   final Future<_Info> info;
   final bool starred;
-  final VoidCallback onTap;
+  final VoidCallback onTap, onStar;
   final Widget menu;
   const _NoteCard({
     super.key,
@@ -863,6 +900,7 @@ class _NoteCard extends StatelessWidget {
     required this.info,
     required this.starred,
     required this.onTap,
+    required this.onStar,
     required this.menu,
   });
 
@@ -887,26 +925,29 @@ class _NoteCard extends StatelessWidget {
                   future: info,
                   builder: (context, snapshot) {
                     final image = snapshot.data?.thumbnail;
-                    if (image == null || image.isEmpty) {
-                      return const SizedBox.expand();
-                    }
-                    return Image.memory(
-                      image,
-                      fit: BoxFit.cover,
-                      gaplessPlayback: true,
-                      errorBuilder: (_, _, _) => const SizedBox.expand(),
+                    return SkeletonHandoff(
+                      ready: snapshot.connectionState == ConnectionState.done,
+                      skeleton: const Skeleton(),
+                      child: image == null || image.isEmpty
+                          ? const SizedBox.expand()
+                          : Image.memory(
+                              image,
+                              fit: BoxFit.cover,
+                              gaplessPlayback: true,
+                              errorBuilder: (_, _, _) =>
+                                  const SizedBox.expand(),
+                            ),
                     );
                   },
                 ),
-                if (starred)
-                  Positioned(
-                    top: 8,
-                    right: 8,
-                    child: Icon(PhosphorIconsFill.star, color: colors.primary),
-                  ),
                 Material(
                   type: MaterialType.transparency,
                   child: InkWell(onTap: onTap),
+                ),
+                Positioned(
+                  top: 2,
+                  right: 2,
+                  child: LiquidHeart(filled: starred, onPressed: onStar),
                 ),
               ],
             ),

@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:butterfly/widgets/look_picker.dart';
 import 'package:butterfly/api/device_memory.dart';
 import 'package:butterfly/actions/shortcuts.dart';
 import 'package:butterfly/api/connection_icon.dart';

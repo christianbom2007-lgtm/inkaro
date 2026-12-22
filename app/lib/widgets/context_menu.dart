@@ -96,14 +96,15 @@ class _ContextMenuState extends State<ContextMenu>
       delegate: DesktopTextSelectionToolbarLayoutDelegate(
         anchor: widget.position,
       ),
-      child: SlideTransition(
-        position: Tween<Offset>(
-          begin: reduceMotion ? Offset.zero : const Offset(0, -.5),
-          end: .zero,
+      // Grows out of the place that was tapped.
+      child: ScaleTransition(
+        alignment: Alignment.topLeft,
+        scale: Tween<double>(
+          begin: reduceMotion ? 1 : .4,
+          end: 1,
         ).animate(_animation),
-        transformHitTests: false,
         child: FadeTransition(
-          opacity: reduceMotion ? _animation : const AlwaysStoppedAnimation(1),
+          opacity: _animation,
           child: ConstrainedBox(
             constraints: BoxConstraints(
               maxWidth: max(widget.maxWidth, isMobile ? double.infinity : 60),

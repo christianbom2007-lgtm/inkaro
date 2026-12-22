@@ -3534,6 +3534,8 @@ void main() {
           matching: find.byType(Scrollable),
         ),
       );
+      await tester.ensureVisible(find.byKey(const ObjectKey('add-button')));
+      await tester.pumpAndSettle();
       await tester.tap(find.byTooltip('Add'));
       final importTile = find.descendant(
         of: find.byType(AddDialog),

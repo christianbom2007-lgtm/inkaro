@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/look_picker.dart';
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/dialogs/connections.dart';
 import 'package:butterfly/dialogs/new_notebook.dart';
@@ -134,15 +135,21 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
             _save(_favorites.copyWith(paper: _favorites.paper.toned(dark)));
           }
         });
-    return _choices([
-      option('Dunkel', PhosphorIconsLight.moon, ThemeMode.dark),
-      option('Hell', PhosphorIconsLight.sun, ThemeMode.light),
-      option(
-        'Wie das Gerät',
-        PhosphorIconsLight.deviceTablet,
-        ThemeMode.system,
-      ),
-    ]);
+    return ListView(
+      children: [
+        _choices([
+          option('Dunkel', PhosphorIconsLight.moon, ThemeMode.dark),
+          option('Hell', PhosphorIconsLight.sun, ThemeMode.light),
+          option(
+            'Wie das Gerät',
+            PhosphorIconsLight.deviceTablet,
+            ThemeMode.system,
+          ),
+        ]),
+        const SizedBox(height: 24),
+        SettingsLookPicker(state: settings),
+      ],
+    );
   }
 
   Widget _hand(ButterflySettings settings, SettingsCubit cubit) => _choices([

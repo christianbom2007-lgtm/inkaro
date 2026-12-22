@@ -38,24 +38,19 @@ void main() {
         ),
       );
       final menu = find.byType(ContextMenu);
-      SlideTransition slide() => tester.widget(
-        find.descendant(of: menu, matching: find.byType(SlideTransition)),
+      ScaleTransition grow() => tester.widget(
+        find.descendant(of: menu, matching: find.byType(ScaleTransition)),
       );
       FadeTransition fade() => tester.widget(
         find.descendant(of: menu, matching: find.byType(FadeTransition)),
       );
-      expect(slide().position.value.dy, reduceMotion ? 0 : -.5);
-      expect(fade().opacity.value, reduceMotion ? 0 : 1);
+      expect(grow().scale.value, reduceMotion ? 1 : .4);
+      expect(fade().opacity.value, 0);
       await tester.pump(const Duration(milliseconds: 100));
-      if (reduceMotion) {
-        expect(slide().position.value, Offset.zero);
-        expect(fade().opacity.value, inExclusiveRange(0, 1));
-      } else {
-        expect(slide().position.value.dy, inExclusiveRange(-.5, 0));
-        expect(fade().opacity.value, 1);
-      }
+      expect(grow().scale.value, reduceMotion ? 1 : inExclusiveRange(.4, 1));
+      expect(fade().opacity.value, inExclusiveRange(0, 1));
       await tester.pumpAndSettle();
-      expect(slide().position.value, Offset.zero);
+      expect(grow().scale.value, 1);
       expect(fade().opacity.value, 1);
       await tester.tap(find.text('Select'));
       await tester.pumpAndSettle();

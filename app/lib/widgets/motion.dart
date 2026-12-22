@@ -1,0 +1,992 @@
+import 'dart:async';
+import 'dart:math';
+import 'dart:ui' as ui;
+
+import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:phosphor_flutter/phosphor_flutter.dart';
+
+/// Small movements of the interface. All of them stand still when the device
+/// asks for less motion, and none of them delays what was tapped.
+Duration motion(BuildContext context, int milliseconds) =>
+    MediaQuery.disableAnimationsOf(context) ||
+        MediaQuery.reduceMotionOf(context)
+    ? Duration.zero
+    : Duration(milliseconds: milliseconds);
+
+/// Lets a new theme spread from the switch that was tapped.
+class ThemeReveal extends StatefulWidget {
+  final Widget child;
+  const ThemeReveal({super.key, required this.child});
+
+  /// Runs [change] and uncovers the result from the middle of [source].
+  static Future<void> from(BuildContext source, VoidCallback change) async {
+    final state = source.findAncestorStateOfType<_ThemeRevealState>();
+    final box = source.findRenderObject();
+    if (state == null ||
+        box is! RenderBox ||
+        motion(source, 1) == Duration.zero) {
+      return change();
+    }
+    await state._reveal(
+      box.localToGlobal(box.size.center(Offset.zero)),
+      change,
+    );
+  }
+
+  @override
+  State<ThemeReveal> createState() => _ThemeRevealState();
+}
+
+class _ThemeRevealState extends State<ThemeReveal>
+    with SingleTickerProviderStateMixin {
+  final _boundary = GlobalKey();
+  late final _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 520),
+  );
+  ui.Image? _before;
+  Offset _origin = Offset.zero;
+
+  Future<void> _reveal(Offset origin, VoidCallback change) async {
+    ui.Image? image;
+    try {
+      final boundary = _boundary.currentContext?.findRenderObject();
+      if (_before == null && boundary is RenderRepaintBoundary) {
+        image = await boundary.toImage(
+          pixelRatio: View.of(context).devicePixelRatio,
+        );
+      }
+    } catch (_) {
+      // Without a picture the theme simply changes at once.
+    }
+    if (!mounted || image == null) {
+      image?.dispose();
+      return change();
+    }
+    setState(() {
+      _before = image;
+      _origin = origin;
+    });
+    _controller.value = 0;
+    change();
+    // The new colours have to be painted below before they are uncovered.
+    await WidgetsBinding.instance.endOfFrame;
+    if (!mounted) return;
+    await _controller
+        .animateTo(1, curve: Curves.easeInOutCubic)
+        .orCancel
+        .catchError((_) {});
+    if (!mounted) return;
+    setState(() => _before = null);
+    image.dispose();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _before?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    textDirection: TextDirection.ltr,
+    fit: StackFit.passthrough,
+    children: [
+      RepaintBoundary(key: _boundary, child: widget.child),
+      if (_before case final image?)
+        Positioned.fill(
+          child: IgnorePointer(
+            child: ClipPath(
+              clipper: _Outside(_origin, _controller),
+              child: RawImage(image: image, fit: BoxFit.fill),
+            ),
+          ),
+        ),
+    ],
+  );
+}
+
+class _Outside extends CustomClipper<Path> {
+  final Offset origin;
+  final Animation<double> progress;
+  _Outside(this.origin, this.progress) : super(reclip: progress);
+
+  @override
+  Path getClip(Size size) {
+    final reach = [
+      Offset.zero,
+      Offset(size.width, 0),
+      Offset(0, size.height),
+      Offset(size.width, size.height),
+    ].map((corner) => (corner - origin).distance).reduce(max);
+    return Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRect(Offset.zero & size)
+      ..addOval(
+        Rect.fromCircle(center: origin, radius: reach * progress.value),
+      );
+  }
+
+  @override
+  bool shouldReclip(_Outside oldClipper) => oldClipper.origin != origin;
+}
+
+/// A button for things that cannot be undone. It only acts after it was held.
+class HoldToConfirm extends StatefulWidget {
+  final String label;
+  final IconData icon;
+  final VoidCallback onConfirmed;
+  const HoldToConfirm({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.onConfirmed,
+  });
+
+  /// Not shortened for less motion, the waiting is the safety.
+  static const time = Duration(milliseconds: 900);
+
+  @override
+  State<HoldToConfirm> createState() => _HoldToConfirmState();
+}
+
+class _HoldToConfirmState extends State<HoldToConfirm>
+    with SingleTickerProviderStateMixin {
+  late final _controller = AnimationController(
+    vsync: this,
+    duration: HoldToConfirm.time,
+    reverseDuration: const Duration(milliseconds: 220),
+    animationBehavior: AnimationBehavior.preserve,
+  );
+  Timer? _hint;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addStatusListener((status) {
+      if (status != AnimationStatus.completed) return;
+      _controller.value = 0;
+      widget.onConfirmed();
+    });
+  }
+
+  void _release() {
+    if (!_controller.isAnimating ||
+        _controller.status == AnimationStatus.reverse) {
+      return;
+    }
+    _controller.reverse();
+    _hint?.cancel();
+    setState(() {
+      _hint = Timer(const Duration(seconds: 2), () {
+        if (mounted) setState(() => _hint = null);
+      });
+    });
+  }
+
+  @override
+  void dispose() {
+    _hint?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = ColorScheme.of(context);
+    return Semantics(
+      button: true,
+      label: '${widget.label}, gedrückt halten',
+      onLongPress: widget.onConfirmed,
+      excludeSemantics: true,
+      child: Listener(
+        onPointerDown: (_) => _controller.forward(from: 0),
+        onPointerUp: (_) => _release(),
+        onPointerCancel: (_) => _release(),
+        // Holds the gesture, so that a list does not start to scroll.
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onLongPress: () {},
+          child: AnimatedBuilder(
+            animation: _controller,
+            builder: (context, child) => CustomPaint(
+              painter: _HoldPainter(_controller.value, colors),
+              child: child,
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(widget.icon, size: 18, color: colors.error),
+                  const SizedBox(width: 8),
+                  Text(
+                    _hint != null ? 'Gedrückt halten' : widget.label,
+                    style: TextStyle(color: colors.error),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HoldPainter extends CustomPainter {
+  final double progress;
+  final ColorScheme colors;
+  _HoldPainter(this.progress, this.colors);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final shape = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      Radius.circular(size.height / 2),
+    );
+    canvas.save();
+    canvas.clipRRect(shape);
+    canvas.drawRect(
+      Rect.fromLTWH(0, 0, size.width * progress, size.height),
+      Paint()..color = colors.error.withValues(alpha: .28),
+    );
+    canvas.restore();
+    canvas.drawRRect(
+      shape.deflate(.5),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..color = colors.error.withValues(alpha: .5 + progress * .5),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_HoldPainter old) =>
+      old.progress != progress || old.colors != colors;
+}
+
+/// Marks one of several entries with a pill that glides to the next one.
+class PillGlide extends StatefulWidget {
+  final Object selected;
+  final Color color;
+  final Widget child;
+  const PillGlide({
+    super.key,
+    required this.selected,
+    required this.color,
+    required this.child,
+  });
+
+  @override
+  State<PillGlide> createState() => _PillGlideState();
+}
+
+class _PillGlideState extends State<PillGlide> {
+  final _entries = <Object, _PillEntryState>{};
+  final _stack = GlobalKey();
+  Rect? _place;
+  bool _glide = false;
+
+  void _measure() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted) return;
+    final entry = _entries[widget.selected]?.context.findRenderObject();
+    final stack = _stack.currentContext?.findRenderObject();
+    Rect? place;
+    if (entry is RenderBox && entry.hasSize && stack is RenderBox) {
+      place = entry.localToGlobal(Offset.zero, ancestor: stack) & entry.size;
+    }
+    if (place == _place) return;
+    setState(() {
+      // It appears where it belongs and moves only from there on.
+      _glide = _place != null;
+      _place = place;
+    });
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    _measure();
+    final place = _place;
+    return Stack(
+      key: _stack,
+      children: [
+        if (place != null)
+          AnimatedPositioned(
+            duration: _glide ? motion(context, 280) : Duration.zero,
+            curve: Curves.easeOutCubic,
+            left: place.left,
+            top: place.top,
+            width: place.width,
+            height: place.height,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: widget.color,
+                borderRadius: BorderRadius.circular(10),
+              ),
+            ),
+          ),
+        widget.child,
+      ],
+    );
+  }
+}
+
+class PillEntry extends StatefulWidget {
+  final Object id;
+  final Widget child;
+  const PillEntry({super.key, required this.id, required this.child});
+
+  @override
+  State<PillEntry> createState() => _PillEntryState();
+}
+
+class _PillEntryState extends State<PillEntry> {
+  _PillGlideState? _parent;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _parent = context.findAncestorStateOfType<_PillGlideState>();
+    _parent?._entries[widget.id] = this;
+  }
+
+  @override
+  void didUpdateWidget(PillEntry oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.id == widget.id) return;
+    if (_parent?._entries[oldWidget.id] == this) {
+      _parent?._entries.remove(oldWidget.id);
+    }
+    _parent?._entries[widget.id] = this;
+  }
+
+  @override
+  void dispose() {
+    if (_parent?._entries[widget.id] == this) {
+      _parent?._entries.remove(widget.id);
+    }
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Anything that comes or goes around it may have moved the entry.
+    _parent?._measure();
+    return widget.child;
+  }
+}
+
+/// A calm placeholder with a light that passes over it.
+class Skeleton extends StatefulWidget {
+  final double radius;
+  const Skeleton({super.key, this.radius = 0});
+
+  @override
+  State<Skeleton> createState() => _SkeletonState();
+}
+
+class _SkeletonState extends State<Skeleton>
+    with SingleTickerProviderStateMixin {
+  late final _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1300),
+  );
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (motion(context, 1) == Duration.zero) {
+      _controller.stop();
+    } else if (!_controller.isAnimating) {
+      _controller.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = ColorScheme.of(context);
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final at = _controller.value * 4 - 2;
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(widget.radius),
+            gradient: LinearGradient(
+              begin: Alignment(at - 1, -.3),
+              end: Alignment(at + 1, .3),
+              colors: [
+                colors.surfaceContainerHigh,
+                colors.surfaceContainerHighest,
+                colors.surfaceContainerHigh,
+              ],
+            ),
+          ),
+          child: const SizedBox.expand(),
+        );
+      },
+    );
+  }
+}
+
+/// Fades from the placeholder to what was loaded, in the same place.
+class SkeletonHandoff extends StatelessWidget {
+  final bool ready;
+  final Widget skeleton, child;
+  const SkeletonHandoff({
+    super.key,
+    required this.ready,
+    required this.skeleton,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) => AnimatedSwitcher(
+    duration: motion(context, 260),
+    layoutBuilder: (current, previous) =>
+        Stack(fit: StackFit.expand, children: [...previous, ?current]),
+    child: KeyedSubtree(key: ValueKey(ready), child: ready ? child : skeleton),
+  );
+}
+
+/// A button that turns into a ring while it works and shows a tick afterwards.
+class ProgressButton extends StatefulWidget {
+  final IconData icon;
+  final String tooltip;
+  final bool busy, failed;
+  final VoidCallback onPressed;
+  const ProgressButton({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.busy,
+    required this.onPressed,
+    this.failed = false,
+  });
+
+  @override
+  State<ProgressButton> createState() => _ProgressButtonState();
+}
+
+class _ProgressButtonState extends State<ProgressButton> {
+  Timer? _done;
+
+  @override
+  void didUpdateWidget(ProgressButton oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.busy) {
+      _done?.cancel();
+      _done = null;
+    } else if (oldWidget.busy && !widget.failed) {
+      _done = Timer(const Duration(milliseconds: 1400), () {
+        if (mounted) setState(() => _done = null);
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _done?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: widget.busy ? 'Wird abgeglichen' : widget.tooltip,
+    onPressed: widget.busy ? null : widget.onPressed,
+    icon: AnimatedSwitcher(
+      duration: motion(context, 240),
+      transitionBuilder: (child, animation) => ScaleTransition(
+        scale: Tween(begin: .6, end: 1.0).animate(animation),
+        child: FadeTransition(opacity: animation, child: child),
+      ),
+      child: widget.busy
+          ? const SizedBox.square(
+              key: ValueKey('ring'),
+              dimension: 20,
+              child: CircularProgressIndicator(strokeWidth: 2.2),
+            )
+          : _done != null
+          ? Icon(
+              PhosphorIconsLight.check,
+              key: const ValueKey('fertig'),
+              color: ColorScheme.of(context).primary,
+            )
+          : Icon(widget.icon, key: const ValueKey('knopf')),
+    ),
+  );
+}
+
+/// A magnifying glass that opens into a search field.
+class SearchExpand extends StatefulWidget {
+  final ValueChanged<String> onChanged;
+  final double width;
+  const SearchExpand({super.key, required this.onChanged, this.width = 220});
+
+  @override
+  State<SearchExpand> createState() => _SearchExpandState();
+}
+
+class _SearchExpandState extends State<SearchExpand> {
+  final _text = TextEditingController();
+  final _focus = FocusNode();
+  bool _open = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _focus.addListener(() {
+      if (!_focus.hasFocus && _text.text.isEmpty && _open) {
+        setState(() => _open = false);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _text.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  void _toggle() {
+    if (_open) {
+      _text.clear();
+      widget.onChanged('');
+      _focus.unfocus();
+      setState(() => _open = false);
+    } else {
+      setState(() => _open = true);
+      // The field takes part in focus only from the next frame on.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _open) _focus.requestFocus();
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = ColorScheme.of(context);
+    return AnimatedContainer(
+      duration: motion(context, 260),
+      curve: Curves.easeOutCubic,
+      width: _open ? widget.width : 40,
+      height: 40,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: colors.surfaceContainerHigh.withValues(alpha: _open ? 1 : 0),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        children: [
+          SizedBox.square(
+            dimension: 40,
+            child: IconButton(
+              padding: EdgeInsets.zero,
+              icon: Icon(
+                _open
+                    ? PhosphorIconsLight.x
+                    : PhosphorIconsLight.magnifyingGlass,
+              ),
+              tooltip: _open ? 'Suche schließen' : 'Suchen',
+              onPressed: _toggle,
+            ),
+          ),
+          // Kept while closed, so that the keyboard comes up at once.
+          Expanded(
+            child: ExcludeFocus(
+              excluding: !_open,
+              child: ClipRect(
+                child: OverflowBox(
+                  alignment: Alignment.centerLeft,
+                  minWidth: widget.width - 48,
+                  maxWidth: widget.width - 48,
+                  child: TextField(
+                    controller: _text,
+                    focusNode: _focus,
+                    onChanged: (value) => widget.onChanged(value.trim()),
+                    decoration: const InputDecoration(
+                      hintText: 'Suchen',
+                      isDense: true,
+                      filled: false,
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Lets the tiles of a list lean slightly in the direction it is pushed.
+class VelocityTilt extends StatefulWidget {
+  final Widget child;
+  const VelocityTilt({super.key, required this.child});
+
+  /// The largest lean in radians.
+  static const limit = .12;
+
+  @override
+  State<VelocityTilt> createState() => _VelocityTiltState();
+}
+
+class _VelocityTiltState extends State<VelocityTilt>
+    with SingleTickerProviderStateMixin {
+  final _lean = ValueNotifier(0.0);
+  late final _ticker = createTicker(_settle);
+  double _target = 0;
+  Duration _last = Duration.zero, _scrolled = Duration.zero;
+
+  bool _onScroll(ScrollNotification notification) {
+    if (notification.metrics.axis != Axis.vertical ||
+        motion(context, 1) == Duration.zero) {
+      return false;
+    }
+    if (notification is ScrollUpdateNotification) {
+      final now = SchedulerBinding.instance.currentSystemFrameTimeStamp;
+      final passed = (now - _scrolled).inMicroseconds / 1e6;
+      _scrolled = now;
+      if (passed > 0 && passed < .1) {
+        final velocity = (notification.scrollDelta ?? 0) / passed;
+        _target = (velocity / 14000).clamp(
+          -VelocityTilt.limit,
+          VelocityTilt.limit,
+        );
+      }
+      if (!_ticker.isActive) {
+        _last = Duration.zero;
+        _ticker.start();
+      }
+    } else if (notification is ScrollEndNotification) {
+      _target = 0;
+    }
+    return false;
+  }
+
+  void _settle(Duration elapsed) {
+    final step = (elapsed - _last).inMicroseconds / 1e6;
+    _last = elapsed;
+    // Falls back by itself, even if no end of the scrolling is reported.
+    _target *= exp(-step * 6);
+    final next = _lean.value + (_target - _lean.value) * (1 - exp(-step * 14));
+    if (next.abs() < .0008 && _target.abs() < .0008) {
+      _lean.value = 0;
+      _ticker.stop();
+    } else {
+      _lean.value = next;
+    }
+  }
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    _lean.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _Lean(
+    lean: _lean,
+    child: NotificationListener<ScrollNotification>(
+      onNotification: _onScroll,
+      child: widget.child,
+    ),
+  );
+}
+
+class _Lean extends InheritedWidget {
+  final ValueNotifier<double> lean;
+  const _Lean({required this.lean, required super.child});
+
+  @override
+  bool updateShouldNotify(_Lean oldWidget) => oldWidget.lean != lean;
+}
+
+/// One tile inside a [VelocityTilt].
+class TiltTile extends StatelessWidget {
+  final Widget child;
+  const TiltTile({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final lean = context.dependOnInheritedWidgetOfExactType<_Lean>()?.lean;
+    if (lean == null) return child;
+    return ValueListenableBuilder(
+      valueListenable: lean,
+      child: RepaintBoundary(child: child),
+      builder: (_, value, child) => Transform(
+        alignment: Alignment.center,
+        transform: Matrix4.identity()
+          ..setEntry(3, 2, .0012)
+          ..rotateX(value),
+        child: child,
+      ),
+    );
+  }
+}
+
+/// A heart that fills up like a glass when something becomes a favourite.
+class LiquidHeart extends StatefulWidget {
+  final bool filled;
+  final VoidCallback onPressed;
+  final double size;
+  const LiquidHeart({
+    super.key,
+    required this.filled,
+    required this.onPressed,
+    this.size = 22,
+  });
+
+  @override
+  State<LiquidHeart> createState() => _LiquidHeartState();
+}
+
+class _LiquidHeartState extends State<LiquidHeart>
+    with SingleTickerProviderStateMixin {
+  late final _controller = AnimationController(
+    vsync: this,
+    value: widget.filled ? 1 : 0,
+    duration: const Duration(milliseconds: 750),
+    reverseDuration: const Duration(milliseconds: 320),
+  );
+
+  @override
+  void didUpdateWidget(LiquidHeart oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.filled == widget.filled) return;
+    if (motion(context, 1) == Duration.zero) {
+      _controller.value = widget.filled ? 1 : 0;
+    } else if (widget.filled) {
+      _controller.forward();
+    } else {
+      _controller.reverse();
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: widget.filled ? 'Kein Favorit mehr' : 'Zu den Favoriten',
+    onPressed: widget.onPressed,
+    icon: AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) => Transform.scale(
+        scale: 1 + .18 * sin(pi * _controller.value),
+        child: CustomPaint(
+          size: Size.square(widget.size),
+          painter: _HeartPainter(_controller.value),
+        ),
+      ),
+    ),
+  );
+}
+
+class _HeartPainter extends CustomPainter {
+  final double level;
+  _HeartPainter(this.level);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final w = size.width, h = size.height;
+    final heart = Path()
+      ..moveTo(w * .5, h * .9)
+      ..cubicTo(w * .1, h * .62, w * .04, h * .42, w * .08, h * .3)
+      ..cubicTo(w * .14, h * .1, w * .4, h * .08, w * .5, h * .28)
+      ..cubicTo(w * .6, h * .08, w * .86, h * .1, w * .92, h * .3)
+      ..cubicTo(w * .96, h * .42, w * .9, h * .62, w * .5, h * .9)
+      ..close();
+    // Readable on dark covers and on white paper.
+    canvas.drawPath(heart, Paint()..color = const Color(0x59000000));
+    if (level > 0) {
+      canvas.save();
+      canvas.clipPath(heart);
+      final top = h * (.95 - .9 * level);
+      final wave = h * .07 * sin(pi * level);
+      final liquid = Path()..moveTo(0, h);
+      for (var x = 0.0; x <= w; x += w / 12) {
+        liquid.lineTo(x, top + wave * sin(x / w * 2 * pi + level * 9));
+      }
+      liquid
+        ..lineTo(w, h)
+        ..close();
+      canvas.drawPath(liquid, Paint()..color = const Color(0xFFE5484D));
+      canvas.restore();
+    }
+    canvas.drawPath(
+      heart,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = w * .075
+        ..strokeJoin = StrokeJoin.round
+        ..color = Color.lerp(Colors.white, const Color(0xFFE5484D), level)!,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_HeartPainter oldDelegate) => oldDelegate.level != level;
+}
+
+/// Opens a menu that grows out of the button it belongs to.
+class OriginMenu extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final List<(String, IconData, VoidCallback)> entries;
+  const OriginMenu({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    required this.entries,
+  });
+
+  Future<void> _open(BuildContext context) async {
+    final box = context.findRenderObject()! as RenderBox;
+    final navigator = Navigator.of(context);
+    final action = await navigator.push(
+      _OriginMenuRoute(
+        source:
+            box.localToGlobal(
+              Offset.zero,
+              ancestor: navigator.context.findRenderObject(),
+            ) &
+            box.size,
+        entries: entries,
+        time: motion(context, 200),
+        label: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+      ),
+    );
+    action?.call();
+  }
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    icon: Icon(icon, size: 20),
+    tooltip: tooltip,
+    onPressed: () => _open(context),
+  );
+}
+
+class _OriginMenuRoute extends PopupRoute<VoidCallback> {
+  final Rect source;
+  final List<(String, IconData, VoidCallback)> entries;
+  final Duration time;
+  final String label;
+  _OriginMenuRoute({
+    required this.source,
+    required this.entries,
+    required this.time,
+    required this.label,
+  });
+
+  static const _width = 220.0, _row = 46.0;
+
+  @override
+  Duration get transitionDuration => time;
+  @override
+  Color? get barrierColor => null;
+  @override
+  bool get barrierDismissible => true;
+  @override
+  String get barrierLabel => label;
+
+  @override
+  Widget buildPage(
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+  ) => LayoutBuilder(
+    builder: (context, constraints) {
+      final padding = MediaQuery.paddingOf(context);
+      final screen = constraints.biggest;
+      final room = screen.height - padding.vertical - 16;
+      final height = min(entries.length * _row + 12, room);
+      final below =
+          source.bottom + height + 8 <= screen.height - padding.bottom;
+      final left = (source.right - _width)
+          .clamp(8.0, max(8.0, screen.width - _width - 8))
+          .toDouble();
+      final top = (below ? source.bottom : source.top - height)
+          .clamp(
+            padding.top + 8,
+            max(padding.top + 8, screen.height - height - 8),
+          )
+          .toDouble();
+      final origin = Alignment(
+        ((source.center.dx - left) / _width * 2 - 1).clamp(-1, 1).toDouble(),
+        ((source.center.dy - top) / height * 2 - 1).clamp(-1, 1).toDouble(),
+      );
+      final curved = CurvedAnimation(
+        parent: animation,
+        curve: Curves.easeOutCubic,
+        reverseCurve: Curves.easeInCubic,
+      );
+      return Stack(
+        children: [
+          Positioned(
+            left: left,
+            top: top,
+            width: _width,
+            height: height,
+            child: FadeTransition(
+              opacity: curved,
+              child: ScaleTransition(
+                alignment: origin,
+                scale: Tween(begin: .35, end: 1.0).animate(curved),
+                child: Material(
+                  elevation: 8,
+                  color: ColorScheme.of(context).surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(14),
+                  clipBehavior: Clip.antiAlias,
+                  child: ListView(
+                    padding: const EdgeInsets.symmetric(vertical: 6),
+                    children: [
+                      for (final (label, icon, action) in entries)
+                        InkWell(
+                          onTap: () => Navigator.pop(context, action),
+                          child: SizedBox(
+                            height: _row,
+                            child: Row(
+                              children: [
+                                const SizedBox(width: 14),
+                                Icon(icon, size: 20),
+                                const SizedBox(width: 12),
+                                Expanded(
+                                  child: Text(
+                                    label,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    },
+  );
+}

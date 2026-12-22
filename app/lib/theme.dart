@@ -23,6 +23,54 @@ const kClassicThemeData = FlexSchemeData(
   dark: kClassicTheme,
 );
 
+const inkaroBlue = Color(0xFF2F5FD0);
+
+/// An own main colour is kept in the setting of the design as "#rrggbb".
+String designOfAccent(Color color) => color == inkaroBlue
+    ? ''
+    : '#${(color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
+
+Color? _ownColor(String design) {
+  final value = RegExp(r'^#([0-9a-fA-F]{6})$').firstMatch(design)?.group(1);
+  return value == null ? null : Color(0xFF000000 | int.parse(value, radix: 16));
+}
+
+Color accentOfDesign(String design) => design.isEmpty
+    ? inkaroBlue
+    : _ownColor(design) ?? getFlexThemeColor(design, false).primary;
+
+/// The look of Inkaro with another main colour.
+ColorScheme schemeOfAccent(Color accent, bool dark) {
+  final grey = HSLColor.fromColor(accent).saturation < .12;
+  final scheme = ColorScheme.fromSeed(
+    seedColor: accent,
+    brightness: dark ? Brightness.dark : Brightness.light,
+    dynamicSchemeVariant: grey
+        ? DynamicSchemeVariant.neutral
+        : DynamicSchemeVariant.tonalSpot,
+  );
+  // Text on the colour stays readable, whichever colour was chosen.
+  final onAccent = accent.computeLuminance() > .36
+      ? Colors.black
+      : Colors.white;
+  if (!dark) {
+    return scheme.copyWith(
+      primaryContainer: accent,
+      onPrimaryContainer: onAccent,
+    );
+  }
+  return scheme.copyWith(
+    primaryContainer: accent,
+    onPrimaryContainer: onAccent,
+    surface: inkaroDark.surface,
+    surfaceContainerLowest: inkaroDark.surfaceContainerLowest,
+    surfaceContainerLow: inkaroDark.surfaceContainerLow,
+    surfaceContainer: inkaroDark.surfaceContainer,
+    surfaceContainerHigh: inkaroDark.surfaceContainerHigh,
+    surfaceContainerHighest: inkaroDark.surfaceContainerHighest,
+  );
+}
+
 /// The colours of the app symbol: blue and white on night blue.
 final inkaroDark =
     ColorScheme.fromSeed(
@@ -62,7 +110,9 @@ ThemeData getThemeData(
 ]) {
   final color = getFlexThemeColor(name, dark);
   if (name.isEmpty) overridden ??= dark ? inkaroDark : inkaroLight;
-  final override = overridden != null && name.isEmpty;
+  final own = _ownColor(name);
+  if (own != null) overridden ??= schemeOfAccent(own, dark);
+  final override = overridden != null && (name.isEmpty || own != null);
   final fontFamily = appFont.family;
   final fontFamilyFallback = [
     'Noto Sans Arabic',

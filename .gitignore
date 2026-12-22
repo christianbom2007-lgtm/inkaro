@@ -11,3 +11,4 @@ docs_old/
 ./snap/
 .offline-build/
 
+.dart_tool/

@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:butterfly/widgets/look.dart';
 import 'package:butterfly/actions/zoom.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
@@ -248,7 +249,7 @@ class _ZoomViewState extends State<ZoomView> {
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           ),
         ),
-        child: Card(
+        child: GlassCard(
           margin: widget.edgeAttached ? const EdgeInsets.all(8) : null,
           child: Padding(
             padding: const EdgeInsets.all(8),

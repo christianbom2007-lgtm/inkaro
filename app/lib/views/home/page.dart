@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:butterfly/widgets/look.dart';
 import 'package:butterfly/actions/new.dart';
 import 'package:butterfly/actions/settings.dart';
 import 'package:butterfly/api/file_system.dart';

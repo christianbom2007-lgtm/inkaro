@@ -76,6 +76,7 @@ class DocumentDefaults {
             ballpointPen,
             highlighter,
             EraserTool(id: createUniqueId(), mode: EraserMode.path),
+            LabelTool(id: createUniqueId()),
             UndoTool(id: createUniqueId()),
             RedoTool(id: createUniqueId()),
             HandTool(id: createUniqueId()),

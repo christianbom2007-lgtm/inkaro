@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/look.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/cubits/settings.dart';
 import 'package:material_ui/material_ui.dart';
@@ -40,7 +41,7 @@ class _ToolbarViewState extends State<ToolbarView> {
                 height = toolbar.preferredSize.height;
                 child = toolbar;
               }
-              return Card(
+              return GlassCard(
                 margin: widget.edgeAttached
                     ? toolbar == null
                           ? EdgeInsets.zero

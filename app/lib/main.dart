@@ -1,6 +1,8 @@
 import 'dart:io';
 
 import 'package:args/args.dart';
+import 'package:butterfly/widgets/look.dart';
+import 'package:butterfly/widgets/motion.dart';
 import 'package:butterfly/services/favorites.dart';
 import 'package:butterfly/services/drive_sync.dart';
 import 'package:butterfly/services/google_tasks.dart';
@@ -341,7 +343,8 @@ class ButterflyApp extends StatelessWidget {
           previous.localeTag != current.localeTag ||
           previous.design != current.design ||
           previous.density != current.density ||
-          previous.highContrast != current.highContrast,
+          previous.highContrast != current.highContrast ||
+          previous.hasFlag(glassFlag) != current.hasFlag(glassFlag),
       builder: (context, state) => MaterialApp.router(
         debugShowCheckedModeBanner: debugShowCheckedModeBanner,
         locale: state.locale,
@@ -392,7 +395,13 @@ class ButterflyApp extends StatelessWidget {
                       BackupService(context.read<ButterflyFileSystem>()),
                   dispose: (service) => service.dispose(),
                   lazy: false,
-                  child: _WindowCloseGuard(child: child),
+                  child: _WindowCloseGuard(
+                    child: Look(
+                      accent: accentOfDesign(state.design),
+                      glass: state.hasFlag(glassFlag),
+                      child: ThemeReveal(child: child),
+                    ),
+                  ),
                 ),
               ),
             ),

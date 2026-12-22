@@ -41,6 +41,8 @@ Ohne Anmeldung bleiben alle Notizen auf dem Gerät.
 - PDFs auf dunklem Grund lesen, wobei Farben ihren Ton behalten
 - Whiteboards, die sich aus dem Notizbuch heraus öffnen lassen
 - Getippter Text steht genau auf den Linien des Papiers
+- Hauptfarbe frei wählbar, auf Wunsch mit Glas-Look, dazu ein paar Animationen
+- Titelblätter mit Motiven für verschiedene Fächer
 - Kurze Werkzeugleiste mit wenigen festen Farben und Strichstärken
 
 ## Worauf es aufbaut

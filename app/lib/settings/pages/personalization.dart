@@ -37,6 +37,10 @@ final _personalizationSettingsPage = SettingsLeapPage<ButterflySettings>(
             .dark => PhosphorIconsLight.moon,
           }),
         ),
+        SettingsLeapCustomSetting(
+          displayName: (context) => 'Hauptfarbe und Glas',
+          builder: (context, state) => _LookSetting(state),
+        ),
         SettingsLeapListSetting<ButterflySettings, String>(
           id: 'design',
           displayName: (context) => AppLocalizations.of(context).design,
@@ -169,3 +173,14 @@ final _personalizationSettingsPage = SettingsLeapPage<ButterflySettings>(
 String _localeName(BuildContext context, String locale) => locale.isNotEmpty
     ? LocaleNames.of(context)?.nameOf(locale.replaceAll('-', '_')) ?? locale
     : AppLocalizations.of(context).systemLocale;
+
+class _LookSetting extends StatelessWidget {
+  final ButterflySettings state;
+  const _LookSetting(this.state);
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 12),
+    child: SettingsLookPicker(state: state),
+  );
+}

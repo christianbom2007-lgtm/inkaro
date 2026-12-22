@@ -162,7 +162,7 @@ class _HeaderHomeViewState extends State<_HeaderHomeView>
       mainAxisSize: .min,
       spacing: 16,
       children: [
-        Image.asset(logoAsset, width: 64),
+        const AppLogo(size: 64),
         Expanded(
           child: Column(
             mainAxisAlignment: .center,

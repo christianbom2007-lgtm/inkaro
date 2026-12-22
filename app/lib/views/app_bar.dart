@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:butterfly/widgets/look.dart';
 import 'package:butterfly/models/paper.dart';
 import 'package:butterfly/views/note_links.dart';
 import 'package:butterfly/views/scanner.dart';
@@ -13,7 +14,6 @@ import 'package:butterfly/api/save.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/cubits/transform.dart';
 import 'package:butterfly/dialogs/collaboration/dialog.dart';
-import 'package:butterfly/main.dart';
 import 'package:butterfly/services/import.dart';
 import 'package:butterfly/services/network.dart';
 import 'package:butterfly/views/edit.dart';
@@ -1242,7 +1242,7 @@ class MainPopupMenu extends StatelessWidget {
                         child: AspectRatio(
                           aspectRatio: 1,
                           child: IconButton(
-                            icon: Image.asset(logoAsset),
+                            icon: const AppLogo(),
                             style: IconButton.styleFrom(
                               shape: floating ? kFloatingEditorShape : null,
                               backgroundColor: controller.isOpen

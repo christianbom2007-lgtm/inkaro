@@ -128,8 +128,9 @@ class _LabelToolbarViewState extends State<LabelToolbarView> {
       widget.onChanged(newValue);
     }
 
-    final scaleText = (value.labelElement?.scale ?? value.tool.scale)
-        .toString();
+    final scaleText = double.parse(
+      (value.labelElement?.scale ?? value.tool.scale).toStringAsFixed(2),
+    ).toString();
     final sizeText = property?.getSize(paragraph).toString() ?? '';
     if (_scaleController.text != scaleText && scaleText != _lastScaleText) {
       _scaleController.text = scaleText;

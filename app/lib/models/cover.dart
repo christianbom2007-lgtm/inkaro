@@ -48,7 +48,22 @@ enum CoverDesign {
   orbit('Umlauf'),
   scribble('Gekritzel'),
   steps('Stufen'),
-  plain('Schlicht');
+  plain('Schlicht'),
+
+  // Pictures for subjects. The names are only seen while choosing.
+  curve('Analysis'),
+  vectors('Lineare Algebra'),
+  bell('Statistik'),
+  code('Programmieren'),
+  tree('Algorithmen'),
+  database('Datenbanken'),
+  network('Netzwerke'),
+  chart('Wirtschaft'),
+  accounts('Rechnungswesen'),
+  plan('Projektplanung'),
+  law('Recht'),
+  speech('Sprachen'),
+  physics('Physik');
 
   final String label;
   const CoverDesign(this.label);
@@ -271,6 +286,302 @@ class Cover {
             opacity: i == 5 ? 1 : .4 + i * .12,
           );
         }
+      case CoverDesign.curve:
+        double f(double t) =>
+            h * (.55 - .24 * sin(t * 5.2 + .4) * (1.1 - t * .5));
+        final line = StringBuffer(), area = StringBuffer();
+        for (var i = 0; i <= 60; i++) {
+          final t = i / 60, x = w * (.08 + t * .84);
+          line.write('${i == 0 ? 'M' : 'L'}${n(x)} ${n(f(t))}');
+          if (i >= 26 && i <= 50) {
+            area.write('${i == 26 ? 'M' : 'L'}${n(x)} ${n(f(t))}');
+          }
+        }
+        final from = w * (.08 + 26 / 60 * .84), to = w * (.08 + 50 / 60 * .84);
+        path('${area}L${n(to)} ${n(h * .82)}H${n(from)}Z', p.shape);
+        path(
+          'M${n(w * .08)} ${n(h * .82)}H${n(w * .92)}'
+          'M${n(w * .14)} ${n(h * .90)}V${n(h * .14)}',
+          p.shape,
+          stroke: 2.2,
+        );
+        path('$line', p.accent, stroke: 5);
+      case CoverDesign.vectors:
+        final grid = StringBuffer();
+        for (var i = -8; i <= 8; i++) {
+          final d = i * w * .11;
+          grid
+            ..write(
+              'M${n(cx + d - h * .2)} ${n(h * .9)}l${n(h * .4)} ${n(-h * .8)}',
+            )
+            ..write(
+              'M${n(w * .06)} ${n(cy + d * .8 + w * .1)}L${n(w * .94)} ${n(cy + d * .8 - w * .1)}',
+            );
+        }
+        b.write(
+          '<clipPath id="feld"><rect x="${n(w * .08)}" y="${n(h * .1)}" '
+          'width="${n(w * .84)}" height="${n(h * .8)}"/></clipPath>'
+          '<g clip-path="url(#feld)">',
+        );
+        path('$grid', p.shape, stroke: .9, opacity: .6);
+        b.write('</g>');
+        void arrow(double x, double y, String color) {
+          final x0 = w * .3, y0 = h * .72;
+          final a = atan2(y - y0, x - x0), s = w * .055;
+          path(
+            'M${n(x0)} ${n(y0)}L${n(x - s * cos(a))} ${n(y - s * sin(a))}',
+            color,
+            stroke: 5,
+          );
+          path(
+            'M${n(x)} ${n(y)}L${n(x - s * 1.5 * cos(a - .42))} ${n(y - s * 1.5 * sin(a - .42))}'
+            'L${n(x - s * 1.5 * cos(a + .42))} ${n(y - s * 1.5 * sin(a + .42))}Z',
+            color,
+          );
+        }
+        arrow(w * .80, h * .62, p.shape);
+        arrow(w * .44, h * .22, p.shape);
+        arrow(w * .84, h * .20, p.accent);
+      case CoverDesign.bell:
+        double f(double t) =>
+            h * (.80 - .58 * exp(-pow((t - .5) * 5.4, 2) / 2));
+        for (var i = 0; i < 15; i++) {
+          final t = (i + .5) / 15, top = f(t);
+          path(
+            'M${n(w * (.08 + i * .056))} ${n(h * .82)}V${n(top)}'
+            'h${n(w * .046)}V${n(h * .82)}Z',
+            p.shape,
+            opacity: (i - 7).abs() <= 2 ? 1 : .45,
+          );
+        }
+        final line = StringBuffer();
+        for (var i = 0; i <= 60; i++) {
+          line.write(
+            '${i == 0 ? 'M' : 'L'}${n(w * (.08 + i / 60 * .84))} ${n(f(i / 60) - 5)}',
+          );
+        }
+        path('$line', p.accent, stroke: 4.5);
+      case CoverDesign.code:
+        const rows = [
+          [(0, 3)],
+          [(1, 2), (4, 3)],
+          [(1, 4)],
+          [(2, 2), (5, 1), (7, 2)],
+          [(2, 5)],
+          [(3, 3), (7, 1)],
+          [(2, 1)],
+          [(1, 3), (5, 2)],
+          [(0, 1)],
+        ];
+        for (final (y, row) in rows.indexed) {
+          for (final (i, (start, length)) in row.indexed) {
+            path(
+              'M${n(w * (.16 + start * .072))} ${n(h * (.18 + y * .08))}'
+              'h${n(w * (length * .072 - .03))}',
+              (y == 3 && i == 0) || (y == 5 && i == 1) ? p.accent : p.shape,
+              stroke: w * .032,
+              opacity: i.isOdd ? .6 : 1,
+            );
+          }
+        }
+      case CoverDesign.tree:
+        final nodes = [
+          (.5, .18),
+          (.28, .42),
+          (.72, .42),
+          (.16, .68),
+          (.40, .68),
+          (.60, .68),
+          (.84, .68),
+        ];
+        for (var i = 1; i < nodes.length; i++) {
+          final (x, y) = nodes[i];
+          final (px, py) = nodes[(i - 1) ~/ 2];
+          final found = i == 2 || i == 5;
+          path(
+            'M${n(w * px)} ${n(h * py)}L${n(w * x)} ${n(h * y)}',
+            found ? p.accent : p.shape,
+            stroke: found ? 4 : 2.4,
+          );
+        }
+        for (final (i, (x, y)) in nodes.indexed) {
+          final found = i == 0 || i == 2 || i == 5;
+          circle(w * x, h * y, w * .058, found ? p.accent : p.shape);
+        }
+      case CoverDesign.database:
+        for (var i = 2; i >= 0; i--) {
+          final t = h * (.24 + i * .19), r = w * .27, e = h * .055;
+          path(
+            'M${n(cx - r)} ${n(t)}V${n(t + h * .15)}A${n(r)} ${n(e)} 0 0 0 '
+            '${n(cx + r)} ${n(t + h * .15)}V${n(t)}Z',
+            p.shape,
+            opacity: 1 - i * .22,
+          );
+          b.write(
+            '<ellipse cx="${n(cx)}" cy="${n(t)}" rx="${n(r)}" ry="${n(e)}" '
+            'fill="${i == 0 ? p.accent : p.shape}"/>',
+          );
+        }
+      case CoverDesign.network:
+        final nodes = [
+          (.50, .48),
+          (.20, .24),
+          (.52, .15),
+          (.82, .28),
+          (.86, .62),
+          (.60, .82),
+          (.24, .74),
+          (.12, .50),
+        ];
+        const links = [
+          (0, 1),
+          (0, 2),
+          (0, 3),
+          (0, 4),
+          (0, 5),
+          (0, 6),
+          (1, 2),
+          (3, 4),
+          (5, 6),
+          (6, 7),
+          (1, 7),
+        ];
+        for (final (from, to) in links) {
+          path(
+            'M${n(w * nodes[from].$1)} ${n(h * nodes[from].$2)}'
+            'L${n(w * nodes[to].$1)} ${n(h * nodes[to].$2)}',
+            p.shape,
+            stroke: 2.2,
+            opacity: .7,
+          );
+        }
+        for (final (i, (x, y)) in nodes.indexed) {
+          circle(
+            w * x,
+            h * y,
+            w * (i == 0 ? .085 : .038 + i % 3 * .012),
+            i == 0 ? p.accent : p.shape,
+          );
+        }
+      case CoverDesign.chart:
+        const bars = [.22, .34, .28, .46, .52, .66];
+        final line = StringBuffer();
+        for (final (i, value) in bars.indexed) {
+          final x = w * (.12 + i * .132);
+          path(
+            'M${n(x)} ${n(h * .86)}V${n(h * (.86 - value * .8))}'
+            'h${n(w * .09)}V${n(h * .86)}Z',
+            p.shape,
+            opacity: .5 + i * .1,
+          );
+          line.write(
+            '${i == 0 ? 'M' : 'L'}${n(x + w * .045)} ${n(h * (.76 - value * .92))}',
+          );
+        }
+        path('$line', p.accent, stroke: 5);
+      case CoverDesign.accounts:
+        for (final (i, (x, y)) in [
+          (.10, .16),
+          (.55, .16),
+          (.10, .54),
+          (.55, .54),
+        ].indexed) {
+          final l = w * x, t = h * y, s = w * .35;
+          path(
+            'M${n(l)} ${n(t)}h${n(s)}M${n(l + s / 2)} ${n(t)}v${n(h * .28)}',
+            i == 1 ? p.accent : p.shape,
+            stroke: 4,
+          );
+          for (var row = 0; row < 3; row++) {
+            for (final side in [0, 1]) {
+              if ((row + side + i) % 3 == 0) continue;
+              path(
+                'M${n(l + side * s * .56 + s * .04)} ${n(t + h * (.07 + row * .07))}'
+                'h${n(s * .34)}',
+                p.shape,
+                stroke: 3,
+                opacity: .6,
+              );
+            }
+          }
+        }
+      case CoverDesign.plan:
+        for (final (i, (start, length)) in [
+          (.0, .30),
+          (.18, .28),
+          (.34, .24),
+          (.34, .44),
+          (.62, .22),
+        ].indexed) {
+          path(
+            'M${n(w * (.14 + start * .86))} ${n(h * (.22 + i * .145))}'
+            'h${n(w * length * .8)}',
+            i == 3 ? p.accent : p.shape,
+            stroke: w * .06,
+          );
+        }
+        path(
+          'M${n(w * .60)} ${n(h * .10)}V${n(h * .92)}',
+          p.accent,
+          stroke: 1.4,
+          opacity: .6,
+        );
+      case CoverDesign.law:
+        path(
+          'M${n(cx)} ${n(h * .16)}V${n(h * .84)}M${n(w * .32)} ${n(h * .86)}H${n(w * .68)}'
+          'M${n(w * .2)} ${n(h * .28)}H${n(w * .8)}',
+          p.shape,
+          stroke: 6,
+        );
+        for (final (i, x) in [w * .2, w * .8].indexed) {
+          final r = w * .13, y = h * .58;
+          path(
+            'M${n(x)} ${n(h * .28)}L${n(x - r)} ${n(y)}M${n(x)} ${n(h * .28)}L${n(x + r)} ${n(y)}',
+            p.shape,
+            stroke: 2,
+          );
+          path(
+            'M${n(x - r)} ${n(y)}A${n(r)} ${n(r)} 0 0 0 ${n(x + r)} ${n(y)}Z',
+            i == 1 ? p.accent : p.shape,
+          );
+        }
+        circle(cx, h * .16, w * .035, p.accent);
+      case CoverDesign.speech:
+        void bubble(double l, double t, double s, String color, bool right) {
+          final high = s * .62, r = s * .16;
+          path(
+            'M${n(l + r)} ${n(t)}h${n(s - 2 * r)}a${n(r)} ${n(r)} 0 0 1 ${n(r)} ${n(r)}'
+            'v${n(high - 2 * r)}a${n(r)} ${n(r)} 0 0 1 ${n(-r)} ${n(r)}h${n(-s + 2 * r)}'
+            'a${n(r)} ${n(r)} 0 0 1 ${n(-r)} ${n(-r)}v${n(-high + 2 * r)}'
+            'a${n(r)} ${n(r)} 0 0 1 ${n(r)} ${n(-r)}z',
+            color,
+          );
+          final x = right ? l + s * .72 : l + s * .16;
+          path(
+            'M${n(x)} ${n(t + high - 1)}h${n(s * .16)}'
+            'L${n(right ? x + s * .16 : x)} ${n(t + high * 1.3)}Z',
+            color,
+          );
+        }
+        bubble(w * .10, h * .14, w * .52, p.shape, false);
+        bubble(w * .42, h * .48, w * .46, p.accent, true);
+      case CoverDesign.physics:
+        for (var i = 0; i < 3; i++) {
+          b.write(
+            '<ellipse cx="${n(cx)}" cy="${n(cy)}" rx="${n(w * .38)}" '
+            'ry="${n(w * .14)}" fill="none" stroke="${p.shape}" stroke-width="4" '
+            'transform="rotate(${i * 60} ${n(cx)} ${n(cy)})"/>',
+          );
+          final a = i * pi / 3, t = 1.0 + i * 2.1;
+          final ex = w * .38 * cos(t), ey = w * .14 * sin(t);
+          circle(
+            cx + ex * cos(a) - ey * sin(a),
+            cy + ex * sin(a) + ey * cos(a),
+            w * .026,
+            p.accent,
+          );
+        }
+        circle(cx, cy, w * .065, p.accent);
       case CoverDesign.plain:
         path('M0 0H${n(w * .09)}V${n(_h)}H0Z', p.shape);
     }
