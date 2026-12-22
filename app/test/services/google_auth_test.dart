@@ -77,6 +77,27 @@ void main() {
     expect(await auth.token(account, refresh: true), 'neu2');
   });
 
+  test('wartet auf die App im Vordergrund und auf das Netz', () async {
+    // So war es auf dem Tablet: Im Hintergrund findet Android den Server nicht.
+    var inFront = false, asked = 0;
+    final auth = GoogleAuth(
+      googleClient: _client,
+      retryAfter: Duration.zero,
+      untilInFront: () async {
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+        inFront = true;
+      },
+      client: MockClient((request) async {
+        expect(inFront, isTrue);
+        if (++asked < 3) throw const SocketException('Failed host lookup');
+        return _json({'access_token': 'a', 'refresh_token': 'r'});
+      }),
+    );
+    final account = await auth.signIn((url) => _browse(url, {'code': 'abc'}));
+    expect(account.refreshToken, 'r');
+    expect(asked, 3);
+  });
+
   test('eine fremde Antwort wird ignoriert, Ablehnung gemeldet', () async {
     final auth = GoogleAuth(
       googleClient: _client,

@@ -37,6 +37,12 @@
 
                 <data android:host="inkaro.invalid" />
             </intent-filter>
+            <!-- The link "Zurück zu Inkaro" after signing in with the browser -->
+            <intent-filter>
+                <action android:name="de.inkaro.app.ZURUECK" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+            </intent-filter>
             <!-- Custom file extension .bfly -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

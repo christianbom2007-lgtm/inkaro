@@ -3,7 +3,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 
+import 'package:butterfly/services/logger.dart';
 import 'package:crypto/crypto.dart';
+import 'package:flutter/widgets.dart';
 import 'package:http/http.dart' as http;
 import 'package:notiz_sync/notiz_sync.dart';
 
@@ -34,6 +36,22 @@ class SignInCancelled implements Exception {
   String toString() => 'Anmeldung abgebrochen: $reason';
 }
 
+/// Waits until the app is in front again. Android takes the internet away from
+/// apps in the background, and that is where this one is while the person signs
+/// in with the browser.
+Future<void> _untilInFront() async {
+  if (!Platform.isAndroid && !Platform.isIOS) return;
+  if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed) {
+    return;
+  }
+  final back = Completer<void>();
+  final listener = AppLifecycleListener(
+    onResume: () => back.isCompleted ? null : back.complete(),
+  );
+  await back.future;
+  listener.dispose();
+}
+
 /// Signs in with Google in the browser and gets access to the files that this
 /// app itself puts into Google Drive, and to no others.
 class GoogleAuth {
@@ -49,6 +67,10 @@ class GoogleAuth {
   final http.Client client;
   final Uri authorizeUrl, tokenUrl;
   final DateTime Function() now;
+  final Future<void> Function() untilInFront;
+
+  /// How long to wait before asking again while there is no connection.
+  final Duration retryAfter;
 
   String? _accessToken;
   DateTime? _expires;
@@ -61,6 +83,8 @@ class GoogleAuth {
     Uri? authorizeUrl,
     Uri? tokenUrl,
     this.now = DateTime.now,
+    this.untilInFront = _untilInFront,
+    this.retryAfter = const Duration(seconds: 1),
   }) : authorizeUrl =
            authorizeUrl ??
            Uri.https('accounts.google.com', '/o/oauth2/v2/auth'),
@@ -109,7 +133,7 @@ class GoogleAuth {
       if (!opened) {
         throw const SignInCancelled('Der Browser ließ sich nicht öffnen');
       }
-      final json = await _request({
+      final json = await _redeem({
         'code': await code,
         'code_verifier': verifier,
         'redirect_uri': redirect,
@@ -122,13 +146,52 @@ class GoogleAuth {
       final granted = (json['scope'] as String? ?? scope).split(' ');
       if (!granted.contains(access)) {
         throw const SignInCancelled(
-          'Der Zugriff wurde auf der Google-Seite nicht angehakt',
+          'Auf der Google-Seite fehlte das Häkchen beim Zugriff auf Google '
+          'Drive. Melde dich noch einmal an und setze es.',
         );
       }
       return GoogleAccount(_emailOf(json['id_token']), refresh);
     } finally {
       await server.close(force: true);
     }
+  }
+
+  /// The network may need a moment after the app came back to the front.
+  Future<Map<String, dynamic>> _redeem(Map<String, String> fields) async {
+    for (var attempt = 1; ; attempt++) {
+      await untilInFront();
+      try {
+        return await _request(fields);
+      } on RemoteUnavailableException {
+        if (attempt == 6) rethrow;
+        await Future<void>.delayed(retryAfter * attempt);
+      }
+    }
+  }
+
+  /// Browsers follow this link into the app. It carries no address, so the app
+  /// comes to the front just as it was left.
+  static const _back =
+      'intent:#Intent;action=de.inkaro.app.ZURUECK;package=de.inkaro.app;end';
+
+  static String _page(bool allowed) {
+    final mobile = Platform.isAndroid;
+    final text = !allowed
+        ? 'Nicht angemeldet.'
+        : mobile
+        ? 'Fast fertig. Geh jetzt zurück zu Inkaro, '
+              'dort wird die Anmeldung abgeschlossen.'
+        : 'Angemeldet. Du kannst zu Inkaro zurückgehen.';
+    return '<!doctype html><html lang="de"><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width">'
+        '<title>Inkaro</title><body style="font:20px sans-serif;'
+        'background:#14161b;color:#fff;display:grid;place-items:center;'
+        'height:90vh;text-align:center;padding:0 24px"><div><p>$text</p>'
+        '${mobile ? '<p><a href="$_back" style="display:inline-block;'
+                  'margin-top:16px;padding:16px 28px;border-radius:28px;'
+                  'background:#2f5fd0;color:#fff;text-decoration:none">'
+                  'Zurück zu Inkaro</a></p>' : ''}'
+        '</div>';
   }
 
   Future<String> _waitForCode(HttpServer server, String state) async {
@@ -140,17 +203,7 @@ class GoogleAuth {
       request.response
         ..statusCode = done ? 200 : 404
         ..headers.contentType = ContentType.html
-        ..write(
-          !done
-              ? ''
-              : '<!doctype html><html lang="de"><meta charset="utf-8">'
-                    '<meta name="viewport" content="width=device-width">'
-                    '<title>Inkaro</title><body style="font:20px sans-serif;'
-                    'background:#14161b;color:#fff;display:grid;'
-                    'place-items:center;height:90vh"><p>'
-                    '${code != null ? 'Angemeldet. Du kannst zu Inkaro zurückgehen.' : 'Nicht angemeldet.'}'
-                    '</p>',
-        );
+        ..write(done ? _page(code != null) : '');
       await request.response.close();
       if (!done) continue;
       if (code != null) return code;
@@ -175,8 +228,11 @@ class GoogleAuth {
             },
           )
           .timeout(const Duration(seconds: 30));
-    } catch (error) {
-      throw RemoteUnavailableException('Google nicht erreichbar: $error');
+    } catch (error, stackTrace) {
+      talker.warning('Google', error, stackTrace);
+      throw const RemoteUnavailableException(
+        'Google ist nicht erreichbar. Prüfe die Internetverbindung.',
+      );
     }
     Map<String, dynamic> json;
     try {

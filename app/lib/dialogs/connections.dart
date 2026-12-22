@@ -292,7 +292,10 @@ class _ConnectionsDialogState extends State<ConnectionsDialog> {
         _busy ? 'Weiter im Browser …' : 'Mit Google anmelden',
         'Deine Notizbücher gehen direkt an dein eigenes Google Drive. '
             'Inkaro sieht dort nur Dateien, die es selbst angelegt hat oder '
-            'die du damit öffnest.',
+            'die du damit öffnest.\n\n'
+            'Wichtig: Google fragt mit einem leeren Kästchen nach dem Zugriff '
+            'auf Drive. Setze dort das Häkchen und geh danach zurück zu '
+            'Inkaro.',
       ),
       SyncTarget.nextcloud => (
         [_field(_server, 'Adresse', hint: 'cloud.beispiel.de')],
