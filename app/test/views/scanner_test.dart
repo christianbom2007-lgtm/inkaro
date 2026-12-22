@@ -169,8 +169,12 @@ void main() {
       () => find.textContaining('Blatt erkannt').evaluate().isNotEmpty,
     );
     expect(find.textContaining('Blatt erkannt'), findsOneWidget);
-    await wait(() => find.byTooltip('Ändern').evaluate().isNotEmpty);
+    await wait(
+      () => find.textContaining('Ausgeschnitten').evaluate().isNotEmpty,
+      rounds: 400,
+    );
     expect(camera.photos, 1);
+    expect(find.byTooltip('Ändern'), findsOneWidget);
     expect(find.textContaining('Ausgeschnitten'), findsOneWidget);
     expect(find.text('Als neue Seite'), findsOneWidget);
 

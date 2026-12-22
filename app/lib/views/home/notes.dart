@@ -22,6 +22,7 @@ import 'package:butterfly/services/favorites.dart';
 import 'package:butterfly/services/import.dart';
 import 'package:butterfly/services/logger.dart';
 import 'package:butterfly/services/google_tasks.dart';
+import 'package:butterfly/services/own_tasks.dart';
 import 'package:butterfly/services/obsidian_sync.dart';
 import 'package:butterfly/views/home/tasks.dart';
 import 'package:butterfly/services/trash.dart';
@@ -546,22 +547,17 @@ class NotesHomeState extends State<NotesHome> {
                         section(NotesSection.unsorted),
                         section(NotesSection.highlighted),
                         BlocBuilder<ObsidianSync, ObsidianState>(
-                          builder: (_, state) => state.path == null
-                              ? const SizedBox.shrink()
-                              : _entry(
-                                  NotesSection.tasks,
-                                  NotesSection.tasks.label,
-                                  NotesSection.tasks.icon,
-                                  _section == NotesSection.tasks,
-                                  () => _show(NotesSection.tasks),
-                                  count:
-                                      state.tasks.length +
-                                      context
-                                          .watch<GoogleTasks>()
-                                          .state
-                                          .tasks
-                                          .length,
-                                ),
+                          builder: (_, state) => _entry(
+                            NotesSection.tasks,
+                            NotesSection.tasks.label,
+                            NotesSection.tasks.icon,
+                            _section == NotesSection.tasks,
+                            () => _show(NotesSection.tasks),
+                            count:
+                                state.tasks.length +
+                                context.watch<OwnTasks>().state.open.length +
+                                context.watch<GoogleTasks>().state.tasks.length,
+                          ),
                         ),
                         Padding(
                           padding: const EdgeInsets.fromLTRB(26, 10, 12, 0),

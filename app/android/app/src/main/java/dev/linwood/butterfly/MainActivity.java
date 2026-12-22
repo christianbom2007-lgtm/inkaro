@@ -156,8 +156,15 @@ public class MainActivity extends FlutterActivity {
     }
 
     @Override
+    public void cleanUpFlutterEngine(@NonNull FlutterEngine flutterEngine) {
+        TaskChannel.detach();
+        super.cleanUpFlutterEngine(flutterEngine);
+    }
+
+    @Override
     public void configureFlutterEngine(@NonNull FlutterEngine flutterEngine) {
         super.configureFlutterEngine(flutterEngine);
+        TaskChannel.attach(flutterEngine, getApplicationContext());
         new MethodChannel(flutterEngine.getDartExecutor().getBinaryMessenger(), CHANNEL)
                 .setMethodCallHandler((call, result) -> {
                     if (call.method.equals("getImportIntent")) {

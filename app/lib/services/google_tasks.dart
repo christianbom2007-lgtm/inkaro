@@ -127,14 +127,32 @@ class GoogleTasksApi {
     },
   );
 
-  Future<void> add(String listId, String title, {DateTime? due}) => _send(
+  Future<void> update(GoogleTask task) => _send(
+    'PATCH',
+    'lists/${task.listId}/tasks/${task.id}',
+    body: {'title': task.title, 'notes': task.notes, 'due': _day(task.due)},
+  );
+
+  Future<void> delete(GoogleTask task) =>
+      _send('DELETE', 'lists/${task.listId}/tasks/${task.id}');
+
+  /// Google keeps only the day.
+  static String? _day(DateTime? due) => due == null
+      ? null
+      : DateTime.utc(due.year, due.month, due.day).toIso8601String();
+
+  Future<void> add(
+    String listId,
+    String title, {
+    DateTime? due,
+    String notes = '',
+  }) => _send(
     'POST',
     'lists/$listId/tasks',
     body: {
       'title': title,
-      // Google keeps only the day.
-      if (due != null)
-        'due': DateTime.utc(due.year, due.month, due.day).toIso8601String(),
+      if (due != null) 'due': _day(due),
+      if (notes.isNotEmpty) 'notes': notes,
     },
   );
 }
@@ -178,6 +196,10 @@ class GoogleTasks extends Cubit<GoogleTasksState> {
   GoogleTasksApi? _api;
   Timer? _timer;
   Future<void>? _loading;
+  final _known = Completer<bool>();
+
+  /// Whether it could be found out if somebody is signed in.
+  Future<bool> get known => _known.future;
 
   GoogleTasks({
     required this.secrets,
@@ -196,8 +218,10 @@ class GoogleTasks extends Cubit<GoogleTasksState> {
     try {
       final token = await secrets.read(_token);
       if (token != null) _connect(GoogleAccount('', token), _auth());
+      _known.complete(true);
     } catch (error, stackTrace) {
       talker.warning('Google Tasks', error, stackTrace);
+      if (!_known.isCompleted) _known.complete(false);
     }
   }
 
@@ -214,6 +238,8 @@ class GoogleTasks extends Cubit<GoogleTasksState> {
   Future<void> signOut() async {
     _timer?.cancel();
     _api = null;
+    _answer = const [];
+    _expected.clear();
     await secrets.write(_token, null);
     if (!isClosed) emit(const GoogleTasksState());
   }
@@ -238,7 +264,7 @@ class GoogleTasks extends Cubit<GoogleTasksState> {
     emit(state.copyWith(loading: true));
     String? message;
     var lists = state.lists;
-    var tasks = state.tasks;
+    var tasks = _answer;
     try {
       lists = await api.lists();
       tasks = [for (final list in lists) ...await api.open(list)];
@@ -257,11 +283,12 @@ class GoogleTasks extends Cubit<GoogleTasksState> {
           : 'Google Tasks ist gerade nicht erreichbar.';
     }
     if (isClosed || api != _api) return;
+    _answer = tasks;
     emit(
       state.copyWith(
         loading: false,
         lists: lists,
-        tasks: tasks,
+        tasks: _shown(),
         message: () => message,
       ),
     );
@@ -277,10 +304,18 @@ class GoogleTasks extends Cubit<GoogleTasksState> {
     shown ? unawaited(reload()) : _schedule();
   });
 
-  Future<bool> _change(Future<void> Function(GoogleTasksApi api) action) async {
+  /// Shows [expected] at once and takes it back if Google does not answer.
+  Future<bool> _change(
+    Future<void> Function(GoogleTasksApi api) action, [
+    List<GoogleTask> Function(List<GoogleTask> tasks)? expected,
+  ]) async {
     final api = _api;
     if (api == null) return false;
     var done = false;
+    if (expected != null) {
+      _expected.add(expected);
+      emit(state.copyWith(tasks: expected(state.tasks)));
+    }
     try {
       await action(api);
       done = true;
@@ -289,20 +324,60 @@ class GoogleTasks extends Cubit<GoogleTasksState> {
     }
     // An answer that is already on its way does not know the change yet.
     await _loading;
+    _expected.remove(expected);
+    if (!done && !isClosed) emit(state.copyWith(tasks: _shown()));
     await reload();
     return done;
   }
 
-  Future<bool> complete(GoogleTask task, {bool done = true}) =>
-      _change((api) => api.complete(task, done: done));
+  /// What Google said last, and the changes it does not know yet.
+  List<GoogleTask> _answer = const [];
+  final _expected = <List<GoogleTask> Function(List<GoogleTask> tasks)>[];
 
-  Future<bool> add(String title, {String? listId, DateTime? due}) => _change(
-    (api) => api.add(
-      listId ?? state.lists.firstOrNull?.id ?? '@default',
-      title,
-      due: due,
-    ),
+  List<GoogleTask> _shown() =>
+      _expected.fold(_answer, (tasks, change) => change(tasks));
+
+  Future<bool> complete(GoogleTask task, {bool done = true}) => _change(
+    (api) => api.complete(task, done: done),
+    (tasks) => [...tasks.where((e) => e.id != task.id), if (!done) task],
   );
+
+  Future<bool> update(GoogleTask task) => _change(
+    (api) => api.update(task),
+    (tasks) => [for (final e in tasks) e.id == task.id ? task : e],
+  );
+
+  Future<bool> delete(GoogleTask task) => _change(
+    (api) => api.delete(task),
+    (tasks) => tasks.where((e) => e.id != task.id).toList(),
+  );
+
+  Future<bool> add(
+    String title, {
+    String? listId,
+    DateTime? due,
+    String notes = '',
+  }) {
+    final list =
+        state.lists.where((e) => e.id == listId).firstOrNull ??
+        state.lists.firstOrNull;
+    final id = list?.id ?? '@default';
+    return _change(
+      (api) => api.add(id, title, due: due, notes: notes),
+      (tasks) => [
+        ...tasks,
+        // Without a number, because Google has not given one yet.
+        GoogleTask(
+          id: '',
+          listId: id,
+          list: list?.title ?? 'Google',
+          title: title,
+          notes: notes,
+          due: due,
+        ),
+      ],
+    );
+  }
 
   @override
   Future<void> close() {

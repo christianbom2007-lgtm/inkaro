@@ -360,6 +360,52 @@
             android:exported="false"
             android:foregroundServiceType="shortService" />
 
+        <!-- The tasks on the home screen -->
+        <receiver
+            android:name=".TaskWidget"
+            android:exported="false"
+            android:label="Aufgaben">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/aufgaben_widget" />
+        </receiver>
+        <service
+            android:name=".TaskRows"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+        <service
+            android:name=".TaskJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+        <activity
+            android:name=".TaskTapActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:noHistory="true"
+            android:theme="@style/AufgabeTippen" />
+        <activity
+            android:name=".TaskActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity=""
+            android:theme="@style/AufgabeFenster"
+            android:windowSoftInputMode="adjustResize" />
+        <!-- The home screen opens this one, so it has to be reachable. -->
+        <activity
+            android:name=".TaskLookActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:taskAffinity=""
+            android:theme="@style/AufgabeFenster">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <!-- Flutter plugin registrant -->
         <meta-data
             android:name="flutterEmbedding"
@@ -375,6 +421,7 @@
     </queries>
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 </manifest>

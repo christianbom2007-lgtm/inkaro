@@ -1,0 +1,95 @@
+"""Aufgaben ohne Konto und das Widget auf dem Startbildschirm."""
+from geraet import *
+
+prepare()
+out = adb('install', '-r', 'x64.apk', timeout=300)
+check('Installation', 'Success' in out, out.strip()[-200:])
+adb('logcat', '-c')
+start(12)
+skip_introduction()
+
+
+def visible(text):
+    return any(text in label for label, _, _ in nodes())
+
+
+def wait_for(text, there=True, seconds=40):
+    for _ in range(seconds // 3):
+        if visible(text) == there:
+            return True
+        time.sleep(3)
+    return False
+
+
+check('Reiter „Aufgaben“ ist da', tap('Aufgaben'))
+shot('aufgaben-leer')
+labels()
+tap('Neue Aufgabe')
+sh('input text Milch')
+sh('input keyevent KEYCODE_ENTER')
+check('Aufgabe ohne Konto angelegt', wait_for('Milch', seconds=12))
+sh('cmd input_method hide 0; input keyevent KEYCODE_ESCAPE')
+time.sleep(1)
+shot('aufgaben-app')
+
+if tap('Mehr', exact=True) and tap('Widget auf den Startbildschirm', wait=4):
+    labels()
+    shot('widget-frage')
+    for label in ('Add to home screen', 'Add automatically', 'Add widget', 'Add'):
+        if tap(label, tries=1, quiet=True):
+            break
+    sh('input keyevent KEYCODE_HOME')
+    time.sleep(4)
+    placed = 'TaskWidget' in sh("dumpsys appwidget | sed -n '/^Widgets:/,/^Hosts:/p'")
+    if check('Widget liegt auf dem Startbildschirm', placed):
+        found = visible('Milch')
+        for _ in range(3):
+            if found:
+                break
+            W, H = capture().size
+            sh(f'input swipe {W * 4 // 5} {H // 2} {W // 5} {H // 2} 200')
+            time.sleep(2)
+            found = visible('Milch')
+        check('Widget zeigt die Aufgabe', found)
+        shot('widget')
+        labels()
+        # Ab hier muss alles ohne die App gehen.
+        sh(f'am kill {APP}')
+        time.sleep(2)
+        check('App ist zu', not pid(), pid())
+        if tap('Neue Aufgabe', wait=3):
+            sh('input text Brot')
+            time.sleep(1)
+            shot('widget-neu')
+            labels()
+            tap('Morgen', exact=True, wait=1)
+            tap('Hinzufügen', exact=True, wait=1)
+            check('Das Mini-Fenster bleibt für die nächste offen', visible('hinzugefügt'))
+            sh('input text Eier')
+            tap('Hinzufügen', exact=True, wait=1)
+            shot('widget-zwei')
+            tap('Fertig', exact=True)
+            check('Neue Aufgaben stehen im Widget', wait_for('Brot') and visible('Eier'))
+            check('mit ihrem Tag', visible('morgen'))
+            shot('widget-gefuellt')
+        if tap('Eier', exact=True, wait=3):
+            shot('widget-bearbeiten')
+            tap('Löschen', exact=True, wait=1)
+            check('Gelöschtes verschwindet', wait_for('Eier', there=False))
+        if tap('„Milch“ abhaken', wait=1):
+            check('Abgehaktes verschwindet', wait_for('Milch', there=False))
+        sh(f'am start -n {APP}/dev.linwood.butterfly.TaskLookActivity')
+        time.sleep(3)
+        check('Aussehen lässt sich einstellen', visible('Durchsichtig'))
+        shot('widget-aussehen')
+        tap('Fertig', exact=True)
+        time.sleep(8)
+        shot('widget-danach')
+        errors('im Widget')
+        start(10)
+        tap('Aufgaben')
+        check('Die App kennt beides', visible('Brot') and not visible('Eier') and visible('Heute erledigt: 1'))
+        shot('aufgaben-danach')
+errors('bei den Aufgaben')
+adb('uninstall', APP)
+finish()

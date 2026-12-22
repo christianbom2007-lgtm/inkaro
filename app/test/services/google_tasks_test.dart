@@ -63,6 +63,10 @@ class _Google {
       tasks.add({...body, 'id': 'neu', 'status': 'needsAction'});
       return json(tasks.last);
     }
+    if (request.method == 'DELETE') {
+      tasks.removeWhere((e) => path.endsWith('/tasks/${e['id']}'));
+      return http.Response('', 204);
+    }
     if (request.method == 'PATCH') {
       final task = tasks.singleWhere((e) => path.endsWith('/tasks/${e['id']}'));
       task.addAll(jsonDecode(request.body) as Map<String, dynamic>);
@@ -123,6 +127,36 @@ void main() {
       expect(tasks.state.message, contains('nicht erreichbar'));
     },
   );
+
+  test('ändert und löscht, auch das Datum', () async {
+    final task = tasks.state.tasks.first;
+    final changed = GoogleTask(
+      id: task.id,
+      listId: task.listId,
+      list: task.list,
+      title: 'Neu',
+      notes: 'Seite 3',
+    );
+    expect(await tasks.update(changed), isTrue);
+    expect(google.tasks.last, containsPair('due', null));
+    expect(google.tasks.last, containsPair('notes', 'Seite 3'));
+    expect(await tasks.delete(changed), isTrue);
+    expect(titles(), isNot(contains('Neu')));
+    expect(google.tasks, hasLength(3));
+  });
+
+  test('zeigt alles sofort, noch vor der Antwort von Google', () async {
+    final adding = tasks.add('Sofort');
+    expect(titles(), contains('Sofort'));
+    final ticking = tasks.complete(
+      tasks.state.tasks.firstWhere((e) => e.id == 'c'),
+    );
+    expect(titles(), isNot(contains('Übung abgeben')));
+    expect(await adding, isTrue);
+    expect(await ticking, isTrue);
+    expect(titles().where((e) => e == 'Sofort'), hasLength(1));
+    expect(titles(), isNot(contains('Übung abgeben')));
+  });
 
   test('holt sich einen neuen Schlüssel, wenn der alte abläuft', () async {
     google.rejectOnce = true;

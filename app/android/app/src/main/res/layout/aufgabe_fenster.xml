@@ -1,0 +1,127 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <TextView
+            android:id="@+id/kopf"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="14dp"
+            android:textColor="#FFFFFF"
+            android:textSize="20sp" />
+
+        <EditText
+        android:id="@+id/titel"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/aufgaben_feld"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:textColor="#FFFFFF"
+        android:textColorHint="#A9AFBD"
+            android:hint="Zum Beispiel: Übung abgeben bis Freitag"
+            android:imeOptions="actionDone"
+            android:inputType="textCapSentences"
+            android:maxLength="500"
+            android:minHeight="52dp"
+            android:textSize="16sp" />
+
+        <EditText
+        android:id="@+id/notiz"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/aufgaben_feld"
+        android:paddingStart="14dp"
+        android:paddingEnd="14dp"
+        android:textColor="#FFFFFF"
+        android:textColorHint="#A9AFBD"
+            android:layout_marginTop="8dp"
+            android:hint="Notiz"
+            android:inputType="textCapSentences|textMultiLine"
+            android:maxLength="4000"
+            android:maxLines="4"
+            android:minHeight="48dp"
+            android:textSize="14sp" />
+
+        <HorizontalScrollView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/heute"
+                style="@style/AufgabeTag"
+                android:text="Heute" />
+
+            <TextView
+                android:id="@+id/morgen"
+                style="@style/AufgabeTag"
+                android:text="Morgen" />
+
+            <TextView
+                android:id="@+id/woche"
+                style="@style/AufgabeTag"
+                android:text="Nächste Woche" />
+
+            <TextView
+                android:id="@+id/datum"
+                style="@style/AufgabeTag"
+                android:text="Datum" />
+
+            </LinearLayout>
+        </HorizontalScrollView>
+
+        <TextView
+            android:id="@+id/zuletzt"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:accessibilityLiveRegion="polite"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="#9DBAFF"
+            android:textSize="13sp" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/loeschen"
+                style="@style/AufgabeWeg"
+                android:text="Löschen" />
+
+            <Space
+                android:layout_width="0dp"
+                android:layout_height="1dp"
+                android:layout_weight="1" />
+
+            <TextView
+                android:id="@+id/schliessen"
+                style="@style/AufgabeKnopf"
+                android:text="Abbrechen" />
+
+            <TextView
+                android:id="@+id/speichern"
+                style="@style/AufgabeHaupt"
+                android:text="Hinzufügen" />
+
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

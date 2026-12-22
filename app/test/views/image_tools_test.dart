@@ -143,6 +143,14 @@ void main() {
 
     await tester.tap(find.text('los'));
     await settle();
+    // The search runs beside the interface and takes longer on a busy computer.
+    for (
+      var i = 0;
+      i < 20 && find.byKey(const ValueKey('griff0')).evaluate().isEmpty;
+      i++
+    ) {
+      await settle();
+    }
     expect(find.text('Schräges entzerren'), findsOneWidget);
     final corner = tester.getCenter(find.byKey(const ValueKey('griff0')));
     await tester.drag(

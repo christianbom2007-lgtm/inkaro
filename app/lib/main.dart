@@ -6,6 +6,8 @@ import 'package:butterfly/widgets/motion.dart';
 import 'package:butterfly/services/favorites.dart';
 import 'package:butterfly/services/drive_sync.dart';
 import 'package:butterfly/services/google_tasks.dart';
+import 'package:butterfly/services/own_tasks.dart';
+import 'package:butterfly/services/task_widget.dart';
 import 'package:butterfly/services/obsidian_sync.dart';
 import 'package:butterfly/api/device_memory.dart';
 import 'package:butterfly/api/close.dart';
@@ -392,8 +394,9 @@ class ButterflyApp extends StatelessWidget {
                   googleClient: () => context.read<DriveSync>().googleClient,
                 )..start(),
               ),
+              BlocProvider(lazy: false, create: (_) => OwnTasks()..load()),
             ],
-            child: child ?? Container(),
+            child: TaskWidgetLink(child: child ?? Container()),
           );
           return RepositoryProvider(
             create: ButterflyFileSystem.build,

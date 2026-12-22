@@ -121,9 +121,10 @@ jobs:
           set +e
           pip install --quiet pillow websocket-client
           tools/geraetetest/tablet.sh test google.py; google=$?
+          tools/geraetetest/tablet.sh test aufgaben.py; aufgaben=$?
           curl -sSL -o echt.apk "https://github.com/$GITHUB_REPOSITORY/releases/download/aktuell/Inkaro.apk"
           tools/geraetetest/tablet.sh test android.py || exit $?
-          exit $google
+          exit $((google + aufgaben))
 
   windows:
     name: Windows

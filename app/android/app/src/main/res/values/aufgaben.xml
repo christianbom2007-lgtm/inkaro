@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="aufgaben_widget">Offene Aufgaben ansehen, abhaken, ändern und anlegen</string>
+
+    <style name="AufgabeFenster" parent="@android:style/Theme.Material.Dialog.NoActionBar">
+        <item name="android:windowBackground">@drawable/aufgaben_fenster</item>
+        <item name="android:colorAccent">#9DBAFF</item>
+        <item name="android:windowCloseOnTouchOutside">true</item>
+        <item name="android:backgroundDimAmount">0.45</item>
+    </style>
+
+    <!-- Only passes a tap on. -->
+    <style name="AufgabeTippen" parent="@android:style/Theme.NoDisplay" />
+
+    <style name="AufgabeKnopf">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">48dp</item>
+        <item name="android:gravity">center</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:background">@drawable/aufgaben_knopf</item>
+        <item name="android:textColor">#9DBAFF</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:focusable">true</item>
+        <item name="android:clickable">true</item>
+    </style>
+
+    <style name="AufgabeWeg" parent="AufgabeKnopf">
+        <item name="android:textColor">#FFB4AB</item>
+    </style>
+
+    <style name="AufgabeHaupt" parent="AufgabeKnopf">
+        <item name="android:layout_marginStart">8dp</item>
+        <item name="android:paddingStart">22dp</item>
+        <item name="android:paddingEnd">22dp</item>
+        <item name="android:background">@drawable/aufgaben_haupt</item>
+        <item name="android:textColor">#FFFFFF</item>
+    </style>
+
+    <style name="AufgabeTag" parent="AufgabeKnopf">
+        <item name="android:layout_height">40dp</item>
+        <item name="android:layout_marginTop">4dp</item>
+        <item name="android:layout_marginEnd">8dp</item>
+        <item name="android:layout_marginBottom">4dp</item>
+        <item name="android:background">@drawable/aufgaben_tag</item>
+        <item name="android:textColor">#FFFFFF</item>
+        <item name="android:textSize">14sp</item>
+    </style>
+</resources>
