@@ -4,6 +4,8 @@ class _ExportConfigurationPane extends StatelessWidget {
   final ExportItem? item;
   final ExportFormat format;
   final ImageEncodingOptions encoding;
+  final ExportFileSize? fileSize;
+  final ValueChanged<ExportFileSize> onFileSizeChanged;
   final String? error;
   final bool compact;
   final _PaddingMode? paddingMode;
@@ -16,6 +18,8 @@ class _ExportConfigurationPane extends StatelessWidget {
     required this.item,
     required this.format,
     required this.encoding,
+    required this.fileSize,
+    required this.onFileSizeChanged,
     this.error,
     required this.compact,
     this.paddingMode,
@@ -105,6 +109,33 @@ class _ExportConfigurationPane extends StatelessWidget {
             ),
           const SizedBox(height: 24),
           if (o != null) ...[
+            if (const {
+              ExportFormat.png,
+              ExportFormat.jpg,
+              ExportFormat.webp,
+              ExportFormat.pdf,
+            }.contains(format)) ...[
+              Text('Dateigröße', style: theme.textTheme.bodyMedium),
+              const SizedBox(height: 8),
+              SegmentedButton<ExportFileSize>(
+                showSelectedIcon: false,
+                emptySelectionAllowed: true,
+                segments: [
+                  for (final size in ExportFileSize.values)
+                    ButtonSegment(value: size, label: Text(size.label)),
+                ],
+                selected: {?fileSize},
+                onSelectionChanged: (sizes) {
+                  if (sizes.isNotEmpty) onFileSizeChanged(sizes.first);
+                },
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Klein für E-Mails, Groß zum Drucken',
+                style: theme.textTheme.bodySmall,
+              ),
+              const SizedBox(height: 20),
+            ],
             ...[
               OffsetListTile(
                 key: ObjectKey(item),
@@ -151,7 +182,10 @@ class _ExportConfigurationPane extends StatelessWidget {
                     onChanged(o.copyWith(renderBackground: v ?? true)),
               ),
               const SizedBox(height: 8),
-              if (format == .png || format == .jpg || format == .webp) ...[
+              if (format == .png ||
+                  format == .jpg ||
+                  format == .webp ||
+                  format == .pdf) ...[
                 const Divider(height: 1),
                 _ExportEncodingFields(
                   key: ValueKey(format),
@@ -280,7 +314,7 @@ class _ExportEncodingFields extends StatelessWidget {
               },
             ),
           ),
-        if (format == .jpg)
+        if (format == .jpg || format == .pdf)
           _slider(
             l.quality,
             value.jpegQuality,

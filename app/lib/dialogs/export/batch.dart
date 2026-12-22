@@ -4,6 +4,7 @@ import 'dart:typed_data';
 
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/dialogs/delete.dart';
+import 'package:butterfly/models/paper.dart';
 import 'package:butterfly/services/batch_export.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:butterfly_api/butterfly_api.dart';
@@ -25,10 +26,11 @@ Future<void> showExportDialog(
   ExportFormat? format,
   ExportOptions? options,
   List<AreaPreset>? areas,
-}) {
+  bool allPages = false,
+}) async {
   bloc ??= context.read<DocumentBloc>();
   final state = bloc.state;
-  if (state is! DocumentLoaded) return Future.value();
+  if (state is! DocumentLoaded) return;
   final transform = bloc.editorController.transformCubit.state;
   final size = MediaQuery.sizeOf(context);
   final source = DocumentExportSource(
@@ -43,10 +45,15 @@ Future<void> showExportDialog(
       rotation: transform.rotation,
     ),
   );
-  final items = areas != null && areas.isNotEmpty
+  final items = allPages
+      ? await source.items(.allPages)
+      : areas != null && areas.isNotEmpty
       ? source.fromPreset(ExportPreset(areas: areas))
       : options == null
-      ? null
+      // On a sheet the page is meant and not just what is in view.
+      ? (isPaper(state.page.backgrounds)
+            ? [await source.page(state.pageName)]
+            : null)
       : [
           ExportItem(
             NoteData.getPageNameFromRealName(state.pageName),
@@ -54,6 +61,7 @@ Future<void> showExportDialog(
             options,
           ),
         ];
+  if (!context.mounted) return;
   return showDialog<void>(
     context: context,
     builder: (context) => BatchExportDialog(
@@ -164,7 +172,46 @@ class _BatchExportDialogState extends State<BatchExportDialog> {
     }
     item.options = options;
   });
-  void _setFormat(ExportFormat format) => _update(() {
+
+  /// The size that all entries have, or null after own settings.
+  ExportFileSize? get _fileSize => ExportFileSize.values
+      .where(
+        (size) =>
+            _encoding.jpegQuality == size.jpegQuality &&
+            _items.every((item) => item.rasterQualityNow == size.resolution),
+      )
+      .firstOrNull;
+
+  void _setFileSize(ExportFileSize size) => _update(() {
+    _encoding = _encoding.copyWith(
+      jpegQuality: size.jpegQuality,
+      webpQuality: size.jpegQuality,
+    );
+    for (final item in _items) {
+      item.rasterQuality = size.resolution;
+      if (item.options case final ImageExportOptions options) {
+        item.options = options.copyWith(quality: size.resolution);
+      }
+    }
+  });
+
+  bool _sized = false;
+
+  /// One pixel per unit looks blurred in a PDF, so that it starts higher.
+  void _startSharp() {
+    if (_sized || _format != .pdf) return;
+    _sized = true;
+    if (_items.every((item) => item.rasterQualityNow == 1)) {
+      _setFileSize(.medium);
+    }
+  }
+
+  void _setFormat(ExportFormat format) {
+    _applyFormat(format);
+    _startSharp();
+  }
+
+  void _applyFormat(ExportFormat format) => _update(() {
     _format = format;
     for (final item in _items) {
       final o = item.options;
@@ -213,6 +260,14 @@ class _BatchExportDialogState extends State<BatchExportDialog> {
       setState(() {
         _paddingMode = null;
         _selected = _items.length;
+        if (_fileSize case final size? when _sized) {
+          for (final item in items) {
+            item.rasterQuality = size.resolution;
+            item.options = item.options.toImageOptions().copyWith(
+              quality: size.resolution,
+            );
+          }
+        }
         _items.addAll(items);
         _mobilePreviewExpanded = false;
       });
@@ -384,6 +439,8 @@ class _BatchExportDialogState extends State<BatchExportDialog> {
     paddingMode: _paddingMode,
     onPaddingModeChanged: (mode) => setState(() => _paddingMode = mode),
     onFormatChanged: _setFormat,
+    fileSize: _fileSize,
+    onFileSizeChanged: _setFileSize,
     onEncodingChanged: (encoding) => setState(() {
       _encoding = encoding;
       _error = null;

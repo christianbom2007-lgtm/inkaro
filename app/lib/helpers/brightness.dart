@@ -38,6 +38,20 @@ Future<void> measureBrightness(ui.Image image) async {
   ]);
 }
 
+/// Set in a note whose imports are shown dark. The files stay as they are.
+const darkImportsKey = 'importeDunkel';
+
+/// Set in a picture that keeps its colours in any case, such as a photo.
+const keepColorsKey = 'originalfarben';
+
+bool hasDarkImports(DocumentInfo info) => info.extra[darkImportsKey] == true;
+
+/// Whether an import has to be turned dark while it is drawn.
+bool isDarkened(PadElement element, DocumentInfo info) =>
+    hasDarkImports(info) &&
+    element.extra[keepColorsKey] != true &&
+    !(element is PdfElement && element.invert);
+
 bool _isDark(ui.Image image, ui.Rect bounds, ui.Rect part) {
   final cells = _brightness[image];
   if (cells == null) return false;
@@ -65,6 +79,7 @@ bool isDarkBelow(
   ui.Rect stroke,
   Iterable<Renderer> elements,
   DocumentPage page,
+  DocumentInfo info,
 ) {
   for (final renderer in elements.toList().reversed) {
     final image = switch (renderer) {
@@ -75,7 +90,8 @@ bool isDarkBelow(
     final bounds = renderer.rect;
     if (image == null || bounds == null || bounds.isEmpty) continue;
     if (!bounds.contains(stroke.center)) continue;
-    return _isDark(image, bounds, stroke);
+    // Of white paper and dark ground the filter makes the other one.
+    return _isDark(image, bounds, stroke) != isDarkened(renderer.element, info);
   }
   return isDarkGround(page.backgrounds);
 }

@@ -14,13 +14,18 @@ import 'package:butterfly/api/save.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/cubits/transform.dart';
 import 'package:butterfly/dialogs/collaboration/dialog.dart';
+import 'package:butterfly/dialogs/export/batch.dart';
+import 'package:butterfly/dialogs/versions.dart';
+import 'package:butterfly/helpers/brightness.dart';
 import 'package:butterfly/services/import.dart';
+import 'package:butterfly/views/calculator.dart';
 import 'package:butterfly/services/network.dart';
 import 'package:butterfly/views/edit.dart';
 import 'package:butterfly/visualizer/asset.dart';
 import 'package:butterfly/widgets/search.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
@@ -395,7 +400,7 @@ class _AppBarTitleState extends State<_AppBarTitle> {
                         constraints: BoxConstraints(
                           maxWidth: (constraints.maxWidth - 16).clamp(
                             100.0,
-                            300.0,
+                            380.0,
                           ),
                         ),
                         child: widget.floating
@@ -668,8 +673,12 @@ class _AppBarTitleState extends State<_AppBarTitle> {
           if (!state.absolute && widget.isMobile)
             PopupMenuButton<void>(
               icon: const PhosphorIcon(PhosphorIconsLight.plusCircle),
-              tooltip: 'Scannen oder verknüpfen',
+              tooltip: 'Scannen, verknüpfen oder rechnen',
               itemBuilder: (_) => [
+                PopupMenuItem(
+                  onTap: () => calculatorOpen.value = !calculatorOpen.value,
+                  child: const Text('Taschenrechner'),
+                ),
                 PopupMenuItem(
                   onTap: () => scanIntoNote(context),
                   child: const Text('Scannen'),
@@ -692,6 +701,16 @@ class _AppBarTitleState extends State<_AppBarTitle> {
               onPressed: () => scanIntoNote(context),
             ),
           ],
+          if (!widget.isMobile)
+            ValueListenableBuilder(
+              valueListenable: calculatorOpen,
+              builder: (context, open, _) => IconButton(
+                icon: const PhosphorIcon(PhosphorIconsLight.calculator),
+                isSelected: open,
+                tooltip: 'Taschenrechner',
+                onPressed: () => calculatorOpen.value = !open,
+              ),
+            ),
           if (state.currentAreaName.isNotEmpty &&
               !(isPaper(state.page.backgrounds)))
             IconButton(
@@ -830,6 +849,17 @@ class MainPopupMenu extends StatelessWidget {
                                 AppLocalizations.of(context).changeDocumentPath,
                               ),
                             ),
+                          if (loaded &&
+                              saveState.hasPath &&
+                              saveState.embedding == null &&
+                              !kIsWeb)
+                            MenuItemButton(
+                              leadingIcon: const PhosphorIcon(
+                                PhosphorIconsLight.clockCounterClockwise,
+                              ),
+                              onPressed: () => showVersionsOfOpenNote(context),
+                              child: const Text('Ältere Fassungen'),
+                            ),
                           MenuItemButton(
                             leadingIcon: const PhosphorIcon(
                               PhosphorIconsLight.image,
@@ -848,6 +878,29 @@ class MainPopupMenu extends StatelessWidget {
                               AppLocalizations.of(context).background,
                             ),
                           ),
+                          if (loaded)
+                            BlocSelector<DocumentBloc, DocumentState, bool>(
+                              selector: (state) =>
+                                  state is DocumentLoadSuccess &&
+                                  hasDarkImports(state.info),
+                              // The context of the menu item is gone when it is chosen.
+                              builder: (_, dark) => MenuItemButton(
+                                leadingIcon: PhosphorIcon(
+                                  dark
+                                      ? PhosphorIconsFill.moon
+                                      : PhosphorIconsLight.moon,
+                                ),
+                                trailingIcon: dark
+                                    ? const PhosphorIcon(
+                                        PhosphorIconsLight.check,
+                                      )
+                                    : null,
+                                onPressed: () => context
+                                    .read<DocumentBloc>()
+                                    .add(DarkImportsChanged(!dark)),
+                                child: const Text('Importe dunkel'),
+                              ),
+                            ),
                           SubmenuButton(
                             menuChildren: [
                               MenuItemButton(
@@ -941,7 +994,18 @@ class MainPopupMenu extends StatelessWidget {
                                     PdfExportIntent(),
                                   );
                                 },
-                                child: Text(AppLocalizations.of(context).pdf),
+                                child: const Text('Diese Seite als PDF'),
+                              ),
+                              MenuItemButton(
+                                leadingIcon: const PhosphorIcon(
+                                  PhosphorIconsLight.books,
+                                ),
+                                onPressed: () => showExportDialog(
+                                  context,
+                                  format: .pdf,
+                                  allPages: true,
+                                ),
+                                child: const Text('Ganzes Notizbuch als PDF'),
                               ),
                               MenuItemButton(
                                 leadingIcon: const PhosphorIcon(

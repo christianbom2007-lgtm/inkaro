@@ -116,6 +116,14 @@ Tool _$ToolFromJson(
           return PolygonTool.fromJson(
             json
           );
+                case 'tape':
+          return TapeTool.fromJson(
+            json
+          );
+                case 'mindmap':
+          return MindmapTool.fromJson(
+            json
+          );
         
           default:
             throw CheckedFromJsonException(
@@ -668,7 +676,7 @@ $NamedItemCopyWith<TextStyleSheet, $Res>? get styleSheet {
 @JsonSerializable()
 
 class PenTool extends Tool {
-   PenTool({this.name = '', this.displayIcon = '', @IdJsonConverter() this.id, this.zoomDependent = false, this.shapeDetectionTime = 0.5, this.shapeDetectionEnabled = false, this.combinePaths = false, this.property = const PenProperty(),  String? $type}): $type = $type ?? 'pen',super._();
+   PenTool({this.name = '', this.displayIcon = '', @IdJsonConverter() this.id, this.zoomDependent = false, this.shapeDetectionTime = 0.5, this.shapeDetectionEnabled = false, this.combinePaths = false, this.fillShapes = false, this.property = const PenProperty(),  String? $type}): $type = $type ?? 'pen',super._();
   factory PenTool.fromJson(Map<String, dynamic> json) => _$PenToolFromJson(json);
 
 @override@JsonKey() final  String name;
@@ -678,6 +686,7 @@ class PenTool extends Tool {
 @JsonKey() final  double shapeDetectionTime;
 @JsonKey() final  bool shapeDetectionEnabled;
 @JsonKey() final  bool combinePaths;
+@JsonKey() final  bool fillShapes;
 @JsonKey() final  PenProperty property;
 
 @JsonKey(name: 'type')
@@ -699,7 +708,7 @@ Map<String, dynamic> toJson() {
 
 @override
 String toString() {
-    return 'Tool.pen(name: $name, displayIcon: $displayIcon, id: $id, zoomDependent: $zoomDependent, shapeDetectionTime: $shapeDetectionTime, shapeDetectionEnabled: $shapeDetectionEnabled, combinePaths: $combinePaths, property: $property)';
+    return 'Tool.pen(name: $name, displayIcon: $displayIcon, id: $id, zoomDependent: $zoomDependent, shapeDetectionTime: $shapeDetectionTime, shapeDetectionEnabled: $shapeDetectionEnabled, combinePaths: $combinePaths, fillShapes: $fillShapes, property: $property)';
 }
 
 
@@ -710,7 +719,7 @@ abstract mixin class $PenToolCopyWith<$Res> implements $ToolCopyWith<$Res> {
   factory $PenToolCopyWith(PenTool value, $Res Function(PenTool) _then) = _$PenToolCopyWithImpl;
 @override @useResult
 $Res call({
- String name, String displayIcon,@IdJsonConverter() String? id, bool zoomDependent, double shapeDetectionTime, bool shapeDetectionEnabled, bool combinePaths, PenProperty property
+ String name, String displayIcon,@IdJsonConverter() String? id, bool zoomDependent, double shapeDetectionTime, bool shapeDetectionEnabled, bool combinePaths, bool fillShapes, PenProperty property
 });
 
 
@@ -727,7 +736,7 @@ class _$PenToolCopyWithImpl<$Res>
 
 /// Create a copy of Tool
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? displayIcon = null,Object? id = freezed,Object? zoomDependent = null,Object? shapeDetectionTime = null,Object? shapeDetectionEnabled = null,Object? combinePaths = null,Object? property = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? displayIcon = null,Object? id = freezed,Object? zoomDependent = null,Object? shapeDetectionTime = null,Object? shapeDetectionEnabled = null,Object? combinePaths = null,Object? fillShapes = null,Object? property = freezed,}) {
   return _then(PenTool(
 name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,displayIcon: null == displayIcon ? _self.displayIcon : displayIcon // ignore: cast_nullable_to_non_nullable
@@ -736,6 +745,7 @@ as String?,zoomDependent: null == zoomDependent ? _self.zoomDependent : zoomDepe
 as bool,shapeDetectionTime: null == shapeDetectionTime ? _self.shapeDetectionTime : shapeDetectionTime // ignore: cast_nullable_to_non_nullable
 as double,shapeDetectionEnabled: null == shapeDetectionEnabled ? _self.shapeDetectionEnabled : shapeDetectionEnabled // ignore: cast_nullable_to_non_nullable
 as bool,combinePaths: null == combinePaths ? _self.combinePaths : combinePaths // ignore: cast_nullable_to_non_nullable
+as bool,fillShapes: null == fillShapes ? _self.fillShapes : fillShapes // ignore: cast_nullable_to_non_nullable
 as bool,property: freezed == property ? _self.property : property // ignore: cast_nullable_to_non_nullable
 as PenProperty,
   ));
@@ -1779,7 +1789,7 @@ $SurfaceTextureCopyWith<$Res> get texture {
 @JsonSerializable()
 
 class RulerTool extends Tool {
-   RulerTool({this.name = '', this.displayIcon = '', @IdJsonConverter() this.id, @ColorJsonConverter() this.color, @ColorJsonConverter() this.foreground, this.size = 100,  String? $type}): $type = $type ?? 'ruler',super._();
+   RulerTool({this.name = '', this.displayIcon = '', @IdJsonConverter() this.id, @ColorJsonConverter() this.color, @ColorJsonConverter() this.foreground, this.size = 100, this.shape = RulerShape.ruler,  String? $type}): $type = $type ?? 'ruler',super._();
   factory RulerTool.fromJson(Map<String, dynamic> json) => _$RulerToolFromJson(json);
 
 @override@JsonKey() final  String name;
@@ -1788,6 +1798,7 @@ class RulerTool extends Tool {
 @ColorJsonConverter() final  SRGBColor? color;
 @ColorJsonConverter() final  SRGBColor? foreground;
 @JsonKey() final  int size;
+@JsonKey() final  RulerShape shape;
 
 @JsonKey(name: 'type')
 final String $type;
@@ -1808,7 +1819,7 @@ Map<String, dynamic> toJson() {
 
 @override
 String toString() {
-    return 'Tool.ruler(name: $name, displayIcon: $displayIcon, id: $id, color: $color, foreground: $foreground, size: $size)';
+    return 'Tool.ruler(name: $name, displayIcon: $displayIcon, id: $id, color: $color, foreground: $foreground, size: $size, shape: $shape)';
 }
 
 
@@ -1819,7 +1830,7 @@ abstract mixin class $RulerToolCopyWith<$Res> implements $ToolCopyWith<$Res> {
   factory $RulerToolCopyWith(RulerTool value, $Res Function(RulerTool) _then) = _$RulerToolCopyWithImpl;
 @override @useResult
 $Res call({
- String name, String displayIcon,@IdJsonConverter() String? id,@ColorJsonConverter() SRGBColor? color,@ColorJsonConverter() SRGBColor? foreground, int size
+ String name, String displayIcon,@IdJsonConverter() String? id,@ColorJsonConverter() SRGBColor? color,@ColorJsonConverter() SRGBColor? foreground, int size, RulerShape shape
 });
 
 
@@ -1836,7 +1847,7 @@ class _$RulerToolCopyWithImpl<$Res>
 
 /// Create a copy of Tool
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? displayIcon = null,Object? id = freezed,Object? color = freezed,Object? foreground = freezed,Object? size = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? displayIcon = null,Object? id = freezed,Object? color = freezed,Object? foreground = freezed,Object? size = null,Object? shape = null,}) {
   return _then(RulerTool(
 name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,displayIcon: null == displayIcon ? _self.displayIcon : displayIcon // ignore: cast_nullable_to_non_nullable
@@ -1844,7 +1855,8 @@ as String,id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_null
 as String?,color: freezed == color ? _self.color : color // ignore: cast_nullable_to_non_nullable
 as SRGBColor?,foreground: freezed == foreground ? _self.foreground : foreground // ignore: cast_nullable_to_non_nullable
 as SRGBColor?,size: null == size ? _self.size : size // ignore: cast_nullable_to_non_nullable
-as int,
+as int,shape: null == shape ? _self.shape : shape // ignore: cast_nullable_to_non_nullable
+as RulerShape,
   ));
 }
 
@@ -2149,6 +2161,152 @@ as String,id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_null
 as String?,zoomDependent: null == zoomDependent ? _self.zoomDependent : zoomDependent // ignore: cast_nullable_to_non_nullable
 as bool,property: freezed == property ? _self.property : property // ignore: cast_nullable_to_non_nullable
 as PolygonProperty,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class TapeTool extends Tool {
+   TapeTool({this.name = '', this.displayIcon = '', @IdJsonConverter() this.id, @ColorJsonConverter() this.color = const SRGBColor(0xFFFFC857), this.strokeWidth = 36,  String? $type}): $type = $type ?? 'tape',super._();
+  factory TapeTool.fromJson(Map<String, dynamic> json) => _$TapeToolFromJson(json);
+
+@override@JsonKey() final  String name;
+@override@JsonKey() final  String displayIcon;
+@override@IdJsonConverter() final  String? id;
+@JsonKey()@ColorJsonConverter() final  SRGBColor color;
+@JsonKey() final  double strokeWidth;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of Tool
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$TapeToolCopyWith<TapeTool> get copyWith => _$TapeToolCopyWithImpl<TapeTool>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$TapeToolToJson(this, );
+}
+
+
+
+@override
+String toString() {
+    return 'Tool.tape(name: $name, displayIcon: $displayIcon, id: $id, color: $color, strokeWidth: $strokeWidth)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $TapeToolCopyWith<$Res> implements $ToolCopyWith<$Res> {
+  factory $TapeToolCopyWith(TapeTool value, $Res Function(TapeTool) _then) = _$TapeToolCopyWithImpl;
+@override @useResult
+$Res call({
+ String name, String displayIcon,@IdJsonConverter() String? id,@ColorJsonConverter() SRGBColor color, double strokeWidth
+});
+
+
+
+
+}
+/// @nodoc
+class _$TapeToolCopyWithImpl<$Res>
+    implements $TapeToolCopyWith<$Res> {
+  _$TapeToolCopyWithImpl(this._self, this._then);
+
+  final TapeTool _self;
+  final $Res Function(TapeTool) _then;
+
+/// Create a copy of Tool
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? displayIcon = null,Object? id = freezed,Object? color = null,Object? strokeWidth = null,}) {
+  return _then(TapeTool(
+name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,displayIcon: null == displayIcon ? _self.displayIcon : displayIcon // ignore: cast_nullable_to_non_nullable
+as String,id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String?,color: null == color ? _self.color : color // ignore: cast_nullable_to_non_nullable
+as SRGBColor,strokeWidth: null == strokeWidth ? _self.strokeWidth : strokeWidth // ignore: cast_nullable_to_non_nullable
+as double,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class MindmapTool extends Tool {
+   MindmapTool({this.name = '', this.displayIcon = '', @IdJsonConverter() this.id, this.layout = MindmapLayout.both,  String? $type}): $type = $type ?? 'mindmap',super._();
+  factory MindmapTool.fromJson(Map<String, dynamic> json) => _$MindmapToolFromJson(json);
+
+@override@JsonKey() final  String name;
+@override@JsonKey() final  String displayIcon;
+@override@IdJsonConverter() final  String? id;
+@JsonKey() final  MindmapLayout layout;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of Tool
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$MindmapToolCopyWith<MindmapTool> get copyWith => _$MindmapToolCopyWithImpl<MindmapTool>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$MindmapToolToJson(this, );
+}
+
+
+
+@override
+String toString() {
+    return 'Tool.mindmap(name: $name, displayIcon: $displayIcon, id: $id, layout: $layout)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $MindmapToolCopyWith<$Res> implements $ToolCopyWith<$Res> {
+  factory $MindmapToolCopyWith(MindmapTool value, $Res Function(MindmapTool) _then) = _$MindmapToolCopyWithImpl;
+@override @useResult
+$Res call({
+ String name, String displayIcon,@IdJsonConverter() String? id, MindmapLayout layout
+});
+
+
+
+
+}
+/// @nodoc
+class _$MindmapToolCopyWithImpl<$Res>
+    implements $MindmapToolCopyWith<$Res> {
+  _$MindmapToolCopyWithImpl(this._self, this._then);
+
+  final MindmapTool _self;
+  final $Res Function(MindmapTool) _then;
+
+/// Create a copy of Tool
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? displayIcon = null,Object? id = freezed,Object? layout = null,}) {
+  return _then(MindmapTool(
+name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,displayIcon: null == displayIcon ? _self.displayIcon : displayIcon // ignore: cast_nullable_to_non_nullable
+as String,id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String?,layout: null == layout ? _self.layout : layout // ignore: cast_nullable_to_non_nullable
+as MindmapLayout,
   ));
 }
 

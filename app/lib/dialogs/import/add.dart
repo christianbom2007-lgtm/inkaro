@@ -2,6 +2,7 @@ import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/handlers/handler.dart';
+import 'package:butterfly/helpers/brightness.dart';
 import 'package:butterfly/helpers/color.dart';
 import 'package:butterfly/services/import.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
@@ -28,9 +29,13 @@ enum _Group {
   const _Group(this.title, this.icon);
 
   static _Group of(Tool tool) => switch (tool) {
-    PenTool() || EraserTool() => pens,
+    PenTool() || EraserTool() || TapeTool() => pens,
     ShapeTool() || PolygonTool() => shapes,
-    ImportTool() || AssetTool() || LabelTool() || TableTool() => insert,
+    ImportTool() ||
+    AssetTool() ||
+    LabelTool() ||
+    TableTool() ||
+    MindmapTool() => insert,
     SelectTool() ||
     RulerTool() ||
     GridTool() ||
@@ -295,8 +300,9 @@ class _AddDialogState extends State<AddDialog> {
       final state = bloc.state;
       if (state is! DocumentLoaded) return;
 
-      final background =
-          state.page.backgrounds.firstOrNull?.defaultColor ?? SRGBColor.white;
+      final background = isDarkGround(state.page.backgrounds)
+          ? SRGBColor.black
+          : SRGBColor.white;
       final copyTool = tool.copyWith(id: tool.id ?? createUniqueId());
       final defaultTool = updateDefaultColor
           ? updateToolDefaultColor(copyTool, background)

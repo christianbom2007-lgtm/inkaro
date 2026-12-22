@@ -197,7 +197,14 @@ class TableHandler extends PastingHandler<TableTool> with ColoredHandler {
       _selectionCubit!.setSelection(null);
     }
     context.refreshForegrounds();
+    _refreshToolbar(context);
   }
+
+  void _refreshToolbar(EventContext context) => unawaited(
+    context.getEditorController().toolCubit.refreshToolbar(
+      context.getDocumentBloc(),
+    ),
+  );
 
   void _openTargetProperties(
     EventContext context,
@@ -241,6 +248,7 @@ class TableHandler extends PastingHandler<TableTool> with ColoredHandler {
       _clearSelection();
       _dismissGesture = true;
       context.refreshForegrounds();
+      _refreshToolbar(context);
     }
   }
 
@@ -330,6 +338,7 @@ class TableHandler extends PastingHandler<TableTool> with ColoredHandler {
     if (_activeRenderer != null) {
       _clearSelection();
       context.refreshForegrounds();
+      _refreshToolbar(context);
       return;
     }
 
@@ -472,13 +481,7 @@ class TableHandler extends PastingHandler<TableTool> with ColoredHandler {
             icon: const PhosphorIcon(PhosphorIconsLight.trash),
             onPressed: () {
               close();
-              final id = element.id;
-              if (id != null) {
-                bloc.add(ElementsRemoved([id], pageName: bloc.state.pageName));
-              }
-              _clearSelection();
-              bloc.delayedBake();
-              bloc.refresh();
+              _removeTable(bloc, element);
             },
           ),
         ];
@@ -741,6 +744,104 @@ class TableHandler extends PastingHandler<TableTool> with ColoredHandler {
   double get constraintedHeight => data.constrainedHeight;
   @override
   double get constraintedWidth => data.constrainedWidth;
+
+  @override
+  List<Widget> getToolbarActions(DocumentBloc bloc) {
+    final element = _activeRenderer?.element;
+    if (element == null) {
+      return [
+        TableCount(
+          label: 'Spalten',
+          value: data.columns,
+          onChanged: (value) => changeTool(bloc, data.copyWith(columns: value)),
+        ),
+        TableCount(
+          label: 'Zeilen',
+          value: data.rows,
+          onChanged: (value) => changeTool(bloc, data.copyWith(rows: value)),
+        ),
+      ];
+    }
+    final cell = switch (_activeTarget) {
+      final TableCellTarget cell => cell,
+      _ => null,
+    };
+    void change(TableElement updated) {
+      _replaceElement(bloc, element, updated);
+      unawaited(bloc.editorController.toolCubit.refreshToolbar(bloc));
+    }
+
+    return [
+      TableActions(
+        actions: [
+          if (cell != null) ...[
+            (
+              label: 'Spalte rechts einfügen',
+              icon: PhosphorIconsLight.columnsPlusRight,
+              onPressed: () => change(element.insertColumn(cell.column + 1)),
+            ),
+            (
+              label: 'Zeile darunter einfügen',
+              icon: PhosphorIconsLight.rowsPlusBottom,
+              onPressed: () => change(element.insertRow(cell.row + 1)),
+            ),
+            (
+              label: 'Spalte löschen',
+              icon: PhosphorIconsLight.columns,
+              onPressed: element.columns > 1
+                  ? () => change(element.removeColumn(cell.column))
+                  : null,
+            ),
+            (
+              label: 'Zeile löschen',
+              icon: PhosphorIconsLight.rows,
+              onPressed: element.rows > 1
+                  ? () => change(element.removeRow(cell.row))
+                  : null,
+            ),
+          ],
+          (
+            label: 'Spalten und Zeilen gleich groß',
+            icon: PhosphorIconsLight.gridNine,
+            onPressed: () =>
+                change(element.copyWith(rowSizes: [], columnSizes: [])),
+          ),
+          (
+            label: 'Farben, Linien und Maße',
+            icon: PhosphorIconsLight.faders,
+            onPressed: () {
+              final renderer = _activeRenderer, target = _activeTarget;
+              if (renderer == null || target == null) return;
+              _selectionCubit = bloc.editorController.toolCubit;
+              _selectionCubit!.setSelection(
+                TableElementSelection(
+                  [renderer],
+                  target: target,
+                  rangeEnd: _rangeEnd,
+                ),
+              );
+            },
+          ),
+          (
+            label: 'Tabelle löschen',
+            icon: PhosphorIconsLight.trash,
+            onPressed: () => _removeTable(bloc, element),
+          ),
+        ],
+      ),
+    ];
+  }
+
+  void _removeTable(DocumentBloc bloc, TableElement element) {
+    final id = element.id;
+    if (id != null) {
+      bloc.add(ElementsRemoved([id], pageName: bloc.state.pageName));
+    }
+    _clearSelection();
+    unawaited(bloc.editorController.toolCubit.refreshToolbar(bloc));
+    bloc.delayedBake();
+    bloc.refresh();
+  }
 
   @override
   SRGBColor getColor() => data.border.color;

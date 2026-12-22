@@ -24,7 +24,22 @@ class PdfElementSelection extends ElementSelection<PdfElement> {
           context,
           elements.map((e) => e.copyWith(invert: value ?? false)).toList(),
         ),
-        title: Text(AppLocalizations.of(context).invert),
+        title: const Text('Dunkel anzeigen'),
+      ),
+      CheckboxListTile(
+        value: element.extra[keepColorsKey] == true,
+        onChanged: (value) => updateElements(
+          context,
+          elements
+              .map(
+                (e) => e.copyWith(
+                  extra: {...e.extra, keepColorsKey: value ?? false},
+                ),
+              )
+              .toList(),
+        ),
+        title: const Text('Immer in Originalfarben'),
+        subtitle: const Text('Auch wenn Importe dunkel gezeigt werden'),
       ),
       ColorField(
         title: Text(AppLocalizations.of(context).background),

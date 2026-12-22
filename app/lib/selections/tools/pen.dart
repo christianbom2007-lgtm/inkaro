@@ -82,6 +82,50 @@ class __ShapeDetectionViewState extends State<_ShapeDetectionView> {
   }
 }
 
+class _StrokeSample extends StatelessWidget {
+  final StrokeStyle style;
+  const _StrokeSample(this.style);
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    size: const Size(40, 20),
+    painter: _StrokeSamplePainter(
+      style,
+      IconTheme.of(context).color ?? Colors.grey,
+    ),
+  );
+}
+
+class _StrokeSamplePainter extends CustomPainter {
+  final StrokeStyle style;
+  final Color color;
+  const _StrokeSamplePainter(this.style, this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = color
+      ..strokeWidth = 2.5
+      ..strokeCap = .round;
+    final (dash, step) = switch (style) {
+      .solid => (size.width, size.width + 1),
+      .dashed => (7.0, 13.2),
+      .dotted => (.1, 7.9),
+    };
+    for (var x = 0.0; x <= size.width; x += step) {
+      canvas.drawLine(
+        Offset(x, size.height / 2),
+        Offset(min(x + dash, size.width), size.height / 2),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_StrokeSamplePainter old) =>
+      old.style != style || old.color != color;
+}
+
 class PenToolSelection extends ToolSelection<PenTool> {
   final _propertySelection = PenPropertySelection();
 
@@ -96,6 +140,37 @@ class PenToolSelection extends ToolSelection<PenTool> {
     );
     return [
       ...super.buildProperties(context),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        child: SegmentedButton<StrokeStyle>(
+          showSelectedIcon: false,
+          segments: [
+            for (final style in const [
+              StrokeStyle.solid,
+              StrokeStyle.dashed,
+              StrokeStyle.dotted,
+            ])
+              ButtonSegment(
+                value: style,
+                icon: _StrokeSample(style),
+                tooltip: style.getLocalizedName(context),
+              ),
+          ],
+          selected: {property.strokeStyle},
+          onSelectionChanged: (value) => updateProperty(
+            (current) => current.copyWith(strokeStyle: value.single),
+          ),
+        ),
+      ),
+      SwitchListTile(
+        value: selected.first.fillShapes,
+        title: const Text('Formen füllen'),
+        subtitle: const Text('Gehaltene Kreise und Vielecke bekommen Farbe.'),
+        onChanged: (value) => update(
+          context,
+          selected.map((e) => e.copyWith(fillShapes: value)).toList(),
+        ),
+      ),
       CheckboxListTile(
         value: selected.first.zoomDependent,
         title: Text(AppLocalizations.of(context).zoomDependent),

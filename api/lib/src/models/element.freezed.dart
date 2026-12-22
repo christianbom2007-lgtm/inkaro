@@ -559,6 +559,10 @@ PadElement _$PadElementFromJson(
           return PolygonElement.fromJson(
             json
           );
+                case 'mindmap':
+          return MindmapElement.fromJson(
+            json
+          );
         
           default:
             throw CheckedFromJsonException(
@@ -1796,6 +1800,114 @@ as PolygonProperty,
 }
 
 
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class MindmapElement extends PadElement {
+   MindmapElement({this.rotation = 0, this.shear = 0, this.collection = '', @IdJsonConverter() this.id, @DoublePointJsonConverter() this.position = const Point(0.0, 0.0), this.scale = 1.0, this.layout = MindmapLayout.both, required this.root, @ColorJsonConverter() this.foreground = SRGBColor.black,  Map<String, dynamic> extra = const {},  String? $type}): _extra = extra,$type = $type ?? 'mindmap',super._();
+  factory MindmapElement.fromJson(Map<String, dynamic> json) => _$MindmapElementFromJson(json);
+
+@override@JsonKey() final  double rotation;
+@override@JsonKey() final  double shear;
+@override@JsonKey() final  String collection;
+@override@IdJsonConverter() final  String? id;
+@JsonKey()@DoublePointJsonConverter() final  Point<double> position;
+@JsonKey() final  double scale;
+@JsonKey() final  MindmapLayout layout;
+ final  MindmapNode root;
+@JsonKey()@ColorJsonConverter() final  SRGBColor foreground;
+ final  Map<String, dynamic> _extra;
+@override@JsonKey() Map<String, dynamic> get extra {
+  if (_extra is EqualUnmodifiableMapView) return _extra;
+  // ignore: implicit_dynamic_type
+  return EqualUnmodifiableMapView(_extra);
+}
+
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of PadElement
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$MindmapElementCopyWith<MindmapElement> get copyWith => _$MindmapElementCopyWithImpl<MindmapElement>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$MindmapElementToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is MindmapElement&&(identical(other.rotation, rotation) || other.rotation == rotation)&&(identical(other.shear, shear) || other.shear == shear)&&(identical(other.collection, collection) || other.collection == collection)&&(identical(other.id, id) || other.id == id)&&(identical(other.position, position) || other.position == position)&&(identical(other.scale, scale) || other.scale == scale)&&(identical(other.layout, layout) || other.layout == layout)&&(identical(other.root, root) || other.root == root)&&(identical(other.foreground, foreground) || other.foreground == foreground)&&const DeepCollectionEquality().equals(other.extra, _extra));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,rotation,shear,collection,id,position,scale,layout,root,foreground,const DeepCollectionEquality().hash(_extra));
+}
+
+@override
+String toString() {
+    return 'PadElement.mindmap(rotation: $rotation, shear: $shear, collection: $collection, id: $id, position: $position, scale: $scale, layout: $layout, root: $root, foreground: $foreground, extra: $extra)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $MindmapElementCopyWith<$Res> implements $PadElementCopyWith<$Res> {
+  factory $MindmapElementCopyWith(MindmapElement value, $Res Function(MindmapElement) _then) = _$MindmapElementCopyWithImpl;
+@override @useResult
+$Res call({
+ double rotation, double shear, String collection,@IdJsonConverter() String? id,@DoublePointJsonConverter() Point<double> position, double scale, MindmapLayout layout, MindmapNode root,@ColorJsonConverter() SRGBColor foreground, Map<String, dynamic> extra
+});
+
+
+$MindmapNodeCopyWith<$Res> get root;
+
+}
+/// @nodoc
+class _$MindmapElementCopyWithImpl<$Res>
+    implements $MindmapElementCopyWith<$Res> {
+  _$MindmapElementCopyWithImpl(this._self, this._then);
+
+  final MindmapElement _self;
+  final $Res Function(MindmapElement) _then;
+
+/// Create a copy of PadElement
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? rotation = null,Object? shear = null,Object? collection = null,Object? id = freezed,Object? position = null,Object? scale = null,Object? layout = null,Object? root = null,Object? foreground = null,Object? extra = null,}) {
+  return _then(MindmapElement(
+rotation: null == rotation ? _self.rotation : rotation // ignore: cast_nullable_to_non_nullable
+as double,shear: null == shear ? _self.shear : shear // ignore: cast_nullable_to_non_nullable
+as double,collection: null == collection ? _self.collection : collection // ignore: cast_nullable_to_non_nullable
+as String,id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String?,position: null == position ? _self.position : position // ignore: cast_nullable_to_non_nullable
+as Point<double>,scale: null == scale ? _self.scale : scale // ignore: cast_nullable_to_non_nullable
+as double,layout: null == layout ? _self.layout : layout // ignore: cast_nullable_to_non_nullable
+as MindmapLayout,root: null == root ? _self.root : root // ignore: cast_nullable_to_non_nullable
+as MindmapNode,foreground: null == foreground ? _self.foreground : foreground // ignore: cast_nullable_to_non_nullable
+as SRGBColor,extra: null == extra ? _self._extra : extra // ignore: cast_nullable_to_non_nullable
+as Map<String, dynamic>,
+  ));
+}
+
+/// Create a copy of PadElement
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$MindmapNodeCopyWith<$Res> get root {
+  
+  return $MindmapNodeCopyWith<$Res>(_self.root, (value) {
+    return _then(_self.copyWith(root: value));
+  });
+}
 }
 
 // dart format on

@@ -4,6 +4,7 @@ import 'dart:isolate';
 import 'dart:math';
 
 import 'package:bloc_concurrency/bloc_concurrency.dart';
+import 'package:butterfly/helpers/brightness.dart';
 import 'package:butterfly/models/cover.dart';
 import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
@@ -839,6 +840,24 @@ class DocumentBloc extends ReplayBloc<DocumentEvent, DocumentState> {
             description: event.description ?? current.metadata.description,
           ),
         ),
+      );
+    });
+    on<DarkImportsChanged>((event, emit) async {
+      final current = state;
+      if (current is! DocumentLoadSuccess) return;
+      if (!(embedding?.editable ?? true)) return;
+      await _saveState(
+        emit,
+        state: current.copyWith(
+          info: current.info.copyWith(
+            extra: {
+              for (final entry in current.info.extra.entries)
+                if (entry.key != darkImportsKey) entry.key: entry.value,
+              if (event.dark) darkImportsKey: true,
+            },
+          ),
+        ),
+        unbake: true,
       );
     });
     on<ToolCreated>((event, emit) {

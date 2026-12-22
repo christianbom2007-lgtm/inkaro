@@ -94,6 +94,7 @@ class ImageRenderer extends Renderer<ImageElement> {
     var paint = Paint()
       ..filterQuality = FilterQuality.medium
       ..isAntiAlias = true;
+    if (isDarkened(element, info)) paint.colorFilter = darkPageFilter;
 
     final signedSize = _signedSize;
     canvas.save();

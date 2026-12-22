@@ -116,6 +116,10 @@ sealed class DocumentEvent extends ReplayEvent with _$DocumentEvent {
 
   const factory DocumentEvent.toolCreated(Tool tool) = ToolCreated;
 
+  /// Shows imported pages and pictures of this note dark or as they are.
+  const factory DocumentEvent.darkImportsChanged(bool dark) =
+      DarkImportsChanged;
+
   const factory DocumentEvent.toolsChanged(List<Tool> tools) = ToolsChanged;
 
   const factory DocumentEvent.toolsRemoved(List<String> tools) = ToolsRemoved;

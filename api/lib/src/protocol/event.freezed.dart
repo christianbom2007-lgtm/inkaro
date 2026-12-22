@@ -228,6 +228,10 @@ DocumentEvent _$DocumentEventFromJson(
           return ToolCreated.fromJson(
             json
           );
+                case 'darkImportsChanged':
+          return DarkImportsChanged.fromJson(
+            json
+          );
                 case 'toolsChanged':
           return ToolsChanged.fromJson(
             json
@@ -1412,6 +1416,81 @@ $ToolCopyWith<$Res> get tool {
     return _then(_self.copyWith(tool: value));
   });
 }
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class DarkImportsChanged extends DocumentEvent {
+  const DarkImportsChanged(this.dark, { String? $type}): $type = $type ?? 'darkImportsChanged',super._();
+  factory DarkImportsChanged.fromJson(Map<String, dynamic> json) => _$DarkImportsChangedFromJson(json);
+
+ final  bool dark;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of DocumentEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$DarkImportsChangedCopyWith<DarkImportsChanged> get copyWith => _$DarkImportsChangedCopyWithImpl<DarkImportsChanged>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$DarkImportsChangedToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is DarkImportsChanged&&(identical(other.dark, dark) || other.dark == dark));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,dark);
+}
+
+@override
+String toString() {
+    return 'DocumentEvent.darkImportsChanged(dark: $dark)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $DarkImportsChangedCopyWith<$Res> implements $DocumentEventCopyWith<$Res> {
+  factory $DarkImportsChangedCopyWith(DarkImportsChanged value, $Res Function(DarkImportsChanged) _then) = _$DarkImportsChangedCopyWithImpl;
+@useResult
+$Res call({
+ bool dark
+});
+
+
+
+
+}
+/// @nodoc
+class _$DarkImportsChangedCopyWithImpl<$Res>
+    implements $DarkImportsChangedCopyWith<$Res> {
+  _$DarkImportsChangedCopyWithImpl(this._self, this._then);
+
+  final DarkImportsChanged _self;
+  final $Res Function(DarkImportsChanged) _then;
+
+/// Create a copy of DocumentEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? dark = null,}) {
+  return _then(DarkImportsChanged(
+null == dark ? _self.dark : dark // ignore: cast_nullable_to_non_nullable
+as bool,
+  ));
+}
+
+
 }
 
 /// @nodoc

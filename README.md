@@ -28,7 +28,7 @@ Die aktuellen Dateien liegen auf der [Download-Seite](https://github.com/christi
 5. Ein Notizbuch läuft von oben nach unten durch. Hinter dem letzten Blatt wartet ein leeres: antippen, weiterschreiben.
 6. Sobald ein Stift benutzt wird, schreibt nur noch er. Der Finger scrollt, die aufliegende Hand zählt nicht. Zweimal auf den Radierer tippen wechselt zwischen ganzem Strich und einzelner Stelle.
 7. Mit dem Lasso wählt man aus. Ein Tipp auf die Auswahl zeigt Kopieren, Duplizieren, Löschen und mehr.
-8. Unten links auf der Startseite verbindet man Google Drive und den Obsidian-Vault.
+8. Unten links auf der Startseite verbindet man den Abgleich und den Obsidian-Vault. Zur Wahl stehen Google Drive, Nextcloud, WebDAV und unter Windows ein eigener Ordner.
 
 Ohne Anmeldung bleiben alle Notizen auf dem Gerät.
 
@@ -37,14 +37,18 @@ Ohne Anmeldung bleiben alle Notizen auf dem Gerät.
 - Startseite mit Ordnern in Ordnern, Favoriten und Papierkorb
 - A3-Papier mit Rand als Standard, viele weitere Papiere, Titelblätter, dunkles Aussehen
 - Kritzeln zum Löschen, Marker unter der Schrift statt darüber
-- Laufender Abgleich mit Google Drive, der bei Konflikten beide Fassungen behält
+- Laufender Abgleich mit Google Drive, Nextcloud, WebDAV oder einem Ordner, der bei Konflikten beide Fassungen behält
+- Ältere Fassungen eines Notizbuchs ansehen und zurückholen
+- Mindmaps, Tabellen, Lineal und Geodreieck, Klebeband zum Abdecken, Taschenrechner
+- Gestrichelte und gepunktete Linien, gefüllte Formen
+- Eine Seite oder das ganze Notizbuch als PDF oder Bild, mit wählbarer Dateigröße
 - Notizbücher und Aufgaben in Obsidian, Aufgaben aus Google Tasks
 - Scanner mit Weißabgleich, Bilder zuschneiden und entzerren
 - Ausschnitte aus Bildern und PDFs kopieren, aus PDFs auch den Text
-- PDFs auf dunklem Grund lesen, wobei Farben ihren Ton behalten
+- PDFs und Bilder mit einem Schalter dunkel lesen, wobei Farben ihren Ton behalten
 - Whiteboards, die sich aus dem Notizbuch heraus öffnen lassen
 - Getippter Text steht genau auf den Linien des Papiers
-- Hauptfarbe frei wählbar, auf Wunsch mit Glas-Look, dazu ein paar Animationen
+- Hauptfarbe frei wählbar, das App-Symbol zieht mit, auf Wunsch mit Glas-Look, dazu ein paar Animationen
 - Titelblätter mit Motiven für verschiedene Fächer
 - Durchgehendes Scrollen über alle Blätter eines Notizbuchs
 - Kurze Werkzeugleiste mit wenigen festen Farben und Strichstärken
@@ -57,7 +61,7 @@ Geschrieben ist die App in Dart mit [Flutter](https://flutter.dev). Der Quelltex
 
 - `app` ist die eigentliche App mit Oberfläche und Zeichenfläche.
 - `api` beschreibt das Dateiformat der Notizbücher.
-- `packages/notiz_sync` gleicht Dateien mit Google Drive ab und ist von der App unabhängig.
+- `packages/notiz_sync` gleicht Dateien mit Google Drive, Servern und Ordnern ab und ist von der App unabhängig.
 - `tools` enthält Hilfsprogramme, auch das für die Zahlen weiter unten.
 
 ## Wie der Code entstanden ist
@@ -102,6 +106,16 @@ flutter run
 ```
 
 Für die Anmeldung bei Google braucht ein eigener Bau eine eigene Client-ID vom Typ „Desktop-App“. Sie wird mit `--dart-define=GOOGLE_CLIENT_ID=…` und `--dart-define=GOOGLE_CLIENT_SECRET=…` übergeben. Alles andere läuft ohne.
+
+### Fester Schlüssel für Android
+
+Android nimmt ein Update nur an, wenn es mit demselben Schlüssel unterschrieben ist wie die installierte App. Wer die App über GitHub Actions baut, legt ihn einmal unter Windows an. In der PowerShell:
+
+```powershell
+irm https://raw.githubusercontent.com/christianbom2007-lgtm/inkaro/main/tools/schluessel.ps1 | iex
+```
+
+Das Skript erzeugt den Schlüssel auf dem eigenen Computer und führt durch das Eintragen der beiden Secrets `KEY_JKS` und `KEY_PASSWORD`. In einer Abspaltung muss vorher die Adresse des Repositorys im Skript angepasst werden.
 
 ## Datenschutz
 

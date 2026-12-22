@@ -32,12 +32,16 @@ extension StrokeStyleVisualizer on StrokeStyle {
     return switch (this) {
       .solid => loc.solid,
       .dotted => loc.dotted,
+      .dashed => 'Gestrichelt',
     };
   }
 
   PhosphorIconData icon({bool filled = false}) => switch (this) {
     .solid => filled ? PhosphorIconsFill.minus : PhosphorIconsLight.minus,
-    .dotted => filled ? PhosphorIconsFill.dotsSix : PhosphorIconsLight.dotsSix,
+    .dotted =>
+      filled ? PhosphorIconsFill.dotsThree : PhosphorIconsLight.dotsThree,
+    .dashed =>
+      filled ? PhosphorIconsFill.dotsNine : PhosphorIconsLight.lineSegments,
   };
 }
 

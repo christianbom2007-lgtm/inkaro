@@ -300,9 +300,10 @@ void main() {
         if (!spreadPages) {
           await tester.tap(find.text('More options'));
           await tester.pumpAndSettle();
+          await tester.ensureVisible(find.text('Create export preset'));
           await tester.tap(find.text('Create export preset'));
-          await tester.ensureVisible(find.text('Invert'));
-          await tester.tap(find.text('Invert'));
+          await tester.ensureVisible(find.text('Dunkel anzeigen'));
+          await tester.tap(find.text('Dunkel anzeigen'));
           await tester.pumpAndSettle();
           await tester.ensureVisible(find.text('More options'));
           await tester.tap(find.text('More options'));

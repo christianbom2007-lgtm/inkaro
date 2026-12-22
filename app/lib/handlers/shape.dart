@@ -79,8 +79,63 @@ class ShapeHandler extends PastingHandler<ShapeTool> with ColoredHandler {
     return super.getAspectRatio(constrained);
   }
 
+  SRGBColor get _fillColor => switch (data.property.shape) {
+    CircleShape(:final fillPaint) ||
+    RectangleShape(:final fillPaint) ||
+    TriangleShape(:final fillPaint) => fillPaint.previewColor,
+    LineShape() => SRGBColor.transparent,
+  };
+
+  bool get _isFilled => _fillColor.a > 0;
+
+  PathShape _withFill(SRGBColor color) {
+    final paint = ElementPaint.solid(color: color);
+    return switch (data.property.shape) {
+      CircleShape e => e.copyWith(fillPaint: paint),
+      RectangleShape e => e.copyWith(fillPaint: paint),
+      TriangleShape e => e.copyWith(fillPaint: paint),
+      LineShape e => e,
+    };
+  }
+
   @override
   List<Widget> getToolbarActions(DocumentBloc bloc) => [
+    if (!_isLine)
+      IconButton(
+        tooltip: 'Füllen',
+        icon: const PhosphorIcon(PhosphorIconsLight.paintBucket),
+        selectedIcon: const PhosphorIcon(PhosphorIconsFill.paintBucket),
+        isSelected: _isFilled,
+        onPressed: () => changeTool(
+          bloc,
+          data.copyWith(
+            property: data.property.copyWith(
+              shape: _withFill(
+                _isFilled
+                    ? SRGBColor.transparent
+                    // Light enough to still read what lies below.
+                    : getColor().withValues(a: getColor().a ~/ 4),
+              ),
+            ),
+          ),
+        ),
+      ),
+    IconButton(
+      tooltip: 'Gestrichelt',
+      icon: const PhosphorIcon(PhosphorIconsLight.lineSegments),
+      selectedIcon: const PhosphorIcon(PhosphorIconsFill.lineSegments),
+      isSelected: data.property.strokeStyle != StrokeStyle.solid,
+      onPressed: () => changeTool(
+        bloc,
+        data.copyWith(
+          property: data.property.copyWith(
+            strokeStyle: data.property.strokeStyle == StrokeStyle.solid
+                ? StrokeStyle.dashed
+                : StrokeStyle.solid,
+          ),
+        ),
+      ),
+    ),
     Builder(
       builder: (context) => IconButton(
         tooltip: AppLocalizations.of(context).center,
@@ -124,6 +179,10 @@ class ShapeHandler extends PastingHandler<ShapeTool> with ColoredHandler {
         color: color.withValues(a: getColor().a),
         blur: data.property.paint.blur,
       ),
+      // The fill follows the color and stays as light as it was.
+      shape: _isFilled
+          ? _withFill(color.withValues(a: _fillColor.a))
+          : data.property.shape,
     ),
   );
 

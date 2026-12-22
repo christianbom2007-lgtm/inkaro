@@ -1,7 +1,9 @@
 package dev.linwood.butterfly;
 
+import android.content.ComponentName;
 import android.content.ContentResolver;
 import android.content.Intent;
+import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.view.KeyEvent;
@@ -11,6 +13,7 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -21,7 +24,51 @@ import io.flutter.plugin.common.MethodChannel;
 
 public class MainActivity extends FlutterActivity {
     private static final String CHANNEL = "linwood.dev/butterfly";
+    private static final String[] SYMBOLS = {
+            "blau", "tuerkis", "gruen", "orange", "rot", "pink", "violett", "graphit"
+    };
     private Map<String, Object> importIntent;
+    private String wantedSymbol;
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        // Some launchers close the app when its symbol changes, so this waits
+        // until the person has left it.
+        setSymbol(wantedSymbol);
+    }
+
+    private void setSymbol(@Nullable String wanted) {
+        if (wanted == null || !Arrays.asList(SYMBOLS).contains(wanted)) {
+            return;
+        }
+        // Enable the new entry first: the app is never without one.
+        enableSymbol(wanted, true);
+        for (String symbol : SYMBOLS) {
+            if (!symbol.equals(wanted)) {
+                enableSymbol(symbol, false);
+            }
+        }
+    }
+
+    private void enableSymbol(String symbol, boolean enabled) {
+        ComponentName name = new ComponentName(
+                getPackageName(), MainActivity.class.getPackage().getName() + ".Symbol_" + symbol);
+        PackageManager manager = getPackageManager();
+        int current = manager.getComponentEnabledSetting(name);
+        boolean isEnabled = current == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
+                ? symbol.equals(SYMBOLS[0])
+                : current == PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
+        if (isEnabled == enabled) {
+            return;
+        }
+        manager.setComponentEnabledSetting(
+                name,
+                enabled
+                        ? PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                        : PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                PackageManager.DONT_KILL_APP);
+    }
 
     @Override
     public boolean dispatchKeyEvent(@NonNull KeyEvent event) {
@@ -115,6 +162,9 @@ public class MainActivity extends FlutterActivity {
                 .setMethodCallHandler((call, result) -> {
                     if (call.method.equals("getImportIntent")) {
                         result.success(importIntent);
+                    } else if (call.method.equals("setSymbol")) {
+                        wantedSymbol = call.arguments();
+                        result.success(null);
                     } else {
                         result.notImplemented();
                     }

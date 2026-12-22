@@ -540,6 +540,7 @@ class _ViewportInputCoordinator {
         handler,
         details.localFocalPoint,
         eventContext.viewportSize,
+        finger: details.kind == .touch && _handlerHandlesScaleGesture == false,
       );
       _ruler?.beginTransform(details.localFocalPoint);
     }

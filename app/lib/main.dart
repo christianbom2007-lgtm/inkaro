@@ -41,6 +41,7 @@ import 'theme.dart';
 import 'views/error.dart';
 import 'views/home/page.dart';
 import 'views/main.dart';
+import 'services/app_symbol.dart';
 import 'services/logger.dart';
 import 'services/font.dart';
 
@@ -322,11 +323,22 @@ class ButterflyApp extends StatelessWidget {
                   window?.dispose();
                 });
               }
+              applyAppSymbol(accentOfDesign(settingsCubit.state.design));
               return settingsCubit;
             },
           ),
           BlocProvider(
-            create: (context) => WindowCubit(fullScreen: fullScreen),
+            create: (context) {
+              final cubit = WindowCubit(fullScreen: fullScreen);
+              if (!fullScreen &&
+                  !kIsWeb &&
+                  context.read<SettingsCubit>().state.startInFullScreen) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (!cubit.isClosed) cubit.changeFullScreen(true);
+                });
+              }
+              return cubit;
+            },
           ),
         ],
         child: _buildApp(lightDynamic, darkDynamic),
@@ -336,7 +348,10 @@ class ButterflyApp extends StatelessWidget {
 
   Widget _buildApp(ColorScheme? lightDynamic, ColorScheme? darkDynamic) {
     final virtualWindowFrameBuilder = VirtualWindowFrameInit();
-    return BlocBuilder<SettingsCubit, ButterflySettings>(
+    return BlocConsumer<SettingsCubit, ButterflySettings>(
+      listenWhen: (previous, current) => previous.design != current.design,
+      listener: (context, state) =>
+          applyAppSymbol(accentOfDesign(state.design)),
       buildWhen: (previous, current) =>
           previous.theme != current.theme ||
           previous.appFont != current.appFont ||

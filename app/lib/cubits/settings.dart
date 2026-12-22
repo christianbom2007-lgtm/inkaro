@@ -6,6 +6,7 @@ import 'package:butterfly/cubits/transform.dart';
 import 'package:butterfly/helpers/actual_size.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:collection/collection.dart';
+import 'package:butterfly/services/trash.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
@@ -1050,7 +1051,7 @@ sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
               .toList() ??
           const <SRGBColor>[],
       flags: [
-        for (final flag in prefs.getStringList('flags') ?? <String>[])
+        for (final flag in prefs.getStringList('flags') ?? ['floatingEditor'])
           if (!_removedFlags.contains(flag)) flag,
       ],
       spreadPages: prefs.getBool('spread_pages') ?? false,
@@ -1388,6 +1389,7 @@ class SettingsCubit(SharedPreferences prefs)
   Future<void> resetAllSettings() {
     emit(
       const ButterflySettings().copyWith(
+        flags: const ['floatingEditor'],
         history: state.history,
         connections: state.connections,
       ),
@@ -1644,6 +1646,9 @@ class SettingsCubit(SharedPreferences prefs)
   }) async {
     from = _normalizeHistoryLocation(from);
     to = _normalizeHistoryLocation(to);
+    if (from.isLocal && to.isLocal && !from.absolute && !to.absolute) {
+      await moveOlderVersions(from.path, to.path, folder: directory);
+    }
     var changed = false;
     final history = state.history.map((location) {
       if (location.remote != from.remote ||

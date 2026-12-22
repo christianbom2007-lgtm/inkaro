@@ -12,6 +12,39 @@ import 'package:test/test.dart';
 import 'fake_drive.dart';
 import 'fake_webdav.dart';
 
+/// A second folder, such as a USB stick that is pulled out now and then.
+class FakeFolder extends FakeCloud {
+  final Directory parent;
+  FakeFolder(this.parent, [super.seed]);
+
+  Directory get root => Directory(p.join(parent.path, 'Stick', 'Inkaro'));
+  static const mark = 'zeichen';
+
+  @override
+  http.Client client() => throw UnsupportedError('kein Netz');
+
+  @override
+  RemoteStore remote(Directory folder) {
+    if (!root.existsSync()) {
+      File(p.join(root.path, '.inkaro', 'ordner.json'))
+        ..createSync(recursive: true)
+        ..writeAsStringSync('{"id": "$mark"}');
+    }
+    return FolderRemote(root, mark);
+  }
+
+  @override
+  set offline(bool value) {
+    super.offline = value;
+    final away = Directory('${root.path} weg');
+    if (value && root.existsSync()) root.renameSync(away.path);
+    if (!value && away.existsSync()) {
+      if (root.existsSync()) root.deleteSync(recursive: true);
+      away.renameSync(root.path);
+    }
+  }
+}
+
 /// The app is killed. Deliberately not an Exception, so nothing catches it.
 class Crash extends Error {}
 
@@ -355,6 +388,32 @@ void main() {
     expect(versions.map((e) => e.file.readAsStringSync()), contains('1'));
   });
 
+  test('ältere Fassungen: Abstand, Umbenennen und Zurückholen', () async {
+    final store = tablet.store;
+    tablet.write('a.bfly', '1');
+    await store.keepVersionEvery('a.bfly', const Duration(hours: 1));
+    tablet.write('a.bfly', '2');
+    await store.keepVersionEvery('a.bfly', const Duration(hours: 1));
+    expect(await store.versions('a.bfly'), hasLength(1));
+
+    final folder = Directory(store.absolute('Fach'))..createSync();
+    File(store.absolute('a.bfly')).renameSync(p.join(folder.path, 'b.bfly'));
+    await store.moveVersions('a.bfly', 'Fach/b.bfly');
+    expect(await store.versions('a.bfly'), isEmpty);
+    folder.renameSync(store.absolute('Neu'));
+    await store.moveFolderVersions('Fach', 'Neu');
+
+    final versions = await store.versions('Neu/b.bfly');
+    expect(await store.restoreVersion('Neu/b.bfly', versions.single), isTrue);
+    expect(tablet.contents(), {'Neu/b.bfly': '1'});
+    expect(
+      (await store.versions(
+        'Neu/b.bfly',
+      )).map((e) => e.file.readAsStringSync()),
+      ['2', '1'],
+    );
+  });
+
   for (final nextcloud in [false, true]) {
     group(nextcloud ? 'Nextcloud' : 'WebDAV', () {
       late FakeWebDav server;
@@ -488,10 +547,86 @@ void main() {
     expect(result.password, 'geheim');
   });
 
+  group('eigener Ordner', () {
+    late FakeFolder stick;
+    setUp(() {
+      stick = FakeFolder(temp);
+      tablet = Device('Tablet', stick, temp);
+      pc = Device('PC', stick, temp);
+    });
+
+    test('überträgt, verschiebt und löscht mit Papierkorb', () async {
+      tablet.write('Übung/a.bfly', 'eins');
+      tablet.write('b.bfly', 'zwei');
+      await both();
+      expect(pc.contents(), tablet.contents());
+      Directory(p.join(pc.store.root.path, 'Neu')).createSync();
+      pc.file('b.bfly').renameSync(pc.file('Neu/b.bfly').path);
+      await pc.engine.sync();
+      await both();
+      expect(tablet.read('Neu/b.bfly'), 'zwei');
+      await tablet.store.moveToTrash('Übung/a.bfly');
+      await both();
+      expect(pc.contents(), {'Neu/b.bfly': 'zwei'});
+      expect(
+        Directory(p.join(stick.root.path, '.inkaro', 'Papierkorb')).listSync(),
+        hasLength(1),
+      );
+    });
+
+    test('ein abgezogener oder fremder Stick löscht nichts', () async {
+      tablet.write('a.bfly', 'eins');
+      await tablet.engine.sync();
+      stick.offline = true;
+      await expectLater(
+        tablet.engine.sync(),
+        throwsA(isA<RemoteUnavailableException>()),
+      );
+      // Another, empty stick at the same place.
+      final other = await FolderRemote.connect(
+        stick.root.parent,
+        tablet.store.root,
+      );
+      expect(other.folder.path, stick.root.path);
+      expect(other.mark, isNot(FakeFolder.mark));
+      await expectLater(
+        tablet.engine.sync(allowMassDeletion: true),
+        throwsA(isA<RemoteUnavailableException>()),
+      );
+      expect(tablet.contents(), {'a.bfly': 'eins'});
+      stick.offline = false;
+      await both();
+      expect(pc.contents(), {'a.bfly': 'eins'});
+    });
+
+    test('Groß- und Kleinschreibung im Namen', () async {
+      tablet.write('mathe.bfly', 'x');
+      await both();
+      tablet.file('mathe.bfly').renameSync(tablet.file('Mathe.bfly').path);
+      await both();
+      expect(pc.contents(), {'Mathe.bfly': 'x'});
+    });
+
+    test('der Ordner der App selbst wird abgelehnt', () async {
+      tablet.write('a.bfly', 'x');
+      final own = tablet.store.root;
+      await expectLater(
+        FolderRemote.connect(own, own),
+        throwsA(isA<FileSystemException>()),
+      );
+      expect(tablet.contents(), {'a.bfly': 'x'});
+      await expectLater(
+        FolderRemote.connect(Directory(p.join(temp.path, 'fehlt')), own),
+        throwsA(isA<FileSystemException>()),
+      );
+    });
+  });
+
   final seeds = int.parse(Platform.environment['SEEDS'] ?? '40');
   final first = int.parse(Platform.environment['FIRST'] ?? '0');
   final services = <String, FakeCloud Function(int seed)>{
     'Drive': FakeDrive.new,
+    'Ordner': (seed) => FakeFolder(temp, seed),
     'WebDAV': FakeWebDav.new,
     'Nextcloud': (seed) => FakeWebDav(seed, true),
   };

@@ -51,7 +51,7 @@ for name in files:
         "Tests" if "/test/" in name or "/integration_test/" in name
         else "Oberfläche und Zeichnen" if name.startswith("app/lib/")
         else "Dateiformat" if name.startswith("api/")
-        else "Abgleich mit Google Drive" if name.startswith("packages/notiz_sync/")
+        else "Abgleich" if name.startswith("packages/notiz_sync/")
         else "Anbindung an Windows und Android, Werkzeuge"
     )
     areas[area] = areas.get(area, 0) + amount

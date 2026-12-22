@@ -174,6 +174,9 @@ PenProperty _$PenPropertyFromJson(Map json) => PenProperty(
         ),
   smoothing: (json['smoothing'] as num?)?.toDouble() ?? 0.5,
   streamline: (json['streamline'] as num?)?.toDouble() ?? 0.3,
+  strokeStyle:
+      $enumDecodeNullable(_$StrokeStyleEnumMap, json['strokeStyle']) ??
+      StrokeStyle.solid,
   $type: json['type'] as String?,
 );
 
@@ -185,8 +188,15 @@ Map<String, dynamic> _$PenPropertyToJson(PenProperty instance) =>
       'fillPaint': instance.fillPaint.toJson(),
       'smoothing': instance.smoothing,
       'streamline': instance.streamline,
+      'strokeStyle': _$StrokeStyleEnumMap[instance.strokeStyle]!,
       'type': instance.$type,
     };
+
+const _$StrokeStyleEnumMap = {
+  StrokeStyle.solid: 'solid',
+  StrokeStyle.dotted: 'dotted',
+  StrokeStyle.dashed: 'dashed',
+};
 
 ShapeProperty _$ShapePropertyFromJson(Map json) => ShapeProperty(
   strokeWidth: (json['strokeWidth'] as num?)?.toDouble() ?? 5,
@@ -212,11 +222,6 @@ Map<String, dynamic> _$ShapePropertyToJson(ShapeProperty instance) =>
       'gapMultiplier': instance.gapMultiplier,
       'type': instance.$type,
     };
-
-const _$StrokeStyleEnumMap = {
-  StrokeStyle.solid: 'solid',
-  StrokeStyle.dotted: 'dotted',
-};
 
 PolygonProperty _$PolygonPropertyFromJson(Map json) => PolygonProperty(
   strokeWidth: (json['strokeWidth'] as num?)?.toDouble() ?? 5,

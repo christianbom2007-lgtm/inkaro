@@ -13,6 +13,7 @@ import 'package:butterfly/dialogs/area/context.dart';
 import 'package:butterfly/dialogs/collections.dart';
 import 'package:butterfly/dialogs/elements.dart';
 import 'package:butterfly/dialogs/export/batch.dart';
+import 'package:butterfly/helpers/brightness.dart';
 import 'package:butterfly/helpers/scribble.dart';
 import 'package:butterfly/helpers/element.dart';
 import 'package:butterfly/helpers/page.dart';
@@ -22,6 +23,7 @@ import 'package:butterfly/models/cursor.dart';
 import 'package:butterfly/renderers/foregrounds/area.dart';
 import 'package:butterfly/renderers/foregrounds/select.dart';
 import 'package:butterfly/services/export.dart';
+import 'package:butterfly/views/toolbar/table.dart';
 import 'package:butterfly/views/toolbar/polygon.dart';
 import 'package:butterfly/visualizer/tool.dart';
 import 'package:butterfly_api/butterfly_api.dart';
@@ -49,7 +51,9 @@ import '../cubits/editor_controller.dart';
 import '../views/scanner.dart';
 import '../models/label.dart';
 
+import 'package:butterfly/models/paper.dart' show unitsPerMm;
 import 'package:butterfly/models/writing_lines.dart';
+import 'package:butterfly/views/mindmap.dart' show MindmapFocus, mindmapFocus;
 
 import '../models/viewport.dart';
 import '../renderers/cursors/eraser.dart';
@@ -91,6 +95,8 @@ part 'select.dart';
 part 'shape.dart';
 part 'table.dart';
 part 'spacer.dart';
+part 'mindmap.dart';
+part 'tape.dart';
 part 'stamp.dart';
 part 'texture.dart';
 part 'undo.dart';
@@ -345,6 +351,8 @@ abstract class Handler<T> {
       RulerTool() => RulerHandler(tool),
       BarcodeTool() => BarcodeHandler(tool),
       PolygonTool() => PolygonHandler(tool),
+      TapeTool() => TapeHandler(tool),
+      MindmapTool() => MindmapHandler(tool),
     } as Handler<T>;
   }
 

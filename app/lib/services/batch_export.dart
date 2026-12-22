@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui';
 
 import 'package:archive/archive.dart';
+import 'package:butterfly/services/page_strip.dart' show sheetOf;
 import 'package:butterfly/api/save.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/cubits/editor_runtime.dart';
@@ -41,6 +42,18 @@ enum PngExportCompression {
 
   const PngExportCompression(this.level);
   final int? level;
+}
+
+/// Resolution and compression in one step, from an e-mail to a print.
+enum ExportFileSize {
+  small('Klein', 1, 70),
+  medium('Mittel', 2, 85),
+  large('Groß', 3, 95);
+
+  const ExportFileSize(this.label, this.resolution, this.jpegQuality);
+  final String label;
+  final double resolution;
+  final int jpegQuality;
 }
 
 /// Encoding settings apply to all images in one export.
@@ -92,6 +105,11 @@ class ExportItem {
 
   ExportItem(this.name, this.page, this.options, {this.region = .custom})
     : rasterQuality = options.toImageOptions().quality;
+
+  double get rasterQualityNow => switch (options) {
+    ImageExportOptions(:final quality) => quality,
+    _ => rasterQuality,
+  };
 
   ExportItem copy() =>
       ExportItem(name, page, options, region: region)
@@ -204,8 +222,11 @@ class DocumentExportSource extends ExportSource {
     final page = _page(id);
     CameraViewport? viewport;
     try {
-      Rect? bounds;
-      if (id == currentPage) {
+      // A sheet is exported whole, a whiteboard as far as something is on it.
+      var bounds = sheetOf(page);
+      if (bounds != null) {
+        // Known already.
+      } else if (id == currentPage) {
         bounds = bloc.editorController.rendererCubit.getPageRect(
           invisibleLayers: state.invisibleLayers,
         );
@@ -521,7 +542,7 @@ Future<ExportOutput> buildExport(
   for (final item in items) {
     validateExportOptions(item.options);
   }
-  if (format == .pdf) return _buildPdf(source, items, onProgress);
+  if (format == .pdf) return _buildPdf(source, items, encoding, onProgress);
   final files = <(String, Uint8List)>[];
   final names = <String>{};
   for (var i = 0; i < items.length; i++) {
@@ -568,6 +589,7 @@ Uint8List _zipExports(List<(String, Uint8List)> files) {
 Future<ExportOutput> _buildPdf(
   ExportSource source,
   List<ExportItem> items,
+  ImageEncodingOptions encoding,
   void Function(double)? onProgress,
 ) async {
   final pdf = await PdfDocument.createNew(
@@ -582,7 +604,7 @@ Future<ExportOutput> _buildPdf(
         source,
         item,
         ExportFormat.jpg,
-        const ImageEncodingOptions(),
+        encoding,
       );
       final o = item.options, p = o.padding;
       final doc = await PdfDocument.createFromJpegData(

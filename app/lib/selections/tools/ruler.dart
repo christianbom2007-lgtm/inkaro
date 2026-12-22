@@ -8,6 +8,20 @@ class RulerToolSelection extends ToolSelection<RulerTool> {
     final tool = selected.first;
     return [
       ...super.buildProperties(context),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        child: SegmentedButton<RulerShape>(
+          segments: const [
+            ButtonSegment(value: .ruler, label: Text('Lineal')),
+            ButtonSegment(value: .setSquare, label: Text('Geodreieck')),
+          ],
+          selected: {tool.shape},
+          onSelectionChanged: (value) => update(
+            context,
+            selected.map((e) => e.copyWith(shape: value.single)).toList(),
+          ),
+        ),
+      ),
       ColorField(
         title: Text(AppLocalizations.of(context).background),
         value: tool.color?.withValues(a: 255) ?? SRGBColor.transparent,

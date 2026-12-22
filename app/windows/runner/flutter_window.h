@@ -2,9 +2,13 @@
 #define RUNNER_FLUTTER_WINDOW_H_
 
 #include <flutter/dart_project.h>
+#include <flutter/encodable_value.h>
 #include <flutter/flutter_view_controller.h>
+#include <flutter/method_channel.h>
 
+#include <cstdint>
 #include <memory>
+#include <vector>
 
 #include "win32_window.h"
 
@@ -28,6 +32,16 @@ class FlutterWindow : public Win32Window {
 
   // The Flutter instance hosted by this window.
   std::unique_ptr<flutter::FlutterViewController> flutter_controller_;
+
+  // Receives the symbol of the window in the colour the person chose.
+  std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
+      window_channel_;
+  HICON small_icon_ = nullptr;
+  HICON big_icon_ = nullptr;
+
+  void RegisterWindowChannel();
+  bool SetWindowIcon(const std::vector<uint8_t>& rgba, WPARAM kind,
+                     HICON* current);
 };
 
 #endif  // RUNNER_FLUTTER_WINDOW_H_

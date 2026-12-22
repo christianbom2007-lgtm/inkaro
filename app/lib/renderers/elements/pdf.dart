@@ -95,6 +95,7 @@ class PdfRenderer extends Renderer<PdfElement> {
       final paint = Paint()
         ..filterQuality = FilterQuality.high
         ..isAntiAlias = true;
+      if (isDarkened(element, info)) paint.colorFilter = darkPageFilter;
       final signedSize = _signedSize;
       canvas.save();
       canvas.translate(element.position.x, element.position.y);

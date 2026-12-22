@@ -395,6 +395,23 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
     );
   }
 
+  /// Shapes get the fill of the pen, or a light tint of its color.
+  ElementPaint get _shapeFill {
+    final fill = data.property.fillPaint;
+    if (fill.previewColor.a > 0 || !data.fillShapes) return fill;
+    final color = data.property.paint.previewColor;
+    return ElementPaint.solid(color: color.withValues(a: color.a ~/ 4));
+  }
+
+  ShapeProperty _shapeProperty(PathShape shape) => ShapeProperty(
+    shape: shape,
+    paint: data.property.paint,
+    strokeWidth:
+        data.property.strokeWidth / (data.zoomDependent ? _shapeZoom : 1),
+    strokeStyle: data.property.strokeStyle,
+  );
+  double _shapeZoom = 1;
+
   // Detects shapes and draws them
   void _tickShapeDetection(
     int pointer,
@@ -415,6 +432,7 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
     if (bounds.longestSide < 60) return;
 
     final transform = context.getCameraTransform();
+    _shapeZoom = transform.size;
     final creationTransform = CameraTransform(
       transform.pixelRatio,
       transform.position.rotate(Offset.zero, transform.rotation),
@@ -452,11 +470,7 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
           id: createUniqueId(),
           firstPosition: firstPositionInView.toPoint(),
           secondPosition: secondPositionInView.toPoint(),
-          property: ShapeProperty(
-            shape: const LineShape(),
-            paint: data.property.paint,
-            strokeWidth: data.property.strokeWidth,
-          ),
+          property: _shapeProperty(const LineShape()),
           collection: currentCollection,
         );
 
@@ -497,11 +511,7 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
           id: createUniqueId(),
           firstPosition: firstPositionInView.toPoint(),
           secondPosition: secondPositionInView.toPoint(),
-          property: ShapeProperty(
-            shape: const CircleShape(),
-            paint: data.property.paint,
-            strokeWidth: data.property.strokeWidth,
-          ),
+          property: _shapeProperty(CircleShape(fillPaint: _shapeFill)),
           collection: currentCollection,
         );
 
@@ -529,11 +539,7 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
           id: createUniqueId(),
           firstPosition: firstPositionInView.toPoint(),
           secondPosition: secondPositionInView.toPoint(),
-          property: ShapeProperty(
-            shape: const RectangleShape(),
-            paint: data.property.paint,
-            strokeWidth: data.property.strokeWidth,
-          ),
+          property: _shapeProperty(RectangleShape(fillPaint: _shapeFill)),
           collection: currentCollection,
         );
       case .triangle:
@@ -558,11 +564,7 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
           id: createUniqueId(),
           firstPosition: firstPositionInView.toPoint(),
           secondPosition: secondPositionInView.toPoint(),
-          property: ShapeProperty(
-            shape: const TriangleShape(),
-            paint: data.property.paint,
-            strokeWidth: data.property.strokeWidth,
-          ),
+          property: _shapeProperty(TriangleShape(fillPaint: _shapeFill)),
           collection: currentCollection,
         );
       default:

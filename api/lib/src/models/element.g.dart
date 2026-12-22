@@ -45,6 +45,7 @@ Map<String, dynamic> _$TableBorderPropertyToJson(
 const _$StrokeStyleEnumMap = {
   StrokeStyle.solid: 'solid',
   StrokeStyle.dotted: 'dotted',
+  StrokeStyle.dashed: 'dashed',
 };
 
 TableCellProperty _$TableCellPropertyFromJson(Map json) => TableCellProperty(
@@ -559,3 +560,48 @@ Map<String, dynamic> _$PolygonElementToJson(PolygonElement instance) =>
       'property': instance.property.toJson(),
       'type': instance.$type,
     };
+
+MindmapElement _$MindmapElementFromJson(Map json) => MindmapElement(
+  rotation: (json['rotation'] as num?)?.toDouble() ?? 0,
+  shear: (json['shear'] as num?)?.toDouble() ?? 0,
+  collection: json['collection'] as String? ?? '',
+  id: const IdJsonConverter().fromJson(json['id'] as String?),
+  position: json['position'] == null
+      ? const Point(0.0, 0.0)
+      : const DoublePointJsonConverter().fromJson(json['position'] as Map),
+  scale: (json['scale'] as num?)?.toDouble() ?? 1.0,
+  layout:
+      $enumDecodeNullable(_$MindmapLayoutEnumMap, json['layout']) ??
+      MindmapLayout.both,
+  root: MindmapNode.fromJson(Map<String, dynamic>.from(json['root'] as Map)),
+  foreground: json['foreground'] == null
+      ? SRGBColor.black
+      : const ColorJsonConverter().fromJson(
+          (json['foreground'] as num).toInt(),
+        ),
+  extra:
+      (json['extra'] as Map?)?.map((k, e) => MapEntry(k as String, e)) ??
+      const {},
+  $type: json['type'] as String?,
+);
+
+Map<String, dynamic> _$MindmapElementToJson(MindmapElement instance) =>
+    <String, dynamic>{
+      'rotation': instance.rotation,
+      'shear': instance.shear,
+      'collection': instance.collection,
+      'id': const IdJsonConverter().toJson(instance.id),
+      'position': const DoublePointJsonConverter().toJson(instance.position),
+      'scale': instance.scale,
+      'layout': _$MindmapLayoutEnumMap[instance.layout]!,
+      'root': instance.root.toJson(),
+      'foreground': const ColorJsonConverter().toJson(instance.foreground),
+      'extra': instance.extra,
+      'type': instance.$type,
+    };
+
+const _$MindmapLayoutEnumMap = {
+  MindmapLayout.both: 'both',
+  MindmapLayout.right: 'right',
+  MindmapLayout.down: 'down',
+};

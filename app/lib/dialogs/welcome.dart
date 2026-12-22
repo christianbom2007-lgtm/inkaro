@@ -51,7 +51,7 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
     'Auf dem Tablet kann der Finger blättern, während der Stift schreibt.',
     'Neue Notizbücher beginnen damit. Du kannst es jedes Mal ändern.',
     'Such dir Farbe und Muster aus.',
-    'Mit Google Drive sind deine Notizen gesichert und auf allen Geräten '
+    'So sind deine Notizen gesichert und auf allen Geräten '
         'gleich. Das geht auch später.',
   ];
   int _step = 0;
@@ -322,7 +322,7 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
           const SizedBox(height: 20),
           FilledButton.icon(
             icon: const Icon(PhosphorIconsLight.plugsConnected),
-            label: const Text('Google Drive und Obsidian verbinden'),
+            label: const Text('Speicher und Obsidian verbinden'),
             onPressed: () => showDialog<void>(
               context: context,
               builder: (_) => const ConnectionsDialog(),

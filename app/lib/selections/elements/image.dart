@@ -18,6 +18,21 @@ class ImageElementSelection extends ElementSelection<ImageElement> {
           selected.first,
         ),
       ),
+      CheckboxListTile(
+        value: element.extra[keepColorsKey] == true,
+        onChanged: (value) => updateElements(
+          context,
+          elements
+              .map(
+                (e) => e.copyWith(
+                  extra: {...e.extra, keepColorsKey: value ?? false},
+                ),
+              )
+              .toList(),
+        ),
+        title: const Text('Immer in Originalfarben'),
+        subtitle: const Text('Auch wenn Importe dunkel gezeigt werden'),
+      ),
       ConstraintsView(
         enableScaled: true,
         initialConstraints: element.constraints,

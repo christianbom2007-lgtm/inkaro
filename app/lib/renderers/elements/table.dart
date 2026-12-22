@@ -264,8 +264,9 @@ class TableRenderer extends Renderer<TableElement> {
     final length = delta.distance;
     if (length == 0) return;
     final direction = delta / length;
-    final dashLength = border.width * max(0.1, border.dashMultiplier);
-    final gapLength = border.width * 2 * max(0.1, border.gapMultiplier);
+    final (dash, gap) = strokePattern(border.strokeStyle);
+    final dashLength = border.width * dash * max(0.1, border.dashMultiplier);
+    final gapLength = border.width * gap * max(0.1, border.gapMultiplier);
     for (
       double distance = 0;
       distance < length;
@@ -345,10 +346,11 @@ class TableRenderer extends Renderer<TableElement> {
     TableBorderProperty border,
   ) {
     if (border.width <= 0) return;
+    final (dash, gap) = strokePattern(border.strokeStyle);
     final dashArray = border.strokeStyle == .solid
         ? null
-        : '${border.width * max(0.1, border.dashMultiplier)},'
-              '${border.width * 2 * max(0.1, border.gapMultiplier)}';
+        : '${border.width * dash * max(0.1, border.dashMultiplier)},'
+              '${border.width * gap * max(0.1, border.gapMultiplier)}';
     svg.createElement(
       'line',
       attributes: {

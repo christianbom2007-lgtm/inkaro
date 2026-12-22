@@ -170,6 +170,7 @@ PenTool _$PenToolFromJson(Map json) => PenTool(
   shapeDetectionTime: (json['shapeDetectionTime'] as num?)?.toDouble() ?? 0.5,
   shapeDetectionEnabled: json['shapeDetectionEnabled'] as bool? ?? false,
   combinePaths: json['combinePaths'] as bool? ?? false,
+  fillShapes: json['fillShapes'] as bool? ?? false,
   property: json['property'] == null
       ? const PenProperty()
       : PenProperty.fromJson(
@@ -186,6 +187,7 @@ Map<String, dynamic> _$PenToolToJson(PenTool instance) => <String, dynamic>{
   'shapeDetectionTime': instance.shapeDetectionTime,
   'shapeDetectionEnabled': instance.shapeDetectionEnabled,
   'combinePaths': instance.combinePaths,
+  'fillShapes': instance.fillShapes,
   'property': instance.property.toJson(),
   'type': instance.$type,
 };
@@ -553,6 +555,9 @@ RulerTool _$RulerToolFromJson(Map json) => RulerTool(
     const ColorJsonConverter().fromJson,
   ),
   size: (json['size'] as num?)?.toInt() ?? 100,
+  shape:
+      $enumDecodeNullable(_$RulerShapeEnumMap, json['shape']) ??
+      RulerShape.ruler,
   $type: json['type'] as String?,
 );
 
@@ -569,7 +574,13 @@ Map<String, dynamic> _$RulerToolToJson(RulerTool instance) => <String, dynamic>{
     const ColorJsonConverter().toJson,
   ),
   'size': instance.size,
+  'shape': _$RulerShapeEnumMap[instance.shape]!,
   'type': instance.$type,
+};
+
+const _$RulerShapeEnumMap = {
+  RulerShape.ruler: 'ruler',
+  RulerShape.setSquare: 'setSquare',
 };
 
 GridTool _$GridToolFromJson(Map json) => GridTool(
@@ -670,3 +681,48 @@ Map<String, dynamic> _$PolygonToolToJson(PolygonTool instance) =>
       'property': instance.property.toJson(),
       'type': instance.$type,
     };
+
+TapeTool _$TapeToolFromJson(Map json) => TapeTool(
+  name: json['name'] as String? ?? '',
+  displayIcon: json['displayIcon'] as String? ?? '',
+  id: const IdJsonConverter().fromJson(json['id'] as String?),
+  color: json['color'] == null
+      ? const SRGBColor(0xFFFFC857)
+      : const ColorJsonConverter().fromJson((json['color'] as num).toInt()),
+  strokeWidth: (json['strokeWidth'] as num?)?.toDouble() ?? 36,
+  $type: json['type'] as String?,
+);
+
+Map<String, dynamic> _$TapeToolToJson(TapeTool instance) => <String, dynamic>{
+  'name': instance.name,
+  'displayIcon': instance.displayIcon,
+  'id': const IdJsonConverter().toJson(instance.id),
+  'color': const ColorJsonConverter().toJson(instance.color),
+  'strokeWidth': instance.strokeWidth,
+  'type': instance.$type,
+};
+
+MindmapTool _$MindmapToolFromJson(Map json) => MindmapTool(
+  name: json['name'] as String? ?? '',
+  displayIcon: json['displayIcon'] as String? ?? '',
+  id: const IdJsonConverter().fromJson(json['id'] as String?),
+  layout:
+      $enumDecodeNullable(_$MindmapLayoutEnumMap, json['layout']) ??
+      MindmapLayout.both,
+  $type: json['type'] as String?,
+);
+
+Map<String, dynamic> _$MindmapToolToJson(MindmapTool instance) =>
+    <String, dynamic>{
+      'name': instance.name,
+      'displayIcon': instance.displayIcon,
+      'id': const IdJsonConverter().toJson(instance.id),
+      'layout': _$MindmapLayoutEnumMap[instance.layout]!,
+      'type': instance.$type,
+    };
+
+const _$MindmapLayoutEnumMap = {
+  MindmapLayout.both: 'both',
+  MindmapLayout.right: 'right',
+  MindmapLayout.down: 'down',
+};

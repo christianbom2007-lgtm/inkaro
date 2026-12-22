@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/handlers/handler.dart';
+import 'package:dart_leap/dart_leap.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -79,5 +80,25 @@ void main() {
     expect(element.secondPosition.x, 10);
     expect(element.secondPosition.y, 20);
     expect(element.rotation, 0);
+  });
+
+  test('die Füllung folgt der Farbe und bleibt durchscheinend', () {
+    const red = SRGBColor(0xFFFF0000), blue = SRGBColor(0xFF0000FF);
+    ShapeTool tool(SRGBColor fill) => ShapeTool(
+      property: ShapeProperty(
+        shape: CircleShape(fillPaint: ElementPaint.solid(color: fill)),
+        paint: const ElementPaint.solid(color: red),
+      ),
+    );
+    SRGBColor fillOf(ShapeTool tool) =>
+        (tool.property.shape as CircleShape).fillPaint.previewColor;
+    expect(
+      fillOf(ShapeHandler(tool(red.withValues(a: 60))).setColor(blue)),
+      blue.withValues(a: 60),
+    );
+    expect(
+      fillOf(ShapeHandler(tool(SRGBColor.transparent)).setColor(blue)).a,
+      0,
+    );
   });
 }

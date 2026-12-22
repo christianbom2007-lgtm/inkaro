@@ -238,6 +238,9 @@ class DocumentSaveCubit(
           text: destination.fileType == .textNote,
           onDigest: (value) => digest = value,
         );
+        if (!create && !destination.isRemote && !writeAbsolute) {
+          await keepOlderVersion(destination.path);
+        }
         final saved = await fileSystem.saveFileStream(
           destination.copyWith(absolute: writeAbsolute),
           bytes,

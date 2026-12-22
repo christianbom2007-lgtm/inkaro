@@ -107,6 +107,7 @@ void _paintRenderers(
       renderer.expandedRect.shift(offset),
       ground ?? rendererList,
       page,
+      info,
     );
   }
   Map<String, List<PenRenderer>>? groups;

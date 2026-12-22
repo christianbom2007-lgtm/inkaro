@@ -182,7 +182,16 @@ class _LoadedViewport extends StatelessWidget {
       fit: .expand,
       children: [
         surface,
-        if (!editsLinks) NoteLinkLayer(rendererState.cameraViewport),
+        if (!editsLinks) ...[
+          NoteLinkLayer(rendererState.cameraViewport),
+          TapeLayer(rendererState.cameraViewport),
+          if (state is DocumentLoadSuccess)
+            MindmapLayer(
+              viewport: rendererState.cameraViewport,
+              handler: getHandler(),
+              penOnly: cubit.inputCubit.effectivePenOnlyInput,
+            ),
+        ],
         PageBar(state: state),
       ],
     );

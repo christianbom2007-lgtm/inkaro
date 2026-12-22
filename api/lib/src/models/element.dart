@@ -10,6 +10,7 @@ import 'package:freezed_annotation/freezed_annotation.dart';
 import '../converter/id.dart';
 import 'archive.dart';
 import 'asset.dart';
+import 'mindmap.dart';
 import 'pack.dart';
 import 'point.dart';
 import 'property.dart';
@@ -127,6 +128,7 @@ sealed class PadElement with _$PadElement {
     TextElement() ||
     TextureElement() ||
     TableElement() ||
+    MindmapElement() ||
     MarkdownElement() => const [],
   };
 
@@ -188,6 +190,7 @@ sealed class PadElement with _$PadElement {
       TextElement() ||
       TextureElement() ||
       TableElement() ||
+      MindmapElement() ||
       MarkdownElement() => this,
     };
   }
@@ -356,6 +359,21 @@ sealed class PadElement with _$PadElement {
     @Default({}) Map<String, dynamic> extra,
     @Default(PolygonProperty()) PolygonProperty property,
   }) = PolygonElement;
+
+  factory PadElement.mindmap({
+    @Default(0) double rotation,
+    @Default(0) double shear,
+    @Default('') String collection,
+    @IdJsonConverter() String? id,
+    @DoublePointJsonConverter()
+    @Default(Point(0.0, 0.0))
+    Point<double> position,
+    @Default(1.0) double scale,
+    @Default(MindmapLayout.both) MindmapLayout layout,
+    required MindmapNode root,
+    @Default(SRGBColor.black) @ColorJsonConverter() SRGBColor foreground,
+    @Default({}) Map<String, dynamic> extra,
+  }) = MindmapElement;
 
   factory PadElement.fromJson(Map<String, dynamic> json) =>
       _$PadElementFromJson(json);

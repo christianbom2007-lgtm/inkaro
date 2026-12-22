@@ -19,6 +19,7 @@ Nur in diesen Fällen, und immer erst, nachdem du es eingeschaltet oder angetipp
 | Anlass | Empfänger | Was übertragen wird |
 |---|---|---|
 | Google Drive verbinden | Google | Anmeldung, danach deine Notizbücher und ihre Dateinamen |
+| Nextcloud oder WebDAV-Server verbinden | der Server, den du einträgst | Anmeldung, danach deine Notizbücher und ihre Dateinamen |
 | Google Tasks verbinden | Google | Anmeldung, danach deine Aufgaben |
 | Eigenen Server als Ort für Sicherungen eintragen | der Server, den du einträgst | Zugangsdaten und Notizen |
 | Gemeinsam an einem Dokument arbeiten (nur vorhanden, wenn als Versuchsfunktion eingeschaltet) | die verbundenen Geräte und der Server, den du wählst | das geöffnete Dokument und deine Änderungen |
@@ -26,6 +27,8 @@ Nur in diesen Fällen, und immer erst, nachdem du es eingeschaltet oder angetipp
 | Links antippen | die jeweilige Seite | öffnet sich im Browser |
 
 Bei jeder Verbindung erfährt die Gegenseite technisch bedingt deine IP-Adresse. Für die Verarbeitung dort gelten die Regeln von [Google](https://policies.google.com/privacy), [GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) oder deinem Serverbetreiber. Google und GitHub können Daten auch außerhalb der EU verarbeiten.
+
+Wählst du für den Abgleich einen Ordner, kopiert Inkaro deine Notizbücher dorthin. Ist das der Ordner von OneDrive, Dropbox oder einem anderen Dienst, lädt dessen Programm sie zu diesem Dienst hoch.
 
 Schreibst du Notizen in einen Obsidian-Ordner, liegen dort gewöhnliche Dateien. Gleicht Obsidian oder ein anderes Programm diesen Ordner ab, geschieht das außerhalb von Inkaro.
 
@@ -40,7 +43,7 @@ Die Daten wandern direkt zwischen deinem Gerät und Google. Sie werden für nich
 ## Löschen und abmelden
 
 - **Abmelden** entfernt den Zugang von diesem Gerät. Die Freigabe selbst gilt für alle deine Geräte und bleibt deshalb bei Google bestehen. Ganz entfernen lässt sie sich unter [myaccount.google.com/connections](https://myaccount.google.com/connections).
-- **Notizen** landen zuerst im Papierkorb der App und verschwinden beim Leeren. Dateien in Google Drive bleiben nach dem Abmelden dort, bis du den Ordner „Inkaro“ in deinem Drive löschst.
+- **Notizen** landen zuerst im Papierkorb der App und verschwinden beim Leeren. Dateien in Google Drive, auf deinem Server oder im gewählten Ordner bleiben nach dem Abmelden dort, bis du den Ordner „Inkaro“ löschst. Auf Servern und in Ordnern liegen Gelöschtes und ältere Fassungen in versteckten Unterordnern, deren Name mit „.inkaro“ beginnt.
 - **Alles auf dem Gerät** entfernst du unter Android mit „Daten löschen“ oder durch Deinstallieren. Unter Windows können ausgewählte Ordner und Einstellungen nach dem Deinstallieren übrig bleiben. Sie lassen sich von Hand löschen.
 
 Da das Projekt keine Daten von dir hat, kann es auch keine herausgeben oder löschen.

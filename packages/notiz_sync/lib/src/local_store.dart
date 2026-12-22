@@ -297,6 +297,48 @@ class LocalStore {
     await _thinOutVersions(path);
   }
 
+  /// Like [keepVersion], but only if the newest version is older than [age].
+  /// Autosave would otherwise fill the history within minutes.
+  Future<void> keepVersionEvery(String path, Duration age) async {
+    final existing = await versions(path);
+    if (existing.isNotEmpty &&
+        now().toUtc().difference(existing.first.time) < age) {
+      return;
+    }
+    await keepVersion(path);
+  }
+
+  /// Lets the older versions follow a note that was moved or renamed.
+  Future<void> moveVersions(String from, String to) async {
+    final source = _versionFolder(from), target = _versionFolder(to);
+    if (from == to || !await source.exists()) return;
+    await target.create(recursive: true);
+    await for (final file in source.list()) {
+      if (file is File) {
+        await file.rename(p.join(target.path, p.basename(file.path)));
+      }
+    }
+    await source.delete();
+  }
+
+  /// The same for all notes in a folder that already has its new place.
+  Future<void> moveFolderVersions(String from, String to) async {
+    final folder = Directory(absolute(to));
+    if (!await folder.exists()) return;
+    await for (final file in folder.list(recursive: true, followLinks: false)) {
+      if (file is! File) continue;
+      final path = p.split(p.relative(file.path, from: folder.path)).join('/');
+      await moveVersions('$from/$path', '$to/$path');
+    }
+  }
+
+  /// Puts an older version back. What is there now becomes a version itself.
+  Future<bool> restoreVersion(String path, VersionEntry version) async {
+    final bytes = await version.file.readAsBytes();
+    _hashes.remove(path);
+    return replace(path, bytes, await hashOf(path));
+  }
+
   /// Newest first.
   Future<List<VersionEntry>> versions(String path) async {
     final folder = _versionFolder(path);

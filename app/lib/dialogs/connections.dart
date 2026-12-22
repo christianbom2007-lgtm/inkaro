@@ -1,9 +1,13 @@
+import 'dart:async';
+import 'dart:io';
+
 import 'package:butterfly/api/open.dart';
 import 'package:butterfly/services/drive_sync.dart';
 import 'package:butterfly/services/google_auth.dart';
 import 'package:butterfly/services/logger.dart';
 import 'package:butterfly/services/obsidian_sync.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:http/http.dart' show ClientException;
 import 'package:lw_sysapi/lw_sysapi.dart' show SystemFileDialogs;
 import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
@@ -20,9 +24,17 @@ String agoOf(DateTime? time) {
 
 String driveLabel(DriveState state) => switch (state.status) {
   DriveStatus.signedOut => 'Nur auf diesem Gerät',
-  DriveStatus.idle => 'In Google Drive gesichert',
+  DriveStatus.idle => switch (state.service) {
+    SyncTarget.google => 'In Google Drive gesichert',
+    SyncTarget.nextcloud => 'In der Nextcloud gesichert',
+    SyncTarget.webdav => 'Auf dem Server gesichert',
+    SyncTarget.folder => 'Im Ordner gesichert',
+  },
   DriveStatus.syncing => 'Wird abgeglichen …',
-  DriveStatus.offline => 'Offline, folgt automatisch',
+  DriveStatus.offline =>
+    state.service == SyncTarget.folder
+        ? 'Ordner nicht da, folgt automatisch'
+        : 'Offline, folgt automatisch',
   DriveStatus.signInAgain => 'Bitte neu anmelden',
   DriveStatus.problem => 'Bitte ansehen',
 };
@@ -36,7 +48,32 @@ IconData driveIcon(DriveState state) => switch (state.status) {
   DriveStatus.problem => PhosphorIconsLight.cloudWarning,
 };
 
-/// Google Drive and Obsidian in one place.
+IconData serviceIcon(SyncTarget service) => switch (service) {
+  SyncTarget.google => PhosphorIconsLight.googleLogo,
+  SyncTarget.nextcloud => PhosphorIconsLight.cloud,
+  SyncTarget.webdav => PhosphorIconsLight.hardDrives,
+  SyncTarget.folder => PhosphorIconsLight.folder,
+};
+
+/// The address of the notes folder as people type it.
+@visibleForTesting
+Uri? serverAddress(String text, {bool notesFolder = false}) {
+  text = text.trim();
+  if (!text.contains('://')) text = 'https://$text';
+  final url = Uri.tryParse(text);
+  if (url == null || url.host.isEmpty) return null;
+  final path = url.pathSegments.where((e) => e.isNotEmpty).toList();
+  // The notes get a folder of their own on the server.
+  if (notesFolder && path.lastOrNull != 'Inkaro') path.add('Inkaro');
+  return Uri(
+    scheme: url.scheme,
+    host: url.host,
+    port: url.hasPort ? url.port : null,
+    pathSegments: path,
+  );
+}
+
+/// The sync of the notes and Obsidian in one place.
 class ConnectionsDialog extends StatefulWidget {
   const ConnectionsDialog({super.key});
 
@@ -48,6 +85,10 @@ class _ConnectionsDialogState extends State<ConnectionsDialog> {
   late final DriveSync _drive = context.read();
   late final _id = TextEditingController(text: _drive.googleClient.id);
   late final _secret = TextEditingController(text: _drive.googleClient.secret);
+  late SyncTarget _service = _drive.state.service;
+  final _server = TextEditingController(),
+      _user = TextEditingController(),
+      _password = TextEditingController();
   bool _busy = false;
   String? _error;
 
@@ -55,30 +96,75 @@ class _ConnectionsDialogState extends State<ConnectionsDialog> {
   void dispose() {
     _id.dispose();
     _secret.dispose();
+    _server.dispose();
+    _user.dispose();
+    _password.dispose();
     super.dispose();
   }
 
-  Future<void> _signIn() async {
+  /// Runs one way of connecting and shows in words what went wrong.
+  Future<void> _connect(Future<void> Function() action) async {
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
-      final client = GoogleClient(_id.text.trim(), _secret.text.trim());
-      if (!client.isValid) {
-        throw const SignInCancelled(
-          'Die Client-ID endet auf .apps.googleusercontent.com',
+      await action();
+      _password.clear();
+    } catch (error, stackTrace) {
+      talker.warning('Verbinden mit ${_service.label}', error, stackTrace);
+      if (mounted) {
+        setState(
+          () => _error = switch (error) {
+            HttpException e => e.message,
+            FileSystemException e => e.message,
+            SocketException() || TimeoutException() || ClientException() =>
+              'Der Server ist nicht erreichbar. Stimmt die Adresse?',
+            HandshakeException() =>
+              'Der Server hat kein gültiges Sicherheitszertifikat.',
+            _ => '$error',
+          },
         );
       }
-      await _drive.setClient(client);
-      await _drive.signIn(
-        (url) => launchUrl(url, mode: LaunchMode.externalApplication),
-      );
-    } catch (error, stackTrace) {
-      talker.warning('Google-Anmeldung', error, stackTrace);
-      if (mounted) setState(() => _error = '$error');
     }
     if (mounted) setState(() => _busy = false);
+  }
+
+  Future<bool> _open(Uri url) =>
+      launchUrl(url, mode: LaunchMode.externalApplication);
+
+  Uri _address({bool notesFolder = false}) =>
+      serverAddress(_server.text, notesFolder: notesFolder) ??
+      (throw const HttpException('Bitte die Adresse des Servers eintragen.'));
+
+  Future<void> _signIn() => _connect(() async {
+    final client = GoogleClient(_id.text.trim(), _secret.text.trim());
+    if (!client.isValid) {
+      throw const SignInCancelled(
+        'Die Client-ID endet auf .apps.googleusercontent.com',
+      );
+    }
+    await _drive.setClient(client);
+    await _drive.signIn(_open);
+  });
+
+  Future<void> _signInNextcloud() => _connect(
+    () => _drive.signInNextcloud(_address(), _open, cancelled: () => !mounted),
+  );
+
+  Future<void> _connectServer() => _connect(
+    () => _drive.connectServer(
+      _address(notesFolder: true),
+      _user.text.trim(),
+      _password.text,
+    ),
+  );
+
+  Future<void> _chooseFolder() async {
+    final path = await SystemFileDialogs.getDirectoryPath();
+    if (path != null) {
+      await _connect(() => _drive.connectFolder(Directory(path)));
+    }
   }
 
   Future<void> _confirmDeletion() async {
@@ -115,7 +201,7 @@ class _ConnectionsDialogState extends State<ConnectionsDialog> {
         ListTile(
           contentPadding: EdgeInsets.zero,
           leading: Icon(driveIcon(state)),
-          title: Text(state.email ?? 'Google Drive'),
+          title: Text(state.email ?? 'Abgleich'),
           subtitle: Text(
             signedIn
                 ? '${driveLabel(state)}, zuletzt ${agoOf(state.lastSync)}'
@@ -147,6 +233,42 @@ class _ConnectionsDialogState extends State<ConnectionsDialog> {
             ],
           )
         else ...[
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final service in SyncTarget.values)
+                // Android gives apps no lasting way into any folder.
+                if (service != SyncTarget.folder || ObsidianSync.isAvailable)
+                  ChoiceChip(
+                    avatar: Icon(serviceIcon(service)),
+                    showCheckmark: false,
+                    label: Text(service.label),
+                    selected: service == _service,
+                    onSelected: _busy
+                        ? null
+                        : (_) => setState(() {
+                            _service = service;
+                            _error = null;
+                          }),
+                  ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          ..._form(),
+          const TextButton(
+            onPressed: openPrivacyPolicy,
+            child: Text('Datenschutz'),
+          ),
+        ],
+      ],
+    );
+  }
+
+  List<Widget> _form() {
+    final (fields, action, icon, label, hint) = switch (_service) {
+      SyncTarget.google => (
+        [
           if (!GoogleClient.builtIn.isValid) ...[
             TextField(
               controller: _id,
@@ -164,34 +286,84 @@ class _ConnectionsDialogState extends State<ConnectionsDialog> {
             ),
             const SizedBox(height: 12),
           ],
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: Text(
-                _error!,
-                style: TextStyle(color: ColorScheme.of(context).error),
-              ),
-            ),
-          FilledButton.icon(
-            onPressed: _busy ? null : _signIn,
-            icon: const Icon(PhosphorIconsLight.googleLogo),
-            label: Text(_busy ? 'Weiter im Browser …' : 'Mit Google anmelden'),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            'Deine Notizbücher gehen direkt an dein eigenes Google Drive. '
+        ],
+        _signIn,
+        PhosphorIconsLight.googleLogo,
+        _busy ? 'Weiter im Browser …' : 'Mit Google anmelden',
+        'Deine Notizbücher gehen direkt an dein eigenes Google Drive. '
             'Inkaro sieht dort nur Dateien, die es selbst angelegt hat oder '
             'die du damit öffnest.',
-            style: TextTheme.of(context).bodySmall,
+      ),
+      SyncTarget.nextcloud => (
+        [_field(_server, 'Adresse', hint: 'cloud.beispiel.de')],
+        _signInNextcloud,
+        PhosphorIconsLight.cloud,
+        _busy ? 'Weiter im Browser …' : 'Im Browser anmelden',
+        'Du meldest dich bei deiner Nextcloud an und erlaubst Inkaro den '
+            'Zugriff. Die Notizbücher liegen dort im Ordner „Inkaro“.',
+      ),
+      SyncTarget.webdav => (
+        [
+          _field(
+            _server,
+            'Adresse des Ordners',
+            hint: 'https://server.beispiel.de/dav/Notizen',
           ),
-          const TextButton(
-            onPressed: openPrivacyPolicy,
-            child: Text('Datenschutz'),
-          ),
+          _field(_user, 'Benutzername'),
+          _field(_password, 'Passwort', secret: true),
         ],
-      ],
-    );
+        _connectServer,
+        PhosphorIconsLight.plugsConnected,
+        _busy ? 'Wird geprüft …' : 'Verbinden',
+        'Für ownCloud, viele NAS-Geräte und andere Speicher. Inkaro legt dort '
+            'den Ordner „Inkaro“ an und prüft zuerst, ob der Server '
+            'gleichzeitige Änderungen auseinanderhält.',
+      ),
+      SyncTarget.folder => (
+        const <Widget>[],
+        _chooseFolder,
+        PhosphorIconsLight.folderOpen,
+        _busy ? 'Wird geprüft …' : 'Ordner auswählen',
+        'Ein USB-Stick, ein Laufwerk im Heimnetz oder der Ordner von OneDrive '
+            'oder Dropbox. Inkaro legt darin den Ordner „Inkaro“ an. Ist der '
+            'Stick abgezogen, wartet der Abgleich.',
+      ),
+    };
+    return [
+      ...fields,
+      if (_error != null)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(
+            _error!,
+            style: TextStyle(color: ColorScheme.of(context).error),
+          ),
+        ),
+      FilledButton.icon(
+        onPressed: _busy ? null : action,
+        icon: Icon(icon),
+        label: Text(label),
+      ),
+      const SizedBox(height: 8),
+      Text(hint, style: TextTheme.of(context).bodySmall),
+    ];
   }
+
+  Widget _field(
+    TextEditingController controller,
+    String label, {
+    String? hint,
+    bool secret = false,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: TextField(
+      controller: controller,
+      obscureText: secret,
+      autocorrect: false,
+      enableSuggestions: false,
+      decoration: InputDecoration(labelText: label, hintText: hint),
+    ),
+  );
 
   Widget _obsidianSection(ObsidianState state) {
     final obsidian = context.read<ObsidianSync>();

@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:butterfly/helpers/brightness.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/cubits/editor_session.dart';
@@ -18,6 +19,7 @@ import 'package:butterfly/visualizer/tool.dart';
 import 'package:butterfly/visualizer/preset.dart';
 import 'package:butterfly/visualizer/property.dart';
 import 'package:butterfly/views/image_tools.dart';
+import 'package:butterfly/views/tape.dart';
 import 'package:butterfly/widgets/area_size_picker.dart';
 import 'package:butterfly/widgets/aspect_ratio_input.dart';
 import 'package:butterfly/widgets/color_field.dart';
@@ -57,6 +59,7 @@ part 'tools/polygon.dart';
 part 'tools/ruler.dart';
 part 'tools/shape.dart';
 part 'tools/table.dart';
+part 'tools/page_tools.dart';
 part 'tools/stamp.dart';
 part 'tools/texture.dart';
 part 'tools/spacer.dart';

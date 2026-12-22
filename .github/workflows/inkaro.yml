@@ -102,13 +102,15 @@ jobs:
       - name: Schlüssel bereitlegen
         env:
           KEY_JKS: ${{ secrets.KEY_JKS }}
-          KEY_PROPERTIES: ${{ secrets.KEY_PROPERTIES }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: |
-          if [[ -n "$KEY_JKS" && -n "$KEY_PROPERTIES" ]]; then
-            base64 --decode <<< "$KEY_JKS" > android/key.jks
-            base64 --decode <<< "$KEY_PROPERTIES" > android/key.properties
+          if [[ -n "$KEY_JKS" && -n "$KEY_PASSWORD" ]]; then
+            ../tools/schluessel_bereitlegen.sh android
+          elif [[ -n "$KEY_JKS$KEY_PASSWORD" ]]; then
+            echo "::error::Von KEY_JKS und KEY_PASSWORD fehlt eines. Beide braucht es zusammen."
+            exit 1
           else
-            echo "::warning::Ohne festen Schlüssel (KEY_JKS, KEY_PROPERTIES) lässt sich diese App später nicht aktualisieren, nur neu installieren."
+            echo "::warning::Ohne festen Schlüssel (KEY_JKS, KEY_PASSWORD) lässt sich diese App später nicht aktualisieren, nur neu installieren. Anleitung in der README."
           fi
       - name: Google-Zugang prüfen
         run: |

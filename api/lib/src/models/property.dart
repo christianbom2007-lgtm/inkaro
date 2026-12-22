@@ -22,7 +22,7 @@ enum HorizontalAlignment { left, center, right, justify }
 
 enum VerticalAlignment { top, center, bottom }
 
-enum StrokeStyle { solid, dotted }
+enum StrokeStyle { solid, dotted, dashed }
 
 const defaultGradientStops = [
   ElementGradientStop(offset: 0, color: SRGBColor.black),
@@ -155,6 +155,7 @@ sealed class Property with _$Property {
     ElementPaint fillPaint,
     @Default(0.5) double smoothing,
     @Default(0.3) double streamline,
+    @Default(StrokeStyle.solid) StrokeStyle strokeStyle,
   }) = PenProperty;
 
   const factory Property.shape({

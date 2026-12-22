@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:butterfly/services/google_auth.dart';
@@ -10,10 +11,24 @@ import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:notiz_sync/notiz_sync.dart';
 
+/// Where the notes are kept besides this device.
+enum SyncTarget {
+  google('Google Drive'),
+  nextcloud('Nextcloud'),
+  webdav('WebDAV-Server'),
+  folder('Ordner');
+
+  final String label;
+  const SyncTarget(this.label);
+}
+
 enum DriveStatus { signedOut, idle, syncing, offline, signInAgain, problem }
 
 class DriveState {
   final DriveStatus status;
+  final SyncTarget service;
+
+  /// The account, the server or the folder.
   final String? email;
   final DateTime? lastSync;
 
@@ -25,6 +40,7 @@ class DriveState {
   final bool needsConfirmation;
   const DriveState(
     this.status, {
+    this.service = SyncTarget.google,
     this.email,
     this.lastSync,
     this.message,
@@ -48,7 +64,7 @@ class _KeyStore implements SecretStore {
       : _storage.write(key: 'inkaro.$key', value: value);
 }
 
-/// Keeps the notes and Google Drive equal while the app runs: every few
+/// Keeps the notes and one cloud or folder equal while the app runs: every few
 /// seconds, when the app comes back to the front, after a note is closed, and
 /// whenever the person asks for it.
 class DriveSync extends Cubit<DriveState> with WidgetsBindingObserver {
@@ -78,12 +94,14 @@ class DriveSync extends Cubit<DriveState> with WidgetsBindingObserver {
   static String _clean(String path) =>
       path.split('/').where((e) => e.isNotEmpty).join('/');
 
-  GoogleAccount? _account;
+  String? _account;
+  SyncTarget _service = SyncTarget.google;
   GoogleClient _client = GoogleClient.builtIn;
   GoogleAuth? _auth;
   SyncEngine? _engine;
   Timer? _timer;
   bool _busy = false, _paused = false;
+  Future<void>? _running;
   int _failures = 0;
 
   DriveSync({
@@ -107,8 +125,24 @@ class DriveSync extends Cubit<DriveState> with WidgetsBindingObserver {
       if (id != null) {
         _client = GoogleClient(id, await secrets.read('secret') ?? '');
       }
+      final service = SyncTarget.values
+          .asNameMap()[await secrets.read('service') ?? ''];
+      if (service != null && service != SyncTarget.google) {
+        final place = jsonDecode(await secrets.read('place') ?? '{}') as Map;
+        return service == SyncTarget.folder
+            ? await _useFolder(
+                Directory(place['path'] as String),
+                place['mark'] as String,
+              )
+            : await _useServer(
+                service,
+                Uri.parse(place['url'] as String),
+                place['user'] as String,
+                place['password'] as String,
+              );
+      }
       if (token == null) return;
-      await _connect(GoogleAccount(email ?? 'Google-Konto', token));
+      await _useGoogle(GoogleAccount(email ?? 'Google-Konto', token));
     } catch (error, stackTrace) {
       talker.error('Anmeldung nicht lesbar', error, stackTrace);
       emit(
@@ -130,33 +164,143 @@ class DriveSync extends Cubit<DriveState> with WidgetsBindingObserver {
   Future<void> signIn(Future<bool> Function(Uri url) open) async {
     final auth = GoogleAuth(googleClient: _client, client: client);
     final account = await auth.signIn(open);
+    await _forgetPlace();
     await secrets.write('token', account.refreshToken);
     await secrets.write('email', account.email);
     _auth = auth;
-    await _connect(account);
+    await _useGoogle(account);
   }
 
-  /// Stops syncing. Notes stay on this device and in Google Drive.
+  /// Opens the browser, where the Nextcloud asks for the permission.
+  Future<void> signInNextcloud(
+    Uri server,
+    Future<bool> Function(Uri url) open, {
+    bool Function()? cancelled,
+  }) async {
+    final login = await NextcloudLogin(client)
+        .signIn(server, open, cancelled: cancelled);
+    await connectServer(
+      login.files,
+      login.user,
+      login.password,
+      service: SyncTarget.nextcloud,
+    );
+  }
+
+  Future<void> connectServer(
+    Uri folder,
+    String user,
+    String password, {
+    SyncTarget service = SyncTarget.webdav,
+  }) async {
+    // Refuses servers on which two devices could overwrite each other.
+    await WebDavRemote(
+      client: client,
+      root: folder,
+      user: user,
+      password: password,
+    ).connect();
+    await _remember(service, {
+      'url': '$folder',
+      'user': user,
+      'password': password,
+    });
+    await _useServer(service, folder, user, password);
+  }
+
+  /// Uses a folder on another drive, in the home network or of another cloud
+  /// program such as OneDrive or Dropbox.
+  Future<void> connectFolder(Directory chosen) async {
+    final store = await openStore();
+    final place = await FolderRemote.connect(chosen, store.root);
+    await _remember(SyncTarget.folder, {
+      'path': place.folder.path,
+      'mark': place.mark,
+    });
+    await _useFolder(place.folder, place.mark);
+  }
+
+  Future<void> _remember(SyncTarget service, Map<String, String> place) async {
+    await secrets.write('token', null);
+    await secrets.write('email', null);
+    await secrets.write('place', jsonEncode(place));
+    await secrets.write('service', service.name);
+  }
+
+  Future<void> _forgetPlace() async {
+    await secrets.write('service', null);
+    await secrets.write('place', null);
+  }
+
+  /// Stops syncing. Notes stay on this device and where they were synced to.
   Future<void> signOut() async {
     _timer?.cancel();
     _account = null;
     _engine = null;
+    await _forgetPlace();
     await secrets.write('token', null);
     await secrets.write('email', null);
     emit(const DriveState(DriveStatus.signedOut));
   }
 
-  Future<void> _connect(GoogleAccount account) async {
+  Future<void> _useGoogle(GoogleAccount account) async {
     final auth = _auth ??= GoogleAuth(googleClient: _client, client: client);
-    _account = account;
     Future<String> token({bool refresh = false}) =>
         auth.token(account, refresh: refresh);
-    _engine = SyncEngine(
-      local: await openStore(),
-      remote:
-          createRemote?.call(token) ??
+    await _connect(
+      SyncTarget.google,
+      account.email,
+      account.email,
+      createRemote?.call(token) ??
           DriveRemote(client: client, token: token, rootName: 'Inkaro'),
-      account: account.email,
+    );
+  }
+
+  Future<void> _useServer(
+    SyncTarget service,
+    Uri folder,
+    String user,
+    String password,
+  ) async {
+    final store = await openStore();
+    await _connect(
+      service,
+      '$user auf ${folder.host}',
+      '$user $folder',
+      WebDavRemote(
+        client: client,
+        root: folder,
+        user: user,
+        password: password,
+        cache: File('${store.data.path}/webdav.json'),
+      ),
+    );
+  }
+
+  Future<void> _useFolder(Directory folder, String mark) => _connect(
+    SyncTarget.folder,
+    folder.path,
+    'Ordner $mark',
+    FolderRemote(folder, mark),
+  );
+
+  Future<void> _connect(
+    SyncTarget service,
+    String name,
+    String account,
+    RemoteStore remote,
+  ) async {
+    _timer?.cancel();
+    // Two engines must never work on the notes at the same time.
+    _engine = null;
+    await _running;
+    final store = await openStore();
+    _service = service;
+    _account = name;
+    _engine = SyncEngine(
+      local: store,
+      remote: remote,
+      account: account,
       deviceName: Platform.isAndroid ? 'Tablet' : 'PC',
       isOpen: isOpen,
     );
@@ -176,7 +320,12 @@ class DriveSync extends Cubit<DriveState> with WidgetsBindingObserver {
   Future<void> syncNow({bool allowMassDeletion = false}) =>
       _run(true, allowMassDeletion: allowMassDeletion);
 
-  Future<void> _run(bool full, {bool allowMassDeletion = false}) async {
+  Future<void> _run(bool full, {bool allowMassDeletion = false}) {
+    if (_busy) return Future.value();
+    return _running = _runOnce(full, allowMassDeletion);
+  }
+
+  Future<void> _runOnce(bool full, bool allowMassDeletion) async {
     final engine = _engine, account = _account;
     if (engine == null || account == null || _busy) return;
     _busy = true;
@@ -216,17 +365,22 @@ class DriveSync extends Cubit<DriveState> with WidgetsBindingObserver {
       );
     } on RemoteUnavailableException catch (error) {
       _failures++;
-      if (_failures == 1) talker.warning('Google Drive: $error');
+      if (engine != _engine) return;
+      if (_failures == 1) talker.warning('${_service.label}: $error');
       _emit(DriveStatus.offline, lastSync: before.lastSync);
     } on RemoteAuthException catch (error) {
+      if (engine != _engine) return;
       _failures = 5;
-      talker.warning('Google-Anmeldung: $error');
+      talker.warning('Anmeldung bei ${_service.label}: $error');
       _emit(
         DriveStatus.signInAgain,
         lastSync: before.lastSync,
-        message: 'Bitte melde dich neu bei Google an.',
+        message: _service == SyncTarget.google
+            ? 'Bitte melde dich neu bei Google an.'
+            : '$error',
       );
     } on MassDeletionException catch (error) {
+      if (engine != _engine) return;
       _failures = 5;
       talker.warning('$error');
       _emit(
@@ -236,6 +390,7 @@ class DriveSync extends Cubit<DriveState> with WidgetsBindingObserver {
         needsConfirmation: true,
       );
     } catch (error, stackTrace) {
+      if (engine != _engine) return;
       _failures++;
       talker.error('Abgleich fehlgeschlagen', error, stackTrace);
       _emit(
@@ -259,7 +414,8 @@ class DriveSync extends Cubit<DriveState> with WidgetsBindingObserver {
     emit(
       DriveState(
         status,
-        email: _account?.email,
+        service: _service,
+        email: _account,
         lastSync: lastSync ?? state.lastSync,
         message: message,
         needsConfirmation: needsConfirmation,

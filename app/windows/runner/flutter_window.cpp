@@ -1,6 +1,10 @@
 #include "flutter_window.h"
 
+#include <flutter/standard_method_codec.h>
+
+#include <cmath>
 #include <optional>
+#include <variant>
 
 #include "flutter/generated_plugin_registrant.h"
 
@@ -30,6 +34,7 @@ bool FlutterWindow::OnCreate() {
     return false;
   }
   RegisterPlugins(flutter_controller_->engine());
+  RegisterWindowChannel();
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([&]() {
@@ -45,11 +50,112 @@ bool FlutterWindow::OnCreate() {
 }
 
 void FlutterWindow::OnDestroy() {
+  window_channel_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
 
   Win32Window::OnDestroy();
+
+  if (small_icon_) {
+    DestroyIcon(small_icon_);
+    small_icon_ = nullptr;
+  }
+  if (big_icon_) {
+    DestroyIcon(big_icon_);
+    big_icon_ = nullptr;
+  }
+}
+
+void FlutterWindow::RegisterWindowChannel() {
+  window_channel_ =
+      std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+          flutter_controller_->engine()->messenger(),
+          "linwood.dev/butterfly/window",
+          &flutter::StandardMethodCodec::GetInstance());
+  window_channel_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+                 result) {
+        if (call.method_name() != "setIcon") {
+          result->NotImplemented();
+          return;
+        }
+        const auto* arguments =
+            std::get_if<flutter::EncodableMap>(call.arguments());
+        const auto pixels =
+            [arguments](const char* name) -> const std::vector<uint8_t>* {
+          if (!arguments) {
+            return nullptr;
+          }
+          const auto found = arguments->find(flutter::EncodableValue(name));
+          return found == arguments->end()
+                     ? nullptr
+                     : std::get_if<std::vector<uint8_t>>(&found->second);
+        };
+        const auto* small_pixels = pixels("small");
+        const auto* big_pixels = pixels("big");
+        if (!small_pixels || !big_pixels ||
+            !SetWindowIcon(*small_pixels, ICON_SMALL, &small_icon_) ||
+            !SetWindowIcon(*big_pixels, ICON_BIG, &big_icon_)) {
+          result->Error("icon", "The icon could not be created.");
+          return;
+        }
+        result->Success();
+      });
+}
+
+bool FlutterWindow::SetWindowIcon(const std::vector<uint8_t>& rgba,
+                                  WPARAM kind, HICON* current) {
+  const int size =
+      static_cast<int>(std::lround(std::sqrt(rgba.size() / 4.0)));
+  if (size <= 0 || rgba.size() != static_cast<size_t>(size) * size * 4) {
+    return false;
+  }
+  BITMAPV5HEADER header = {};
+  header.bV5Size = sizeof(header);
+  header.bV5Width = size;
+  header.bV5Height = -size;  // First row at the top.
+  header.bV5Planes = 1;
+  header.bV5BitCount = 32;
+  header.bV5Compression = BI_BITFIELDS;
+  header.bV5RedMask = 0x00FF0000;
+  header.bV5GreenMask = 0x0000FF00;
+  header.bV5BlueMask = 0x000000FF;
+  header.bV5AlphaMask = 0xFF000000;
+  void* bits = nullptr;
+  HDC screen = GetDC(nullptr);
+  HBITMAP color =
+      CreateDIBSection(screen, reinterpret_cast<BITMAPINFO*>(&header),
+                       DIB_RGB_COLORS, &bits, nullptr, 0);
+  ReleaseDC(nullptr, screen);
+  if (!color || !bits) {
+    return false;
+  }
+  auto* target = static_cast<uint8_t*>(bits);
+  for (size_t i = 0; i < rgba.size(); i += 4) {
+    target[i] = rgba[i + 2];
+    target[i + 1] = rgba[i + 1];
+    target[i + 2] = rgba[i];
+    target[i + 3] = rgba[i + 3];
+  }
+  HBITMAP mask = CreateBitmap(size, size, 1, 1, nullptr);
+  ICONINFO info = {};
+  info.fIcon = TRUE;
+  info.hbmColor = color;
+  info.hbmMask = mask;
+  HICON icon = CreateIconIndirect(&info);
+  DeleteObject(color);
+  DeleteObject(mask);
+  if (!icon) {
+    return false;
+  }
+  SendMessage(GetHandle(), WM_SETICON, kind, reinterpret_cast<LPARAM>(icon));
+  if (*current) {
+    DestroyIcon(*current);
+  }
+  *current = icon;
+  return true;
 }
 
 LRESULT

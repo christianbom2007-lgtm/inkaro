@@ -16,6 +16,7 @@ import 'package:butterfly/helpers/svg.dart';
 import 'package:butterfly/visualizer/element.dart';
 import 'package:butterfly/visualizer/text.dart';
 import 'package:butterfly/widgets/context_menu.dart';
+import 'package:butterfly/renderers/mindmap_layout.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:butterfly_api/butterfly_text.dart' as text;
 import 'package:collection/collection.dart';
@@ -54,6 +55,7 @@ part 'elements/markdown.dart';
 part 'elements/text.dart';
 part 'elements/texture.dart';
 part 'elements/pdf.dart';
+part 'elements/mindmap.dart';
 part 'elements/pen.dart';
 part 'elements/polygon.dart';
 part 'elements/shape.dart';
@@ -645,6 +647,7 @@ abstract class Renderer<T> {
         MarkdownElement() => MarkdownRenderer(element, layer),
         TextureElement() => TextureRenderer(element, layer),
         PolygonElement() => PolygonRenderer(element, layer),
+        MindmapElement() => MindmapRenderer(element, layer),
       } as Renderer<T>;
     }
 

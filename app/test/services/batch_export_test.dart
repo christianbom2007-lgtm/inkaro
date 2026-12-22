@@ -421,4 +421,12 @@ void main() {
       }
     },
   );
+
+  test('Dateigrößen werden von klein nach groß schärfer', () {
+    final sizes = ExportFileSize.values;
+    for (var i = 1; i < sizes.length; i++) {
+      expect(sizes[i].resolution, greaterThan(sizes[i - 1].resolution));
+      expect(sizes[i].jpegQuality, greaterThan(sizes[i - 1].jpegQuality));
+    }
+  });
 }

@@ -524,6 +524,7 @@ class NetworkingService extends Cubit<NetworkState?> {
 
   bool shouldSync(DocumentEvent event) => switch (event) {
     ToolCreated() ||
+    DarkImportsChanged() ||
     ToolsChanged() ||
     ToolsRemoved() ||
     ToolsReplaced() ||

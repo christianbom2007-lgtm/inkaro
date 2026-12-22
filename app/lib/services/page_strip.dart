@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:ui' as ui;
 
+import 'package:butterfly/helpers/brightness.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/cubits/transform.dart';
@@ -69,6 +70,8 @@ void addSheet(BuildContext context, {int? index}) {
 }
 
 class _Sheet {
+  /// Whether its imports are shown dark.
+  bool dark = false;
   Uint8List? raw;
 
   /// The sheet in the coordinates of its own page.
@@ -399,8 +402,9 @@ class PageStrip extends ChangeNotifier {
           if (sheet?.image != null) sheet!.raw ??= raw;
           // The archive may hand out the same content as a new list each time.
           if (raw != null &&
-              !identical(sheet?.raw, raw) &&
-              !listEquals(sheet?.raw, raw)) {
+              (sheet?.dark != hasDarkImports(state.info) ||
+                  !identical(sheet?.raw, raw) &&
+                      !listEquals(sheet?.raw, raw))) {
             next = id;
             break;
           }
@@ -427,7 +431,9 @@ class PageStrip extends ChangeNotifier {
         ? await compute(_decode, raw)
         : _decode(raw);
     if (_disposed) return;
-    sheet.raw = raw;
+    sheet
+      ..raw = raw
+      ..dark = hasDarkImports(state.info);
     if (page == null) return;
     final rect = sheetOf(page);
     final image = await drawPage(
@@ -435,6 +441,7 @@ class PageStrip extends ChangeNotifier {
       page,
       scaleFor: _scaleOf,
       invisibleLayers: const {},
+      info: state.info,
     );
     if (_disposed || _sheets[id] != sheet || !identical(sheet.raw, raw)) {
       image.dispose();

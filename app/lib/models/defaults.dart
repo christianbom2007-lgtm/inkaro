@@ -128,7 +128,19 @@ class DocumentDefaults {
     'full-screen': Tool.fullScreen(),
     'collection': Tool.collection(),
     'eye-dropper': Tool.eyeDropper(),
+    'pen-dashed': ballpointPen.copyWith(
+      id: null,
+      name: 'Gestrichelt',
+      property: const PenProperty(
+        strokeWidth: 1.9,
+        thinning: 0,
+        strokeStyle: StrokeStyle.dashed,
+      ),
+    ),
+    'tape': Tool.tape(),
+    'mindmap': Tool.mindmap(),
     'ruler': Tool.ruler(),
+    'set-square': Tool.ruler(shape: RulerShape.setSquare),
     'grid': Tool.grid(),
     for (final type in BarcodeType.values)
       'barcode-${type.name}': Tool.barcode(barcodeType: type),

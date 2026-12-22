@@ -10,6 +10,7 @@ import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/dialogs/connections.dart';
 import 'package:butterfly/dialogs/file_system/move.dart';
 import 'package:butterfly/dialogs/new_notebook.dart';
+import 'package:butterfly/dialogs/versions.dart';
 import 'package:butterfly/main.dart';
 import 'package:butterfly/models/defaults.dart';
 import 'package:butterfly/models/paper.dart';
@@ -25,6 +26,7 @@ import 'package:butterfly/views/home/tasks.dart';
 import 'package:butterfly/services/trash.dart';
 import 'package:butterfly/widgets/motion.dart';
 import 'package:butterfly_api/butterfly_api.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:lw_file_system/lw_file_system.dart';
@@ -645,6 +647,12 @@ class NotesHomeState extends State<NotesHome> {
         },
         onRename: () => _rename(file),
         onMove: () => _move(file),
+        onVersions: widget.remote != null || kIsWeb
+            ? null
+            : () async {
+                await showVersionsDialog(context, file.path);
+                if (mounted) await reload();
+              },
         onDelete: () => _delete(file),
       ),
     );
@@ -854,7 +862,7 @@ String _date(DateTime time) =>
 
 class _EntityMenu extends StatelessWidget {
   final VoidCallback onRename, onMove, onDelete;
-  final VoidCallback? onStar, onNewFolder;
+  final VoidCallback? onStar, onNewFolder, onVersions;
   final bool starred;
   const _EntityMenu({
     required this.onRename,
@@ -862,6 +870,7 @@ class _EntityMenu extends StatelessWidget {
     required this.onDelete,
     this.onStar,
     this.onNewFolder,
+    this.onVersions,
     this.starred = false,
   });
 
@@ -880,6 +889,12 @@ class _EntityMenu extends StatelessWidget {
         ),
       ('Umbenennen', PhosphorIconsLight.pencilSimple, onRename),
       ('Verschieben', PhosphorIconsLight.folderOpen, onMove),
+      if (onVersions != null)
+        (
+          'Ältere Fassungen',
+          PhosphorIconsLight.clockCounterClockwise,
+          onVersions!,
+        ),
       ('In den Papierkorb', PhosphorIconsLight.trash, onDelete),
     ],
   );

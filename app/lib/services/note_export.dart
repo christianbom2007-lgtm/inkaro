@@ -50,6 +50,7 @@ Future<ui.Image> drawPage(
   DocumentPage page, {
   required double Function(ui.Rect bounds) scaleFor,
   Set<String> invisibleLayers = const {},
+  DocumentInfo? info,
 }) async {
   final assets = AssetService();
   final transform = TransformCubit(1);
@@ -82,7 +83,7 @@ Future<ui.Image> drawPage(
     ViewPainter(
       note,
       page,
-      note.getInfo() ?? const DocumentInfo(),
+      info ?? note.getInfo() ?? const DocumentInfo(),
       currentArea: sheet,
       invisibleLayers: invisibleLayers,
       cameraViewport: viewport.unbake(rendererStates: const {}),
@@ -156,6 +157,7 @@ List<(String, String)> typedText(NoteData note) => [
           switch (element) {
             TextElement e => e.area.paragraph.text,
             MarkdownElement e => e.text,
+            MindmapElement e => e.root.toOutline(),
             _ => '',
           },
       ].where((e) => e.trim().isNotEmpty).join('\n\n'),

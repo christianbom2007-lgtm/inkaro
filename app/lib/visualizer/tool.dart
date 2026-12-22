@@ -123,9 +123,11 @@ extension ToolVisualizer on Tool {
       EyeDropperTool() => loc.eyeDropper,
       ExportTool() => loc.export,
       GridTool() => loc.grid,
-      RulerTool() => loc.ruler,
+      RulerTool tool => tool.shape == .setSquare ? 'Geodreieck' : loc.ruler,
       BarcodeTool() => loc.barcode,
       PolygonTool() => loc.polygon,
+      TapeTool() => 'Klebeband',
+      MindmapTool() => 'Mindmap',
     };
   }
 
@@ -200,10 +202,19 @@ extension ToolVisualizer on Tool {
       filled ? PhosphorIconsFill.export : PhosphorIconsLight.export,
     GridTool() =>
       filled ? PhosphorIconsFill.gridFour : PhosphorIconsLight.gridFour,
-    RulerTool() => filled ? PhosphorIconsFill.ruler : PhosphorIconsLight.ruler,
+    RulerTool tool =>
+      tool.shape == .setSquare
+          ? (filled ? PhosphorIconsFill.angle : PhosphorIconsLight.angle)
+          : (filled ? PhosphorIconsFill.ruler : PhosphorIconsLight.ruler),
     BarcodeTool tool => tool.barcodeType.icon(filled: filled),
     PolygonTool() =>
       filled ? PhosphorIconsFill.polygon : PhosphorIconsLight.polygon,
+    TapeTool() =>
+      filled ? PhosphorIconsFill.eyeSlash : PhosphorIconsLight.eyeSlash,
+    MindmapTool() =>
+      filled
+          ? PhosphorIconsFill.treeStructure
+          : PhosphorIconsLight.treeStructure,
   };
 
   bool isAction() {

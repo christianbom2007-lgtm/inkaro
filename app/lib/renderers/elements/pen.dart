@@ -112,9 +112,9 @@ class PenRenderer extends Renderer<PenElement> {
     }
 
     if (property.paint.previewColor.a > 0) {
-      final outlinePoints = _getOutlinePoints();
-      if (outlinePoints.isNotEmpty) {
-        strokePath = Path();
+      for (final outlinePoints in _getOutlines()) {
+        if (outlinePoints.isEmpty) continue;
+        strokePath ??= Path();
         if (outlinePoints.length < 2) {
           strokePath.addOval(
             Rect.fromCircle(center: outlinePoints[0], radius: 1),
@@ -262,13 +262,43 @@ class PenRenderer extends Renderer<PenElement> {
     canvas.drawPath(path, paint);
   }
 
-  List<Offset> _getOutlinePoints() {
+  /// The outline of the stroke, or of each dash and dot. Relative to the
+  /// center of the points.
+  List<List<Offset>> _getOutlines() {
+    final property = element.property;
+    if (property.strokeStyle == .solid || element.points.length < 2) {
+      return [_getOutlinePoints(element.points)];
+    }
+    final width = max(.1, property.strokeWidth);
+    final (dash, gap) = strokePattern(property.strokeStyle);
+    // The round ends stick out on both sides, so they are taken off here.
+    final dashes = splitIntoDashes(
+      element.points,
+      dash: (dash - 1) * width,
+      gap: (gap + 1) * width,
+    );
+    final center = _pointRect.center;
+    return [
+      for (final points in dashes)
+        if (points.length == 1)
+          [
+            for (var i = 0; i <= 13; i++)
+              points.single.toOffset() -
+                  center +
+                  Offset.fromDirection(i * pi / 6, width / 2),
+          ]
+        else
+          _getOutlinePoints(points, even: true),
+    ];
+  }
+
+  List<Offset> _getOutlinePoints(List<PathPoint> source, {bool even = false}) {
     final currentZoom = element.zoom ?? kMaxZoom;
     final property = element.property;
     final center = _pointRect.center;
     var outlinePoints = freehand.getStroke(
       [
-        for (final point in element.points)
+        for (final point in source)
           PathPoint.fromPoint(
             ((point.toOffset() - center) * currentZoom).toPoint(),
             point.pressure,
@@ -276,10 +306,10 @@ class PenRenderer extends Renderer<PenElement> {
       ],
       options: freehand.StrokeOptions(
         size: property.strokeWidth * currentZoom,
-        thinning: property.thinning.clamp(0, 1),
+        thinning: even ? 0 : property.thinning.clamp(0, 1),
         smoothing: property.smoothing.clamp(0, 1),
         streamline: property.streamline.clamp(.1, 1),
-        simulatePressure: shouldSimulatePressure(),
+        simulatePressure: !even && shouldSimulatePressure(),
       ),
     );
 
@@ -331,8 +361,8 @@ class PenRenderer extends Renderer<PenElement> {
     }
     if (property.paint.previewColor.a > 0) {
       final center = _pointRect.center;
-      final outlinePoints = _getOutlinePoints();
-      if (outlinePoints.isEmpty) return;
+      final outlines = _getOutlines().where((e) => e.isNotEmpty).toList();
+      if (outlines.isEmpty) return;
       final attributes = _strokePaint._svgAttributes(
         svg,
         'fill',
@@ -340,8 +370,8 @@ class PenRenderer extends Renderer<PenElement> {
         rect,
         document,
       );
-      final first = outlinePoints.first + center;
-      if (outlinePoints.length == 1) {
+      final first = outlines.first.first + center;
+      if (outlines.length == 1 && outlines.first.length == 1) {
         svg.createElement(
           'circle',
           attributes: {
@@ -354,13 +384,18 @@ class PenRenderer extends Renderer<PenElement> {
         return;
       }
 
-      final path = StringBuffer('M ${first.dx} ${first.dy}');
-      for (final (control, end) in _outlineCurves(outlinePoints)) {
-        final c = control + center;
-        final p = end + center;
-        path.write(' Q ${c.dx} ${c.dy} ${p.dx} ${p.dy}');
+      final path = StringBuffer();
+      for (final outline in outlines) {
+        final start = outline.first + center;
+        if (path.isNotEmpty) path.write(' ');
+        path.write('M ${start.dx} ${start.dy}');
+        for (final (control, end) in _outlineCurves(outline)) {
+          final c = control + center;
+          final p = end + center;
+          path.write(' Q ${c.dx} ${c.dy} ${p.dx} ${p.dy}');
+        }
+        path.write(' Z');
       }
-      path.write(' Z');
 
       svg.createElement(
         'path',
@@ -415,6 +450,52 @@ class PenRenderer extends Renderer<PenElement> {
     _cachedHitCalculator ??= PathHitCalculator(rect, element.points, 0);
     return _cachedHitCalculator!;
   }
+}
+
+/// Cuts a drawn line into pieces of the length [dash] with [gap] between
+/// them, measured along the line. Pieces without a length are single points.
+List<List<PathPoint>> splitIntoDashes(
+  List<PathPoint> points, {
+  required double dash,
+  required double gap,
+}) {
+  if (points.isEmpty || dash + gap <= 0) return [points];
+  final result = <List<PathPoint>>[
+    [points.first],
+  ];
+  var drawing = true;
+  var rest = dash;
+  void next() {
+    drawing = !drawing;
+    rest = drawing ? dash : gap;
+  }
+
+  if (rest <= 0) next();
+  for (var i = 1; i < points.length; i++) {
+    final from = points[i - 1], to = points[i];
+    final length = (to.toOffset() - from.toOffset()).distance;
+    if (length == 0) continue;
+    var done = 0.0;
+    while (length - done > rest) {
+      done += rest;
+      final t = done / length;
+      final cut = PathPoint(
+        from.x + (to.x - from.x) * t,
+        from.y + (to.y - from.y) * t,
+        from.pressure,
+      );
+      if (drawing) {
+        result.last.add(cut);
+      } else {
+        result.add([cut]);
+      }
+      next();
+      if (drawing && rest <= 0) next();
+    }
+    rest -= length - done;
+    if (drawing) result.last.add(to);
+  }
+  return result;
 }
 
 class PathHitCalculator extends HitCalculator {

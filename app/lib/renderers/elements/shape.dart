@@ -10,6 +10,13 @@ part of '../renderer.dart';
       : (tip: rect.topCenter, left: rect.bottomLeft, right: rect.bottomRight);
 }
 
+/// Length of a dash and of the gap behind it, in stroke widths.
+(double, double) strokePattern(StrokeStyle style) => switch (style) {
+  .solid => (1, 0),
+  .dotted => (1, 2),
+  .dashed => (4, 3),
+};
+
 class ShapeRenderer extends Renderer<ShapeElement> {
   final _strokePaint = ElementPaintRenderer();
   final _fillPaint = ElementPaintRenderer();
@@ -79,11 +86,16 @@ class ShapeRenderer extends Renderer<ShapeElement> {
     if (strokeStyle == .solid) return source;
 
     final property = element.property;
-    final strokeWidth = property.strokeWidth;
-    final baseDashLength = strokeWidth; // Dotted: 1x stroke width
-    final baseGapLength = strokeWidth * 2;
-    final dashLength = baseDashLength * property.dashMultiplier;
-    final gapLength = baseGapLength * property.gapMultiplier;
+    final (dash, gap) = strokePattern(strokeStyle);
+    // A minimum keeps very thin or empty patterns from looping for ages.
+    final dashLength = max(
+      .05,
+      property.strokeWidth * dash * property.dashMultiplier,
+    );
+    final gapLength = max(
+      .05,
+      property.strokeWidth * gap * property.gapMultiplier,
+    );
 
     final dashedPath = Path();
     for (final metric in source.computeMetrics()) {
@@ -212,11 +224,10 @@ class ShapeRenderer extends Renderer<ShapeElement> {
     final strokeWidth = property.strokeWidth;
     final dashMultiplier = property.dashMultiplier;
     final gapMultiplier = property.gapMultiplier;
-    return switch (property.strokeStyle) {
-      .solid => null,
-      .dotted =>
-        '${strokeWidth * dashMultiplier},${strokeWidth * 2 * gapMultiplier}',
-    };
+    if (property.strokeStyle == .solid) return null;
+    final (dash, gap) = strokePattern(property.strokeStyle);
+    return '${strokeWidth * dash * dashMultiplier},'
+        '${strokeWidth * gap * gapMultiplier}';
   }
 
   @override

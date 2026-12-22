@@ -4177,6 +4177,28 @@ void main() {
     expect(debugDocumentPagePreviewCacheRetainedCount(documentBloc), 0);
   });
 
+  testWidgets('das Menü schaltet Importe dunkel und wieder hell', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 1000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await openEditor(tester);
+    for (final dark in [true, false]) {
+      await tester.tap(find.byTooltip('Actions').hitTestable().first);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Importe dunkel'));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      final state = observer.lastDocumentBloc!.state as DocumentLoadSuccess;
+      expect(state.info.extra['importeDunkel'] ?? false, dark);
+    }
+    // Let the automatic saving finish.
+    await tester.pump(const Duration(seconds: 5));
+    await tester.pumpAndSettle();
+  });
+
   testWidgets('full screen navigator menu opens the sidebar', (tester) async {
     tester.view.physicalSize = const Size(1200, 800);
     tester.view.devicePixelRatio = 1;

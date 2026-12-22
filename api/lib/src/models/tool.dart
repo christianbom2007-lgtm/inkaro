@@ -10,6 +10,7 @@ import 'area.dart';
 import 'colors.dart';
 import 'element.dart';
 import 'export.dart';
+import 'mindmap.dart';
 import 'pack.dart';
 import 'property.dart';
 import 'text.dart';
@@ -71,6 +72,9 @@ enum HitElementMode {
 }
 
 enum EraserMode { stroke, path }
+
+/// A straight edge or a set square with a protractor.
+enum RulerShape { ruler, setSquare }
 
 @Freezed(equal: false)
 sealed class Tool extends PackAsset with _$Tool {
@@ -136,6 +140,7 @@ sealed class Tool extends PackAsset with _$Tool {
     @Default(0.5) double shapeDetectionTime,
     @Default(false) bool shapeDetectionEnabled,
     @Default(false) bool combinePaths,
+    @Default(false) bool fillShapes,
     @Default(PenProperty()) PenProperty property,
   }) = PenTool;
 
@@ -266,6 +271,7 @@ sealed class Tool extends PackAsset with _$Tool {
     @ColorJsonConverter() SRGBColor? color,
     @ColorJsonConverter() SRGBColor? foreground,
     @Default(100) int size,
+    @Default(RulerShape.ruler) RulerShape shape,
   }) = RulerTool;
 
   factory Tool.grid({
@@ -303,6 +309,22 @@ sealed class Tool extends PackAsset with _$Tool {
     @Default(false) bool zoomDependent,
     @Default(PolygonProperty()) PolygonProperty property,
   }) = PolygonTool;
+
+  /// Strips that cover writing until they are tapped.
+  factory Tool.tape({
+    @Default('') String name,
+    @Default('') String displayIcon,
+    @IdJsonConverter() String? id,
+    @Default(SRGBColor(0xFFFFC857)) @ColorJsonConverter() SRGBColor color,
+    @Default(36) double strokeWidth,
+  }) = TapeTool;
+
+  factory Tool.mindmap({
+    @Default('') String name,
+    @Default('') String displayIcon,
+    @IdJsonConverter() String? id,
+    @Default(MindmapLayout.both) MindmapLayout layout,
+  }) = MindmapTool;
 
   factory Tool.fromJson(Map<String, dynamic> json) => _$ToolFromJson(json);
 
@@ -343,5 +365,7 @@ sealed class Tool extends PackAsset with _$Tool {
     EyeDropperTool() => .action,
     BarcodeTool() => .surface,
     PolygonTool() => .surface,
+    TapeTool() => .surface,
+    MindmapTool() => .surface,
   };
 }

@@ -210,6 +210,12 @@ ToolCreated _$ToolCreatedFromJson(Map json) => ToolCreated(
 Map<String, dynamic> _$ToolCreatedToJson(ToolCreated instance) =>
     <String, dynamic>{'tool': instance.tool.toJson(), 'type': instance.$type};
 
+DarkImportsChanged _$DarkImportsChangedFromJson(Map json) =>
+    DarkImportsChanged(json['dark'] as bool, $type: json['type'] as String?);
+
+Map<String, dynamic> _$DarkImportsChangedToJson(DarkImportsChanged instance) =>
+    <String, dynamic>{'dark': instance.dark, 'type': instance.$type};
+
 ToolsChanged _$ToolsChangedFromJson(Map json) => ToolsChanged(
   (json['tools'] as List<dynamic>)
       .map((e) => Tool.fromJson(Map<String, dynamic>.from(e as Map)))

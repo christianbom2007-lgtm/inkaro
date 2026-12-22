@@ -1,0 +1,44 @@
+name: Schlüssel-Skript
+
+# Prüft, dass das Skript für den Android-Schlüssel auf Windows läuft und Java
+# damit unterschreiben kann. Der Schlüssel dieser Probe wird weggeworfen.
+on:
+  push:
+    branches: [main]
+    paths: ['tools/schluessel*', '.github/workflows/schluessel.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          java-version: "21"
+          distribution: temurin
+      - name: Schlüssel erzeugen
+        shell: powershell
+        env:
+          INKARO_PROBE: ${{ runner.temp }}\schluessel
+        run: |
+          [IO.File]::ReadAllText("$pwd\tools\schluessel.ps1") | iex
+          $erster = Get-FileHash "$env:INKARO_PROBE\inkaro.pfx"
+          # Ein zweiter Aufruf darf den Schlüssel nicht ersetzen.
+          [IO.File]::ReadAllText("$pwd\tools\schluessel.ps1") | iex
+          if ((Get-FileHash "$env:INKARO_PROBE\inkaro.pfx").Hash -ne $erster.Hash) { exit 1 }
+      - name: Damit unterschreiben
+        shell: bash
+        run: |
+          cd "$(cygpath "$RUNNER_TEMP")/schluessel"
+          mkdir android
+          KEY_JKS=$(cat inkaro.txt) KEY_PASSWORD=$(cat passwort.txt) \
+            bash "$GITHUB_WORKSPACE/tools/schluessel_bereitlegen.sh" android
+          export KEY_PASSWORD=$(cat passwort.txt)
+          name=$(sed -n 's/^keyAlias=//p' android/key.properties | sed 's/\\\\/\\/g')
+          echo Probe > probe.txt && jar cf probe.jar probe.txt
+          jarsigner -keystore android/key.jks -storepass:env KEY_PASSWORD probe.jar "$name"
+          jarsigner -verify probe.jar | grep 'jar verified'

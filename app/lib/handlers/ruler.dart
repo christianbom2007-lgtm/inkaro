@@ -3,12 +3,26 @@ part of 'handler.dart';
 const _rulerRotationSnapAngle = 90.0;
 const _rulerRotationSnapThreshold = 5.0;
 
+/// The long edge of a set square, in millimetres on the paper.
+const _setSquareLength = 160.0;
+
 Rect _getRulerRect(
   RulerTool ruler,
   Size size,
   Offset position, [
   CameraTransform transform = const .new(),
+  double zoom = 1,
 ]) {
+  if (ruler.shape == .setSquare) {
+    final length = _setSquareLength * unitsPerMm * zoom * ruler.size / 100;
+    return transform.localToGlobalRect(
+      Rect.fromCenter(
+        center: size.center(position),
+        width: length,
+        height: length / 2,
+      ),
+    );
+  }
   return transform.localToGlobalRect(
     Rect.fromLTWH(
       position.dx - size.width / 2,
@@ -19,8 +33,40 @@ Rect _getRulerRect(
   );
 }
 
+/// The corners of a set square: the long edge below, the right angle above.
+List<Offset> setSquareCorners(Rect rect) => [
+  rect.bottomLeft,
+  rect.topCenter,
+  rect.bottomRight,
+];
+
+/// The next point on the outline of a set square.
+Offset snapToSetSquare(Offset point, Rect rect) {
+  final corners = setSquareCorners(rect);
+  var nearest = point;
+  var distance = double.infinity;
+  for (var i = 0; i < corners.length; i++) {
+    final from = corners[i], to = corners[(i + 1) % corners.length];
+    final edge = to - from;
+    if (edge.distanceSquared == 0) continue;
+    final arm = point - from;
+    final t = ((arm.dx * edge.dx + arm.dy * edge.dy) / edge.distanceSquared)
+        .clamp(0.0, 1.0);
+    final candidate = from + edge * t;
+    final current = (candidate - point).distance;
+    if (current < distance) {
+      distance = current;
+      nearest = candidate;
+    }
+  }
+  return nearest;
+}
+
 double snapRulerRotation(double rotation) {
   final normalized = (rotation % 360 + 360) % 360;
+  // Common angles like 30, 45 and 60 degrees hold a little, too.
+  final common = (normalized / 15).round() * 15.0;
+  if (common % 90 != 0 && (normalized - common).abs() <= 1.5) return common;
   final nearestSnap =
       (normalized / _rulerRotationSnapAngle).round() * _rulerRotationSnapAngle;
   final distance = (normalized - nearestSnap).abs();
@@ -55,6 +101,11 @@ class RulerHandler extends Handler<RulerTool> with PointerManipulationHandler {
 
   RulerHandler(super.data);
 
+  TransformCubit? _camera;
+
+  /// How large one unit of the paper is on the screen right now.
+  double get _zoom => _camera?.state.size ?? 1;
+
   void setPosition(Offset position) {
     _position = position;
   }
@@ -88,7 +139,10 @@ class RulerHandler extends Handler<RulerTool> with PointerManipulationHandler {
     DocumentPage page,
     DocumentInfo info, [
     Area? currentArea,
-  ]) => [RulerRenderer(data, position: _position, rulerRotation: rotation)];
+  ]) {
+    _camera = editorController.transformCubit;
+    return [RulerRenderer(data, position: _position, rulerRotation: rotation)];
+  }
 
   @override
   SelectState onSelected(BuildContext context, [bool wasAdded = true]) {
@@ -147,14 +201,24 @@ class RulerHandler extends Handler<RulerTool> with PointerManipulationHandler {
   }
 
   Rect getRect(Size size, [CameraTransform transform = const .new()]) {
-    return _getRulerRect(data, size, _position, transform);
+    return _getRulerRect(data, size, _position, transform, _zoom);
   }
 
-  bool isPointerInside(Offset position, Size viewportSize) {
+  bool isPointerInside(
+    Offset position,
+    Size viewportSize, {
+    double tolerance = 0,
+  }) {
     final rect = getRect(viewportSize);
     // Check if the position is inside the ruler rect, consider rotation
     final rotatedPosition = position.rotate(rect.center, -rotation * pi / 180);
-    return rect.contains(rotatedPosition);
+    if (data.shape == .setSquare) {
+      // Half as high as wide, so both short edges fall by 45 degrees.
+      return rotatedPosition.dy <= rect.bottom + tolerance &&
+          rotatedPosition.dy - rect.top >=
+              (rotatedPosition.dx - rect.center.dx).abs() - tolerance * sqrt2;
+    }
+    return rect.inflate(tolerance).contains(rotatedPosition);
   }
 
   @override
@@ -163,7 +227,8 @@ class RulerHandler extends Handler<RulerTool> with PointerManipulationHandler {
     Size viewportSize, [
     CameraTransform transform = const .new(),
   ]) {
-    if (!isPointerInside(position, viewportSize)) {
+    // A pen that is led along an edge touches the paper just beside it.
+    if (!isPointerInside(position, viewportSize, tolerance: 10)) {
       return position;
     }
     final rulerRect = getRect(viewportSize);
@@ -171,11 +236,16 @@ class RulerHandler extends Handler<RulerTool> with PointerManipulationHandler {
     final angle = rotation * pi / 180;
 
     final rotatedPosition = position.rotate(pivot, -angle);
+    if (data.shape == .setSquare) {
+      return snapToSetSquare(rotatedPosition, rulerRect).rotate(pivot, angle);
+    }
     final firstHalf =
         rulerRect.topLeft & Size(rulerRect.width, rulerRect.height / 2);
     final secondHalf = firstHalf.translate(0, rulerRect.height / 2);
-    final firstHalfHit = firstHalf.contains(rotatedPosition);
-    final secondHalfHit = secondHalf.contains(rotatedPosition);
+    final firstHalfHit =
+        firstHalf.inflate(10).contains(rotatedPosition) &&
+        rotatedPosition.dy <= pivot.dy;
+    final secondHalfHit = secondHalf.inflate(10).contains(rotatedPosition);
     // If the pointer is in the first half of the ruler, set the y to the top
     // If the pointer is in the second half of the ruler, set the y to the bottom
 
@@ -201,9 +271,13 @@ class RulerHandler extends Handler<RulerTool> with PointerManipulationHandler {
     ToolRuntimeState index,
     Handler handler,
     Offset position,
-    Size viewportSize,
-  ) {
-    if (handler is! SelectHandler && handler is! GeneralHandHandler) {
+    Size viewportSize, {
+    bool finger = false,
+  }) {
+    // While the pen writes, fingers move the ruler.
+    if (!finger &&
+        handler is! SelectHandler &&
+        handler is! GeneralHandHandler) {
       return null;
     }
     return getFirstRuler(index, position, viewportSize);
@@ -231,60 +305,221 @@ class RulerRenderer extends Renderer<RulerTool> {
     canvas.translate(transform.position.dx, transform.position.dy);
     canvas.scale(1 / transform.size, 1 / transform.size);
     canvas.rotate(-transform.rotation);
-    var rulerRect = _getRulerRect(element, size, position);
-    final rulerCenter = rulerRect.center;
-    canvas.translate(rulerCenter.dx, rulerCenter.dy);
-    canvas.rotate(rulerRotation * pi / 180);
-    rulerRect = rulerRect.translate(-rulerCenter.dx, -rulerCenter.dy);
-    final rulerColor = colorScheme?.primary ?? Colors.grey;
-    final rulerBackgroundColor =
-        element.color?.toColor() ??
-        (colorScheme?.primaryContainer ?? Colors.grey).withAlpha(200);
-    final rulerForegroundColor = resolveRulerForegroundColor(
+    var rect = _getRulerRect(
       element,
-      rulerBackgroundColor,
+      size,
+      position,
+      const .new(),
+      transform.size,
     );
-    final rulerPaint = Paint()
-      ..color = rulerColor
+    final center = rect.center;
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(rulerRotation * pi / 180);
+    rect = rect.translate(-center.dx, -center.dy);
+    final background =
+        element.color?.toColor() ??
+        (colorScheme?.primaryContainer ?? Colors.grey).withAlpha(130);
+    final foregroundColor = resolveRulerForegroundColor(element, background);
+    final outline = Paint()
+      ..color = colorScheme?.primary ?? Colors.grey
       ..strokeWidth = 1
       ..style = PaintingStyle.stroke
       ..strokeJoin = StrokeJoin.round;
-    final rulerBackgroundPaint = Paint()
-      ..color = rulerBackgroundColor
-      ..style = PaintingStyle.fill;
-    final rulerForegroundPaint = Paint()..color = rulerForegroundColor;
-
-    // Calculate steps based on zoom level
-    var steps = 50;
-
-    // Paint ruler background
-    canvas.drawRect(rulerRect, rulerBackgroundPaint);
-    canvas.drawRect(rulerRect, rulerPaint);
-
-    // Draw center dot
-    canvas.drawCircle(rulerRect.center, 4, rulerForegroundPaint);
-
-    // Paint ruler lines
-    int x = steps;
-    var even = (transform.position.dx ~/ (steps / transform.size)) % 2 == 0;
-    while (x <= size.width * transform.size * 2) {
-      final posX =
-          x / transform.size -
-          (transform.position.dx % (steps / transform.size)) -
-          size.width / 2 -
-          rulerRect.width / 4;
-      canvas.drawLine(
-        Offset(posX, rulerRect.top),
-        Offset(
-          posX,
-          rulerRect.top + (even ? rulerRect.height / 8 : rulerRect.height / 4),
-        ),
-        rulerForegroundPaint,
+    final fill = Paint()..color = background;
+    final marks = Paint()
+      ..color = foregroundColor
+      ..strokeWidth = 1;
+    // One millimetre of the paper in pixels of the screen.
+    final millimetre = unitsPerMm * transform.size;
+    if (element.shape == .setSquare) {
+      _paintSetSquare(canvas, rect, fill, outline, marks, millimetre);
+    } else {
+      canvas
+        ..drawRect(rect, fill)
+        ..drawRect(rect, outline);
+      _paintScale(
+        canvas,
+        zero: Offset(-size.width * .35, rect.top),
+        from: rect.left,
+        to: rect.right,
+        limit: rect.height * .6,
+        marks: marks,
+        millimetre: millimetre,
       );
-      even = !even;
-      x += steps;
+      _paintText(canvas, _angleLabel, Offset.zero, foregroundColor, 14);
     }
-
     canvas.restore();
+  }
+
+  /// Counted like in class: from the right, against the clock.
+  String get _angleLabel {
+    final angle = (360 - rulerRotation) % 180;
+    return '${angle.toStringAsFixed(angle % 1 < .05 || angle % 1 > .95 ? 0 : 1).replaceAll('.', ',')}°';
+  }
+
+  void _paintText(
+    Canvas canvas,
+    String text,
+    Offset center,
+    Color color,
+    double size, [
+    double rotation = 0,
+  ]) {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(color: color, fontSize: size, height: 1),
+      ),
+      textDirection: .ltr,
+    )..layout();
+    canvas
+      ..save()
+      ..translate(center.dx, center.dy)
+      ..rotate(rotation);
+    painter.paint(canvas, Offset(-painter.width / 2, -painter.height / 2));
+    canvas.restore();
+    painter.dispose();
+  }
+
+  /// Millimetres and centimetres from [zero] to both sides. Marks that would
+  /// touch each other are left out. [down] is the direction they point to.
+  void _paintScale(
+    Canvas canvas, {
+    required Offset zero,
+    required double from,
+    required double to,
+    required double limit,
+    required Paint marks,
+    required double millimetre,
+    double down = 1,
+  }) {
+    if (millimetre <= 0) return;
+    const steps = [1, 5, 10, 50, 100, 500, 1000, 5000];
+    final step = steps.firstWhere(
+      (e) => e * millimetre >= 4,
+      orElse: () => steps.last,
+    );
+    // Numbers need more room than marks.
+    final labelled = const [
+      10,
+      20,
+      50,
+      100,
+      200,
+      500,
+      1000,
+      5000,
+      10000,
+    ].firstWhere((e) => e * millimetre >= 26, orElse: () => 10000);
+    final first = ((from - zero.dx) / (step * millimetre)).ceil();
+    final last = ((to - zero.dx) / (step * millimetre)).floor();
+    for (var i = first; i <= last; i++) {
+      final value = (i * step).abs();
+      final x = zero.dx + i * step * millimetre;
+      final length = min(
+        limit,
+        value % 10 == 0
+            ? 16.0
+            : value % 5 == 0
+            ? 11.0
+            : 7.0,
+      );
+      canvas.drawLine(
+        Offset(x, zero.dy),
+        Offset(x, zero.dy + down * length),
+        marks,
+      );
+      if (value % labelled == 0 && limit >= 30) {
+        _paintText(
+          canvas,
+          '${value ~/ 10}',
+          Offset(x, zero.dy + down * 24),
+          marks.color,
+          11,
+        );
+      }
+    }
+  }
+
+  void _paintSetSquare(
+    Canvas canvas,
+    Rect rect,
+    Paint fill,
+    Paint outline,
+    Paint marks,
+    double millimetre,
+  ) {
+    final path = Path()..addPolygon(setSquareCorners(rect), true);
+    canvas
+      ..drawPath(path, fill)
+      ..drawPath(path, outline);
+    final middle = rect.bottomCenter;
+    _paintScale(
+      canvas,
+      zero: middle,
+      from: rect.left + 20,
+      to: rect.right - 20,
+      limit: rect.height * .3,
+      marks: marks,
+      millimetre: millimetre,
+      down: -1,
+    );
+    // The protractor stands on the zero of the scale.
+    final radius = rect.height * .62;
+    final arc = Paint()
+      ..color = marks.color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1;
+    canvas.drawArc(
+      Rect.fromCircle(center: middle, radius: radius),
+      pi,
+      pi,
+      false,
+      arc,
+    );
+    final fine = radius * pi / 180 >= 3 ? 1 : 5;
+    for (var degree = 0; degree <= 180; degree += fine) {
+      final direction = Offset.fromDirection(-degree * pi / 180);
+      final length = degree % 10 == 0
+          ? 12.0
+          : degree % 5 == 0
+          ? 8.0
+          : 5.0;
+      canvas.drawLine(
+        middle + direction * radius,
+        middle + direction * (radius - min(length, radius / 5)),
+        marks,
+      );
+      final labels = radius >= 150 ? 10 : 30;
+      if (radius >= 60 &&
+          degree % labels == 0 &&
+          degree != 0 &&
+          degree != 180) {
+        _paintText(
+          canvas,
+          '$degree',
+          middle + direction * (radius + 9),
+          marks.color,
+          10,
+          pi / 2 - degree * pi / 180,
+        );
+      }
+    }
+    canvas.drawLine(
+      middle,
+      Offset(0, middle.dy - radius),
+      Paint()
+        ..color = marks.color.withValues(alpha: .4)
+        ..strokeWidth = 1,
+    );
+    if (radius >= 60) {
+      _paintText(
+        canvas,
+        _angleLabel,
+        Offset(0, middle.dy - radius * .5),
+        marks.color,
+        14,
+      );
+    }
   }
 }

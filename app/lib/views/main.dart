@@ -28,6 +28,7 @@ import 'package:butterfly/services/export.dart';
 import 'package:butterfly/services/font.dart';
 import 'package:butterfly/services/import.dart';
 import 'package:butterfly/services/network.dart';
+import 'package:butterfly/views/calculator.dart';
 import 'package:butterfly/views/app_bar.dart';
 import 'package:butterfly/views/navigator/view.dart';
 import 'package:butterfly/views/toolbar/view.dart';
@@ -1251,6 +1252,7 @@ class _MainBody extends StatelessWidget {
                 )
               : middle,
         ),
+        const SafeArea(child: CalculatorLayer()),
       ],
     );
   }

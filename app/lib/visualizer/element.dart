@@ -18,6 +18,7 @@ extension ElementVisualizer on PadElement {
       MarkdownElement _ => loc.markdown,
       TextureElement _ => loc.texture,
       PolygonElement _ => loc.polygon,
+      MindmapElement _ => 'Mindmap',
     };
   }
 
@@ -39,6 +40,10 @@ extension ElementVisualizer on PadElement {
     TextureElement e => e.texture.icon(filled: filled),
     PolygonElement _ =>
       filled ? PhosphorIconsFill.polygon : PhosphorIconsLight.polygon,
+    MindmapElement _ =>
+      filled
+          ? PhosphorIconsFill.treeStructure
+          : PhosphorIconsLight.treeStructure,
   };
 }
 

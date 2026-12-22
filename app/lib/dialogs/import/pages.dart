@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:butterfly/cubits/settings.dart';
+import 'package:butterfly/helpers/brightness.dart';
 import 'package:butterfly/widgets/color_field.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:material_ui/material_ui.dart';
@@ -307,10 +308,17 @@ class _ImportPagesDialogState extends State<ImportPagesDialog> {
                 child: Center(
                   child: DecoratedBox(
                     decoration: BoxDecoration(color: _background.toColor()),
-                    child: RawImage(
-                      image: widget.pages[index],
-                      fit: .contain,
-                      invertColors: _invert,
+                    child: ColorFiltered(
+                      colorFilter: _invert
+                          ? darkPageFilter
+                          : const ColorFilter.mode(
+                              Colors.transparent,
+                              BlendMode.dst,
+                            ),
+                      child: RawImage(
+                        image: widget.pages[index],
+                        fit: .contain,
+                      ),
                     ),
                   ),
                 ),
@@ -380,6 +388,14 @@ class _ImportPagesDialogState extends State<ImportPagesDialog> {
             onChanged: (value) => setState(() => _spreadToPages = value),
             title: Text(loc.spreadToPages),
           ),
+          SwitchListTile(
+            contentPadding: .zero,
+            secondary: const PhosphorIcon(PhosphorIconsLight.moon),
+            value: _invert,
+            onChanged: (value) => setState(() => _invert = value),
+            title: const Text('Dunkel anzeigen'),
+            subtitle: const Text('Die Datei bleibt, wie sie ist'),
+          ),
           const Divider(height: 1),
           ExpansionTile(
             tilePadding: .zero,
@@ -421,12 +437,6 @@ class _ImportPagesDialogState extends State<ImportPagesDialog> {
                 onChanged: (value) => setState(() {
                   _background = _background.withValues(a: value.toInt());
                 }),
-              ),
-              CheckboxListTile(
-                contentPadding: .zero,
-                value: _invert,
-                onChanged: (value) => setState(() => _invert = value!),
-                title: Text(loc.invert),
               ),
             ],
           ),
