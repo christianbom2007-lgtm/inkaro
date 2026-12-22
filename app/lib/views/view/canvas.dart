@@ -152,6 +152,7 @@ class _ViewportCanvasState extends State<_ViewportCanvas>
                         visibleTransform,
                         toolState.selection,
                         state.settingsCubit.state.navigatorPosition,
+                        widget.rendererState.cameraViewport.visibleElements,
                       ),
                       willChange: true,
                     ),

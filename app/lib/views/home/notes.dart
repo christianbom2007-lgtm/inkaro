@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:butterfly/actions/new.dart';
@@ -5,14 +6,19 @@ import 'package:butterfly/actions/settings.dart';
 import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/api/open.dart';
 import 'package:butterfly/cubits/settings.dart';
+import 'package:butterfly/dialogs/connections.dart';
 import 'package:butterfly/dialogs/file_system/move.dart';
 import 'package:butterfly/dialogs/new_notebook.dart';
 import 'package:butterfly/main.dart';
 import 'package:butterfly/models/defaults.dart';
 import 'package:butterfly/models/paper.dart';
 import 'package:butterfly/renderers/renderer.dart';
+import 'package:butterfly/dialogs/welcome.dart';
+import 'package:butterfly/services/drive_sync.dart';
+import 'package:butterfly/services/favorites.dart';
 import 'package:butterfly/services/import.dart';
 import 'package:butterfly/services/logger.dart';
+import 'package:butterfly/services/obsidian_sync.dart';
 import 'package:butterfly/services/trash.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -27,6 +33,7 @@ enum NotesSection {
   favorites('Favoriten', PhosphorIconsLight.star),
   unsorted('Ungeordnet', PhosphorIconsLight.tray),
   highlighted('Hervorgehoben', PhosphorIconsLight.highlighterCircle),
+  tasks('Aufgaben', PhosphorIconsLight.checkSquare),
   folder('Ordner', PhosphorIconsLight.folder),
   stationery('Schreibwaren', PhosphorIconsLight.gridFour),
   trash('Papierkorb', PhosphorIconsLight.trash);
@@ -57,6 +64,7 @@ class NotesHomeState extends State<NotesHome> {
   bool _loading = true;
   Object? _error;
   int _run = 0;
+  late final StreamSubscription<void> _changes;
 
   /// By path and time of the last change, so every note is read once only.
   final _infos = <String, Future<_Info>>{};
@@ -64,7 +72,18 @@ class NotesHomeState extends State<NotesHome> {
   @override
   void initState() {
     super.initState();
+    _changes = context.read<DriveSync>().filesChanged.listen((_) => reload());
     _connect();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (await Favorites.isWelcomeDone || !mounted) return;
+      await showWelcome(context);
+    });
+  }
+
+  @override
+  void dispose() {
+    _changes.cancel();
+    super.dispose();
   }
 
   @override
@@ -103,18 +122,15 @@ class NotesHomeState extends State<NotesHome> {
       }
 
       if (root is FileSystemDirectory<NoteFile>) collect(root);
-      final trash = widget.remote == null
-          ? await (await openNoteStore()).trashEntries()
-          : <TrashEntry>[];
       if (!mounted || run != _run) return;
       folders.sort((a, b) => _compare(a.path, b.path));
       setState(() {
         _files = files;
         _folders = folders;
-        _trash = trash;
         _loading = false;
         _error = null;
       });
+      await _loadTrash(run);
     } catch (error, stackTrace) {
       talker.error('Notizen konnten nicht gelesen werden', error, stackTrace);
       if (!mounted || run != _run) return;
@@ -123,6 +139,20 @@ class NotesHomeState extends State<NotesHome> {
         _error = error;
       });
     }
+  }
+
+  /// Trouble with the trash must not hold up the notes.
+  Future<void> _loadTrash(int run) async {
+    var trash = <TrashEntry>[];
+    if (widget.remote == null) {
+      try {
+        trash = await (await openNoteStore()).trashEntries();
+      } catch (error, stackTrace) {
+        talker.error('Papierkorb nicht lesbar', error, stackTrace);
+        return;
+      }
+    }
+    if (mounted && run == _run) setState(() => _trash = trash);
   }
 
   static int _compare(String a, String b) =>
@@ -257,7 +287,7 @@ class NotesHomeState extends State<NotesHome> {
       final (bytes, extension, name) = await readImportFile(file);
       if (!mounted) return;
       final template = await DocumentDefaults.createPaperTemplate(
-        Paper.standardDark,
+        Favorites.current.value.paper,
       );
       if (!mounted) return;
       final result =
@@ -396,94 +426,137 @@ class NotesHomeState extends State<NotesHome> {
       () => _show(section),
       count: countOf(section),
     );
-    return Container(
-      width: 276,
+    // Material instead of a plain colour, so that touches are visible on it.
+    return Material(
       color: colors.surfaceContainerLow,
-      child: SafeArea(
-        right: false,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 16, 12, 12),
-              child: Row(
-                children: [
-                  Image.asset(logoAsset, width: 36, height: 36),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      shortApplicationName,
-                      style: TextTheme.of(context).headlineSmall,
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(PhosphorIconsLight.gear),
-                    tooltip: 'Einstellungen',
-                    onPressed: () => openSettings(context),
-                  ),
-                ],
-              ),
-            ),
-            Expanded(
-              child: ListView(
-                children: [
-                  section(NotesSection.all),
-                  section(NotesSection.recent),
-                  section(NotesSection.favorites),
-                  section(NotesSection.unsorted),
-                  section(NotesSection.highlighted),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(26, 10, 12, 0),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Text(
-                            'Ordner',
-                            style: TextStyle(color: colors.onSurfaceVariant),
-                          ),
-                        ),
-                        IconButton(
-                          icon: const Icon(PhosphorIconsLight.folderPlus),
-                          tooltip: 'Neuer Ordner',
-                          onPressed: _createFolder,
-                        ),
-                      ],
-                    ),
-                  ),
-                  for (final folder in _folders)
-                    _entry(
-                      folder.fileName,
-                      PhosphorIconsLight.folder,
-                      _section == NotesSection.folder &&
-                          _folder == _clean(folder.path),
-                      () => _show(NotesSection.folder, _clean(folder.path)),
-                      indent:
-                          (_clean(folder.path).split('/').length - 1).clamp(
-                            0,
-                            6,
-                          ) *
-                          16.0,
-                      trailing: _EntityMenu(
-                        onNewFolder: () => _createFolder(_clean(folder.path)),
-                        onRename: () => _rename(folder),
-                        onMove: () => _move(folder),
-                        onDelete: () async {
-                          await _delete(folder);
-                          if (!mounted) return;
-                          if (_folder == _clean(folder.path)) {
-                            _show(NotesSection.all);
-                          }
-                        },
+      child: SizedBox(
+        width: 276,
+        child: SafeArea(
+          right: false,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 16, 12, 12),
+                child: Row(
+                  children: [
+                    Image.asset(logoAsset, width: 36, height: 36),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        shortApplicationName,
+                        style: TextTheme.of(context).headlineSmall,
                       ),
                     ),
-                  const Divider(indent: 24, endIndent: 24, height: 24),
-                  section(NotesSection.stationery),
-                  section(NotesSection.trash),
-                  const SizedBox(height: 12),
-                ],
+                    IconButton(
+                      icon: const Icon(PhosphorIconsLight.magicWand),
+                      tooltip: 'Einführung',
+                      onPressed: () => showWelcome(context),
+                    ),
+                    IconButton(
+                      icon: const Icon(PhosphorIconsLight.gear),
+                      tooltip: 'Einstellungen',
+                      onPressed: () => openSettings(context),
+                    ),
+                  ],
+                ),
               ),
-            ),
-          ],
+              Expanded(
+                child: ListView(
+                  children: [
+                    section(NotesSection.all),
+                    section(NotesSection.recent),
+                    section(NotesSection.favorites),
+                    section(NotesSection.unsorted),
+                    section(NotesSection.highlighted),
+                    if (ObsidianSync.isAvailable)
+                      BlocBuilder<ObsidianSync, ObsidianState>(
+                        builder: (_, state) => state.path == null
+                            ? const SizedBox.shrink()
+                            : _entry(
+                                NotesSection.tasks.label,
+                                NotesSection.tasks.icon,
+                                _section == NotesSection.tasks,
+                                () => _show(NotesSection.tasks),
+                                count: state.tasks.length,
+                              ),
+                      ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(26, 10, 12, 0),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Ordner',
+                              style: TextStyle(color: colors.onSurfaceVariant),
+                            ),
+                          ),
+                          IconButton(
+                            icon: const Icon(PhosphorIconsLight.folderPlus),
+                            tooltip: 'Neuer Ordner',
+                            onPressed: _createFolder,
+                          ),
+                        ],
+                      ),
+                    ),
+                    for (final folder in _folders)
+                      _entry(
+                        folder.fileName,
+                        PhosphorIconsLight.folder,
+                        _section == NotesSection.folder &&
+                            _folder == _clean(folder.path),
+                        () => _show(NotesSection.folder, _clean(folder.path)),
+                        indent:
+                            (_clean(folder.path).split('/').length - 1).clamp(
+                              0,
+                              6,
+                            ) *
+                            16.0,
+                        trailing: _EntityMenu(
+                          onNewFolder: () => _createFolder(_clean(folder.path)),
+                          onRename: () => _rename(folder),
+                          onMove: () => _move(folder),
+                          onDelete: () async {
+                            await _delete(folder);
+                            if (!mounted) return;
+                            if (_folder == _clean(folder.path)) {
+                              _show(NotesSection.all);
+                            }
+                          },
+                        ),
+                      ),
+                    const Divider(indent: 24, endIndent: 24, height: 24),
+                    section(NotesSection.stationery),
+                    section(NotesSection.trash),
+                    const SizedBox(height: 12),
+                  ],
+                ),
+              ),
+              BlocBuilder<DriveSync, DriveState>(
+                builder: (context, state) => ListTile(
+                  contentPadding: const EdgeInsets.only(left: 24, right: 8),
+                  leading: Icon(driveIcon(state)),
+                  title: Text(
+                    driveLabel(state),
+                    style: const TextStyle(fontSize: 14),
+                  ),
+                  trailing: state.status == DriveStatus.signedOut
+                      ? null
+                      : IconButton(
+                          icon: const Icon(PhosphorIconsLight.arrowsClockwise),
+                          tooltip: 'Jetzt abgleichen',
+                          onPressed: state.status == DriveStatus.syncing
+                              ? null
+                              : context.read<DriveSync>().syncNow,
+                        ),
+                  onTap: () => showDialog(
+                    context: context,
+                    builder: (_) => const ConnectionsDialog(),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -718,6 +791,7 @@ class NotesHomeState extends State<NotesHome> {
                       ? _notes()
                       : switch (_section) {
                           NotesSection.trash => _trashList(),
+                          NotesSection.tasks => const _TaskList(),
                           NotesSection.stationery => _stationery(),
                           _ => _notes(),
                         },
@@ -729,6 +803,44 @@ class NotesHomeState extends State<NotesHome> {
       ],
     );
   }
+}
+
+class _TaskList extends StatelessWidget {
+  const _TaskList();
+
+  @override
+  Widget build(BuildContext context) =>
+      BlocBuilder<ObsidianSync, ObsidianState>(
+        builder: (context, state) {
+          if (state.tasks.isEmpty) {
+            return const Center(child: Text('Keine offenen Aufgaben.'));
+          }
+          return ListView.builder(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            itemCount: state.tasks.length,
+            itemBuilder: (context, index) {
+              final task = state.tasks[index];
+              return CheckboxListTile(
+                controlAffinity: ListTileControlAffinity.leading,
+                value: false,
+                title: Text(task.text),
+                subtitle: Text(task.file.replaceFirst(RegExp(r'\.md$'), '')),
+                onChanged: (_) async {
+                  final messenger = ScaffoldMessenger.of(context);
+                  if (await context.read<ObsidianSync>().complete(task)) return;
+                  messenger.showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Die Aufgabe hat sich in Obsidian geändert.',
+                      ),
+                    ),
+                  );
+                },
+              );
+            },
+          );
+        },
+      );
 }
 
 String _date(DateTime time) =>

@@ -22,7 +22,11 @@ Future<void> _saveLogsToFile() async {
     final file = await _getLogFile();
     final logs = talker.history
         .where((e) => e.logLevel != .verbose && e.logLevel != .debug)
+        .toList()
+        .reversed
         .take(_maxLogEntries)
+        .toList()
+        .reversed
         .map((log) {
           return {
             'message': log.message,

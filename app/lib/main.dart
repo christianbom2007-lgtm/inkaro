@@ -1,6 +1,9 @@
 import 'dart:io';
 
 import 'package:args/args.dart';
+import 'package:butterfly/services/favorites.dart';
+import 'package:butterfly/services/drive_sync.dart';
+import 'package:butterfly/services/obsidian_sync.dart';
 import 'package:butterfly/api/device_memory.dart';
 import 'package:butterfly/api/close.dart';
 import 'package:butterfly/api/file_system.dart';
@@ -46,6 +49,7 @@ Future<void> main([List<String> args = const []]) async {
   usePathUrlStrategy();
 
   final prefs = await SharedPreferences.getInstance();
+  Favorites.load(prefs);
   final settingsCubit = SettingsCubit(prefs);
   await connectionEncryptionPasswordStorage.preload(
     settingsCubit.state.connections,
@@ -356,6 +360,13 @@ class ButterflyApp extends StatelessWidget {
           if (!kIsWeb && isWindow && !state.nativeTitleBar) {
             child = virtualWindowFrameBuilder(context, child);
           }
+          child = MultiBlocProvider(
+            providers: [
+              BlocProvider(lazy: false, create: (_) => DriveSync()..start()),
+              BlocProvider(lazy: false, create: (_) => ObsidianSync()..start()),
+            ],
+            child: child ?? Container(),
+          );
           return RepositoryProvider(
             create: ButterflyFileSystem.build,
             dispose: (fileSystem) => fileSystem.dispose(),
@@ -372,7 +383,7 @@ class ButterflyApp extends StatelessWidget {
                       BackupService(context.read<ButterflyFileSystem>()),
                   dispose: (service) => service.dispose(),
                   lazy: false,
-                  child: _WindowCloseGuard(child: child ?? Container()),
+                  child: _WindowCloseGuard(child: child),
                 ),
               ),
             ),

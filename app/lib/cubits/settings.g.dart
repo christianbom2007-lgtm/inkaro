@@ -197,8 +197,7 @@ Map<String, dynamic> _$CollaborationSettingsToJson(
 
 _ButterflySettings _$ButterflySettingsFromJson(Map json) => _ButterflySettings(
   theme:
-      $enumDecodeNullable(_$ThemeModeEnumMap, json['theme']) ??
-      ThemeMode.system,
+      $enumDecodeNullable(_$ThemeModeEnumMap, json['theme']) ?? ThemeMode.dark,
   appFont:
       $enumDecodeNullable(
         _$AppFontEnumMap,
@@ -315,7 +314,7 @@ _ButterflySettings _$ButterflySettingsFromJson(Map json) => _ButterflySettings(
         _$NavigatorPositionEnumMap,
         json['navigatorPosition'],
       ) ??
-      NavigatorPosition.left,
+      NavigatorPosition.right,
   toolbarPosition:
       $enumDecodeNullable(_$ToolbarPositionEnumMap, json['toolbarPosition']) ??
       ToolbarPosition.inline,

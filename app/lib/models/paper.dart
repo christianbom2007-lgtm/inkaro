@@ -272,6 +272,14 @@ class Paper {
   Future<Uint8List> toImage() =>
       _images.putIfAbsent(name, () => renderSvg(toSvg(), 480));
 
+  /// The same sheet in dark or light.
+  Paper toned(bool dark) {
+    final papers = all;
+    final half = papers.length ~/ 2;
+    final index = papers.indexWhere((e) => e.name == name) % half;
+    return papers[dark ? half + index : index];
+  }
+
   Background toBackground() => Background.svg(
     source: UriData.fromBytes(
       utf8.encode(toSvg()),

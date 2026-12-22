@@ -73,6 +73,8 @@ class DriveSync extends Cubit<DriveState> with WidgetsBindingObserver {
     count > 0 ? _open[_clean(path)] = count : _open.remove(_clean(path));
   }
 
+  static bool isOpen(String path) => _open.containsKey(_clean(path));
+
   static String _clean(String path) =>
       path.split('/').where((e) => e.isNotEmpty).join('/');
 
@@ -156,7 +158,7 @@ class DriveSync extends Cubit<DriveState> with WidgetsBindingObserver {
           DriveRemote(client: client, token: token, rootName: 'Inkaro'),
       account: account.email,
       deviceName: Platform.isAndroid ? 'Tablet' : 'PC',
-      isOpen: (path) => _open.containsKey(path),
+      isOpen: isOpen,
     );
     _failures = 0;
     unawaited(syncNow());

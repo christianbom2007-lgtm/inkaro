@@ -1,0 +1,123 @@
+name: Inkaro
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: inkaro-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Tests
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          rust-src-dir: app
+      - uses: subosito/flutter-action@v2.24.0
+        with:
+          flutter-version-file: app/pubspec.yaml
+          cache: true
+      - name: Abgleich
+        working-directory: packages/notiz_sync
+        run: dart pub get && dart test
+      - name: Programm
+        working-directory: app
+        run: |
+          flutter pub get
+          flutter analyze --no-pub
+          flutter test --no-pub
+
+  windows:
+    name: Windows
+    runs-on: windows-2025
+    defaults:
+      run:
+        working-directory: app
+        shell: pwsh
+    env:
+      GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          rust-src-dir: app
+      - uses: subosito/flutter-action@v2.24.0
+        with:
+          flutter-version-file: app/pubspec.yaml
+          cache: true
+      - run: flutter pub get
+      - name: Programm bauen
+        run: >-
+          flutter build windows --release --flavor production
+          --build-number ${{ github.run_number }}
+          "--dart-define=GOOGLE_CLIENT_ID=$env:GOOGLE_CLIENT_ID"
+          "--dart-define=GOOGLE_CLIENT_SECRET=$env:GOOGLE_CLIENT_SECRET"
+      - name: Installationsprogramm bauen
+        run: |
+          choco install innosetup --no-progress -y
+          $version = (Select-String -Path pubspec.yaml -Pattern '^version:\s(.+)\+').Matches[0].Groups[1].Value
+          & 'C:/Program Files (x86)/Inno Setup 6/ISCC.exe' "/DMyAppVersion=$version.${{ github.run_number }}" /DMyAppArch=x64 /DMyAppFlavor=production ButterflySetup.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Inkaro-Windows
+          path: app/build/windows/x64/Inkaro-Setup.exe
+          if-no-files-found: error
+
+  android:
+    name: Android
+    runs-on: ubuntu-24.04
+    defaults:
+      run:
+        working-directory: app
+    env:
+      GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
+      GOOGLE_CLIENT_SECRET: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          java-version: "21"
+          distribution: temurin
+      - uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          rust-src-dir: app
+      - uses: subosito/flutter-action@v2.24.0
+        with:
+          flutter-version-file: app/pubspec.yaml
+          cache: true
+      - name: Schlüssel bereitlegen
+        env:
+          KEY_JKS: ${{ secrets.KEY_JKS }}
+          KEY_PROPERTIES: ${{ secrets.KEY_PROPERTIES }}
+        run: |
+          if [[ -n "$KEY_JKS" && -n "$KEY_PROPERTIES" ]]; then
+            base64 --decode <<< "$KEY_JKS" > android/key.jks
+            base64 --decode <<< "$KEY_PROPERTIES" > android/key.properties
+          else
+            echo "::warning::Ohne festen Schlüssel (KEY_JKS, KEY_PROPERTIES) lässt sich diese App später nicht aktualisieren, nur neu installieren."
+          fi
+      - run: flutter pub get
+      - name: App bauen
+        run: |
+          flutter build apk --release --flavor production \
+            --target-platform android-arm64 \
+            --build-number ${{ github.run_number }} \
+            --dart-define=GOOGLE_CLIENT_ID="$GOOGLE_CLIENT_ID" \
+            --dart-define=GOOGLE_CLIENT_SECRET="$GOOGLE_CLIENT_SECRET"
+          cp build/app/outputs/flutter-apk/app-production-release.apk Inkaro.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Inkaro-Android
+          path: app/Inkaro.apk
+          if-no-files-found: error

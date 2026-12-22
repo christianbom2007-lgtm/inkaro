@@ -13,8 +13,16 @@ class CoverPalette {
   final String name, ground, shape, accent, ink;
   const CoverPalette(this.name, this.ground, this.shape, this.accent, this.ink);
 
+  static const inkaro = CoverPalette(
+    'Inkaro',
+    '#161c2e',
+    '#2f5fd0',
+    '#ffffff',
+    '#ffffff',
+  );
+
   static const all = [
-    CoverPalette('Inkaro', '#161c2e', '#2f5fd0', '#ffffff', '#ffffff'),
+    inkaro,
     CoverPalette('Nacht', '#14161b', '#343d52', '#8fb0ff', '#ffffff'),
     CoverPalette('Tanne', '#10231f', '#1f7a63', '#b8f0d8', '#ffffff'),
     CoverPalette('Beere', '#2a1326', '#a13a7f', '#ffc2e6', '#ffffff'),
@@ -121,8 +129,9 @@ class Cover {
             final l = x * unit, t = y * unit, kind = random.nextInt(5);
             final color = random.nextInt(4) == 0 ? p.accent : p.shape;
             if (size < unit) continue;
-            if (kind == 0)
+            if (kind == 0) {
               path('M${n(l)} ${n(t)}h${n(unit)}v${n(unit)}z', color);
+            }
             if (kind == 1) circle(l + unit / 2, t + unit / 2, unit / 2, color);
             if (kind == 2) {
               path(
@@ -285,7 +294,7 @@ class Cover {
         ).toString(),
         width: _w * unitsPerMm,
         height: _h * unitsPerMm,
-        extra: const {'papier': 'titelblatt'},
+        extra: {'papier': 'titelblatt', 'dunkel': palette.ink == '#ffffff'},
       ),
     ],
     areas: [paper.toArea('Titelblatt')],
@@ -331,9 +340,11 @@ class Cover {
 bool hasCover(NoteData data) {
   final first = data.getPages(true).firstOrNull;
   final page = first == null ? null : data.getPage(first);
-  return page?.backgrounds.any((e) => e.extra['papier'] == 'titelblatt') ??
-      false;
+  return page != null && isCoverPage(page);
 }
+
+bool isCoverPage(DocumentPage page) =>
+    page.backgrounds.any((e) => e.extra['papier'] == 'titelblatt');
 
 Future<Uint8List> renderSvg(String svg, int width) async {
   final info = await vg.loadPicture(SvgStringLoader(svg), null);

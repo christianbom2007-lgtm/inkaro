@@ -3,6 +3,7 @@ import 'package:butterfly/api/open.dart';
 import 'package:butterfly/models/cover.dart';
 import 'package:butterfly/models/defaults.dart';
 import 'package:butterfly/models/paper.dart';
+import 'package:butterfly/services/favorites.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lw_file_system/lw_file_system.dart';
@@ -12,6 +13,8 @@ import 'package:material_ui/material_ui.dart';
 Future<NoteData> buildNotebook(String name, Paper paper, Cover? cover) async {
   final template = await DocumentDefaults.createPaperTemplate(paper);
   var note = template.createDocument(name: name, createdAt: DateTime.now());
+  final first = note.getPages(true).first;
+  note = note.renamePage(first, 'Seite 1').$1;
   if (cover == null) return note;
   final fitted = Cover(cover.design, cover.palette, paper);
   note = note
@@ -57,9 +60,9 @@ class NewNotebookDialog extends StatefulWidget {
 
 class _NewNotebookDialogState extends State<NewNotebookDialog> {
   final _name = TextEditingController(text: 'Neues Notizbuch');
-  CoverPalette _palette = CoverPalette.all.first;
-  CoverDesign? _design = CoverDesign.diamond;
-  late Paper _paper = widget.paper ?? Paper.standardDark;
+  late CoverPalette _palette = Favorites.current.value.palette;
+  late CoverDesign? _design = Favorites.current.value.design;
+  late Paper _paper = widget.paper ?? Favorites.current.value.paper;
 
   @override
   void initState() {
@@ -84,7 +87,129 @@ class _NewNotebookDialogState extends State<NewNotebookDialog> {
         .pop((name, _paper, design == null ? null : Cover(design, _palette)));
   }
 
-  Widget _tile(String label, bool selected, VoidCallback onTap, Widget child) {
+  @override
+  Widget build(BuildContext context) {
+    final text = TextTheme.of(context);
+    return AlertDialog(
+      title: const Text('Neues Notizbuch'),
+      scrollable: true,
+      content: SizedBox(
+        width: 780,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TextField(
+              controller: _name,
+              autofocus: true,
+              decoration: const InputDecoration(labelText: 'Name'),
+              onSubmitted: (_) => _create(),
+            ),
+            const SizedBox(height: 20),
+            Text('Titelblatt', style: text.titleMedium),
+            const SizedBox(height: 8),
+            PaletteChips(
+              selected: _palette,
+              onSelected: (palette) => setState(() => _palette = palette),
+            ),
+            const SizedBox(height: 12),
+            SizedBox(
+              height: 176,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: CoverDesign.values.length + 1,
+                separatorBuilder: (_, _) => const SizedBox(width: 12),
+                itemBuilder: (context, index) {
+                  if (index == 0) {
+                    return PreviewTile(
+                      label: 'Ohne',
+                      selected: _design == null,
+                      onTap: () => setState(() => _design = null),
+                      child: const SizedBox.expand(),
+                    );
+                  }
+                  final design = CoverDesign.values[index - 1];
+                  return PreviewTile(
+                    label: design.label,
+                    selected: design == _design,
+                    onTap: () => setState(() => _design = design),
+                    child: CoverImage(Cover(design, _palette)),
+                  );
+                },
+              ),
+            ),
+            const SizedBox(height: 20),
+            DropdownMenu<String>(
+              label: const Text('Papier'),
+              width: 380,
+              initialSelection: _paper.name,
+              onSelected: (name) => setState(
+                () => _paper = Paper.all.firstWhere((e) => e.name == name),
+              ),
+              dropdownMenuEntries: [
+                for (final paper in [
+                  ...Paper.all.where((e) => e.dark),
+                  ...Paper.all.where((e) => !e.dark),
+                ])
+                  DropdownMenuEntry(value: paper.name, label: paper.name),
+              ],
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Abbrechen'),
+        ),
+        FilledButton(onPressed: _create, child: const Text('Anlegen')),
+      ],
+    );
+  }
+}
+
+class PaletteChips extends StatelessWidget {
+  final CoverPalette selected;
+  final ValueChanged<CoverPalette> onSelected;
+  const PaletteChips({
+    super.key,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 8,
+    runSpacing: 8,
+    children: [
+      for (final palette in CoverPalette.all)
+        ChoiceChip(
+          label: Text(palette.name),
+          avatar: _Swatch(palette),
+          showCheckmark: false,
+          selected: palette == selected,
+          onSelected: (_) => onSelected(palette),
+        ),
+    ],
+  );
+}
+
+/// A small sheet to choose from, with its name below.
+class PreviewTile extends StatelessWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final Widget child;
+  const PreviewTile({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.onTap,
+    required this.child,
+  });
+
+  @override
+  Widget build(BuildContext context) {
     final colors = ColorScheme.of(context);
     return Semantics(
       button: true,
@@ -117,96 +242,6 @@ class _NewNotebookDialogState extends State<NewNotebookDialog> {
           ],
         ),
       ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final text = TextTheme.of(context);
-    return AlertDialog(
-      title: const Text('Neues Notizbuch'),
-      scrollable: true,
-      content: SizedBox(
-        width: 780,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: _name,
-              autofocus: true,
-              decoration: const InputDecoration(labelText: 'Name'),
-              onSubmitted: (_) => _create(),
-            ),
-            const SizedBox(height: 20),
-            Text('Titelblatt', style: text.titleMedium),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final palette in CoverPalette.all)
-                  ChoiceChip(
-                    label: Text(palette.name),
-                    avatar: _Swatch(palette),
-                    showCheckmark: false,
-                    selected: palette == _palette,
-                    onSelected: (_) => setState(() => _palette = palette),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 12),
-            SizedBox(
-              height: 176,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: CoverDesign.values.length + 1,
-                separatorBuilder: (_, _) => const SizedBox(width: 12),
-                itemBuilder: (context, index) {
-                  if (index == 0) {
-                    return _tile(
-                      'Ohne',
-                      _design == null,
-                      () => setState(() => _design = null),
-                      const SizedBox.expand(),
-                    );
-                  }
-                  final design = CoverDesign.values[index - 1];
-                  return _tile(
-                    design.label,
-                    design == _design,
-                    () => setState(() => _design = design),
-                    CoverImage(Cover(design, _palette)),
-                  );
-                },
-              ),
-            ),
-            const SizedBox(height: 20),
-            DropdownMenu<String>(
-              label: const Text('Papier'),
-              width: 380,
-              initialSelection: _paper.name,
-              onSelected: (name) => setState(
-                () => _paper = Paper.all.firstWhere((e) => e.name == name),
-              ),
-              dropdownMenuEntries: [
-                for (final paper in [
-                  ...Paper.all.where((e) => e.dark),
-                  ...Paper.all.where((e) => !e.dark),
-                ])
-                  DropdownMenuEntry(value: paper.name, label: paper.name),
-              ],
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Abbrechen'),
-        ),
-        FilledButton(onPressed: _create, child: const Text('Anlegen')),
-      ],
     );
   }
 }

@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:butterfly/models/paper.dart';
 import 'package:butterfly/actions/full_screen.dart';
 import 'package:butterfly/actions/background.dart';
 import 'package:butterfly/actions/change_path.dart';
@@ -356,7 +357,10 @@ class _AppBarTitleState extends State<_AppBarTitle> {
                   previous.metadata != current.metadata;
             },
             builder: (context, state) {
-              final area = state is DocumentLoadSuccess
+              // A sheet of paper is the page itself, so the title stays.
+              final area =
+                  state is DocumentLoadSuccess &&
+                      !isPaper(state.page.backgrounds)
                   ? state.currentArea
                   : null;
               final areaName = state is DocumentLoadSuccess

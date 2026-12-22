@@ -237,8 +237,10 @@ class const InputMappingDefault._() {
     'eraser-path',
   );
   static const InputMapping invertedPen = .preset(eraserPreset);
-  static const InputMapping firstPenButton = .new(2);
-  static const InputMapping secondPenButton = .new(1);
+  static const InputMapping firstPenButton = .preset(eraserPreset);
+  static const InputMapping secondPenButton = .preset(
+    PackAssetLocation(kCorePackFileName, 'select-lasso'),
+  );
   static const InputMapping touch = .new(InputMapping.activeToolValue);
 }
 
@@ -762,7 +764,7 @@ sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
     @Default([]) List<FavoriteLocation> favoriteTemplates,
     @Default('') String defaultTemplate,
     @Default(kDefaultFileName) String defaultFileName,
-    @Default(NavigatorPosition.left) NavigatorPosition navigatorPosition,
+    @Default(NavigatorPosition.right) NavigatorPosition navigatorPosition,
     @Default(ToolbarPosition.inline) ToolbarPosition toolbarPosition,
     @Default(ToolbarSize.normal) ToolbarSize toolbarSize,
     @Default(SortBy.modified) SortBy sortBy,

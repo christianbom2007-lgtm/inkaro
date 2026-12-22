@@ -166,6 +166,13 @@ class PdfRenderer extends Renderer<PdfElement> {
     return _renderImage(blocState.assetService, blocState.data, scale);
   }
 
+  /// Loads the picture without an open editor.
+  Future<void> loadFor(
+    AssetService assetService,
+    NoteData document,
+    double scale,
+  ) => _renderImage(assetService, document, scale);
+
   Future<void> _renderImage(
     AssetService assetService,
     NoteData document,
@@ -230,6 +237,7 @@ class PdfRenderer extends Renderer<PdfElement> {
           if (task.isCanceled) return null;
           uiImage = await convertImageToFlutterUi(converted ?? imageToInvert);
         }
+        await measureBrightness(uiImage);
         return (image: uiImage, scale: scale);
       },
       onError: (error, stackTrace) {

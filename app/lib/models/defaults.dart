@@ -91,6 +91,7 @@ class DocumentDefaults {
     for (final mode in SelectMode.values)
       'select-${mode.name}': Tool.select(mode: mode),
     'pen': Tool.pen(),
+    'marker': highlighter,
     'laser': Tool.laser(),
     'label': Tool.label(),
     for (final mode in EraserMode.values)

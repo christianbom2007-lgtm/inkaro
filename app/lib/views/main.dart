@@ -1,6 +1,8 @@
+import 'dart:math' show min;
 import 'dart:async';
 import 'dart:ui';
 
+import 'package:butterfly/models/cover.dart';
 import 'package:butterfly/helpers/rect.dart';
 import 'package:butterfly/api/device_memory.dart';
 import 'package:butterfly/actions/shortcuts.dart';
@@ -19,6 +21,7 @@ import 'package:butterfly/models/defaults.dart';
 import 'package:butterfly/models/paper.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:butterfly/renderers/renderer.dart';
+import 'package:butterfly/services/favorites.dart';
 import 'package:butterfly/services/document_state.dart';
 import 'package:butterfly/services/display_calibration.dart';
 import 'package:butterfly/services/export.dart';
@@ -473,9 +476,7 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
                   .buildTemplateSystem(remote)
                   .getDefaultFile(defaultTemplate) ??
               await DocumentDefaults.createPaperTemplate(
-                Theme.of(context).brightness == Brightness.dark
-                    ? Paper.standardDark
-                    : Paper.standard,
+                Favorites.current.value.paper,
               );
           document = template.createDocument(
             name: name,
@@ -599,12 +600,21 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
         final sheet = page.areas.firstOrNull;
         if (sheet != null && isPaper(page.backgrounds) && mounted) {
           // Fill the width that the side bar leaves, starting at the top.
-          const side = 80.0, gap = 24.0;
+          const side = 80.0, gap = 16.0;
+          final left = settingsCubit.state.navigatorPosition == .left
+              ? side
+              : 0.0;
           final room = MediaQuery.sizeOf(context).width - side - 2 * gap;
-          final zoom = (room / sheet.width).clamp(.3, 1.6);
+          final height =
+              MediaQuery.sizeOf(context).height - kToolbarHeight - 3 * gap;
+          final zoom =
+              (isCoverPage(page)
+                      ? min(room / sheet.width, height / sheet.height)
+                      : room / sheet.width)
+                  .clamp(.3, 1.6);
           final spare = (room - sheet.width * zoom) / 2;
           transformCubit.teleport(
-            sheet.rect.topLeft - Offset(side + gap + spare, gap) / zoom,
+            sheet.rect.topLeft - Offset(left + gap + spare, gap) / zoom,
             zoom,
           );
         } else {

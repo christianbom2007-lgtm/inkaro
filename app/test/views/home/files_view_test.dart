@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:archive/archive.dart';
+import 'package:butterfly/services/trash.dart';
 import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/dialogs/file_system/create_note.dart';
@@ -514,6 +515,8 @@ void main() {
   testWidgets(
     'deleting a selected entry keeps other rows and clears selection',
     (tester) async {
+      trashOnDisk = false;
+      addTearDown(() => trashOnDisk = true);
       await pumpFiles(tester);
       await select(tester, 'Alpha');
       await tester.tap(find.byTooltip('Delete').first);

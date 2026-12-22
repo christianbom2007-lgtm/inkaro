@@ -167,17 +167,29 @@ class ImageRenderer extends Renderer<ImageElement> {
     required bool initialized,
   }) => _load(blocState, null);
 
-  Future<void> _load(DocumentLoaded state, int? dimension) async {
+  /// Loads the picture without an open editor.
+  Future<void> loadFor(AssetService assetService, NoteData document) =>
+      _loadFrom(assetService, document, null);
+
+  Future<void> _load(DocumentLoaded state, int? dimension) =>
+      _loadFrom(state.assetService, state.data, dimension);
+
+  Future<void> _loadFrom(
+    AssetService assetService,
+    NoteData document,
+    int? dimension,
+  ) async {
     if (image != null && _image.value?.dimension == dimension) return;
     try {
       await _image.load((_) async {
         final loaded = dimension == null
-            ? await state.assetService.getImage(element.source, state.data)
-            : await state.assetService.getImage(
+            ? await assetService.getImage(element.source, document)
+            : await assetService.getImage(
                 element.source,
-                state.data,
+                document,
                 maxDimension: dimension,
               );
+        if (loaded != null) await measureBrightness(loaded);
         return loaded == null ? null : (image: loaded, dimension: dimension);
       });
     } catch (error, stack) {

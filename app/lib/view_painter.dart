@@ -1,4 +1,5 @@
 import 'package:butterfly/cubits/settings.dart';
+import 'package:butterfly/helpers/brightness.dart';
 import 'package:butterfly/helpers/rect.dart';
 import 'package:butterfly/models/paper.dart';
 import 'package:butterfly/models/viewport.dart';
@@ -93,10 +94,19 @@ void _paintRenderers(
   ColorScheme? colorScheme,
   Iterable<Renderer> renderers, {
   bool foreground = false,
+  Iterable<Renderer>? ground,
 }) {
   final rendererList = orderHighlighters(
     renderers is List<Renderer> ? renderers : renderers.toList(),
   );
+  for (final renderer in rendererList) {
+    if (renderer is! PenRenderer || !renderer.isHighlighter) continue;
+    renderer.onDarkGround = isDarkBelow(
+      renderer.expandedRect,
+      ground ?? rendererList,
+      page,
+    );
+  }
   Map<String, List<PenRenderer>>? groups;
   for (final renderer in rendererList.whereType<PenRenderer>()) {
     final combineId = renderer.element.combineId;
@@ -159,7 +169,7 @@ void _paintRenderers(
       _groupBounds(group),
       Paint()
         ..blendMode = group.every((e) => e.isHighlighter)
-            ? BlendMode.multiply
+            ? group.first.highlighterBlend
             : BlendMode.srcOver,
     );
     for (final groupedRenderer in group) {
@@ -190,6 +200,9 @@ class ForegroundPainter extends CustomPainter {
   final Selection? selection;
   final NavigatorPosition navigatorPosition;
 
+  /// What lies on the page below the strokes that are being drawn.
+  final List<Renderer>? ground;
+
   ForegroundPainter(
     this.renderers,
     this.document,
@@ -199,6 +212,7 @@ class ForegroundPainter extends CustomPainter {
     this.transform = const CameraTransform(),
     this.selection,
     this.navigatorPosition = .left,
+    this.ground,
   ]);
 
   @override
@@ -219,6 +233,7 @@ class ForegroundPainter extends CustomPainter {
             renderer is BorrowedElementRenderer ? renderer.source : renderer,
       ),
       foreground: true,
+      ground: ground,
     );
     if (sel is ElementSelection) {
       _drawSelection(canvas, size, sel);
@@ -323,7 +338,9 @@ class ViewPainter extends CustomPainter {
     }
     final areaRect = currentArea?.rect;
     final areaSelectionWidth = 5 / transform.size;
-    if (areaRect != null) {
+    if (areaRect != null && isPaper(page.backgrounds)) {
+      canvas.clipRect(areaRect);
+    } else if (areaRect != null) {
       final visibleRect = transform.localToGlobalRect(Offset.zero & size);
       final currentAreaColor = currentArea?.color?.toColor();
       final paint = Paint()
@@ -374,6 +391,7 @@ class ViewPainter extends CustomPainter {
       transform,
       colorScheme,
       renderers,
+      ground: cameraViewport.visibleElements,
     );
     final aboveLayerImage = cameraViewport.aboveLayerImage;
     if (renderBakedLayers && aboveLayerImage != null) {

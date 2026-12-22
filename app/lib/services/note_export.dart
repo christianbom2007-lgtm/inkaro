@@ -1,0 +1,144 @@
+import 'dart:math';
+import 'dart:ui' as ui;
+
+import 'package:butterfly/cubits/transform.dart';
+import 'package:butterfly/helpers/pdf.dart';
+import 'package:butterfly/helpers/rect.dart';
+import 'package:butterfly/models/paper.dart';
+import 'package:butterfly/models/viewport.dart';
+import 'package:butterfly/renderers/renderer.dart';
+import 'package:butterfly/services/asset.dart';
+import 'package:butterfly/view_painter.dart';
+import 'package:butterfly_api/butterfly_api.dart';
+import 'package:flutter/foundation.dart';
+import 'package:image/image.dart' as img;
+import 'package:pdfrx/pdfrx.dart';
+
+typedef PageImage = ({Uint8List jpeg, double width, double height});
+
+/// Draws one page of a notebook without opening it. Sheets are drawn whole,
+/// whiteboards as far as something is on them.
+Future<PageImage?> renderPage(
+  NoteData note,
+  String pageId, {
+  double quality = 2,
+}) async {
+  final page = note.getPage(pageId);
+  if (page == null) return null;
+  final assets = AssetService();
+  final transform = TransformCubit(1);
+  CameraViewport? viewport;
+  try {
+    viewport = await CameraViewport.build(transform, note, assets, page);
+    for (final renderer in viewport.unbakedElements) {
+      if (renderer is PdfRenderer) {
+        await renderer.loadFor(assets, note, quality);
+      } else if (renderer is ImageRenderer) {
+        await renderer.loadFor(assets, note);
+      }
+    }
+    final sheet = isPaper(page.backgrounds) ? page.areas.firstOrNull : null;
+    ui.Rect? bounds = sheet?.rect;
+    if (bounds == null) {
+      for (final renderer in viewport.unbakedElements) {
+        final rect = renderer.expandedRect;
+        if (rect != null) bounds = bounds?.expandToInclude(rect) ?? rect;
+      }
+      bounds = bounds?.inflate(40) ?? const ui.Rect.fromLTWH(0, 0, 1000, 700);
+    }
+    // Very large whiteboards get a coarser picture instead of none.
+    final scale = min(quality, 6000 / bounds.longestSide);
+    final width = (bounds.width * scale).ceil();
+    final height = (bounds.height * scale).ceil();
+    final recorder = ui.PictureRecorder();
+    final canvas = ui.Canvas(recorder)..scale(scale);
+    ViewPainter(
+      note,
+      page,
+      note.getInfo() ?? const DocumentInfo(),
+      currentArea: sheet,
+      cameraViewport: viewport.unbake(rendererStates: const {}),
+      transform: CameraTransform(scale, bounds.topLeft, 1),
+    ).paint(canvas, bounds.size);
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(width, height);
+    picture.dispose();
+    final bytes = await image.toByteData(
+      format: ui.ImageByteFormat.rawStraightRgba,
+    );
+    image.dispose();
+    final jpeg = await compute(_encodeJpeg, (
+      bytes!.buffer.asUint8List(),
+      width,
+      height,
+    ));
+    return (jpeg: jpeg, width: bounds.width, height: bounds.height);
+  } finally {
+    for (final renderer in [
+      ...?viewport?.backgrounds,
+      ...?viewport?.unbakedElements,
+    ]) {
+      renderer.dispose();
+    }
+    viewport?.disposeImages();
+    await transform.close();
+    await assets.dispose();
+  }
+}
+
+Uint8List _encodeJpeg((Uint8List, int, int) input) {
+  final (bytes, width, height) = input;
+  return img.encodeJpg(
+    img.Image.fromBytes(
+      width: width,
+      height: height,
+      bytes: bytes.buffer,
+      numChannels: 4,
+    ),
+    quality: 85,
+  );
+}
+
+/// The whole notebook as a PDF with the real size of its sheets.
+Future<Uint8List> renderPdf(NoteData note, {double quality = 2}) async {
+  final pdf = await PdfDocument.createNew(sourceName: 'notizbuch.pdf');
+  final parts = <PdfDocument>[];
+  try {
+    final pages = <PdfPage>[];
+    for (final id in note.getPages(true)) {
+      final image = await renderPage(note, id, quality: quality);
+      if (image == null) continue;
+      final part = await PdfDocument.createFromJpegData(
+        image.jpeg,
+        sourceName: '$id.jpg',
+        width: canvasUnitsToPdfPoints(image.width),
+        height: canvasUnitsToPdfPoints(image.height),
+      );
+      parts.add(part);
+      pages.addAll(part.pages);
+    }
+    pdf.pages = pages;
+    return await pdf.encodePdf();
+  } finally {
+    await pdf.dispose();
+    for (final part in parts) {
+      await part.dispose();
+    }
+  }
+}
+
+/// Everything that was typed, page by page.
+List<(String, String)> typedText(NoteData note) => [
+  for (final (name, id) in note.getPagesWithNames())
+    (
+      name,
+      [
+        for (final element in note.getPage(id)?.content ?? const <PadElement>[])
+          switch (element) {
+            TextElement e => e.area.paragraph.text,
+            MarkdownElement e => e.text,
+            _ => '',
+          },
+      ].where((e) => e.trim().isNotEmpty).join('\n\n'),
+    ),
+];

@@ -5,12 +5,12 @@
 #define MyAppFlavor "production"
 #endif
 #if MyAppFlavor == "nightly" || MyAppFlavor == "development" || MyAppFlavor == "dev"
-#define MyAppName "Butterfly Nightly"
-#define MyAppId "{{5B1D8E23-CB62-4B4B-AE19-01914585A98B}"
+#define MyAppName "Inkaro Test"
+#define MyAppId "{{C1A94F07-58E2-4D6B-B3C0-6F2E9D7A1B84}"
 #define MyAppIcon "app_icon_nightly.ico"
 #else
-#define MyAppName "Butterfly"
-#define MyAppId "{{966CE504-4AA5-49C7-A63B-74BD6C073E5B}"
+#define MyAppName "Inkaro"
+#define MyAppId "{{7E0B6C52-3D1F-4B8E-9A47-2C5D81F6A390}"
 #define MyAppIcon "app_icon.ico"
 #endif
 #ifndef MyAppVersion
@@ -19,9 +19,8 @@
 #ifndef MyAppArch
 #define MyAppArch "x64"
 #endif
-#define MyAppPublisher "Linwood"
-#define MyAppURL "https://www.linwood.dev"
-#define MyAppExeName "butterfly.exe" 
+#define MyAppPublisher "Inkaro"
+#define MyAppExeName "inkaro.exe" 
 #define BaseDirRelease "build\windows\" + MyAppArch + "\" + MyAppFlavor + "\runner\Release"
 #define RunnerSourceDir "windows\runner"
 
@@ -34,18 +33,15 @@ AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppVerName={#MyAppName} {#MyAppVersion}
 AppPublisher={#MyAppPublisher}
-AppPublisherURL={#MyAppURL}
-AppSupportURL={#MyAppURL}
-AppUpdatesURL={#MyAppURL}
-DefaultDirName={autopf64}\{#MyAppPublisher}\{#MyAppName}  
-DefaultGroupName={#MyAppPublisher}\{#MyAppName}
+DefaultDirName={autopf64}\{#MyAppName}  
+DefaultGroupName={#MyAppName}
 DisableProgramGroupPage=yes
 LicenseFile=..\LICENSE
 ; Uncomment the following line to run in non administrative install mode (install for current user only.)
 PrivilegesRequired=lowest
 PrivilegesRequiredOverridesAllowed=dialog
 OutputDir=build\windows\{#MyAppArch}
-OutputBaseFilename=linwood-butterfly-windows-setup
+OutputBaseFilename=Inkaro-Setup
 SetupIconFile={#RunnerSourceDir}\resources\{#MyAppIcon}
 UninstallDisplayIcon={app}\{#MyAppExeName}
 Compression=lzma
@@ -115,8 +111,6 @@ Root: HKA; Subkey: "Software\Classes\{#MyAppName}-MD\shell\open\command"; ValueT
 Root: HKA; Subkey: "Software\Classes\Applications\{#MyAppExeName}\SupportedTypes"; ValueType: string; ValueName: ".md"; ValueData: ""
 
 [Icons]
-Name: "{group}\Visit Website"; Filename: "https://www.linwood.dev/"
-Name: "{group}\Butterfly Documentation"; Filename: "https://butterfly.linwood.dev/"
 Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 

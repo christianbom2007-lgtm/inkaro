@@ -27,6 +27,13 @@ class PenRenderer extends Renderer<PenElement> {
         element.property.fillPaint.previewColor.a == 0;
   }
 
+  /// Set right before painting. On a dark ground a highlighter brightens, so
+  /// that light writing stays as it is. On a light ground it darkens.
+  bool onDarkGround = false;
+
+  BlendMode get highlighterBlend =>
+      onDarkGround ? BlendMode.screen : BlendMode.multiply;
+
   Path? _cachedFillPath;
   Path? _cachedStrokePath;
   Rect? _paintBounds;
@@ -224,7 +231,7 @@ class PenRenderer extends Renderer<PenElement> {
         paint.blendMode = BlendMode.plus;
       }
     } else if (isHighlighter) {
-      paint.blendMode = BlendMode.multiply;
+      paint.blendMode = highlighterBlend;
     }
     canvas.drawPath(path, paint);
   }

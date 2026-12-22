@@ -457,7 +457,7 @@ void main() {
         ),
       );
       await openEditor(tester);
-      await tester.tap(find.byTooltip('Pen').hitTestable());
+      await tester.tap(find.byTooltip('Füller').hitTestable());
       final paletteContents = find.descendant(
         of: find.byType(ColorToolbarView),
         matching: find.byType(ListView),
@@ -519,7 +519,7 @@ void main() {
       ),
     );
     await openEditor(tester);
-    await tester.tap(find.byTooltip('Pen').hitTestable());
+    await tester.tap(find.byTooltip('Füller').hitTestable());
     await tester.pumpAndSettle();
 
     final header = find.byType(PadAppBar);

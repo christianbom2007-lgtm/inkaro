@@ -21,7 +21,26 @@ class DocumentSaveCubit(
   final String? initialDirectory,
   DocumentSaveState initial = const DocumentSaveState(),
 }) extends Cubit<DocumentSaveState> {
-  this : super(initial);
+  this : super(initial) {
+    if (_syncedPath(initial) case final path?) DriveSync.opened(path);
+  }
+
+  static String? _syncedPath(DocumentSaveState state) =>
+      state.absolute ||
+          state.location.isEmpty ||
+          state.location.remote.isNotEmpty
+      ? null
+      : state.location.path;
+
+  @override
+  void onChange(Change<DocumentSaveState> change) {
+    super.onChange(change);
+    final before = _syncedPath(change.currentState);
+    final after = _syncedPath(change.nextState);
+    if (before == after) return;
+    if (after != null) DriveSync.opened(after);
+    if (before != null) DriveSync.closed(before);
+  }
 
   final savingLock = Lock();
   bool _canvasInputActive = false;
@@ -87,6 +106,9 @@ class DocumentSaveCubit(
   @override
   Future<void> close() {
     _cancelAutosave();
+    if (!isClosed) {
+      if (_syncedPath(state) case final path?) DriveSync.closed(path);
+    }
     return super.close();
   }
 

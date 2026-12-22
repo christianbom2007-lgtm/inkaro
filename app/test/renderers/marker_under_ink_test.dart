@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:archive/archive.dart';
+import 'package:butterfly/helpers/brightness.dart';
 import 'package:butterfly/models/paper.dart';
 import 'package:butterfly/models/viewport.dart';
 import 'package:butterfly/renderers/renderer.dart';
@@ -27,16 +28,35 @@ PenRenderer _stroke(
   ),
 );
 
+Future<ImageRenderer> _picture(int ground, int writing) async {
+  final recorder = ui.PictureRecorder();
+  ui.Canvas(recorder)
+    ..drawColor(ui.Color(ground), ui.BlendMode.src)
+    ..drawRect(
+      const ui.Rect.fromLTWH(0, 46, 100, 8),
+      ui.Paint()..color = ui.Color(writing),
+    );
+  final image = await recorder.endRecording().toImage(100, 100);
+  await measureBrightness(image);
+  return ImageRenderer(
+    ImageElement(id: 'bild', source: '', width: 100, height: 100),
+    null,
+    image,
+  );
+}
+
 Future<List<int>> _center(
   List<Renderer<PadElement>> all,
-  int background,
-) async {
+  int background, {
+  int y = 50,
+  DocumentPage page = const DocumentPage(),
+}) async {
   final recorder = ui.PictureRecorder();
   final canvas = ui.Canvas(recorder)
     ..drawColor(ui.Color(background), ui.BlendMode.src);
   ViewPainter(
     NoteData(Archive()),
-    const DocumentPage(),
+    page,
     const DocumentInfo(),
     renderBackground: false,
     cameraViewport: CameraViewport.unbaked(
@@ -48,8 +68,8 @@ Future<List<int>> _center(
   final image = await recorder.endRecording().toImage(100, 100);
   final data = await image.toByteData();
   return data!.buffer.asUint8List().sublist(
-    (50 * 100 + 50) * 4,
-    (50 * 100 + 50) * 4 + 3,
+    (y * 100 + 50) * 4,
+    (y * 100 + 50) * 4 + 3,
   );
 }
 
@@ -74,6 +94,42 @@ void main() {
       expect(marked[2], isNot((paper) & 255), reason: 'Papier ist markiert');
     });
   }
+
+  for (final (name, ground, ink) in [
+    ('weiße PDF-Seite oder Foto', 0xFFFFFFFF, 0xFF000000),
+    ('dunkle Folie', 0xFF101418, 0xFFFFFFFF),
+  ]) {
+    test('Marker lässt gedruckte Schrift stehen: $name', () async {
+      final picture = await _picture(ground, ink);
+      final marker = _stroke('marker', 0x80FFD60A, 40, line);
+      final dark = DocumentPage(
+        backgrounds: [Paper.standardDark.toBackground()],
+      );
+      final text = await _center([picture, marker], 0xFF1F2126, page: dark);
+      expect(text, [(ink >> 16) & 255, (ink >> 8) & 255, ink & 255]);
+      final marked = await _center(
+        [picture, marker],
+        0xFF1F2126,
+        y: 38,
+        page: dark,
+      );
+      final [r, _, b] = marked;
+      expect(r - b, greaterThan(90), reason: 'deutlich gelb: $marked');
+    });
+  }
+
+  test(
+    'auf dunklem Papier ist der Marker auch ohne Zwischenbild sichtbar',
+    () async {
+      final marker = _stroke('marker', 0x80FFD60A, 40, line);
+      final [r, _, b] = await _center(
+        [marker],
+        0xFF1F2126,
+        page: DocumentPage(backgrounds: [Paper.standardDark.toBackground()]),
+      );
+      expect(r - b, greaterThan(90));
+    },
+  );
 
   test('Vorlagen sind gültig und haben die echten Maße', () {
     for (final paper in Paper.all) {

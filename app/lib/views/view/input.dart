@@ -704,6 +704,11 @@ class _ViewportInputCoordinator {
           tool,
           temporaryState: TemporaryState.removeAfterClick,
         );
+        if (!_isCurrentInput(generation)) return;
+        if (tool is UndoTool || tool is RedoTool) {
+          // The step is done. This touch must not leave a dot on the page.
+          cubit.toolCubit.changeTemporaryHandlerMove(cubit.rendererCubit);
+        }
       case InputMapping(value: InputMapping.handToolValue):
         cubit.toolCubit.changeTemporaryHandlerMove(cubit.rendererCubit);
         return;
