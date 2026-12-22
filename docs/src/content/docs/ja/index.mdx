@@ -1,0 +1,135 @@
+---
+title: Linwood Butterfly
+description: メモを取り、自由に描き、無限に広がるワークスペースでアイデアを整理できます
+template: splash
+hero:
+  tagline: Your ideas should not have to fit inside a page. Handwrite, sketch, annotate, and organize on an infinite canvas that stays yours.
+  image:
+    file: /public/img/logo.svg
+  actions:
+    - text: Butterflyをダウンロード
+      link: /downloads/
+      icon: download
+      variant: primary
+    - text: Webアプリを試す
+      link: https://web.butterfly.linwood.dev
+      icon: external
+      variant: secondary
+    - text: ドキュメント
+      link: /docs/v2/intro/
+      icon: open-book
+      variant: secondary
+    - text: Blog
+      link: https://linwood.dev/butterfly
+      icon: external
+      variant: secondary
+---
+
+import { LinkCard, Card, CardGrid } from '@astrojs/starlight/components';
+import Landing from '@linwooddev/starlight-style/components/Landing.astro';
+import LandingFeature from '@linwooddev/starlight-style/components/LandingFeature.astro';
+import crossplatform from '@assets/img/homepage/crossplatform.png';
+import crossplatformDark from '@assets/img/homepage/crossplatform-dark.png';
+import collageLight from '@assets/img/homepage/collage-light.png';
+import collageDark from '@assets/img/homepage/collagedark.png';
+import desktop2LightRuler from '@assets/img/homepage/Desktop2-light-ruler.png';
+import desktop2DarkRuler from '@assets/img/homepage/Desktop2-dark-ruler.png';
+import penLight from '@assets/img/homepage/Pen-light.png';
+import penDark from '@assets/img/homepage/Pen-dark.png';
+
+<Landing>
+
+<LandingFeature image={desktop2LightRuler} darkImage={desktop2DarkRuler} alt="手書きメモ、図、定規があるButterflyのキャンバス">
+
+
+
+
+  ## 視覚的に考える人のためのワークスペース
+
+  スタイラスで講義ノートを取り、PDFに注釈を付け、インターフェースをスケッチし、図を作り、プロジェクトを計画する。すべてを1つの文書にまとめることもできます。
+
+</LandingFeature>
+
+<LandingFeature image={penLight} darkImage={penDark} alt="Butterflyの描画ツールのペン設定" reverse>
+
+
+
+
+
+  ## Tune every stroke
+
+  Draw with a stylus, touch, or mouse. Adjust stroke width, color, smoothing, and texture. If a mark is not quite right, edit it instead of starting over.
+</LandingFeature>
+
+## プロジェクトが大きくなってもパワフル
+
+<CardGrid stagger>
+  <Card title="すべての要素を編集可能" icon="pencil">
+    Move, resize, recolor, and reorganize content after placing it. Your first attempt never has to be your final one.
+  </Card>
+  <Card title="さまざまなメディアを1つの文書に" icon="document">
+    Import camera photos, gallery images, PDFs, and SVGs. Combine them with your own notes and export clean results in common formats.
+  </Card>
+  <Card title="Reusable building blocks" icon="puzzle">
+    お気に入りのレイアウトはテンプレートに、よく使う内容はパック、スタンプ、パレット、スタイルにして、すべての文書で使えます。
+  </Card>
+  <Card title="あらゆるアイデアのためのツール" icon="open-book">
+    Go beyond pen and eraser with labels, shapes, polygons, rulers, grids, textures, stamps, a laser pointer, presentation tools, and more.
+  </Card>
+</CardGrid>
+
+<LandingFeature image={collageLight} darkImage={collageDark} alt="再利用可能なキャンバススタイルを備えたButterflyのテンプレートとパック">
+
+
+
+
+  ## Butterflyを自分のワークフローに合わせる
+
+  お気に入りの背景、ツール、レイヤー、エリア、ページをまとめたテンプレートから始めましょう。再利用する内容をパックに保存すれば、次のプロジェクトを必要なものがそろった状態で始められます。 Save reusable content in packs so your next project starts with everything you need.
+</LandingFeature>
+
+<LandingFeature image={crossplatform} darkImage={crossplatformDark} alt="スマートフォンとデスクトップで表示した手書きのButterfly文書" reverse>
+
+
+
+
+
+  ## Works everywhere
+
+  Take your canvas from your desk to your next class or meeting. Butterfly runs on Android, Windows, macOS, Linux, and in your browser, with an iOS preview also available.
+
+</LandingFeature>
+
+## あなたの作品はあなたのもの
+
+<CardGrid>
+  <Card title="標準でローカル保存" icon="laptop">
+    Keep working without an internet connection. インターネットに接続していなくても作業を続けられます。別の場所への保存を選ばない限り、文書はあなたのデバイスに保存されます。
+  </Card>
+  <Card title="自分のクラウドを使う" icon="rocket">
+    NextcloudなどのWebDAVサービスに接続すれば、どこからでもメモの同期、バックアップ、編集ができます。
+  </Card>
+  <Card title="オープンソースソフトウェア" icon="code-branch">
+    ButterflyはGNU AGPL-3.0ライセンスの無料オープンソースソフトウェアです。文書は文書化された`.bfly`と`.tbfly`形式で保管できます。 Keep your documents in its documented `.bfly` and `.tbfly` formats.
+  </Card>
+  <Card title="一緒に作る" icon="comment">
+    実験的な共同作業機能は、Swampまたは自分でホストするWebSocketサーバーを通じたエンドツーエンド暗号化セッションに対応しています。
+  </Card>
+</CardGrid>
+
+<div class="landing-heading">
+
+  ## Butterfly, the limitless canvas for visual thinking.
+
+</div>
+
+<CardGrid>
+  <LinkCard class="landing-action" title="Butterflyをダウンロード" description="スマートフォン、タブレット、パソコンにアプリをインストールします。" href="/downloads/" />
+  <LinkCard title="Webアプリを試す" description="何もインストールせずに、ブラウザでキャンバスを始められます。Chromiumベースのブラウザを推奨します。 Chromium-based browsers are recommended." href="https://web.butterfly.linwood.dev" target="_blank" />
+  <LinkCard title="Butterflyブログを読む" description="リリース、プロジェクトのニュース、開発の舞台裏を追いかけましょう。" href="https://linwood.dev/butterfly" target="_blank" />
+  <LinkCard title="基本を学ぶ" description="最初の文書を作成し、すべてのツールを試してみましょう。" href="/docs/v2/intro/" />
+</CardGrid>
+
+Butterflyはオープンに開発され、多くの言語で利用できます。フィードバックの共有、翻訳の支援、プロジェクトへの貢献には、[コミュニティに参加](/community/)してください。 [Join the community](/community/) to share feedback, help with translations, or contribute to the project.
+
+</Landing>

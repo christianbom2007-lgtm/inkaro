@@ -1,0 +1,71 @@
+---
+title: Linux
+---
+
+![Stabile Release-Version](https://img.shields.io/badge/dynamic/yaml?color=c4840d&label=Stable&query=%24.version&url=https%3A%2F%2Fraw.githubusercontent.com%2FLinwoodDev%2Fbutterfly%2Fstable%2Fapp%2Fpubspec.yaml&style=for-the-badge)
+![Nightly-Release-Version](https://img.shields.io/badge/dynamic/yaml?color=f7d28c&label=Nightly&query=%24.version&url=https%3A%2F%2Fraw.githubusercontent.com%2FLinwoodDev%2Fbutterfly%2Fnightly%2Fapp%2Fpubspec.yaml&style=for-the-badge)
+
+import {CardGrid, LinkCard, TabItem, Tabs} from '@astrojs/starlight/components';
+import DownloadButton from '/src/components/DownloadButton.astro';
+import FlathubLight from '@assets/img/store/flathub.svg';
+import FlathubDark from '@assets/img/store/flathub_dark.svg';
+import SnapLight from '@assets/img/store/snap.svg';
+import SnapDark from '@assets/img/store/snap_dark.svg';
+
+## Store
+
+Die empfohlene Methode, Butterfly unter Linux zu installieren, ist über den Store. Dies stellt sicher, dass Sie immer die neueste Version und Updates automatisch haben.
+
+<div class="dark:sl-hidden">
+<div class="row">
+<a href="https://flathub.org/apps/dev.linwood.butterfly">
+	<img src={FlathubLight.src} width="200"/>
+</a>
+<a href="https://snapcraft.io/butterfly">
+	<img src={SnapLight.src} width="200"/>
+</a>
+</div>
+</div>
+<div class="light:sl-hidden">
+<div class="row">
+<a href="https://flathub.org/apps/dev.linwood.butterfly">
+	<img src={FlathubDark.src} width="200"/>
+</a>
+<a href="https://snapcraft.io/butterfly">
+	<img src={SnapDark.src} width="200"/>
+</a>
+</div>
+</div>
+
+Die Nightly-Version ist auch im Flathub-Beta-Repository verfügbar. Lies [hier](https://discourse.flathub.org/t/how-to-use-flathub-beta/2111) mehr über das Flathub-Beta-Repository.
+
+## Binärdateien
+
+Bitte installiere `libsecret-1-dev` und `libjsoncpp-dev`, bevor Sie Butterfly installierst.
+
+<Tabs>
+<TabItem label="Stable">
+  <CardGrid>
+    <DownloadButton href="https://github.com/LinwoodDev/butterfly/releases/download/stable/linwood-butterfly-linux-x86_64.tar.gz" title="Portable (x86_64)"/>
+    <DownloadButton href="https://github.com/LinwoodDev/butterfly/releases/download/stable/linwood-butterfly-linux-x86_64.deb" title="DEB (x86_64)"/>
+    <DownloadButton href="https://github.com/LinwoodDev/butterfly/releases/download/stable/linwood-butterfly-linux-x86_64.rpm" title="RPM (x86_64)"/>
+    <DownloadButton href="https://github.com/LinwoodDev/butterfly/releases/download/stable/linwood-butterfly-linux-x86_64.AppImage" title="AppImage (x86_64)"/>
+    <DownloadButton href="https://github.com/LinwoodDev/butterfly/releases/download/stable/linwood-butterfly-linux-arm64.tar.gz" title="Portable (ARM64)"/>
+    <DownloadButton href="https://github.com/LinwoodDev/butterfly/releases/download/stable/linwood-butterfly-linux-arm64.deb" title="DEB (ARM64)"/>
+    <DownloadButton href="https://github.com/LinwoodDev/butterfly/releases/download/stable/linwood-butterfly-linux-arm64.rpm" title="RPM (ARM64)"/>
+  </CardGrid>
+</TabItem>
+<TabItem label="Nightly">
+  <CardGrid>
+    <DownloadButton href="https://github.com/LinwoodDev/butterfly/releases/download/nightly/linwood-butterfly-linux-x86_64.tar.gz" title="Portable (x86_64)"/>
+    <DownloadButton href="https://github.com/LinwoodDev/butterfly/releases/download/nightly/linwood-butterfly-linux-x86_64.deb" title="DEB (x86_64)"/>
+    <DownloadButton href="https://github.com/LinwoodDev/butterfly/releases/download/nightly/linwood-butterfly-linux-x86_64.rpm" title="RPM (x86_64)"/>
+    <DownloadButton href="https://github.com/LinwoodDev/butterfly/releases/download/nightly/linwood-butterfly-linux-x86_64.AppImage" title="AppImage (x86_64)"/>
+    <DownloadButton href="https://github.com/LinwoodDev/butterfly/releases/download/nightly/linwood-butterfly-linux-arm64.tar.gz" title="Portable (ARM64)"/>
+    <DownloadButton href="https://github.com/LinwoodDev/butterfly/releases/download/nightly/linwood-butterfly-linux-arm64.deb" title="DEB (ARM64)"/>
+    <DownloadButton href="https://github.com/LinwoodDev/butterfly/releases/download/nightly/linwood-butterfly-linux-arm64.rpm" title="RPM (ARM64)"/>
+  </CardGrid>
+</TabItem>
+</Tabs>
+
+Lesen Sie mehr über die Nightly-Version von Butterfly [hier](/community/nightly).

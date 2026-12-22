@@ -1,0 +1,30 @@
+---
+title: ويب
+---
+
+![Stable release version](https://img.shields.io/badge/dynamic/yaml?color=c4840d&label=Stable&query=%24.version&url=https%3A%2F%2Fraw.githubusercontent.com%2FLinwoodDev%2Fbutterfly%2Fstable%2Fapp%2Fpubspec.yaml&style=for-the-badge)
+![Nightly release version](https://img.shields.io/badge/dynamic/yaml?color=f7d28c&label=Nightly&query=%24.version&url=https%3A%2F%2Fraw.githubusercontent.com%2FLinwoodDev%2Fbutterfly%2Fnightly%2Fapp%2Fpubspec.yaml&style=for-the-badge)
+
+import { CardGrid } from '@astrojs/starlight/components';
+import DownloadButton from '/src/components/DownloadButton.astro';
+
+:::note
+
+هذا تطبيق تدريجي على الويب. يمكنك تثبيته على المتصفح الخاص بك واستخدامه دون اتصال.
+يتم تخزين جميع البيانات في المتصفح الخاص بك.
+
+The web version works on all modern browsers, but is more performant on Chromium-based browsers due to their support for WebAssembly (Wasm). Firefox and Safari currently do not support the specific Wasm features required. See [Flutter's browser compatibility documentation](https://docs.flutter.dev/platform-integration/web/wasm#learn-more-about-browser-compatibility) for more details.
+
+:::
+
+## الروابط
+
+<CardGrid>
+  <DownloadButton download={false} href="https://web.butterfly.linwood.dev" title="Main" />
+  <DownloadButton download={false} href="https://preview.butterfly.linwood.dev" title="Preview" />
+</CardGrid>
+
+## الإصدارات
+
+الإصدارات الرئيسية والإصدارات التمهيدية (تطوير) من بارافلي ليست مماثلة للإصدارات المستقرة والليلية.
+وهما لا يرتبطان ارتباطا مباشرا بالإفراج عنهما. ويتم تحديثها بمجرد دفع الالتزام الجديد إلى المستودع.

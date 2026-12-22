@@ -1,0 +1,1176 @@
+name: Flutter build
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+    tags:
+      - stable
+      - nightly
+  release:
+    types: [published]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The release tag determines branding even if GitHub's prerelease flag is wrong.
+  # main is the stable development branch; develop and PRs use nightly branding.
+  BUILD_FLAVOR: >-
+    ${{ (github.ref == 'refs/heads/main' ||
+         github.ref == 'refs/tags/stable' ||
+         (startsWith(github.ref, 'refs/tags/v') && !contains(github.ref, '-')))
+        && 'production' || 'nightly' }}
+
+jobs:
+  build-apk:
+    defaults:
+      run:
+        working-directory: app
+    runs-on: ubuntu-26.04
+    steps:
+      - name: ⬆️ Checkout
+        uses: actions/checkout@v7
+      - name: 🔧 Setup java
+        uses: actions/setup-java@v6
+        with:
+          java-version: "21"
+          distribution: "temurin"
+      - name: 🦀 Setup Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v2
+        env:
+          CARGO_HOME: ${{ github.workspace }}/.offline-build/android/cargo
+        with:
+          rust-src-dir: app
+      - uses: subosito/flutter-action@v2.24.0
+        with:
+          flutter-version-file: app/pubspec.yaml
+          cache: true
+          pub-cache-path: ${{ github.workspace }}/.offline-build/android/pub-cache
+      - name: 📦 Get helper dependencies
+        run: |
+          dart pub get -C ../tools --enforce-lockfile
+          echo "GRADLE_USER_HOME=$GITHUB_WORKSPACE/.offline-build/android/gradle" >> "$GITHUB_ENV"
+      - name: Import files
+        if: ${{ github.event_name != 'pull_request' }}
+        env:
+          KEY_JKS: ${{ secrets.KEY_JKS }}
+          KEY_PROPERTIES: ${{ secrets.KEY_PROPERTIES }}
+        run: |
+          cd android
+          if [[ -n "$KEY_PROPERTIES" ]] ; then echo "$KEY_PROPERTIES" | base64 --decode > key.properties  ; fi
+          if [[ -n "$KEY_JKS" ]] ; then echo "$KEY_JKS" | base64 --decode > key.jks  ; fi
+      #- run: flutter test
+      - name: 🏭 Build and prepare offline Android dependencies
+        run: |
+          dart ../tools/build_offline.dart prepare --platform android --flavor "$BUILD_FLAVOR"
+          echo "$GITHUB_WORKSPACE/.offline-build/android/bin" >> "$GITHUB_PATH"
+          cp "build/app/outputs/flutter-apk/app-$BUILD_FLAVOR-release.apk" linwood-butterfly-android.apk
+      - name: 🏭 Build legacy packaging without network access
+        env:
+          USE_LEGACY_PACKAGING: "true"
+        run: |
+          sudo --preserve-env=ANDROID_HOME,ANDROID_SDK_ROOT,JAVA_HOME,USE_LEGACY_PACKAGING \
+            unshare --net -- bash -euc '
+              ip link set lo up
+              exec runuser -u "$1" -- env PATH="$4" "$2" ../tools/build_offline.dart build --platform android --flutter "$3"
+            ' offline-build "$(id -un)" "$(command -v dart)" "$(command -v flutter)" "$PATH"
+          cp "build/app/outputs/flutter-apk/app-$BUILD_FLAVOR-release.apk" linwood-butterfly-android-legacy.apk
+      - name: Check universal APKs for 16 KB page support
+        working-directory: .
+        run: |
+          dart run tools/check_android_page_sizes.dart \
+            app/linwood-butterfly-android.apk app/linwood-butterfly-android-legacy.apk
+      - name: Archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: apk-build
+          path: app/linwood-butterfly-android.apk
+      - name: Archive (legacy)
+        uses: actions/upload-artifact@v7
+        with:
+          name: apk-build-legacy
+          path: app/linwood-butterfly-android-legacy.apk
+      - name: 🏭 Build architecture nightly
+        if: ${{ env.BUILD_FLAVOR == 'nightly' }}
+        run: |
+          flutter build apk -v --release --target-platform android-arm,android-arm64,android-x64 --split-per-abi --flavor nightly
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-nightly-release.apk linwood-butterfly-android-arm.apk
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-nightly-release.apk linwood-butterfly-android-arm64.apk
+          cp build/app/outputs/flutter-apk/app-x86_64-nightly-release.apk linwood-butterfly-android-x86_64.apk
+      - name: 🏭 Build architecture nightly (legacy packaging)
+        if: ${{ env.BUILD_FLAVOR == 'nightly' }}
+        run: |
+          USE_LEGACY_PACKAGING=true flutter build apk -v --release --target-platform android-arm,android-arm64,android-x64 --split-per-abi --flavor nightly
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-nightly-release.apk linwood-butterfly-android-arm-legacy.apk
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-nightly-release.apk linwood-butterfly-android-arm64-legacy.apk
+          cp build/app/outputs/flutter-apk/app-x86_64-nightly-release.apk linwood-butterfly-android-x86_64-legacy.apk
+      - name: 🏭 Build architecture production
+        if: ${{ env.BUILD_FLAVOR == 'production' }}
+        run: |
+          flutter build apk -v --release --target-platform android-arm,android-arm64,android-x64 --split-per-abi --flavor production
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-production-release.apk linwood-butterfly-android-arm.apk
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-production-release.apk linwood-butterfly-android-arm64.apk
+          cp build/app/outputs/flutter-apk/app-x86_64-production-release.apk linwood-butterfly-android-x86_64.apk
+      - name: 🏭 Build architecture production (legacy packaging)
+        if: ${{ env.BUILD_FLAVOR == 'production' }}
+        run: |
+          USE_LEGACY_PACKAGING=true flutter build apk -v --release --target-platform android-arm,android-arm64,android-x64 --split-per-abi --flavor production
+          cp build/app/outputs/flutter-apk/app-armeabi-v7a-production-release.apk linwood-butterfly-android-arm-legacy.apk
+          cp build/app/outputs/flutter-apk/app-arm64-v8a-production-release.apk linwood-butterfly-android-arm64-legacy.apk
+          cp build/app/outputs/flutter-apk/app-x86_64-production-release.apk linwood-butterfly-android-x86_64-legacy.apk
+      - name: Check split APKs for 16 KB page support
+        working-directory: .
+        run: |
+          dart run tools/check_android_page_sizes.dart \
+            app/linwood-butterfly-android-arm.apk app/linwood-butterfly-android-arm-legacy.apk \
+            app/linwood-butterfly-android-arm64.apk app/linwood-butterfly-android-arm64-legacy.apk \
+            app/linwood-butterfly-android-x86_64.apk app/linwood-butterfly-android-x86_64-legacy.apk
+      - name: Build Play bundle
+        run: flutter build appbundle -v --release --flavor "$BUILD_FLAVOR"
+      - name: Check Play bundle for 16 KB page support
+        working-directory: .
+        run: |
+          dart run tools/check_android_page_sizes.dart \
+            "app/build/app/outputs/bundle/${BUILD_FLAVOR}Release/app-${BUILD_FLAVOR}-release.aab"
+      - name: 📊 Analyze nightly Android arm64 size
+        if: ${{ env.BUILD_FLAVOR == 'nightly' }}
+        run: |
+          flutter build apk -v --release --flavor nightly --target-platform android-arm64 --split-per-abi --analyze-size --code-size-directory=build/size-analysis/android-arm64-nightly
+          cp "$HOME"/.flutter-devtools/apk-code-size-analysis_*.json build/size-analysis/android-arm64-nightly/
+      - name: 📊 Analyze production Android arm64 size
+        if: ${{ env.BUILD_FLAVOR == 'production' }}
+        run: |
+          flutter build apk -v --release --flavor production --target-platform android-arm64 --split-per-abi --analyze-size --code-size-directory=build/size-analysis/android-arm64-production
+          cp "$HOME"/.flutter-devtools/apk-code-size-analysis_*.json build/size-analysis/android-arm64-production/
+      - name: Archive size analysis
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-size-analysis
+          path: app/build/size-analysis/
+          if-no-files-found: error
+      - name: Archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: apk-arm-build
+          path: app/linwood-butterfly-android-arm.apk
+      - name: Archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: apk-arm64-build
+          path: app/linwood-butterfly-android-arm64.apk
+      - name: Archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: apk-x86_64-build
+          path: app/linwood-butterfly-android-x86_64.apk
+      - name: Archive (legacy arm)
+        uses: actions/upload-artifact@v7
+        with:
+          name: apk-arm-build-legacy
+          path: app/linwood-butterfly-android-arm-legacy.apk
+      - name: Archive (legacy arm64)
+        uses: actions/upload-artifact@v7
+        with:
+          name: apk-arm64-build-legacy
+          path: app/linwood-butterfly-android-arm64-legacy.apk
+      - name: Archive (legacy x86_64)
+        uses: actions/upload-artifact@v7
+        with:
+          name: apk-x86_64-build-legacy
+          path: app/linwood-butterfly-android-x86_64-legacy.apk
+  build-windows:
+    strategy:
+      fail-fast: false
+      matrix:
+        arch:
+          - image: windows-2025
+            name: x86_64
+            dir: x64
+          - image: windows-11-arm
+            name: arm64
+            dir: arm64
+    runs-on: ${{ matrix.arch.image }}
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - name: ⬆️ Checkout
+        uses: actions/checkout@v7
+      - name: Make yq tool available on Windows runners
+        run: |
+          choco install yq
+          choco install innosetup
+      - name: 🦀 Setup Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v2
+        env:
+          CARGO_HOME: ${{ github.workspace }}/.offline-build/windows/cargo
+        with:
+          rust-src-dir: app
+      - uses: subosito/flutter-action@v2.24.0
+        with:
+          flutter-version-file: app/pubspec.yaml
+          channel: "master"
+          cache: true
+          cache-key: "flutter-:os:-:channel:-:version:-:arch:-:hash:"
+          cache-path: "${{ runner.tool_cache }}/flutter/:channel:-:version:-:arch:"
+          pub-cache-path: ${{ github.workspace }}/.offline-build/windows/pub-cache
+      - name: ✅ Enable platforms
+        run: flutter config --enable-windows-desktop
+      - name: 📦 Get helper dependencies
+        run: dart pub get -C ../tools --enforce-lockfile
+      - name: 🏭 Build and prepare offline Windows dependencies
+        run: dart ../tools/build_offline.dart prepare --platform windows --flavor ${{ env.BUILD_FLAVOR }}
+      - name: 📊 Build offline and analyze Windows x86_64 size
+        if: ${{ matrix.arch.name == 'x86_64' }}
+        run: |
+          dart ../tools/build_offline.dart build --platform windows --analyze-size --code-size-directory=build/size-analysis/windows-x86_64
+          New-Item -ItemType Directory -Force build/size-analysis/windows-x86_64 | Out-Null
+          Copy-Item "$env:USERPROFILE/.flutter-devtools/*-code-size-analysis_*.json" build/size-analysis/windows-x86_64/
+      - name: 🏭 Build Windows ARM64 offline
+        if: ${{ matrix.arch.name == 'arm64' }}
+        run: dart ../tools/build_offline.dart build --platform windows
+      - name: Build setup
+        shell: pwsh
+        run: |
+          Get-Content pubspec.yaml | Select-String -Pattern 'version:\s(.+)\+'  | % {Set-Item -Path Env:BUTTERFLY_VERSION -Value "$($_.matches.groups[1])"}
+          & 'C:/Program Files (x86)/Inno Setup 6/ISCC.exe' /DMyAppVersion=$Env:BUTTERFLY_VERSION /DMyAppArch=${{ matrix.arch.dir }} /DMyAppFlavor=${{ env.BUILD_FLAVOR }} ButterflySetup.iss
+      - name: Copy portable start script
+        run: |
+          cp scripts/start.bat build/windows/${{ matrix.arch.dir }}/${{ env.BUILD_FLAVOR }}/runner/Release/
+          cp build/windows/${{ matrix.arch.dir }}/linwood-butterfly-windows-setup.exe linwood-butterfly-windows-setup-${{ matrix.arch.name }}.exe
+          dart ../tools/reproducible.dart "build/windows/${{ matrix.arch.dir }}/${{ env.BUILD_FLAVOR }}/runner/Release" linwood-butterfly-windows-${{ matrix.arch.name }}.zip
+      - name: Archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-${{ matrix.arch.name }}-build
+          path: |
+            app/linwood-butterfly-windows-${{ matrix.arch.name }}.zip
+      - name: Archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-${{ matrix.arch.name }}-setup
+          path: |
+            app/linwood-butterfly-windows-setup-${{ matrix.arch.name }}.exe
+      - name: Archive size analysis
+        if: ${{ matrix.arch.name == 'x86_64' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: windows-x86_64-size-analysis
+          path: app/build/size-analysis/windows-x86_64/
+          if-no-files-found: error
+  build-msix:
+    name: build-msix
+    runs-on: windows-2025
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - name: ⬆️ Checkout
+        uses: actions/checkout@v7
+      - name: 🦀 Setup Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v2
+        with:
+          rust-src-dir: app
+      - uses: subosito/flutter-action@v2.24.0
+        with:
+          flutter-version-file: app/pubspec.yaml
+          cache: true
+      - name: 📦 Get dependencies
+        run: |
+          flutter pub get
+      - name: 🎨 Apply native branding
+        run: dart run ../tools/apply_branding.dart ${{ env.BUILD_FLAVOR }} windows
+      - name: 🏭 Build MSIX
+        shell: pwsh
+        run: |
+          flutter build windows --release --flavor ${{ env.BUILD_FLAVOR }}
+          New-Item -ItemType Directory -Force build/windows/x64/runner | Out-Null
+          Copy-Item -Recurse -Force build/windows/x64/${{ env.BUILD_FLAVOR }}/runner/Release build/windows/x64/runner/
+          dart run msix:create --build-windows=false --store --publisher=CN=65D7F4F8-0161-49EC-99AF-FB7512A29831
+      - name: Archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: msix-build
+          path: app/build/windows/x64/runner/Release/butterfly.msix
+          if-no-files-found: error
+  build-linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        arch:
+          - image: ubuntu-24.04
+            name: x86_64
+            dir: x64
+            appimage: x86_64
+            gdk_pixbuf_dev: libgdk-pixbuf2.0-dev
+          - image: ubuntu-24.04-arm
+            name: arm64
+            dir: arm64
+            appimage: aarch64
+            gdk_pixbuf_dev: libgdk-pixbuf2.0-dev
+    runs-on: ${{ matrix.arch.image }}
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - name: ⬆️ Checkout
+        uses: actions/checkout@v7
+      - name: Get dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python3-pip \
+            python3-setuptools \
+            desktop-file-utils \
+            ${{ matrix.arch.gdk_pixbuf_dev }} \
+            fakeroot \
+            strace \
+            fuse \
+            libgtk-3-dev \
+            libx11-dev \
+            libxi-dev \
+            pkg-config \
+            cmake \
+            ninja-build \
+            libblkid-dev \
+            liblzma-dev \
+            clang \
+            dpkg-dev \
+            patchelf \
+            alien \
+            libsecret-1-dev \
+            libjsoncpp-dev \
+            rpm
+      - name: 🦀 Setup Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v2
+        env:
+          CARGO_HOME: ${{ github.workspace }}/.offline-build/linux/cargo
+        with:
+          rust-src-dir: app
+      - uses: subosito/flutter-action@v2.24.0
+        with:
+          flutter-version-file: app/pubspec.yaml
+          channel: "master"
+          cache: true
+          cache-key: "flutter-:os:-:channel:-:version:-:arch:-:hash:"
+          cache-path: "${{ runner.tool_cache }}/flutter/:channel:-:version:-:arch:"
+          pub-cache-path: ${{ github.workspace }}/.offline-build/linux/pub-cache
+      - name: ✅ Enable platforms
+        run: |
+          rm -f "$(dirname "$(dirname "$(command -v flutter)")")/engine/src/.gn"
+          flutter config --enable-linux-desktop
+      - name: 📦 Get helper dependencies
+        run: dart pub get -C ../tools --enforce-lockfile
+      - name: 🎨 Apply native branding
+        run: dart ../tools/apply_branding.dart ${{ env.BUILD_FLAVOR }} linux
+      - name: 🏭 Build and prepare offline Linux dependencies
+        run: dart ../tools/build_offline.dart prepare --platform linux --flavor "$BUILD_FLAVOR"
+      - name: 📊 Build without network access and analyze Linux x86_64 size
+        if: ${{ matrix.arch.name == 'x86_64' }}
+        run: |
+          sudo unshare --net -- bash -euc '
+            ip link set lo up
+            exec runuser -u "$1" -- env PATH="$4" "$2" ../tools/build_offline.dart build --platform linux --flutter "$3" \
+              --analyze-size --code-size-directory=build/size-analysis/linux-x86_64
+          ' offline-build "$(id -un)" "$(command -v dart)" "$(command -v flutter)" "$PATH"
+          cp "$HOME"/.flutter-devtools/*-code-size-analysis_*.json build/size-analysis/linux-x86_64/
+      - name: 🏭 Build Linux ARM64 without network access
+        if: ${{ matrix.arch.name == 'arm64' }}
+        run: |
+          sudo unshare --net -- bash -euc '
+            ip link set lo up
+            exec runuser -u "$1" -- env PATH="$4" "$2" ../tools/build_offline.dart build --platform linux --flutter "$3"
+          ' offline-build "$(id -un)" "$(command -v dart)" "$(command -v flutter)" "$PATH"
+      - name: 🏭 Make binary executable
+        run: |
+          chmod +x build/linux/${{ matrix.arch.dir }}/${{ env.BUILD_FLAVOR }}/release/bundle/butterfly
+      - name: Update files to arm64
+        if: ${{ matrix.arch.dir == 'arm64' }}
+        run: |
+          sed -i 's/^Architecture: amd64/Architecture: arm64/' linux/debian/DEBIAN/control
+      - name: Build .deb executable
+        run: |
+          cp -fr build/linux/${{ matrix.arch.dir }}/${{ env.BUILD_FLAVOR }}/release/bundle linux/debian/usr/bin
+          dpkg-deb --build --root-owner-group linux/debian
+          cp linux/*.deb linwood-butterfly-linux-${{ matrix.arch.name }}.deb
+      - name: Build .rpm executable
+        run: |
+          bash scripts/build-rpm.sh -d ${{ matrix.arch.dir }} -b ${{ matrix.arch.name }} -f ${{ env.BUILD_FLAVOR }}
+      - name: Build .AppImage executable
+        run: |
+          wget -O appimagetool.AppImage https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-${{ matrix.arch.appimage }}.AppImage
+          chmod +x appimagetool.AppImage
+          # Build AppDir
+          mkdir -p AppDir/usr/bin
+          # move bundle folder to AppDir
+          cp build/linux/${{ matrix.arch.dir }}/${{ env.BUILD_FLAVOR }}/release/bundle/* AppDir/usr/bin/ -r
+          mkdir -p AppDir/usr/share/icons/hicolor
+          cp linux/debian/usr/share/icons/hicolor AppDir/usr/share/icons/ -r
+          mkdir -p AppDir/usr/share/metainfo/
+          cp linux/debian/usr/share/metainfo/dev.linwood.butterfly.appdata.xml AppDir/usr/share/metainfo/
+          mkdir -p AppDir/usr/share/applications/
+          cp linux/debian/usr/share/applications/dev.linwood.butterfly.desktop AppDir/usr/share/applications/
+          ln -s usr/share/applications/dev.linwood.butterfly.desktop AppDir/dev.linwood.butterfly.desktop
+          ln -s usr/bin/butterfly AppDir/AppRun
+          ln -s usr/share/icons/hicolor/256x256/apps/dev.linwood.butterfly.png AppDir/dev.linwood.butterfly.png
+          # Build AppImage
+          UPDATE_INFO="gh-releases-zsync|LinwoodDev|butterfly|stable|linwood-butterfly-linux-${{ matrix.arch.name }}.AppImage.zsync"
+          if [[ "${{ env.BUILD_FLAVOR }}" == "nightly" ]]; then
+            UPDATE_INFO="gh-releases-zsync|LinwoodDev|butterfly|nightly|linwood-butterfly-linux-${{ matrix.arch.name }}.AppImage.zsync"
+          fi
+          ./appimagetool.AppImage -u "$UPDATE_INFO" AppDir linwood-butterfly-linux-${{ matrix.arch.name }}.AppImage
+      - name: Copy nessessary files
+        run: |
+          BRANDING_LOGO=images/logo.svg
+          if [[ "${{ env.BUILD_FLAVOR }}" == "nightly" ]]; then BRANDING_LOGO=images/nightly.svg; fi
+          cp "$BRANDING_LOGO" build/linux/${{ matrix.arch.dir }}/${{ env.BUILD_FLAVOR }}/release/bundle/dev.linwood.butterfly.svg
+          mkdir -p build/linux/${{ matrix.arch.dir }}/${{ env.BUILD_FLAVOR }}/release/bundle/usr/share
+          cp -r linux/debian/usr/share build/linux/${{ matrix.arch.dir }}/${{ env.BUILD_FLAVOR }}/release/bundle/usr
+      - name: Copy portable start script
+        run: |
+          chmod +x scripts/start.sh
+          cp scripts/start.sh build/linux/${{ matrix.arch.dir }}/${{ env.BUILD_FLAVOR }}/release/bundle
+          dart ../tools/reproducible.dart "build/linux/${{ matrix.arch.dir }}/${{ env.BUILD_FLAVOR }}/release/bundle" linwood-butterfly-linux-${{ matrix.arch.name }}.tar.gz
+      - name: Archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux-${{ matrix.arch.name }}-build
+          path: |
+            app/linwood-butterfly-linux-${{ matrix.arch.name }}.tar.gz
+      - name: Archive .deb
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux-${{ matrix.arch.name }}-deb
+          path: |
+            app/linwood-butterfly-linux-${{ matrix.arch.name }}.deb
+      - name: Archive .rpm
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux-${{ matrix.arch.name }}-rpm
+          path: |
+            app/build/linwood-butterfly-linux-${{ matrix.arch.name }}.rpm
+      - name: Archive .AppImage
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux-${{ matrix.arch.name }}-appimage
+          path: |
+            app/linwood-butterfly-linux-${{ matrix.arch.name }}.AppImage
+            app/linwood-butterfly-linux-${{ matrix.arch.name }}.AppImage.zsync
+      - name: Archive size analysis
+        if: ${{ matrix.arch.name == 'x86_64' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: linux-x86_64-size-analysis
+          path: app/build/size-analysis/linux-x86_64/
+          if-no-files-found: error
+  build-macos:
+    runs-on: macos-26
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - name: ⬆️ Checkout
+        uses: actions/checkout@v7
+      - name: 🦀 Setup Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v2
+        env:
+          CARGO_HOME: ${{ github.workspace }}/.offline-build/macos/cargo
+        with:
+          rust-src-dir: app
+      - uses: subosito/flutter-action@v2.24.0
+        with:
+          flutter-version-file: app/pubspec.yaml
+          cache: true
+          pub-cache-path: ${{ github.workspace }}/.offline-build/macos/pub-cache
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - name: ✅ Enable platforms
+        run: flutter config --enable-macos-desktop
+      - name: 📦 Get helper dependencies
+        run: dart pub get -C ../tools --enforce-lockfile
+      - name: 🎨 Apply native branding
+        run: dart ../tools/apply_branding.dart ${{ env.BUILD_FLAVOR }} macos
+      - name: 🏭 Build and prepare offline macOS dependencies
+        run: dart ../tools/build_offline.dart prepare --platform macos --flavor "$BUILD_FLAVOR"
+      - name: 🏭 Build macOS offline
+        run: dart ../tools/build_offline.dart build --platform macos
+      - name: Zip file
+        run: dart ../tools/reproducible.dart build/macos/Build/Products/Release/butterfly.app build/macos/Build/Products/Release/linwood-butterfly-macos.zip butterfly.app
+      - name: Setup node
+        uses: actions/setup-node@v7
+        with:
+          node-version: 26
+      - name: Install appdmg
+        run: |
+          python3 -m pip install setuptools
+          npm install -g appdmg
+      - name: Create dmg
+        run: |
+          appdmg DmgSetup.json linwood-butterfly-macos.dmg
+      - name: Archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: macos-build
+          path: |
+            app/build/macos/Build/Products/Release/linwood-butterfly-macos.zip
+      - name: Archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: macos-dmg
+          path: |
+            app/linwood-butterfly-macos.dmg
+
+  build-ipa:
+    name: build-ipa (iOS)
+    runs-on: macos-26
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - name: ⬆️ Checkout
+        uses: actions/checkout@v7
+      - name: 🦀 Setup Rust
+        uses: actions-rust-lang/setup-rust-toolchain@v2
+        env:
+          CARGO_HOME: ${{ github.workspace }}/.offline-build/ios/cargo
+        with:
+          rust-src-dir: app
+      - uses: subosito/flutter-action@v2.24.0
+        with:
+          flutter-version-file: app/pubspec.yaml
+          cache: true
+          pub-cache-path: ${{ github.workspace }}/.offline-build/ios/pub-cache
+      - name: 📦 Get helper dependencies
+        run: dart pub get -C ../tools --enforce-lockfile
+      - name: 🎨 Apply native branding
+        run: dart ../tools/apply_branding.dart ${{ env.BUILD_FLAVOR }} ios
+      - name: 🏭 Build and prepare offline iOS dependencies
+        run: dart ../tools/build_offline.dart prepare --platform ios --flavor "$BUILD_FLAVOR"
+      - name: 🏭 Build iOS offline
+        run: dart ../tools/build_offline.dart build --platform ios
+      - name: Packing IPA
+        run: |
+          dart ../tools/reproducible.dart build/ios/iphoneos/Runner.app build/ios/iphoneos/linwood-butterfly-ios.ipa Payload/Runner.app
+      #          ls -l linwood-butterfly-ios.ipa
+      - name: Archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: ipa-build
+          path: app/build/ios/iphoneos/linwood-butterfly-ios.ipa
+          compression-level: 0 #ipa is already compressed
+  build-docker:
+    runs-on: ubuntu-26.04
+    if: github.event_name != 'pull_request'
+    steps:
+      - name: ⬆️ Checkout
+        uses: actions/checkout@v7
+      - name: Set Docker tag
+        id: docker_tag
+        run: |
+          if [[ "${GITHUB_REF}" == "refs/heads/main" ]]; then
+            echo "tag=latest" >> $GITHUB_ENV
+          elif [[ "${GITHUB_REF}" == "refs/heads/develop" ]]; then
+            echo "tag=dev" >> $GITHUB_ENV
+          elif [[ "${GITHUB_REF}" == refs/tags/v* || "${GITHUB_REF}" == "refs/tags/stable" || "${GITHUB_REF}" == "refs/tags/nightly" ]]; then
+            echo "tag=${GITHUB_REF#refs/tags/}" >> $GITHUB_ENV
+          else
+            echo "tag=unknown" >> $GITHUB_ENV
+          fi
+      - name: Log Docker tag
+        run: echo "Docker tag is ${{ env.tag }}"
+      - name: Login to Docker Hub
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v4
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+      - name: Build and push Docker image
+        uses: docker/build-push-action@v7
+        if: ${{ env.tag != 'unknown' }}
+        with:
+          context: .
+          file: ./Dockerfile
+          push: true
+          tags: linwooddev/butterfly:${{ env.tag }}
+          build-args: |
+            BUILD_FLAVOR=${{ env.BUILD_FLAVOR }}
+  deploy:
+    runs-on: ubuntu-26.04
+    if: github.event_name != 'pull_request'
+    permissions:
+      contents: write
+    outputs:
+      version: ${{ steps.setup.outputs.BUTTERFLY_VERSION }}
+      build_number: ${{ steps.setup.outputs.BUTTERFLY_BUILD_NUMBER }}
+    needs:
+      - build-apk
+      - build-windows
+      - build-linux
+      - build-macos
+      - build-ipa
+    steps:
+      - name: ⬆️ Checkout
+        uses: actions/checkout@v7
+        env:
+          CI_PAT: ${{ secrets.CI_PAT }}
+        with:
+          token: ${{ env.CI_PAT }}
+      - name: Setup git
+        id: setup
+        run: |
+          BUTTERFLY_VERSION_REGEX="version:\s(.+)\+(.+)"
+          [[ $(grep -E "${BUTTERFLY_VERSION_REGEX}" app/pubspec.yaml) =~ ${BUTTERFLY_VERSION_REGEX} ]]
+          BUTTERFLY_VERSION="${BASH_REMATCH[1]}"
+          echo "BUTTERFLY_VERSION=${BUTTERFLY_VERSION}" >> $GITHUB_ENV
+          echo "BUTTERFLY_VERSION=${BUTTERFLY_VERSION}" >> $GITHUB_OUTPUT
+          BUTTERFLY_BUILD_NUMBER="${BASH_REMATCH[2]}"
+          echo "BUTTERFLY_BUILD_NUMBER=${BUTTERFLY_BUILD_NUMBER}" >> $GITHUB_ENV
+          echo "BUTTERFLY_BUILD_NUMBER=${BUTTERFLY_BUILD_NUMBER}" >> $GITHUB_OUTPUT
+          git config --global user.email "ci@linwood.dev"
+          git config --global user.name "Linwood CI"
+      - uses: actions/download-artifact@v8
+        with:
+          name: apk-build-legacy
+      - uses: actions/download-artifact@v8
+        with:
+          name: apk-build
+      - uses: actions/download-artifact@v8
+        with:
+          name: apk-arm-build
+      - uses: actions/download-artifact@v8
+        with:
+          name: apk-arm64-build
+      - uses: actions/download-artifact@v8
+        with:
+          name: apk-x86_64-build
+      - uses: actions/download-artifact@v8
+        with:
+          name: apk-arm-build-legacy
+      - uses: actions/download-artifact@v8
+        with:
+          name: apk-arm64-build-legacy
+      - uses: actions/download-artifact@v8
+        with:
+          name: apk-x86_64-build-legacy
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-arm64-build
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-x86_64-build
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-x86_64-build
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-x86_64-deb
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-x86_64-rpm
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-x86_64-appimage
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-arm64-build
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-arm64-deb
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-arm64-rpm
+      - uses: actions/download-artifact@v8
+        with:
+          name: linux-arm64-appimage
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-x86_64-setup
+      - uses: actions/download-artifact@v8
+        with:
+          name: windows-arm64-setup
+      - uses: actions/download-artifact@v8
+        with:
+          name: macos-build
+      - uses: actions/download-artifact@v8
+        with:
+          name: macos-dmg
+      - uses: actions/download-artifact@v8
+        with:
+          name: ipa-build
+      - name: Configure git
+        if: ${{ github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/main' }}
+        run: |
+          git --version
+          git config --global user.email "actions@github.com"
+          git config --global user.name "Actions"
+          git pull --tags
+      - name: Add checksums
+        run: |
+          output_file="checksums.txt"
+
+          # Empty the output file if it exists
+          > "$output_file"
+
+          # Find and loop through all files starting with "linwood-butterfly" in the current directory
+          for file in linwood-butterfly*; do
+            # Check if the file exists (in case no matches were found)
+            if [ -f "$file" ]; then
+              # Append sha256sum to the output file in the format "hash  filename"
+              sha256sum "$file" >> "$output_file"
+            fi
+          done
+
+          echo "SHA256 hashes for files starting with 'linwood-butterfly' saved to $output_file"
+      - name: 🚀 Deploy stable
+        if: ${{ env.BUILD_FLAVOR == 'production' && (github.ref == 'refs/tags/stable' || github.event_name == 'release') }}
+        uses: softprops/action-gh-release@v3
+        continue-on-error: true
+        with:
+          prerelease: true
+          tag_name: stable
+          files: |
+            linwood-butterfly-windows-setup-x86_64.exe
+            linwood-butterfly-windows-x86_64.zip
+            linwood-butterfly-windows-setup-arm64.exe
+            linwood-butterfly-windows-arm64.zip
+            linwood-butterfly-linux-x86_64.tar.gz
+            linwood-butterfly-linux-x86_64.deb
+            linwood-butterfly-linux-x86_64.rpm
+            linwood-butterfly-linux-x86_64.AppImage
+            linwood-butterfly-linux-x86_64.AppImage.zsync
+            linwood-butterfly-linux-arm64.tar.gz
+            linwood-butterfly-linux-arm64.deb
+            linwood-butterfly-linux-arm64.rpm
+            linwood-butterfly-linux-arm64.AppImage
+            linwood-butterfly-linux-arm64.AppImage.zsync
+            linwood-butterfly-macos.zip
+            linwood-butterfly-macos.dmg
+            linwood-butterfly-android.apk
+            linwood-butterfly-android-arm.apk
+            linwood-butterfly-android-arm64.apk
+            linwood-butterfly-android-x86_64.apk
+            linwood-butterfly-android-legacy.apk
+            linwood-butterfly-android-arm-legacy.apk
+            linwood-butterfly-android-arm64-legacy.apk
+            linwood-butterfly-android-x86_64-legacy.apk
+            linwood-butterfly-ios.ipa
+            checksums.txt
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: 🚀 Deploy nightly
+        if: ${{ github.ref == 'refs/tags/nightly' }}
+        uses: softprops/action-gh-release@v3
+        continue-on-error: true
+        with:
+          prerelease: true
+          tag_name: nightly
+          files: |
+            linwood-butterfly-windows-setup-x86_64.exe
+            linwood-butterfly-windows-x86_64.zip
+            linwood-butterfly-windows-setup-arm64.exe
+            linwood-butterfly-windows-arm64.zip
+            linwood-butterfly-linux-x86_64.tar.gz
+            linwood-butterfly-linux-x86_64.deb
+            linwood-butterfly-linux-x86_64.rpm
+            linwood-butterfly-linux-x86_64.AppImage
+            linwood-butterfly-linux-x86_64.AppImage.zsync
+            linwood-butterfly-linux-arm64.tar.gz
+            linwood-butterfly-linux-arm64.deb
+            linwood-butterfly-linux-arm64.rpm
+            linwood-butterfly-linux-arm64.AppImage
+            linwood-butterfly-linux-arm64.AppImage.zsync
+            linwood-butterfly-macos.zip
+            linwood-butterfly-macos.dmg
+            linwood-butterfly-android.apk
+            linwood-butterfly-android-arm.apk
+            linwood-butterfly-android-arm64.apk
+            linwood-butterfly-android-x86_64.apk
+            linwood-butterfly-android-legacy.apk
+            linwood-butterfly-android-arm-legacy.apk
+            linwood-butterfly-android-arm64-legacy.apk
+            linwood-butterfly-android-x86_64-legacy.apk
+            linwood-butterfly-ios.ipa
+            checksums.txt
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Release
+        uses: softprops/action-gh-release@v3
+        if: startsWith(github.ref, 'refs/tags/v')
+        with:
+          files: |
+            linwood-butterfly-windows-setup-x86_64.exe
+            linwood-butterfly-windows-x86_64.zip
+            linwood-butterfly-windows-setup-arm64.exe
+            linwood-butterfly-windows-arm64.zip
+            linwood-butterfly-linux-x86_64.tar.gz
+            linwood-butterfly-linux-x86_64.deb
+            linwood-butterfly-linux-x86_64.rpm
+            linwood-butterfly-linux-x86_64.AppImage
+            linwood-butterfly-linux-x86_64.AppImage.zsync
+            linwood-butterfly-linux-arm64.tar.gz
+            linwood-butterfly-linux-arm64.deb
+            linwood-butterfly-linux-arm64.rpm
+            linwood-butterfly-linux-arm64.AppImage
+            linwood-butterfly-linux-arm64.AppImage.zsync
+            linwood-butterfly-macos.zip
+            linwood-butterfly-macos.dmg
+            linwood-butterfly-android.apk
+            linwood-butterfly-android-arm.apk
+            linwood-butterfly-android-arm64.apk
+            linwood-butterfly-android-x86_64.apk
+            linwood-butterfly-android-legacy.apk
+            linwood-butterfly-android-arm-legacy.apk
+            linwood-butterfly-android-arm64-legacy.apk
+            linwood-butterfly-android-x86_64-legacy.apk
+            linwood-butterfly-ios.ipa
+            checksums.txt
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+  deploy-to-microsoft-store:
+    needs: [build-msix, deploy]
+    if: >-
+      github.event_name == 'push' &&
+      github.repository == 'LinwoodDev/Butterfly' &&
+      (github.ref == 'refs/tags/stable' || github.ref == 'refs/tags/nightly')
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+        with:
+          name: msix-build
+          path: store
+      - uses: microsoft/microsoft-store-apppublisher@v1.4
+        with:
+          version: v0.4.5
+      - uses: subosito/flutter-action@v2.24.0
+        with:
+          flutter-version-file: app/pubspec.yaml
+          cache: true
+      - name: Install release tooling
+        run: dart pub get -C tools
+      - name: Upload MSIX, update release notes and submit for certification
+        shell: bash
+        env:
+          VERSION: ${{ needs.deploy.outputs.version }}
+          BUILD_NUMBER: ${{ needs.deploy.outputs.build_number }}
+          MSSTORE_TENANT_ID: ${{ secrets.MSSTORE_TENANT_ID }}
+          MSSTORE_SELLER_ID: ${{ secrets.MSSTORE_SELLER_ID }}
+          MSSTORE_CLIENT_ID: ${{ secrets.MSSTORE_CLIENT_ID }}
+          MSSTORE_CLIENT_SECRET: ${{ secrets.MSSTORE_CLIENT_SECRET }}
+          MSSTORE_PRODUCT_ID: ${{ secrets.MSSTORE_PRODUCT_ID }}
+          MSSTORE_NIGHTLY_PRODUCT_ID: ${{ secrets.MSSTORE_NIGHTLY_PRODUCT_ID }}
+        run: |
+          set -euo pipefail
+          case "$GITHUB_REF" in
+            refs/tags/stable)
+              product="$MSSTORE_PRODUCT_ID"
+              expected=9NB8293GBSNN
+              ;;
+            refs/tags/nightly)
+              product="$MSSTORE_NIGHTLY_PRODUCT_ID"
+              expected=9P9B321ZKS8H
+              ;;
+            *) exit 1 ;;
+          esac
+          if [[ "${product^^}" != "$expected" ]]; then
+            echo "::error::Missing or incorrect Microsoft Store product ID for $GITHUB_REF"
+            exit 1
+          fi
+          test -s store/butterfly.msix
+          msstore reconfigure --tenantId "${MSSTORE_TENANT_ID:?}" --sellerId "${MSSTORE_SELLER_ID:?}" \
+            --clientId "${MSSTORE_CLIENT_ID:?}" --clientSecret "${MSSTORE_CLIENT_SECRET:?}"
+          dart run tools/publish_msstore.dart "$product" "$GITHUB_REF_NAME" "$VERSION" "$BUILD_NUMBER"
+  deploy-to-play-store:
+    runs-on: ubuntu-26.04
+    if: ${{ startsWith(github.ref, 'refs/tags/') }}
+    defaults:
+      run:
+        working-directory: app
+    env:
+      PLAY_STORE_CREDENTIALS: ${{ secrets.PLAY_STORE_CREDENTIALS }}
+    steps:
+      - name: ⬆️ Checkout
+        uses: actions/checkout@v7
+        with:
+          token: ${{ secrets.CI_PAT }}
+      - name: Setup git
+        run: |
+          git config --global user.email "ci@linwood.dev"
+          git config --global user.name "Linwood CI"
+      - name: Import files
+        env:
+          KEY_JKS: ${{ secrets.KEY_JKS }}
+          KEY_PROPERTIES: ${{ secrets.KEY_PROPERTIES }}
+          PLAY_STORE_CREDENTIALS: ${{ secrets.PLAY_STORE_CREDENTIALS }}
+        if: ${{ env.PLAY_STORE_CREDENTIALS != '' }}
+        run: |
+          cd android
+          if [[ -n "$KEY_PROPERTIES" ]] ; then echo "$KEY_PROPERTIES" | base64 --decode > key.properties  ; fi
+          if [[ -n "$KEY_JKS" ]] ; then echo "$KEY_JKS" | base64 --decode > key.jks  ; fi
+          echo "$PLAY_STORE_CREDENTIALS" | base64 --decode > play-store-credentials.json
+      - name: 🔧 Setup java
+        uses: actions/setup-java@v6
+        with:
+          java-version: "21"
+          distribution: "temurin"
+      - uses: subosito/flutter-action@v2.24.0
+        with:
+          flutter-version-file: app/pubspec.yaml
+          cache: true
+      - name: 📦 Get dependencies
+        run: |
+          flutter pub get
+          flutter doctor -v
+      - name: Setup Fastlane
+        uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "4.0.10"
+          bundler-cache: true
+          working-directory: app/android
+      - name: 🚀 Deploy to Play Store
+        if: ${{ github.ref == 'refs/tags/stable' && env.PLAY_STORE_CREDENTIALS != '' }}
+        env:
+          PLAY_STORE_CREDENTIALS: ${{ secrets.PLAY_STORE_CREDENTIALS }}
+        run: bundle exec fastlane deploy
+        working-directory: app/android
+      - name: 🚀 Deploy to Play Store
+        if: ${{ github.ref == 'refs/tags/nightly' && env.PLAY_STORE_CREDENTIALS != '' }}
+        env:
+          PLAY_STORE_CREDENTIALS: ${{ secrets.PLAY_STORE_CREDENTIALS }}
+        run: bundle exec fastlane beta
+        working-directory: app/android
+  publish-winget:
+    # The versioned installers are uploaded by the release run, not the tag push.
+    needs: [deploy]
+    if: >-
+      github.event_name == 'release' &&
+      github.repository == 'LinwoodDev/Butterfly' &&
+      github.ref == format('refs/tags/v{0}', needs.deploy.outputs.version)
+    runs-on: windows-latest
+    steps:
+      - uses: vedantmgoyal2009/winget-releaser@v2
+        with:
+          identifier: ${{ env.BUILD_FLAVOR == 'production' && 'LinwoodCloud.Butterfly' || 'LinwoodCloud.Butterfly.Nightly' }}
+          version: ${{ needs.deploy.outputs.version }}
+          release-tag: ${{ github.ref_name }}
+          token: ${{ secrets.CI_PAT }}
+  update-flathub-beta:
+    name: Update Flathub beta
+    needs:
+      - deploy
+    if: >-
+      ${{
+        github.event_name == 'release' &&
+        github.event.action == 'published' &&
+        github.event.release.prerelease == true
+      }}
+    runs-on: ubuntu-26.04
+
+    permissions:
+      contents: read
+
+    concurrency:
+      group: flathub-beta-${{ github.event.release.tag_name }}
+      cancel-in-progress: false
+
+    env:
+      FLATHUB_REPOSITORY: flathub/dev.linwood.butterfly
+      FLATHUB_MANIFEST: dev.linwood.butterfly.json
+      RELEASE_TAG: ${{ github.event.release.tag_name }}
+
+    steps:
+      - name: Download release checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p release
+
+          for attempt in {1..12}; do
+            rm -f release/checksums.txt
+
+            if gh release download "$RELEASE_TAG" \
+              --repo "$GITHUB_REPOSITORY" \
+              --pattern checksums.txt \
+              --dir release; then
+              break
+            fi
+
+            echo "Release assets are not available yet, retrying..."
+            sleep 10
+          done
+
+          test -s release/checksums.txt
+
+      - name: Read Linux checksums
+        id: checksums
+        run: |
+          X86_64_SHA="$(
+            awk '$2 == "linwood-butterfly-linux-x86_64.tar.gz" {
+              print $1
+            }' release/checksums.txt
+          )"
+
+          ARM64_SHA="$(
+            awk '$2 == "linwood-butterfly-linux-arm64.tar.gz" {
+              print $1
+            }' release/checksums.txt
+          )"
+
+          if [[ ! "$X86_64_SHA" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "Invalid or missing x86_64 checksum"
+            exit 1
+          fi
+
+          if [[ ! "$ARM64_SHA" =~ ^[0-9a-f]{64}$ ]]; then
+            echo "Invalid or missing arm64 checksum"
+            exit 1
+          fi
+
+          echo "x86_64=$X86_64_SHA" >> "$GITHUB_OUTPUT"
+          echo "arm64=$ARM64_SHA" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout Flathub beta branch
+        uses: actions/checkout@v7
+        with:
+          repository: flathub/dev.linwood.butterfly
+          ref: beta
+          token: ${{ secrets.CI_PAT }}
+          fetch-depth: 0
+          path: flathub
+
+      - name: Update Flathub manifest
+        env:
+          X86_64_SHA: ${{ steps.checksums.outputs.x86_64 }}
+          ARM64_SHA: ${{ steps.checksums.outputs.arm64 }}
+        run: |
+          python3 <<'PY'
+          import os
+          import re
+          from pathlib import Path
+
+          manifest = Path("flathub") / os.environ["FLATHUB_MANIFEST"]
+          release_tag = os.environ["RELEASE_TAG"]
+
+          files = {
+              "linwood-butterfly-linux-x86_64.tar.gz": os.environ["X86_64_SHA"],
+              "linwood-butterfly-linux-arm64.tar.gz": os.environ["ARM64_SHA"],
+          }
+
+          lines = manifest.read_text(encoding="utf-8").splitlines()
+          updated = set()
+
+          for index, line in enumerate(lines):
+              for filename, checksum in files.items():
+                  if '"url":' not in line or filename not in line:
+                      continue
+
+                  indent = line[: len(line) - len(line.lstrip())]
+                  lines[index] = (
+                      f'{indent}"url": '
+                      f'"https://github.com/LinwoodDev/Butterfly/'
+                      f'releases/download/{release_tag}/{filename}",'
+                  )
+
+                  for checksum_index in range(
+                      index + 1,
+                      min(index + 6, len(lines)),
+                  ):
+                      if '"sha256":' not in lines[checksum_index]:
+                          continue
+
+                      lines[checksum_index] = re.sub(
+                          r'"sha256":\s*"[^"]+"',
+                          f'"sha256": "{checksum}"',
+                          lines[checksum_index],
+                      )
+                      updated.add(filename)
+                      break
+
+          missing = set(files) - updated
+          if missing:
+              raise RuntimeError(
+                  f"Could not update manifest entries: {sorted(missing)}"
+              )
+
+          manifest.write_text(
+              "\n".join(lines) + "\n",
+              encoding="utf-8",
+          )
+          PY
+
+      - name: Commit and push update branch
+        id: push
+        working-directory: flathub
+        run: |
+          VERSION="${RELEASE_TAG#v}"
+          BRANCH="automation/butterfly-$VERSION"
+
+          echo "branch=$BRANCH" >> "$GITHUB_OUTPUT"
+
+          if git diff --quiet -- "$FLATHUB_MANIFEST"; then
+            echo "Manifest already contains this release"
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          git config user.name "Linwood CI"
+          git config user.email "ci@linwood.dev"
+
+          git checkout -B "$BRANCH"
+          git add "$FLATHUB_MANIFEST"
+          git commit -m "Update Butterfly to $VERSION"
+          git push --force origin "HEAD:refs/heads/$BRANCH"
+
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Create Flathub beta pull request
+        if: steps.push.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.CI_PAT }}
+          BRANCH: ${{ steps.push.outputs.branch }}
+        run: |
+          EXISTING_PR="$(
+            gh pr list \
+              --repo "$FLATHUB_REPOSITORY" \
+              --base beta \
+              --head "$BRANCH" \
+              --state open \
+              --json number \
+              --jq '.[0].number // empty'
+          )"
+
+          if [[ -n "$EXISTING_PR" ]]; then
+            echo "Pull request #$EXISTING_PR already exists"
+            exit 0
+          fi
+
+          VERSION="${RELEASE_TAG#v}"
+
+          cat > /tmp/flathub-pr.md <<EOF
+          Automated update for Butterfly $VERSION.
+
+          Release:
+          $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$RELEASE_TAG
+
+          The download URLs and SHA256 checksums for the x86_64 and arm64
+          Linux archives were generated from the published release assets.
+          EOF
+
+          gh pr create \
+            --repo "$FLATHUB_REPOSITORY" \
+            --base beta \
+            --head "$BRANCH" \
+            --title "Update Butterfly to $VERSION" \
+            --body-file /tmp/flathub-pr.md

@@ -1,0 +1,252 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:archive/archive.dart';
+import 'package:butterfly/helpers/element.dart';
+import 'package:butterfly/services/import.dart';
+import 'package:butterfly/models/defaults.dart';
+import 'package:butterfly_api/butterfly_api.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:image/image.dart' as img;
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:lw_file_system/lw_file_system.dart';
+import 'package:lw_sysapi/lw_sysapi.dart';
+import 'package:material_leap/material_leap.dart';
+import 'package:butterfly/src/generated/i18n/app_localizations.dart';
+import 'package:mocktail/mocktail.dart';
+
+import '../helpers/mocks.dart';
+
+class _Clipboard extends Mock implements ClipboardManager {}
+
+void main() {
+  testWidgets('importing a pack into a note bundles it on export', (
+    tester,
+  ) async {
+    late BuildContext context;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Builder(
+          builder: (value) {
+            context = value;
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    final pack = DocumentDefaults.createPack().setName('Watercolors');
+    final document = DocumentDefaults.createDocument();
+    final importing = ImportService(
+      context,
+      useDefaultStorage: false,
+    ).importBfly(pack.exportAsBytes(), document: document);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Import'));
+    await tester.pumpAndSettle();
+    final result = await importing;
+    final exported = await tester.runAsync(() => result!.export());
+    expect(exported!.getBundledPack('Watercolors')?.name, 'Watercolors');
+  });
+
+  testWidgets('pasting a copied image imports it into a different note', (
+    tester,
+  ) async {
+    final png = img.encodePng(img.Image(width: 2, height: 3));
+    final (source, path) = DocumentDefaults.createDocument().importImage(
+      png,
+      'png',
+    );
+    final page = DocumentPage(
+      layers: [
+        DocumentLayer(
+          content: [ImageElement(source: path, width: 2, height: 3)],
+        ),
+      ],
+    );
+    final clipboard = _Clipboard();
+    when(() => clipboard.getContent(types: any(named: 'types'))).thenReturn((
+      type: AssetFileType.page.getMimeTypes().first,
+      data: utf8.encode(jsonEncode(page.toDataJson(source))),
+    ));
+    late BuildContext context;
+    await tester.pumpWidget(
+      RepositoryProvider<ClipboardManager>.value(
+        value: clipboard,
+        child: Builder(
+          builder: (value) {
+            context = value;
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+
+    final destination = DocumentDefaults.createDocument();
+    expect(destination.getAsset(path), isNull);
+    final pasted = await tester.runAsync(() async {
+      final result = await ImportService(context)
+          .importClipboard(destination, position: const Offset(15, 20));
+      return result!.export();
+    });
+    final image = pasted!.getPage()!.content.single as ImageElement;
+    expect(image.position, const Point<double>(15, 20));
+    expect(pasted.getAsset(image.source), png);
+  });
+
+  testWidgets(
+    'imported document titles cannot choose the destination directory',
+    (tester) async {
+      late BuildContext context;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: const [
+            ...AppLocalizations.localizationsDelegates,
+            LeapLocalizations.delegate,
+          ],
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (value) {
+              context = value;
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      final source = DocumentDefaults.createDocument(name: '../outside');
+      final fileSystem = buildMockDocumentFileSystem();
+      final service = ImportService(
+        context,
+        path: 'imported',
+        useDefaultStorage: false,
+      );
+      final importing = service.importArchive(
+        source.exportAsBytes(),
+        fileSystem: fileSystem,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ElevatedButton, 'OK'));
+      await tester.pumpAndSettle();
+      expect(await importing, isTrue);
+      expect(await fileSystem.getAsset('outside'), isNull);
+      expect(await fileSystem.getAsset('imported/.._outside'), isNotNull);
+    },
+  );
+
+  testWidgets('archives without notes remain unhandled', (tester) async {
+    await tester.pumpWidget(const SizedBox());
+    var handled = false;
+    final service = ImportService(
+      tester.element(find.byType(SizedBox)),
+      onImportHandled: () => handled = true,
+      useDefaultStorage: false,
+    );
+    final archive = Archive()
+      ..addFile(ArchiveFile.bytes('readme.txt', utf8.encode('Hello')));
+    final result = await service.import(
+      AssetFileType.archive,
+      ZipEncoder().encodeBytes(archive),
+      fileSystem: buildMockDocumentFileSystem(),
+    );
+    expect(result, isNull);
+    expect(handled, isFalse);
+  });
+
+  for (final entry in [
+    '../outside.bfly',
+    'folder/../../outside.bfly',
+    '/outside.bfly',
+    r'..\outside.bfly',
+    r'C:\outside.bfly',
+    'C:outside.bfly',
+    r'\\server\share\outside.bfly',
+    'safe.bfly:outside.bfly',
+  ]) {
+    testWidgets('archive rejects unsafe entry $entry before writing files', (
+      tester,
+    ) async {
+      late BuildContext context;
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (value) {
+              context = value;
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      final source = DocumentDefaults.createDocument(name: 'Test').toFile();
+      final archive = Archive()
+        ..addFile(ArchiveFile.bytes('safe.bfly', source.data))
+        ..addFile(ArchiveFile.bytes(entry, source.data));
+      final fileSystem = buildMockDocumentFileSystem();
+      final service = ImportService(
+        context,
+        path: 'imported',
+        useDefaultStorage: false,
+      );
+      expect(
+        await service.importArchive(
+          ZipEncoder().encodeBytes(archive),
+          fileSystem: fileSystem,
+        ),
+        isFalse,
+      );
+      expect(await fileSystem.getAsset('imported/safe.bfly'), isNull);
+      expect(await fileSystem.getAsset('outside.bfly'), isNull);
+      await tester.pumpAndSettle();
+      expect(find.byType(Dialog), findsOneWidget);
+    });
+  }
+
+  testWidgets(
+    'archive import preserves encrypted documents without a password',
+    (tester) async {
+      late BuildContext context;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Builder(
+            builder: (value) {
+              context = value;
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+
+      final source = DocumentDefaults.createDocument(name: 'Encrypted')
+          .changePassword('secret')
+          .toFile();
+      final archive = Archive()
+        ..addFile(ArchiveFile.bytes('folder/encrypted.bfly', source.data));
+      final bytes = ZipEncoder().encodeBytes(archive);
+      final fileSystem = buildMockDocumentFileSystem();
+      final service = ImportService(
+        context,
+        path: 'imported',
+        useDefaultStorage: false,
+      );
+
+      expect(
+        await service.importArchive(bytes, fileSystem: fileSystem),
+        isTrue,
+      );
+
+      final imported = await fileSystem.getAsset(
+        'imported/folder/encrypted.bfly',
+      );
+      expect(imported, isA<FileSystemFile<NoteFile>>());
+      expect(
+        (imported as FileSystemFile<NoteFile>).data?.data,
+        orderedEquals(source.data),
+      );
+      expect(imported.data?.load(password: 'secret')?.isValid, isTrue);
+      expect(find.byType(Dialog), findsNothing);
+    },
+  );
+}

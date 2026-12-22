@@ -1,0 +1,89 @@
+---
+title: Okna
+---
+
+![Wersja stabilna](https://img.shields.io/badge/dynamic/yaml?color=c4840d&label=Stable&query=%24.version&url=https%3A%2F%2Fraw.githubusercontent.com%2FLinwoodDev%2Fbutterfly%2Fstable%2Fapp%2Fpubspec.yaml&style=for-the-badge)
+![Wersja wydania nocnego](https://img.shields.io/badge/dynamic/yaml?color=f7d28c&label=Nightly&query=%24.version&url=https%3A%2F%2Fraw.githubusercontent.com%2FLinwoodDev%2Fbutterfly%2Fnightly%2Fapp%2Fpubspec.yaml&style=for-the-badge)
+
+import {CardGrid, TabItem, Tabs} from '@astrojs/starlight/components';
+import DownloadButton from '/src/components/DownloadButton.astro';
+import MicrosoftLight from '@assets/img/store/microsoft.svg';
+import MicrosoftDark from '@assets/img/store/microsoft_dark.svg';
+
+## Minimalne wymagania systemowe
+
+- Windows 10 lub nowszy.
+
+## Sklep
+
+Zalecamy instalację Butterfly na Windows przez Microsoft Store. Gwarantuje to, że zawsze i automatycznie masz najnowszą wersję i aktualizacje.
+
+<div class="dark:sl-hidden">
+<a href="https://apps.microsoft.com/detail/9nb8293gbsnn?referrer=appbadge&launch=true&mode=full">
+	<img src={MicrosoftLight.src} width="200"/>
+</a>
+</div>
+<div class="light:sl-hidden">
+<a href="https://apps.microsoft.com/detail/9nb8293gbsnn?referrer=appbadge&launch=true&mode=full">
+	<img src={MicrosoftDark.src} width="200"/>
+</a>
+</div>
+
+### Zainstaluj używając winget
+
+```powershell
+winget install LinwoodCloud.Butterfly
+```
+
+Aby zaktualizować pakiet winget, uruchom:
+
+```powershell
+winget upgrade LinwoodCloud.Butterfly
+```
+
+Aby odinstalować pakiet winget, uruchom:
+
+```powershell
+winget uninstall LinwoodCloud.Butterfly
+```
+
+#### Wersja nightly
+
+```powershell
+winget install LinwoodCloud.Butterfly.Nightly
+```
+
+Aby zaktualizować pakiet winget, uruchom:
+
+```powershell
+winget upgrade LinwoodCloud.Butterfly.Nightly
+```
+
+Aby odinstalować pakiet winget, uruchom:
+
+```powershell
+winget uninstall LinwoodCloud.Butterfly.Nightly
+```
+
+## Pliki binarne
+
+<Tabs>
+<TabItem label="Stable">
+  <CardGrid>
+    <DownloadButton after="/downloads/post-windows" href="https://github.com/LinwoodDev/butterfly/releases/download/stable/linwood-butterfly-windows-setup-x86_64.exe" title="Setup (x86_64)"/>
+    <DownloadButton after="/downloads/post-windows" href="https://github.com/LinwoodDev/butterfly/releases/download/stable/linwood-butterfly-windows-x86_64.zip" title="Portable (x86_64)"/>
+    <DownloadButton after="/downloads/post-windows" href="https://github.com/LinwoodDev/butterfly/releases/download/stable/linwood-butterfly-windows-setup-arm64.exe" title="Setup (arm64)"/>
+    <DownloadButton after="/downloads/post-windows" href="https://github.com/LinwoodDev/butterfly/releases/download/stable/linwood-butterfly-windows-arm64.zip" title="Portable (arm64)"/>
+  </CardGrid>
+</TabItem>
+<TabItem label="Nightly">
+  <CardGrid>
+    <DownloadButton after="/downloads/post-windows" href="https://github.com/LinwoodDev/butterfly/releases/download/nightly/linwood-butterfly-windows-setup-x86_64.exe" title="Setup (x86_64)"/>
+    <DownloadButton after="/downloads/post-windows" href="https://github.com/LinwoodDev/butterfly/releases/download/nightly/linwood-butterfly-windows-x86_64.zip" title="Portable (x86_64)"/>
+    <DownloadButton after="/downloads/post-windows" href="https://github.com/LinwoodDev/butterfly/releases/download/nightly/linwood-butterfly-windows-setup-arm64.exe" title="Setup (arm64)"/>
+    <DownloadButton after="/downloads/post-windows" href="https://github.com/LinwoodDev/butterfly/releases/download/nightly/linwood-butterfly-windows-arm64.zip" title="Portable (arm64)"/>
+  </CardGrid>
+</TabItem>
+</Tabs>
+
+Dowiedz się więcej o wersji nightly [tutaj](/community/nightly).
