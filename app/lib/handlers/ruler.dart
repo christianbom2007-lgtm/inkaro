@@ -329,16 +329,35 @@ class RulerRenderer extends Renderer<RulerTool> {
     canvas.translate(center.dx, center.dy);
     canvas.rotate(rulerRotation * pi / 180);
     rect = rect.translate(-center.dx, -center.dy);
-    final background =
-        element.color?.toColor() ??
-        (colorScheme?.primaryContainer ?? Colors.grey).withAlpha(130);
+    // Clear acrylic: the paper stays readable below it.
+    final onDark = isDarkPaper(page.backgrounds);
+    final accent = colorScheme?.primary ?? Colors.grey;
+    final own = element.color?.toColor();
+    final background = own ?? (onDark ? Colors.black : Colors.white);
     final foregroundColor = resolveRulerForegroundColor(element, background);
     final outline = Paint()
-      ..color = colorScheme?.primary ?? Colors.grey
+      ..color = accent.withValues(alpha: .85)
       ..strokeWidth = 1
       ..style = PaintingStyle.stroke
       ..strokeJoin = StrokeJoin.round;
-    final fill = Paint()..color = background;
+    final fill = Paint();
+    if (own != null) {
+      fill.color = own;
+    } else {
+      fill.shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          Color.alphaBlend(
+            Colors.white.withValues(alpha: .10),
+            accent.withValues(alpha: .26),
+          ),
+          accent.withValues(alpha: .13),
+          accent.withValues(alpha: .20),
+        ],
+        stops: const [0, .55, 1],
+      ).createShader(rect);
+    }
     final marks = Paint()
       ..color = foregroundColor
       ..strokeWidth = 1;
@@ -347,9 +366,7 @@ class RulerRenderer extends Renderer<RulerTool> {
     if (element.shape == .setSquare) {
       _paintSetSquare(canvas, rect, fill, outline, marks, millimetre);
     } else {
-      canvas
-        ..drawRect(rect, fill)
-        ..drawRect(rect, outline);
+      _paintBody(canvas, Path()..addRect(rect), rect, fill, outline);
       _paintScale(
         canvas,
         zero: Offset(-size.width * .35, rect.top),
@@ -362,6 +379,45 @@ class RulerRenderer extends Renderer<RulerTool> {
       _paintText(canvas, _angleLabel, Offset.zero, foregroundColor, 14);
     }
     canvas.restore();
+  }
+
+  /// The plate with its shadow on the paper and the light in its edge.
+  void _paintBody(
+    Canvas canvas,
+    Path shape,
+    Rect rect,
+    Paint fill,
+    Paint outline,
+  ) {
+    canvas
+      ..save()
+      // Only around it, or the shadow would darken what lies below.
+      ..clipPath(
+        Path.combine(
+          PathOperation.difference,
+          Path()..addRect(rect.inflate(40)),
+          shape,
+        ),
+      )
+      ..drawPath(
+        shape.shift(const Offset(0, 5)),
+        Paint()
+          ..color = Colors.black.withValues(alpha: .35)
+          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8),
+      )
+      ..restore()
+      ..drawPath(shape, fill)
+      ..save()
+      ..clipPath(shape)
+      ..drawPath(
+        shape,
+        Paint()
+          ..color = Colors.white.withValues(alpha: .16)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 5,
+      )
+      ..restore()
+      ..drawPath(shape, outline);
   }
 
   /// Counted like in class: from the right, against the clock.
@@ -463,9 +519,7 @@ class RulerRenderer extends Renderer<RulerTool> {
     double millimetre,
   ) {
     final path = Path()..addPolygon(setSquareCorners(rect), true);
-    canvas
-      ..drawPath(path, fill)
-      ..drawPath(path, outline);
+    _paintBody(canvas, path, rect, fill, outline);
     final middle = rect.bottomCenter;
     _paintScale(
       canvas,

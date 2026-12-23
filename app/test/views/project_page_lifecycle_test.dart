@@ -527,6 +527,22 @@ void main() {
     mindmapFocus.value = null;
     await settle();
 
+    // A second map on the same page. Its field has the keys by now, so they
+    // must not go to the thought that was chosen before.
+    await tester.tapAt(center + const Offset(-150, 120));
+    await settle();
+    await type('neu');
+    tester.testTextInput.enterText('neu');
+    await settle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await settle();
+    expect(
+      state().page.content.whereType<MindmapElement>().map((e) => e.root.text),
+      ['klausur', 'neu'],
+    );
+    mindmapFocus.value = null;
+    await settle();
+
     await choose(Tool.diagram(id: 'er'), (tool) => tool is DiagramTool);
     await tester.tapAt(center - const Offset(0, 130));
     await type('buch');

@@ -672,6 +672,9 @@ class _MindmapLayerState extends State<MindmapLayer> {
     if (selected && _editing?.node == node) {
       return Focus(
         focusNode: _nodeFocus,
+        // Without a word here the node keeps answering for the thought that
+        // was chosen before, and the letters would end up there.
+        onKeyEvent: (_, _) => .ignored,
         child: OverflowBox(
           minWidth: 0,
           minHeight: 0,
