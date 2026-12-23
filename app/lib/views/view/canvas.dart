@@ -144,6 +144,8 @@ class _ViewportCanvasState extends State<_ViewportCanvas>
   @override
   Widget build(BuildContext context) {
     final state = widget.documentState;
+    final hasBackdrop =
+        (Look.of(context)?.kit.backdrop ?? Backdrop.plain) != Backdrop.plain;
     PenRenderer.glows = context.select<SettingsCubit, bool>(
       (e) => PageEffect.glow.isOn(e.state),
     );
@@ -162,7 +164,13 @@ class _ViewportCanvasState extends State<_ViewportCanvas>
             final visibleTransform = _visibleTransform(transform);
             return Stack(
               children: [
-                Container(color: ColorScheme.of(context).surfaceDim),
+                Positioned.fill(
+                  child: BackdropGround(
+                    ground: hasBackdrop
+                        ? ColorScheme.of(context).surfaceContainerHighest
+                        : ColorScheme.of(context).surfaceDim,
+                  ),
+                ),
                 RepaintBoundary(
                   child: CustomPaint(
                     size: Size.infinite,
@@ -174,6 +182,7 @@ class _ViewportCanvasState extends State<_ViewportCanvas>
                         context.read<RendererCubit>().repaint,
                         _strip,
                       ]),
+                      clearDesk: hasBackdrop,
                       strip: _strip.active ? _strip : null,
                       loading: _strip.active && _isLoading(state),
                       cameraViewport: widget.rendererState.cameraViewport,

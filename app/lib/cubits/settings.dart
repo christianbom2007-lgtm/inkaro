@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:butterfly/models/dark_hours.dart';
 import 'package:butterfly/models/design.dart';
 import 'package:butterfly/models/kit.dart';
 import 'package:butterfly/api/file_system.dart';
@@ -1385,6 +1387,8 @@ sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
 
   bool hasFlag(String s) => flags.contains(s);
 
+  DarkHours? get darkHours => flags.map(DarkHours.parse).nonNulls.firstOrNull;
+
   /// The page glides on after the finger lets go.
   bool get coasting => !hasFlag('ohneSchwung');
 
@@ -1420,6 +1424,49 @@ class SettingsCubit(SharedPreferences prefs)
       ),
     );
     return save();
+  }
+
+  Timer? _clock;
+  bool? _wasDark;
+
+  /// Bright by day and dark in the evening. Whoever switches by hand keeps
+  /// that until the next of the two times.
+  void followClock() {
+    _clock?.cancel();
+    _clock = null;
+    final hours = state.darkHours;
+    if (hours == null || isClosed) return;
+    final now = DateTime.now();
+    final dark = hours.isDark(now);
+    final theme = dark ? ThemeMode.dark : ThemeMode.light;
+    final turned = _wasDark != dark;
+    _wasDark = dark;
+    if (turned && state.theme != theme) {
+      emit(state.copyWith(theme: theme));
+      save();
+    }
+    _clock = Timer(hours.untilChange(now), followClock);
+  }
+
+  Future<void> changeDarkHours(DarkHours? hours) async {
+    emit(
+      state.copyWith(
+        flags: [
+          for (final flag in state.flags)
+            if (!flag.startsWith(DarkHours.mark)) flag,
+          ?hours?.toFlag(),
+        ],
+      ),
+    );
+    await save();
+    _wasDark = null;
+    followClock();
+  }
+
+  @override
+  Future<void> close() {
+    _clock?.cancel();
+    return super.close();
   }
 
   void setTheme(BuildContext context, [ThemeMode? theme]) {

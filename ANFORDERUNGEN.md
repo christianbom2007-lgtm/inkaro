@@ -94,7 +94,7 @@
 - [x] Marker liegt auch auf dunklen PDFs hinter der Schrift, unabhängig von der Ebene
 - [x] Baukasten für die Leisten: verschieben, verschmelzen, frei schweben lassen, beim Schreiben ausweichen, Form, Farben und Knöpfe selbst wählen, acht Vorlagen
 - [x] Baukasten für Farben, Symbole und eigene Designs zum Teilen (Datei, Link, QR-Code), Logo in der gewählten Farbe
-- [ ] Baukasten: Werkzeugrad, Favoritenleiste, eigene Aktionen, eigenes Logo, Hintergründe
+- [x] Baukasten: Favoritenleiste, eigene Aktionen mit mehreren Schritten, Reiter, eigenes Logo, Hintergründe, Hell und Dunkel nach Uhrzeit
 - [ ] Stiftknopf auf Tablets, die ihn als Taste melden, samt Anlernen (eingebaut, noch mit keinem Lenovo-Stift geprüft)
 - [ ] Zoomen und Schieben ohne ständiges Neuberechnen des Seitenbilds, zwei Finger werden früher erkannt (am Rechner gemessen, noch nicht am Tablet)
 - [ ] Termine im Kalender anlegen und ändern

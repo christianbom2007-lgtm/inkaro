@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:butterfly/services/own_pictures.dart';
 import 'package:butterfly/dialogs/design.dart';
 import 'package:butterfly/models/design.dart';
 import 'package:butterfly/services/pen_button.dart';
@@ -72,7 +73,8 @@ Future<void> main([List<String> args = const []]) async {
 
   final prefs = await SharedPreferences.getInstance();
   Favorites.load(prefs);
-  final settingsCubit = SettingsCubit(prefs);
+  final settingsCubit = SettingsCubit(prefs)..followClock();
+  unawaited(OwnPicture.loadAll());
   await connectionEncryptionPasswordStorage.preload(
     settingsCubit.state.connections,
   );

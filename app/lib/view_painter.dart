@@ -313,6 +313,9 @@ class ViewPainter extends CustomPainter {
   /// The elements still belong to the page before.
   final bool loading;
 
+  /// Something else lies behind the sheet and has to stay visible.
+  final bool clearDesk;
+
   const ViewPainter(
     this.document,
     this.page,
@@ -326,13 +329,19 @@ class ViewPainter extends CustomPainter {
     required this.cameraViewport,
     this.strip,
     this.loading = false,
+    this.clearDesk = false,
     this.colorScheme,
     this.transform = const CameraTransform(),
   });
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (renderBackground) {
+    final clearDesk =
+        this.clearDesk &&
+        currentArea != null &&
+        colorScheme != null &&
+        (strip != null || isPaper(page.backgrounds));
+    if (renderBackground && !clearDesk) {
       // Shines through at the edges of a sheet, where pixels are only half
       // covered. White would be a bright line around dark paper.
       final ground = page.backgrounds.firstOrNull?.defaultColor.toColor();
@@ -351,21 +360,27 @@ class ViewPainter extends CustomPainter {
           (strip != null || isPaper(page.backgrounds));
       canvas.save();
       // Lines beside the sheet would only be painted over again.
-      if (isSheet) canvas.clipRect(sheet.inflate(2 / transform.size));
+      if (isSheet) {
+        canvas.clipRect(clearDesk ? sheet : sheet.inflate(2 / transform.size));
+      }
       for (final e in cameraViewport.backgrounds) {
         e.build(canvas, size, document, page, info, transform, colorScheme);
       }
       canvas.restore();
       if (isSheet) {
         // Show one sheet lying on a desk instead of repeating the paper.
-        final desk = transform.localToGlobalRect(Offset.zero & size).inflate(4);
-        canvas.drawPath(
-          Path()
-            ..fillType = PathFillType.evenOdd
-            ..addRect(desk)
-            ..addRect(sheet),
-          Paint()..color = colorScheme!.surfaceContainerHighest,
-        );
+        if (!clearDesk) {
+          final desk = transform
+              .localToGlobalRect(Offset.zero & size)
+              .inflate(4);
+          canvas.drawPath(
+            Path()
+              ..fillType = PathFillType.evenOdd
+              ..addRect(desk)
+              ..addRect(sheet),
+            Paint()..color = colorScheme!.surfaceContainerHighest,
+          );
+        }
         strip?.paint(canvas, colorScheme!, loading: loading);
       }
     }
@@ -531,6 +546,7 @@ class ViewPainter extends CustomPainter {
         !identical(info, oldDelegate.info) ||
         strip != oldDelegate.strip ||
         loading != oldDelegate.loading ||
+        clearDesk != oldDelegate.clearDesk ||
         renderBackground != oldDelegate.renderBackground ||
         renderBaked != oldDelegate.renderBaked ||
         renderBakedLayers != oldDelegate.renderBakedLayers ||

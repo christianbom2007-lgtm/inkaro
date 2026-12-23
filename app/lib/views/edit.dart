@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/widgets/bars.dart';
 import 'package:butterfly/widgets/look.dart';
+import 'package:butterfly/widgets/motion.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/dialogs/import/add.dart';
@@ -44,6 +45,41 @@ class EditToolbar extends StatefulWidget {
 
 enum _MouseState { normal, multi }
 
+/// The three groups of tools, for people who like tabs.
+enum ToolTab {
+  write('Schreiben', PhosphorIconsLight.penNib),
+  insert('Einfügen', PhosphorIconsLight.plusSquare),
+  view('Ansicht', PhosphorIconsLight.eye);
+
+  final String label;
+  final IconData icon;
+  const ToolTab(this.label, this.icon);
+
+  /// Null for what is needed everywhere.
+  static ToolTab? of(Tool tool) => switch (tool) {
+    UndoTool() || RedoTool() => null,
+    LabelTool() ||
+    ShapeTool() ||
+    TableTool() ||
+    ImportTool() ||
+    StampTool() ||
+    TextureTool() ||
+    AssetTool() ||
+    BarcodeTool() ||
+    PolygonTool() ||
+    MindmapTool() ||
+    DiagramTool() => insert,
+    AreaTool() ||
+    FullScreenTool() ||
+    PresentationTool() ||
+    ExportTool() ||
+    GridTool() ||
+    LaserTool() ||
+    CollectionTool() => view,
+    _ => write,
+  };
+}
+
 class _EditToolbarState extends State<EditToolbar> {
   final ScrollController _scrollController = .new();
 
@@ -58,6 +94,11 @@ class _EditToolbarState extends State<EditToolbar> {
   final _menuKey = GlobalKey();
 
   _MouseState _mouseState = _MouseState.normal;
+
+  ToolTab _tab = ToolTab.write;
+
+  /// The tool whose tab was opened last.
+  int? _tabOf;
 
   @override
   void initState() {
@@ -189,8 +230,20 @@ class _EditToolbarState extends State<EditToolbar> {
         (widget.floatingRowExtent ?? rowExtent) * settings.toolbarRows;
     // Without an extent of its own, the bar is as wide as one tool is long.
     final toolExtent = rowExtent;
-    if (currentIndex.index case final index?) {
-      _show(index ~/ settings.toolbarRows, toolExtent);
+    final tabs = settings.kit.tabs;
+    if (tabs && currentIndex.index != _tabOf) {
+      // A key or the pen may choose a tool of another tab.
+      _tabOf = currentIndex.index;
+      final tool = _tabOf == null ? null : tools.elementAtOrNull(_tabOf!);
+      if (tool != null) _tab = ToolTab.of(tool) ?? _tab;
+    }
+    final places = [
+      for (final (index, tool) in tools.indexed)
+        if (!tabs || (ToolTab.of(tool) ?? _tab) == _tab) index,
+    ];
+    if (places.indexOf(currentIndex.index ?? -1) case final place
+        when place >= 0) {
+      _show(place ~/ settings.toolbarRows, toolExtent);
     }
     final bloc = context.read<DocumentBloc>();
     final cubit = context.read<EditorController>();
@@ -316,6 +369,16 @@ class _EditToolbarState extends State<EditToolbar> {
                   ),
                 ),
               ),
+            if (tabs && !isMobile)
+              _Tabs(
+                direction: direction,
+                extent: fullSize,
+                chosen: _tab,
+                onChosen: (tab) => setState(() {
+                  _tab = tab;
+                  _shown = null;
+                }),
+              ),
             Flexible(
               child: NotificationListener<ScrollMetricsNotification>(
                 onNotification: (notification) {
@@ -399,15 +462,15 @@ class _EditToolbarState extends State<EditToolbar> {
                                       : rowExtent,
                                 ),
                             //itemDragEnable: (index) => index != tools.length,
-                            itemCount: tools.length + 1,
+                            itemCount: places.length + 1,
                             proxyDecorator: (child, index, animation) {
                               return Material(
                                 color: Colors.transparent,
                                 child: child,
                               );
                             },
-                            itemBuilder: (context, i) {
-                              if (tools.length <= i) {
+                            itemBuilder: (context, place) {
+                              if (places.length <= place) {
                                 if (!_overflows) {
                                   return KeyedSubtree(
                                     key: const ObjectKey('add-button'),
@@ -431,6 +494,7 @@ class _EditToolbarState extends State<EditToolbar> {
                                   ),
                                 );
                               }
+                              final i = places[place];
                               final selected = i == currentIndex.index;
                               final tool = tools[i];
                               final highlighted =
@@ -441,7 +505,7 @@ class _EditToolbarState extends State<EditToolbar> {
                                   ) ??
                                   false;
                               return ReorderableGridDelayedDragStartListener(
-                                index: i,
+                                index: place,
                                 key: ObjectKey(tool.id),
                                 enabled: selected || highlighted,
                                 child: Builder(
@@ -611,22 +675,25 @@ class _EditToolbarState extends State<EditToolbar> {
                             onReorder: (oldIndex, newIndex) {
                               if (oldIndex == newIndex) {
                                 context.read<ToolCubit>().insertSelection(
-                                  tools[newIndex],
+                                  tools[places[newIndex]],
                                   true,
                                 );
                                 return;
                               }
-                              final id = tools[oldIndex].id;
+                              final id = tools[places[oldIndex]].id;
                               if (id == null) return;
-                              final delete = newIndex >= tools.length;
+                              final delete = newIndex >= places.length;
                               if (delete) {
                                 bloc.add(ToolsRemoved([id]));
                                 return;
                               }
-                              if (oldIndex < newIndex) {
-                                newIndex++;
-                              }
-                              bloc.add(ToolReordered(id, newIndex));
+                              final target = places[newIndex];
+                              bloc.add(
+                                ToolReordered(
+                                  id,
+                                  oldIndex < newIndex ? target + 1 : target,
+                                ),
+                              );
                             },
                           ),
                           SliverToBoxAdapter(
@@ -820,6 +887,98 @@ class _EditToolbarState extends State<EditToolbar> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Words side by side, or three symbols where the bar stands upright.
+class _Tabs extends StatelessWidget {
+  final Axis direction;
+  final double extent;
+  final ToolTab chosen;
+  final ValueChanged<ToolTab> onChosen;
+  const _Tabs({
+    required this.direction,
+    required this.extent,
+    required this.chosen,
+    required this.onChosen,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = ColorScheme.of(context);
+    final flat = direction == Axis.horizontal;
+    return Container(
+      margin: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        border: Border(
+          right: flat ? BorderSide(color: colors.outlineVariant) : .none,
+          bottom: flat ? .none : BorderSide(color: colors.outlineVariant),
+        ),
+      ),
+      child: Flex(
+        direction: direction,
+        mainAxisSize: .min,
+        children: [
+          for (final tab in ToolTab.values)
+            Semantics(
+              selected: tab == chosen,
+              button: true,
+              label: tab.label,
+              excludeSemantics: true,
+              onTap: () => onChosen(tab),
+              child: Tooltip(
+                message: tab.label,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(12),
+                  onTap: () => onChosen(tab),
+                  child: ConstrainedBox(
+                    constraints: flat
+                        ? BoxConstraints(minHeight: extent - 8, minWidth: 44)
+                        : BoxConstraints(minWidth: extent - 8, minHeight: 40),
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: flat ? 10 : 0),
+                      child: Column(
+                        mainAxisAlignment: .center,
+                        mainAxisSize: .min,
+                        children: [
+                          if (flat)
+                            Text(
+                              tab.label,
+                              style: TextTheme.of(context).labelLarge?.copyWith(
+                                color: tab == chosen
+                                    ? colors.onSurface
+                                    : colors.onSurfaceVariant,
+                              ),
+                            )
+                          else
+                            PhosphorIcon(
+                              tab.icon,
+                              size: 20,
+                              color: tab == chosen
+                                  ? colors.onSurface
+                                  : colors.onSurfaceVariant,
+                            ),
+                          const SizedBox(height: 3),
+                          AnimatedContainer(
+                            duration: motion(context, 180),
+                            curve: Curves.easeOut,
+                            height: 3,
+                            width: tab == chosen ? 20 : 0,
+                            decoration: BoxDecoration(
+                              color: colors.primary,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }

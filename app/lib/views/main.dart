@@ -34,6 +34,7 @@ import 'package:butterfly/services/import.dart';
 import 'package:butterfly/services/network.dart';
 import 'package:butterfly/views/calculator.dart';
 import 'package:butterfly/views/page_peek.dart';
+import 'package:butterfly/views/quick_bar.dart';
 import 'package:butterfly/views/app_bar.dart';
 import 'package:butterfly/views/navigator/view.dart';
 import 'package:butterfly/views/toolbar/view.dart';
@@ -1304,6 +1305,12 @@ class _MainBody extends StatelessWidget {
           SafeArea(
             child: FreeBar(place: place, child: spacedToolbar),
           ),
+        if (settings.kit.quick.isNotEmpty &&
+            !isMobile &&
+            state is DocumentLoadSuccess &&
+            saveState.embedding == null &&
+            inputState.hideUi == .visible)
+          const SafeArea(child: QuickBar()),
         const SafeArea(child: PagePeekLayer()),
         const SafeArea(child: CalculatorLayer()),
       ],

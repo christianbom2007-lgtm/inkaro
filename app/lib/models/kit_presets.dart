@@ -84,6 +84,10 @@ enum KitPreset {
     symbols: own.symbols,
     tempo: own.tempo,
     otherHeadings: own.otherHeadings,
+    quick: own.quick,
+    quickPlace: () => own.quickPlace,
+    backdrop: own.backdrop,
+    backdropStrength: own.backdropStrength,
   );
 
   Future<void> choose(SettingsCubit cubit) =>

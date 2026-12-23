@@ -44,6 +44,11 @@ final _personalizationSettingsPage = SettingsLeapPage<ButterflySettings>(
           }),
         ),
         SettingsLeapCustomSetting(
+          id: 'darkHours',
+          displayName: (context) => 'Hell und dunkel nach Uhrzeit',
+          builder: (context, state) => _DarkHoursSetting(state.darkHours),
+        ),
+        SettingsLeapCustomSetting(
           displayName: (context) => 'Hauptfarbe und Glas',
           builder: (context, state) => _LookSetting(state),
         ),
@@ -203,4 +208,62 @@ class _LookSetting extends StatelessWidget {
     padding: const EdgeInsets.symmetric(vertical: 12),
     child: SettingsLookPicker(state: state),
   );
+}
+
+class _DarkHoursSetting extends StatelessWidget {
+  final DarkHours? hours;
+  const _DarkHoursSetting(this.hours);
+
+  @override
+  Widget build(BuildContext context) {
+    final cubit = context.read<SettingsCubit>();
+    final hours = this.hours;
+    Widget time(String label, int minutes, DarkHours Function(int) change) =>
+        TextButton(
+          onPressed: () async {
+            final picked = await showTimePicker(
+              context: context,
+              initialTime: TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60),
+              builder: (context, child) => MediaQuery(
+                data: MediaQuery.of(context)
+                    .copyWith(alwaysUse24HourFormat: true),
+                child: child!,
+              ),
+            );
+            if (picked == null) return;
+            final next = change(picked.hour * 60 + picked.minute);
+            // The same time twice would mean always or never.
+            if (next.from != next.to) await cubit.changeDarkHours(next);
+          },
+          child: Text(
+            '$label ${'${minutes ~/ 60}'.padLeft(2, '0')}:'
+            '${'${minutes % 60}'.padLeft(2, '0')}',
+          ),
+        );
+    return Column(
+      crossAxisAlignment: .start,
+      children: [
+        SwitchListTile(
+          secondary: const PhosphorIcon(PhosphorIconsLight.clock),
+          title: const Text('Hell und dunkel nach Uhrzeit'),
+          subtitle: const Text(
+            'Wer von Hand umschaltet, behält das bis zum nächsten Wechsel',
+          ),
+          value: hours != null,
+          onChanged: (value) =>
+              cubit.changeDarkHours(value ? DarkHours.usual : null),
+        ),
+        if (hours != null)
+          Padding(
+            padding: const EdgeInsets.only(left: 48),
+            child: Wrap(
+              children: [
+                time('Dunkel ab', hours.from, (e) => DarkHours(e, hours.to)),
+                time('Hell ab', hours.to, (e) => DarkHours(hours.from, e)),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
 }

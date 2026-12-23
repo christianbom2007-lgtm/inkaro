@@ -120,6 +120,10 @@ Mindmaps, ER-Modelle und Tabellen lassen sich mit der Schrift zusammen verschieb
 - Baukasten für die Leisten: am Griff an jeden Rand oder frei auf das Blatt ziehen, verschmelzen, beim Schreiben ausweichen lassen, Rundung, Farben und Knöpfe selbst bestimmen. Acht Vorlagen als Anfang
 - Jede Farbe der Oberfläche einzeln wählen oder an eine andere koppeln, eigene Farbwelten auch aus einem Foto, vier Symbolstile, Tempo der Bewegungen. Text bleibt dabei immer lesbar, und das Logo trägt die gewählte Farbe
 - Eigene Designs unter einem Namen speichern, in der Notiz wechseln und als Datei, Link oder QR-Code weitergeben. Ein fremdes Design wird geprüft und erst gezeigt, bevor sich etwas ändert
+- Favoritenleiste mit gemerkten Stiften und eigenen Aktionen: Ein Knopf kann mehrere Schritte hintereinander ausführen, zum Beispiel neue Seite, Datum und Uhrzeit
+- Werkzeuge auf Wunsch in den Reitern Schreiben, Einfügen und Ansicht
+- Hinter dem Papier und auf der Startseite ein Verlauf, ein Muster oder ein eigenes Bild, dazu ein eigenes Logo in der App
+- Hell und Dunkel von Hand, nach dem System oder nach Uhrzeit
 - Alle Effekte und Animationen einzeln oder mit einem Schalter gemeinsam abschaltbar
 
 ## Worauf es aufbaut

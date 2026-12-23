@@ -1,5 +1,7 @@
 import 'dart:ui' as ui;
 
+import 'package:butterfly/services/own_pictures.dart';
+import 'package:butterfly/widgets/backdrop.dart';
 import 'package:butterfly/main.dart';
 import 'package:butterfly/models/kit.dart';
 import 'package:butterfly/theme.dart';
@@ -55,7 +57,23 @@ class AppLogo extends StatelessWidget {
   const AppLogo({super.key, this.size});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: OwnPicture.logo,
+    builder: (context, own, _) => own == null
+        ? _crystal(context)
+        : ClipRRect(
+            borderRadius: BorderRadius.circular((size ?? 24) * .22),
+            child: RawImage(
+              image: own,
+              width: size,
+              height: size,
+              fit: BoxFit.cover,
+              filterQuality: FilterQuality.medium,
+            ),
+          ),
+  );
+
+  Widget _crystal(BuildContext context) {
     final accent = Look.of(context)?.accent ?? inkaroBlue;
     if (accent == inkaroBlue) {
       return Image.asset(logoAsset, width: size, height: size);
@@ -399,12 +417,17 @@ class GlassGround extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final look = Look.of(context);
-    if (look?.glass != true) return child;
-    return ColoredBox(
-      color: Color.alphaBlend(
-        look!.accent.withValues(alpha: .04 + .14 * look.strength),
-        ColorScheme.of(context).surface,
-      ),
+    final plain = look == null || look.kit.backdrop == Backdrop.plain;
+    if (look?.glass != true && plain) return child;
+    final surface = ColorScheme.of(context).surface;
+    return BackdropGround(
+      ground: look?.glass != true
+          ? surface
+          : Color.alphaBlend(
+              look!.accent.withValues(alpha: .04 + .14 * look.strength),
+              surface,
+            ),
+      calm: true,
       child: child,
     );
   }

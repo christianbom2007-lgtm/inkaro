@@ -1,3 +1,5 @@
+import 'package:butterfly/models/quick.dart';
+import 'package:butterfly/views/quick_bar.dart';
 import 'package:butterfly/dialogs/cover.dart';
 import 'package:butterfly/widgets/feel.dart';
 

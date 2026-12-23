@@ -38,6 +38,33 @@ final _kitSettingsPage = SettingsLeapPage<ButterflySettings>(
         ),
       ],
     ),
+    'backdrop': SettingsLeapSection(
+      displayName: (context) => 'Hintergrund und Logo',
+      settings: [
+        SettingsLeapCustomSetting(
+          id: 'kitBackdrop',
+          displayName: (context) => 'Hintergrund',
+          keywords: const ['Bild', 'Foto', 'Verlauf', 'Muster', 'Startseite'],
+          builder: (context, state) => _KitBackdrop(state.kit),
+        ),
+        SettingsLeapCustomSetting(
+          id: 'kitLogo',
+          displayName: (context) => 'Eigenes Logo',
+          builder: (context, state) => const _KitLogo(),
+        ),
+      ],
+    ),
+    'quick': SettingsLeapSection(
+      displayName: (context) => 'Favoriten und eigene Aktionen',
+      settings: [
+        SettingsLeapCustomSetting(
+          id: 'kitQuick',
+          displayName: (context) => 'Favoritenleiste',
+          keywords: const ['Lieblingsstift', 'Aktion', 'Makro', 'Knopf'],
+          builder: (context, state) => _KitQuick(state.kit.quick),
+        ),
+      ],
+    ),
     'symbols': SettingsLeapSection(
       displayName: (context) => 'Symbole, Schrift und Bewegung',
       settings: [
@@ -116,6 +143,16 @@ final _kitSettingsPage = SettingsLeapPage<ButterflySettings>(
           read: (state) => state.kit.merged,
           write: (context, value) =>
               _kit(context, (kit) => kit.copyWith(merged: value)),
+        ),
+        SettingsLeapBoolSetting(
+          id: 'kitTabs',
+          displayName: (context) => 'Werkzeuge in Reitern',
+          hintBuilder: (context) =>
+              'Schreiben, Einfügen und Ansicht statt einer langen Reihe',
+          icon: PhosphorIconsLight.tabs,
+          read: (state) => state.kit.tabs,
+          write: (context, value) =>
+              _kit(context, (kit) => kit.copyWith(tabs: value)),
         ),
         SettingsLeapBoolSetting(
           id: 'kitHandle',
@@ -923,4 +960,261 @@ class _KitButtons extends StatelessWidget {
       ],
     );
   }
+}
+
+/// What lies behind the paper and the start page, chosen from small pictures.
+class _KitBackdrop extends StatelessWidget {
+  final Kit kit;
+  const _KitBackdrop(this.kit);
+
+  Future<bool> _pick(BuildContext context) =>
+      pickOwnPicture(context, OwnPicture.backdrop);
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = ColorScheme.of(context), texts = TextTheme.of(context);
+    Future<void> choose(Backdrop backdrop) async {
+      if (backdrop == Backdrop.picture &&
+          OwnPicture.backdrop.value == null &&
+          !await _pick(context)) {
+        return;
+      }
+      if (!context.mounted) return;
+      await _kit(context, (kit) => kit.copyWith(backdrop: backdrop));
+    }
+
+    return ValueListenableBuilder(
+      valueListenable: OwnPicture.backdrop,
+      builder: (context, picture, _) => Padding(
+        padding: const EdgeInsets.symmetric(vertical: 12),
+        child: Column(
+          crossAxisAlignment: .start,
+          children: [
+            const LookTitle('Hinter dem Papier und auf der Startseite'),
+            Wrap(
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                for (final backdrop in Backdrop.values)
+                  if (!kIsWeb || backdrop != Backdrop.picture)
+                    Semantics(
+                      button: true,
+                      selected: backdrop == kit.backdrop,
+                      label: backdrop.label,
+                      excludeSemantics: true,
+                      onTap: () => choose(backdrop),
+                      child: Press(
+                        child: Material(
+                          color: colors.surfaceContainer,
+                          clipBehavior: Clip.antiAlias,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                            side: BorderSide(
+                              color: backdrop == kit.backdrop
+                                  ? colors.primary
+                                  : colors.outlineVariant,
+                              width: backdrop == kit.backdrop ? 2.5 : 1,
+                            ),
+                          ),
+                          child: InkWell(
+                            onTap: () => choose(backdrop),
+                            child: SizedBox(
+                              width: 132,
+                              child: Column(
+                                children: [
+                                  CustomPaint(
+                                    size: const Size(132, 76),
+                                    painter: BackdropPainter(
+                                      backdrop: backdrop,
+                                      strength: kit.backdropStrength,
+                                      ground: colors.surfaceDim,
+                                      colors: colors,
+                                      picture: picture,
+                                      scale: .5,
+                                    ),
+                                    child:
+                                        backdrop == Backdrop.picture &&
+                                            picture == null
+                                        ? const SizedBox(
+                                            width: 132,
+                                            height: 76,
+                                            child: Center(
+                                              child: PhosphorIcon(
+                                                PhosphorIconsLight.imageSquare,
+                                              ),
+                                            ),
+                                          )
+                                        : null,
+                                  ),
+                                  Padding(
+                                    padding: const EdgeInsets.all(8),
+                                    child: Text(
+                                      backdrop.label,
+                                      style: texts.labelLarge,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+              ],
+            ),
+            if (kit.backdrop == Backdrop.picture) ...[
+              const SizedBox(height: 8),
+              TextButton.icon(
+                onPressed: () => _pick(context),
+                icon: const PhosphorIcon(PhosphorIconsLight.imageSquare),
+                label: const Text('Anderes Bild'),
+              ),
+            ],
+            if (kit.backdrop != Backdrop.plain)
+              ExactSlider(
+                header: const Text('Wie deutlich'),
+                leading: const PhosphorIcon(PhosphorIconsLight.drop),
+                value: kit.backdropStrength * 100,
+                defaultValue: 40,
+                min: 0,
+                max: 100,
+                sliderStep: 5,
+                fractionDigits: 0,
+                headerWidth: 250,
+                onChangeEnd: (value) => _kit(
+                  context,
+                  (kit) => kit.copyWith(backdropStrength: value / 100),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Puts a chosen picture in the place of an own one and tells if it worked.
+Future<bool> pickOwnPicture(BuildContext context, OwnPicture place) async {
+  final messenger = ScaffoldMessenger.maybeOf(context);
+  try {
+    final file = await SystemFileDialogs.pickFile(
+      extensions: const ['png', 'jpg', 'jpeg', 'webp', 'bmp', 'gif'],
+    );
+    if (file == null) return false;
+    await place.change(await file.readAsBytes());
+    return true;
+  } catch (error, stackTrace) {
+    talker.warning('Eigenes Bild', error, stackTrace);
+    messenger?.showSnackBar(
+      const SnackBar(content: Text('Dieses Bild lässt sich nicht lesen.')),
+    );
+    return false;
+  }
+}
+
+class _KitLogo extends StatelessWidget {
+  const _KitLogo();
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: OwnPicture.logo,
+    builder: (context, own, _) => ListTile(
+      leading: const AppLogo(size: 40),
+      title: const Text('Logo in der App'),
+      subtitle: Text(
+        own == null
+            ? 'Trägt deine Akzentfarbe. Ein eigenes Bild geht auch.'
+            : 'Dein Bild. Das Symbol auf dem Startbildschirm bleibt der '
+                  'Kristall.',
+      ),
+      trailing: Wrap(
+        children: [
+          if (own != null)
+            TextButton(
+              onPressed: OwnPicture.logo.remove,
+              child: const Text('Entfernen'),
+            ),
+          if (!kIsWeb)
+            TextButton(
+              onPressed: () => pickOwnPicture(context, OwnPicture.logo),
+              child: const Text('Bild wählen'),
+            ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _KitQuick extends StatelessWidget {
+  final List<QuickButton> quick;
+  const _KitQuick(this.quick);
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: .start,
+    children: [
+      Padding(
+        padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+        child: Text(
+          quick.isEmpty
+              ? 'Eine kleine zweite Leiste in der Notiz. Merke dir dort Stifte '
+                    'mit Farbe und Dicke, oder lege mehrere Schritte auf einen '
+                    'Knopf: neue Seite, Datum darauf, blauer Stift. Sie '
+                    'erscheint mit dem ersten Knopf.'
+              : 'Ziehen ordnet sie. In der Notiz ändert langes Drücken einen '
+                    'Knopf, am Griff verschiebst du die Leiste.',
+        ),
+      ),
+      ReorderableListView(
+        shrinkWrap: true,
+        physics: const NeverScrollableScrollPhysics(),
+        buildDefaultDragHandles: false,
+        onReorderItem: (from, to) => _kit(context, (kit) {
+          final order = [...kit.quick];
+          order.insert(to, order.removeAt(from));
+          return kit.copyWith(quick: order);
+        }),
+        children: [
+          for (final (index, button) in quick.indexed)
+            ListTile(
+              key: ObjectKey(button),
+              onTap: () => changeQuick(context, index),
+              leading: ReorderableDragStartListener(
+                index: index,
+                child: const SizedBox.square(
+                  dimension: 40,
+                  child: Center(
+                    child: PhosphorIcon(PhosphorIconsLight.dotsSixVertical),
+                  ),
+                ),
+              ),
+              title: Row(
+                children: [
+                  SizedBox(width: 28, child: QuickFace(button)),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      quickName(context, button),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ],
+              ),
+              trailing: const PhosphorIcon(PhosphorIconsLight.pencilSimple),
+            ),
+        ],
+      ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(8, 4, 8, 12),
+        child: TextButton.icon(
+          onPressed: quick.length >= QuickButton.maxCount
+              ? null
+              : () => addQuick(context),
+          icon: const PhosphorIcon(PhosphorIconsLight.plus),
+          label: const Text('Eigene Aktion bauen'),
+        ),
+      ),
+    ],
+  );
 }

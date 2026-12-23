@@ -33,6 +33,13 @@ class ToolSelection<T extends Tool> extends Selection<T> {
     ...super.buildProperties(context),
     if (selected.length == 1)
       _HandlerRuntimeProperties(toolId: selected.first.id),
+    if (selected.length == 1 && QuickButton.canKeep(selected.first))
+      ListTile(
+        leading: const PhosphorIcon(PhosphorIconsLight.star),
+        title: const Text('Als Favorit merken'),
+        subtitle: const Text('Mit Farbe und Dicke, wie jetzt'),
+        onTap: () => keepTool(context, selected.first),
+      ),
   ];
 
   @override

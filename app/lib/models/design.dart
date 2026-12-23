@@ -3,6 +3,7 @@ import 'dart:io' show ZLibCodec;
 
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/models/kit.dart';
+import 'package:butterfly/models/quick.dart';
 import 'package:butterfly/theme.dart';
 import 'package:flex_color_scheme/flex_color_scheme.dart';
 import 'package:material_ui/material_ui.dart';
@@ -57,20 +58,7 @@ class Design {
 
   /// A name is one short line, without signs that hide or turn text around.
   static String cleanName(String name) {
-    final clean = String.fromCharCodes(
-      name.runes
-          .where(
-            (e) =>
-                e >= 0x20 &&
-                !(e >= 0x7F && e < 0xA0) &&
-                !(e >= 0x200B && e <= 0x200F) &&
-                !(e >= 0x2028 && e <= 0x202E) &&
-                !(e >= 0x2066 && e <= 0x2069) &&
-                !(e >= 0xD800 && e <= 0xDFFF) &&
-                e != 0xFEFF,
-          )
-          .take(_maxName),
-    ).trim();
+    final clean = cleanLine(name, _maxName);
     return clean.isEmpty ? 'Ohne Namen' : clean;
   }
 
@@ -162,7 +150,7 @@ class Design {
           .replaceAll('=', '');
 
   /// No real design comes near. What unpacks from it stays small as well.
-  static const _maxCode = 4000;
+  static const _maxCode = 12000;
 
   /// Finds a design in a link, wherever it stands in the text.
   static Design? parseLink(String text) {

@@ -111,7 +111,18 @@ class _YieldsToPenState extends State<YieldsToPen> {
 class BarHandle extends StatefulWidget {
   final Axis direction;
   final Widget child;
-  const BarHandle({super.key, required this.direction, required this.child});
+
+  /// What happens with the new middle of the bar. Without it, this is the
+  /// tool bar, which also comes to rest at the edges.
+  final void Function(Offset middle, Size screen)? onDrop;
+  final bool edges;
+  const BarHandle({
+    super.key,
+    required this.direction,
+    required this.child,
+    this.onDrop,
+    this.edges = true,
+  });
 
   @override
   State<BarHandle> createState() => _BarHandleState();
@@ -150,7 +161,7 @@ class _BarHandleState extends State<BarHandle> {
       builder: (_) => IgnorePointer(
         child: CustomPaint(
           size: Size.infinite,
-          painter: _PlacesPainter(_at, colors),
+          painter: _PlacesPainter(_at, colors, widget.edges),
         ),
       ),
     );
@@ -163,6 +174,10 @@ class _BarHandleState extends State<BarHandle> {
     _entry = null;
     _at.value = null;
     if (at == null || !drop) return;
+    if (widget.onDrop case final onDrop?) {
+      onDrop(at + _middle, _screen.size);
+      return;
+    }
     dropBar(context.read<SettingsCubit>(), at, _screen.size, middle: _middle);
   }
 
@@ -216,14 +231,15 @@ Future<void> dropBar(
 class _PlacesPainter extends CustomPainter {
   final ValueListenable<Offset?> at;
   final ColorScheme colors;
-  _PlacesPainter(this.at, this.colors) : super(repaint: at);
+  final bool edges;
+  _PlacesPainter(this.at, this.colors, this.edges) : super(repaint: at);
 
   @override
   void paint(Canvas canvas, Size size) {
     final at = this.at.value;
     if (at == null) return;
     final edge = edgeAt(at, size);
-    for (final e in BarEdge.values) {
+    for (final e in edges ? BarEdge.values : const <BarEdge>[]) {
       final rect = switch (e) {
         BarEdge.top => Rect.fromLTRB(96, 10, size.width - 96, 66),
         BarEdge.bottom => Rect.fromLTRB(

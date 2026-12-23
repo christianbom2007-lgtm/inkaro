@@ -1,3 +1,6 @@
+import 'package:butterfly/models/kit.dart';
+import 'package:butterfly/widgets/look.dart';
+import 'package:butterfly/widgets/backdrop.dart';
 import 'package:butterfly/widgets/feel.dart';
 
 import 'dart:ui' show FlutterView, ViewPadding;

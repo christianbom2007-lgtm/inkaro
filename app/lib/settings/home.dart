@@ -1,3 +1,9 @@
+import 'package:butterfly/views/quick_bar.dart';
+import 'package:butterfly/dialogs/quick.dart';
+import 'package:butterfly/widgets/backdrop.dart';
+import 'package:butterfly/services/own_pictures.dart';
+import 'package:butterfly/models/dark_hours.dart';
+import 'package:butterfly/models/quick.dart';
 import 'package:butterfly/widgets/feel.dart';
 
 import 'dart:convert';

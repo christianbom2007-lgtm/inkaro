@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:ui';
 
+import 'package:butterfly/models/quick.dart';
 import 'package:butterfly/models/tint.dart';
 export 'package:butterfly/models/tint.dart';
 
@@ -59,6 +60,19 @@ enum TitleButton {
   const TitleButton(this.label);
 }
 
+/// What lies behind the paper and on the start page.
+enum Backdrop {
+  plain('Einfarbig'),
+  gradient('Verlauf'),
+  dots('Punkte'),
+  squares('Karo'),
+  waves('Wellen'),
+  picture('Eigenes Bild');
+
+  final String label;
+  const Backdrop(this.label);
+}
+
 /// How somebody arranged and coloured the bars. It only holds values from
 /// fixed choices and never code or addresses, and every one of them is checked
 /// when it is read, no matter where it comes from.
@@ -99,6 +113,17 @@ class Kit {
   final bool otherHeadings;
   final List<TitleButton> buttons;
 
+  /// The bar with favourites, and its middle once it was moved.
+  final List<QuickButton> quick;
+  final (double, double)? quickPlace;
+
+  /// The tools stand behind three tabs instead of in one long row.
+  final bool tabs;
+
+  /// How clearly the backdrop can be seen, from 0 to 1.
+  final Backdrop backdrop;
+  final double backdropStrength;
+
   const Kit({
     this.look = BarLook.filled,
     this.writing = WhileWriting.stay,
@@ -118,6 +143,11 @@ class Kit {
     this.tempo = 1,
     this.otherHeadings = false,
     this.buttons = TitleButton.values,
+    this.quick = const [],
+    this.quickPlace,
+    this.tabs = false,
+    this.backdrop = Backdrop.plain,
+    this.backdropStrength = .4,
   });
 
   static const radiusRange = (0.0, 28.0);
@@ -158,6 +188,13 @@ class Kit {
       final bool value => value,
       _ => fallback,
     };
+    (double, double)? spot(String key) => switch (json[key]) {
+      [final num x, final num y] when x.isFinite && y.isFinite => (
+        x.toDouble().clamp(0, 1),
+        y.toDouble().clamp(0, 1),
+      ),
+      _ => null,
+    };
     return Kit(
       look: one('look', BarLook.values, usual.look),
       writing: one('writing', WhileWriting.values, usual.writing),
@@ -166,13 +203,15 @@ class Kit {
       inset: number('inset', insetRange, usual.inset),
       shadow: number('shadow', shadowRange, usual.shadow),
       merged: flag('merged', usual.merged),
-      place: switch (json['place']) {
-        [final num x, final num y] when x.isFinite && y.isFinite => (
-          x.toDouble().clamp(0, 1),
-          y.toDouble().clamp(0, 1),
-        ),
-        _ => null,
-      },
+      place: spot('place'),
+      quick: QuickButton.readAll(json['quick']),
+      quickPlace: spot('quickPlace'),
+      tabs: flag('tabs', usual.tabs),
+      backdrop: one('backdrop', Backdrop.values, usual.backdrop),
+      backdropStrength: number('backdropStrength', (
+        0,
+        1,
+      ), usual.backdropStrength),
       upright: flag('upright', usual.upright),
       folded: flag('folded', usual.folded),
       handle: flag('handle', usual.handle),
@@ -209,11 +248,16 @@ class Kit {
       'symbols': (symbols.name, usual.symbols.name),
       'tempo': (tempo, usual.tempo),
       'otherHeadings': (otherHeadings, usual.otherHeadings),
+      'tabs': (tabs, usual.tabs),
+      'backdrop': (backdrop.name, usual.backdrop.name),
+      'backdropStrength': (backdropStrength, usual.backdropStrength),
     };
     return {
       for (final MapEntry(:key, value: (value, normal)) in all.entries)
         if (value != normal) key: value,
       if (place case (final x, final y)) 'place': [x, y],
+      if (quickPlace case (final x, final y)) 'quickPlace': [x, y],
+      if (quick.isNotEmpty) 'quick': [for (final e in quick) e.toJson()],
       ...writeTints(bars),
       if (light.isNotEmpty) 'light': writeTints(light),
       if (dark.isNotEmpty) 'dark': writeTints(dark),
@@ -255,6 +299,11 @@ class Kit {
     double? tempo,
     bool? otherHeadings,
     List<TitleButton>? buttons,
+    List<QuickButton>? quick,
+    (double, double)? Function()? quickPlace,
+    bool? tabs,
+    Backdrop? backdrop,
+    double? backdropStrength,
   }) => Kit(
     look: look ?? this.look,
     writing: writing ?? this.writing,
@@ -274,6 +323,11 @@ class Kit {
     tempo: tempo ?? this.tempo,
     otherHeadings: otherHeadings ?? this.otherHeadings,
     buttons: buttons ?? this.buttons,
+    quick: quick ?? this.quick,
+    quickPlace: quickPlace == null ? this.quickPlace : quickPlace(),
+    tabs: tabs ?? this.tabs,
+    backdrop: backdrop ?? this.backdrop,
+    backdropStrength: backdropStrength ?? this.backdropStrength,
   );
 }
 
