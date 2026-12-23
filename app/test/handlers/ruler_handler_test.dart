@@ -77,4 +77,22 @@ void main() {
       const Color(0xFF123456),
     );
   });
+
+  test('a line runs beside every edge of the set square, not below it', () {
+    const rect = Rect.fromLTWH(100, 100, 400, 200);
+    final outer = besideSetSquare(rect, 3);
+    double distance(Offset from, Offset to, Offset point) {
+      final edge = to - from, arm = point - from;
+      return (edge.dx * arm.dy - edge.dy * arm.dx).abs() / edge.distance;
+    }
+
+    final inside = setSquareCorners(rect), outside = setSquareCorners(outer);
+    for (var i = 0; i < 3; i++) {
+      final middle = (outside[i] + outside[(i + 1) % 3]) / 2;
+      expect(
+        distance(inside[i], inside[(i + 1) % 3], middle),
+        closeTo(3, 1e-9),
+      );
+    }
+  });
 }

@@ -681,9 +681,7 @@ class NotesHomeState extends State<NotesHome> {
 
   Future<void> _newWhiteboard() async {
     final template = await DocumentDefaults.createTemplate(
-      backgrounds: [
-        Background.texture(texture: PatternTemplate.dottedDark.create()),
-      ],
+      backgrounds: [Background.texture(texture: whiteboardPaper())],
     );
     if (!mounted) return;
     await openNewDocument(context, false, template: template, autoSave: false);

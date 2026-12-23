@@ -468,7 +468,14 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
         await disposePendingRuntime();
         return;
       }
-      if (data != null && document == null) {
+      // The notebook was deleted or moved in the meantime, perhaps on another
+      // device. An empty one in its place would look like lost notes.
+      final missing =
+          data == null &&
+          !absolute &&
+          embedding == null &&
+          (location?.fileType?.isNote() ?? false);
+      if ((data != null || missing) && document == null) {
         if (importHandled) {
           await cancelLoad();
           return;
@@ -484,7 +491,11 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
           fileSystem,
           editorController,
           _windowCubit,
-          AppLocalizations.of(context).errorWhileImportingContent,
+          missing
+              ? 'Dieses Notizbuch liegt nicht mehr hier. Es wurde gelöscht, '
+                    'umbenannt oder verschoben, vielleicht auf einem anderen '
+                    'Gerät.'
+              : AppLocalizations.of(context).errorWhileImportingContent,
         );
         setState(() {
           _runtime = _ProjectDocumentRuntime(

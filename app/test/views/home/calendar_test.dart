@@ -125,8 +125,8 @@ void main() {
   }
 
   /// The file is written outside of the clock of the test.
-  Future<void> settle(WidgetTester tester) async {
-    for (var i = 0; i < 25; i++) {
+  Future<void> settle(WidgetTester tester, [bool Function()? until]) async {
+    for (var i = 0; i < 25 || i < 500 && !(until?.call() ?? true); i++) {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 4)),
       );
@@ -164,7 +164,10 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.enterText(find.byType(TextField).first, 'Sprechstunde');
     await tester.tap(find.text('Speichern'));
-    await settle(tester);
+    await settle(
+      tester,
+      () => own.state.events.any((e) => e.title == 'Sprechstunde'),
+    );
     expect(own.state.events.map((e) => e.title), contains('Sprechstunde'));
 
     await tester.tap(find.text('Mathe').first);
@@ -172,7 +175,10 @@ void main() {
     await tester.tap(find.text('Löschen'));
     await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.text('Nur diesen'));
-    await settle(tester);
+    await settle(
+      tester,
+      () => own.state.events.any((e) => e.skipped.isNotEmpty),
+    );
     final lesson = own.state.events.firstWhere((e) => e.id == 'mathe');
     expect(lesson.skipped, {dayKey(wallOf(monday))});
     expect(tester.takeException(), isNull);

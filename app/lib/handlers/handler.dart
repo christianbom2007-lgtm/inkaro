@@ -61,7 +61,7 @@ import '../cubits/editor_controller.dart';
 import '../views/scanner.dart';
 import '../models/label.dart';
 
-import 'package:butterfly/models/paper.dart' show isDarkPaper, unitsPerMm;
+import 'package:butterfly/models/paper.dart' show unitsPerMm;
 import 'package:butterfly/models/writing_lines.dart';
 import 'package:butterfly/views/diagram.dart';
 import 'package:butterfly/views/mindmap.dart' show MindmapFocus, mindmapFocus;

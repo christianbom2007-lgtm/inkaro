@@ -1082,6 +1082,15 @@ Offset placeMindmapBar({
       ),
     Offset(middle, own.top - gap - bar.height),
     Offset(middle, own.bottom + gap),
+    // Moved aside, if a neighbour lies there.
+    for (final left in [own.left, own.right - bar.width])
+      for (final top in [own.top - gap - bar.height, own.bottom + gap])
+        Offset(
+          left
+              .clamp(edge, max(edge, screen.width - bar.width - edge))
+              .toDouble(),
+          top,
+        ),
   ];
   Offset? best;
   var least = double.infinity;

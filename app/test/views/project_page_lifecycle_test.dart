@@ -579,6 +579,24 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('a notebook that is gone is not replaced by an empty one', (
+    tester,
+  ) async {
+    await tester.pumpWidget(buildApp(readLocalFile: true));
+    await tester.tap(find.byKey(const ValueKey('open-document')));
+    await pumpUntil(
+      tester,
+      () => observer.lastDocumentBloc?.state is DocumentLoadFailure,
+      'the page says that it is gone',
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('liegt nicht mehr hier'), findsOneWidget);
+    expect(
+      await fileSystem.buildDocumentSystem().getAsset('lifecycle.bfly'),
+      isNull,
+    );
+  });
+
   testWidgets('a notebook scrolls from sheet to sheet', (tester) async {
     tester.view.physicalSize = const Size(1200, 900);
     tester.view.devicePixelRatio = 1;

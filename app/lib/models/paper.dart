@@ -390,3 +390,12 @@ const _letters = {
   'r': (1.3, 'M0 0V-2.5M0 -1.4Q.3 -2.5 1.3 -2.4'),
   'a': (2.0, 'M2 0V-2.5M2 -1.25C2 -2.9 0 -2.9 0 -1.25C0 .4 2 .4 2 -1.25'),
 };
+
+/// The ground of a new whiteboard: as dark as the bars around it, with fine
+/// dots. Pure black would swallow every shadow.
+PatternTexture whiteboardPaper() =>
+    PatternTemplate.dottedDark.create().copyWith(
+      boxColor: const SRGBColor(0xFF14161B),
+      boxXColor: const SRGBColor(0xFF3A3F4A),
+      boxYColor: const SRGBColor(0xFF14161B),
+    );

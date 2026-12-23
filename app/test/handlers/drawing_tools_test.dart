@@ -74,12 +74,16 @@ void main() {
         size,
       );
       expect(low.dx, closeTo(420, 1e-6));
-      expect(low.dy, closeTo(rect.bottom, 1e-6));
+      // The line runs beside the edge, not hidden below it.
+      expect(low.dy, closeTo(rect.bottom + 2.5, 1e-6));
       final slope = handler.getPointerPosition(
         Offset(rect.center.dx + 60, rect.top + 66),
         size,
       );
-      expect(slope.dy - rect.top, closeTo(slope.dx - rect.center.dx, 1e-6));
+      expect(
+        slope.dy - rect.top,
+        closeTo(slope.dx - rect.center.dx - 2.5 * sqrt2, 1e-6),
+      );
       const outside = Offset(10, 10);
       expect(handler.getPointerPosition(outside, size), outside);
       final corner = Offset(rect.left + 5, rect.top + 5);
@@ -98,8 +102,8 @@ void main() {
       }
 
       expect(at(edge + 20, false).dy, edge + 20);
-      expect(at(edge + 5, false).dy, closeTo(edge, 1e-6));
-      expect(at(edge + 30, true).dy, closeTo(edge, 1e-6));
+      expect(at(edge + 5, false).dy, closeTo(edge + 2.5, 1e-6));
+      expect(at(edge + 30, true).dy, closeTo(edge + 2.5, 1e-6));
       // Who wants to leave can leave, and the ruler does not pull back.
       expect(at(edge + 60, true).dy, edge + 60);
       expect(at(edge + 30, true).dy, edge + 30);

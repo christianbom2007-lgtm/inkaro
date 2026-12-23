@@ -65,6 +65,9 @@ Future<ui.Image> drawPage(
 
   /// Draws only what these elements cover, and a little around them.
   bool Function(PadElement element)? around,
+
+  /// The shape of the picture where no sheet gives one.
+  double? ratio,
 }) async {
   final assets = AssetService();
   final transform = TransformCubit(1);
@@ -96,6 +99,13 @@ Future<ui.Image> drawPage(
         if (rect != null) bounds = bounds?.expandToInclude(rect) ?? rect;
       }
       bounds = bounds?.inflate(40) ?? const ui.Rect.fromLTWH(0, 0, 1000, 700);
+      if (ratio != null) {
+        bounds = ui.Rect.fromCenter(
+          center: bounds.center,
+          width: max(bounds.width, bounds.height * ratio),
+          height: max(bounds.height, bounds.width / ratio),
+        );
+      }
     }
     final scale = scaleFor(bounds);
     final width = (bounds.width * scale).ceil();

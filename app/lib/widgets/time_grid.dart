@@ -697,6 +697,35 @@ Color markOf(BuildContext context, CalendarEvent event) =>
         ? ColorScheme.of(context).error
         : ColorScheme.of(context).primary);
 
+/// Letters never become smaller than this part of their size.
+const _leastScale = .78;
+
+/// How much of its size [text] may keep, so that its longest word fits into
+/// [width].
+double _wordScale(
+  BuildContext context,
+  String text,
+  TextStyle? style,
+  double width,
+) {
+  var longest = 0.0;
+  final painter = TextPainter(
+    textDirection: Directionality.of(context),
+    textScaler: MediaQuery.textScalerOf(context),
+  );
+  for (final word in text.split(RegExp(r'[\s-]+'))) {
+    painter
+      ..text = TextSpan(
+        text: word,
+        style: DefaultTextStyle.of(context).style.merge(style),
+      )
+      ..layout();
+    longest = max(longest, painter.width);
+  }
+  painter.dispose();
+  return longest <= 0 ? 1 : max(0.0, width - .5) / longest;
+}
+
 /// An event with its hours, as large as it is long.
 class EventTile extends StatelessWidget {
   final CalendarEvent event;
@@ -746,6 +775,33 @@ class EventTile extends StatelessWidget {
               final slim = size.maxWidth < 90;
               final gone = !end.isAfter(now);
               final ink = gone ? colors.onSurfaceVariant : colors.onSurface;
+              final width = size.maxWidth - (isBlock ? 10 : 13);
+              final style = (slim ? texts.labelSmall : texts.labelLarge)
+                  ?.copyWith(color: ink, height: 1.2);
+              // A word stays in one piece: first the symbol goes, then the
+              // letters become smaller, and at last the word is cut short.
+              var showsIcon = icon != null && size.maxWidth > 70;
+              var fits = _wordScale(
+                context,
+                event.title,
+                style,
+                width - (showsIcon ? 18 : 0),
+              );
+              if (showsIcon && fits < 1) {
+                showsIcon = false;
+                fits = _wordScale(context, event.title, style, width);
+              }
+              final title = fits < 1
+                  ? style?.copyWith(
+                      fontSize: (style.fontSize ?? 14) * max(fits, _leastScale),
+                    )
+                  : style;
+              final placeStyle = texts.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              );
+              final wrapsPlace =
+                  _wordScale(context, event.place, placeStyle, width) >= 1;
+              final when = slim ? from : time;
               return Row(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -763,43 +819,40 @@ class EventTile extends StatelessWidget {
                             children: [
                               Row(
                                 children: [
-                                  if (icon != null && size.maxWidth > 70) ...[
+                                  if (icon != null && showsIcon) ...[
                                     PhosphorIcon(icon, size: 14, color: ink),
                                     const SizedBox(width: 4),
                                   ],
                                   Expanded(
                                     child: Text(
                                       event.title,
-                                      maxLines: small
+                                      maxLines: small || fits < _leastScale
                                           ? 1
                                           : max(1, (size.maxHeight - 24) ~/ 20),
+                                      softWrap: fits >= _leastScale,
                                       overflow: TextOverflow.ellipsis,
-                                      style:
-                                          (slim
-                                                  ? texts.labelSmall
-                                                  : texts.labelLarge)
-                                              ?.copyWith(
-                                                color: ink,
-                                                height: 1.2,
-                                              ),
+                                      style: title,
                                     ),
                                   ),
                                 ],
                               ),
-                              if (!small)
+                              if (!small) ...[
                                 Text(
-                                  size.maxHeight > 64 && event.place.isNotEmpty
-                                      ? '${slim ? from : time}\n'
-                                            '${event.place}'
-                                      : slim
-                                      ? from
-                                      : time,
-                                  maxLines: 3,
+                                  when,
+                                  maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
-                                  style: texts.bodySmall?.copyWith(
-                                    color: colors.onSurfaceVariant,
-                                  ),
+                                  style: placeStyle,
                                 ),
+                                if (size.maxHeight > 64 &&
+                                    event.place.isNotEmpty)
+                                  Text(
+                                    event.place,
+                                    maxLines: wrapsPlace ? 2 : 1,
+                                    softWrap: wrapsPlace,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: placeStyle,
+                                  ),
+                              ],
                             ],
                           ),
                         ),

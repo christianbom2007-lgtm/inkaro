@@ -101,6 +101,7 @@ class DiagramPalette extends StatelessWidget implements PreferredSizeWidget {
   Widget build(BuildContext context) => SideFade(
     child: SingleChildScrollView(
       scrollDirection: Axis.horizontal,
+      padding: const EdgeInsets.symmetric(horizontal: 8),
       child: Row(
         mainAxisSize: .min,
         children: [

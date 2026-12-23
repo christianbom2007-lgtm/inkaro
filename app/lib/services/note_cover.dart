@@ -77,6 +77,7 @@ Future<Uint8List?> drawCover(
   final image = await drawPage(
     note,
     page,
+    ratio: _coverRatio,
     scaleFor: (bounds) {
       final visible = shown ?? bounds;
       return min(width / visible.width, 2 * width / visible.height);
@@ -164,7 +165,7 @@ Future<NoteData?> refreshCover(NoteData note) async {
   if (choice.page == null && hasCover(note)) return null;
   final dark = hasDarkImports(note.getInfo() ?? const DocumentInfo());
   // Raise the number when pages are drawn differently.
-  final look = '3-$dark-${md5.convert(note.getRawPage(page.$2) ?? const [])}';
+  final look = '4-$dark-${md5.convert(note.getRawPage(page.$2) ?? const [])}';
   if (look == choice.look) return null;
   final picture = await drawCover(note, page.$2);
   return picture == null

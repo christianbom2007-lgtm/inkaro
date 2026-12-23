@@ -1,5 +1,27 @@
 part of 'texture.dart';
 
+/// Dotted paper is stored as thin lines of which wide ones in the colour of
+/// the paper leave only small squares. Real dots are round.
+({double left, double top, double radius})? _dots(PatternTexture texture) {
+  final gap = texture.boxHeight - texture.boxYStroke;
+  if (texture.boxWidth <= 0 ||
+      texture.boxHeight <= 0 ||
+      texture.boxXCount <= 0 ||
+      texture.boxYCount <= 0 ||
+      texture.boxXSpace != 0 ||
+      texture.boxYSpace != 0 ||
+      texture.boxYColor != texture.boxColor ||
+      gap <= 0 ||
+      gap > texture.boxHeight / 3) {
+    return null;
+  }
+  return (
+    left: texture.boxWidth,
+    top: texture.boxHeight,
+    radius: min(gap, texture.boxXStroke) * .42,
+  );
+}
+
 void drawPatternTextureOnCanvas(
   PatternTexture texture,
   Canvas canvas,
@@ -16,6 +38,32 @@ void drawPatternTextureOnCanvas(
       ..style = PaintingStyle.fill,
   );
   if (scale <= 0) return;
+  if (_dots(texture) case final dots?) {
+    final radius = dots.radius * scale;
+    // From far away they would only be noise.
+    if (dots.left * scale < 5) return;
+    final paint = Paint()
+      ..strokeWidth = radius * 2
+      ..strokeCap = StrokeCap.round
+      ..color = texture.boxXColor.toColor();
+    final extra = extraLines ? 1 : 0;
+    final fromX = (offset.dx / dots.left).floor() - extra;
+    final fromY = (offset.dy / dots.top - .5).floor() - extra;
+    final points = <Offset>[];
+    final right = size.width + radius + extra * dots.left * scale;
+    final bottom = size.height + radius + extra * dots.top * scale;
+    for (var i = fromX; ; i++) {
+      final x = (i * dots.left - offset.dx) * scale;
+      if (x > right) break;
+      for (var j = fromY; ; j++) {
+        final y = ((j + .5) * dots.top - offset.dy) * scale;
+        if (y > bottom) break;
+        points.add(Offset(x + translation.dx, y + translation.dy));
+      }
+    }
+    canvas.drawPoints(PointMode.points, points, paint);
+    return;
+  }
   if (texture.boxWidth > 0 && texture.boxXCount > 0) {
     var relativeWidth = texture.boxWidth * scale;
     var relativeSpace = texture.boxXSpace * scale;
@@ -99,6 +147,29 @@ void drawPatternTextureOnSvg(
       'fill-opacity': '${texture.boxColor.a / 255}',
     },
   );
+  if (_dots(texture) case final dots?) {
+    final fromX = (offset.dx / dots.left).floor();
+    final fromY = (offset.dy / dots.top - .5).floor();
+    for (var i = fromX; ; i++) {
+      final x = i * dots.left - offset.dx;
+      if (x > size.width + dots.radius) break;
+      for (var j = fromY; ; j++) {
+        final y = (j + .5) * dots.top - offset.dy;
+        if (y > size.height + dots.radius) break;
+        g.createElement(
+          'circle',
+          attributes: {
+            'cx': '${translation.dx + x}px',
+            'cy': '${translation.dy + y}px',
+            'r': '${dots.radius}',
+            'fill': texture.boxXColor.toHexString(alpha: false),
+            'fill-opacity': '${texture.boxXColor.a / 255}',
+          },
+        );
+      }
+    }
+    return;
+  }
   if (texture.boxWidth > 0 && texture.boxXCount > 0) {
     final part = texture.boxWidth * texture.boxXCount + texture.boxXSpace;
     final xLimit = size.width + (extraLines ? part : 0);

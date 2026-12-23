@@ -111,6 +111,38 @@ void main() {
     expect(data[at + 2], lessThan(60));
   });
 
+  test('ein breites Whiteboard ist ganz zu sehen', () async {
+    ShapeElement square(double x) => ShapeElement(
+      id: 'x$x',
+      firstPosition: Point(x, 0),
+      secondPosition: Point(x + 100, 100),
+      property: ShapeProperty(
+        shape: RectangleShape(
+          fillPaint: ElementPaint.solid(color: const SRGBColor(0xFFFF0000)),
+        ),
+      ),
+    );
+    var board = await note();
+    board = board
+        .setPage(
+          DocumentPage(
+            backgrounds: [Background.texture(texture: whiteboardPaper())],
+            layers: [
+              DocumentLayer(id: 'a', content: [square(0), square(1500)]),
+            ],
+          ),
+          board.getPages(true).first,
+        )
+        .$1;
+    final image = await _decode((await refreshCover(board))!.getThumbnail()!);
+    expect(image.width / image.height, closeTo(.73, .01));
+    final data = (await image.toByteData())!.buffer.asUint8List();
+    for (final x in [30, image.width - 30]) {
+      final at = (image.height ~/ 2 * image.width + x) * 4;
+      expect(data[at], greaterThan(200), reason: 'at $x');
+    }
+  });
+
   test('eine gewählte Seite bleibt gewählt, auch gespeichert', () async {
     final before = await note();
     final chosen = setCover(

@@ -86,8 +86,8 @@ void main() {
   testWidgets('Abhaken, Stimmung und der Blick zurück', (tester) async {
     await tester.binding.setSurfaceSize(const Size(560, 720));
     addTearDown(() => tester.binding.setSurfaceSize(null));
-    Future<void> settle() async {
-      for (var i = 0; i < 24; i++) {
+    Future<void> settle([bool Function()? until]) async {
+      for (var i = 0; i < 24 || i < 300 && !(until?.call() ?? true); i++) {
         await tester.runAsync(
           () => Future<void>.delayed(const Duration(milliseconds: 10)),
         );
@@ -139,11 +139,11 @@ void main() {
     expect(find.text('4 Tage in Folge'), findsOneWidget);
     expect(find.text('Erster Schnee'), findsOneWidget);
     await tester.tap(find.text('Vokabeln'));
-    await settle();
+    await settle(() => find.text('5 Tage in Folge').evaluate().isNotEmpty);
     expect(find.text('5 Tage in Folge'), findsOneWidget);
     expect(find.text('1 von 2'), findsOneWidget);
     await tester.tap(find.byTooltip('Gut'));
-    await settle();
+    await settle(() => log.state.moodOf(day) != null);
     expect(log.state.moodOf(day), Mood.good);
     await tester.enterText(find.byType(TextField), 'Viel geschafft');
     final folderPath = Platform.environment['BILDER'];

@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:butterfly/models/paper.dart';
 import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/api/open.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
@@ -136,9 +137,7 @@ Future<void> insertNoteLink(BuildContext context) async {
   try {
     if (path == null) {
       final template = await DocumentDefaults.createTemplate(
-        backgrounds: [
-          Background.texture(texture: PatternTemplate.dottedDark.create()),
-        ],
+        backgrounds: [Background.texture(texture: whiteboardPaper())],
       );
       final parts = own.split('/');
       final title = parts.last.replaceFirst('.bfly', '');

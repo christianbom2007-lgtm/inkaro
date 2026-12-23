@@ -40,6 +40,14 @@ List<Offset> setSquareCorners(Rect rect) => [
   rect.bottomRight,
 ];
 
+/// The set square with [distance] more on each of its sides.
+Rect besideSetSquare(Rect rect, double distance) => Rect.fromLTRB(
+  rect.left - distance * (1 + sqrt2),
+  rect.top - distance * sqrt2,
+  rect.right + distance * (1 + sqrt2),
+  rect.bottom + distance,
+);
+
 /// The next point on the outline of a set square.
 Offset snapToSetSquare(Offset point, Rect rect) {
   final corners = setSquareCorners(rect);
@@ -240,11 +248,15 @@ class RulerHandler extends Handler<RulerTool>
     final Offset edge;
     var alongside = true;
     if (data.shape == .setSquare) {
-      edge = snapToSetSquare(point, rect);
-      alongside = setSquareCorners(rect)
+      final beside = besideSetSquare(rect, _beside);
+      edge = snapToSetSquare(point, beside);
+      alongside = setSquareCorners(beside)
           .every((corner) => (corner - edge).distanceSquared > 1);
     } else {
-      edge = Offset(point.dx, point.dy <= pivot.dy ? rect.top : rect.bottom);
+      edge = Offset(
+        point.dx,
+        point.dy <= pivot.dy ? rect.top - _beside : rect.bottom + _beside,
+      );
     }
     // A pen that is led along an edge touches the paper just beside it. Once
     // it follows the edge, a shaky hand does not make it leave.
@@ -255,6 +267,9 @@ class RulerHandler extends Handler<RulerTool>
     if (_goesOn != null) _leads = leads;
     return leads ? edge.rotate(pivot, angle) : position;
   }
+
+  /// The tip runs next to the edge, so that the line is not hidden below it.
+  static const _beside = 2.5;
 
   /// How far the pen may stray from the edge it follows.
   static const _leadReach = 40.0;
@@ -330,7 +345,7 @@ class RulerRenderer extends Renderer<RulerTool> {
     canvas.rotate(rulerRotation * pi / 180);
     rect = rect.translate(-center.dx, -center.dy);
     // Clear acrylic: the paper stays readable below it.
-    final onDark = isDarkPaper(page.backgrounds);
+    final onDark = isDarkGround(page.backgrounds);
     final accent = colorScheme?.primary ?? Colors.grey;
     final own = element.color?.toColor();
     final background = own ?? (onDark ? Colors.black : Colors.white);
@@ -461,6 +476,9 @@ class RulerRenderer extends Renderer<RulerTool> {
     required Paint marks,
     required double millimetre,
     double down = 1,
+
+    /// Where the protractor meets the scale, a number would be unreadable.
+    double? without,
   }) {
     if (millimetre <= 0) return;
     const steps = [1, 5, 10, 50, 100, 500, 1000, 5000];
@@ -498,7 +516,9 @@ class RulerRenderer extends Renderer<RulerTool> {
         Offset(x, zero.dy + down * length),
         marks,
       );
-      if (value % labelled == 0 && limit >= 30) {
+      if (value % labelled == 0 &&
+          limit >= 30 &&
+          (without == null || ((x - zero.dx).abs() - without).abs() > 9)) {
         _paintText(
           canvas,
           '${value ~/ 10}',
@@ -521,6 +541,7 @@ class RulerRenderer extends Renderer<RulerTool> {
     final path = Path()..addPolygon(setSquareCorners(rect), true);
     _paintBody(canvas, path, rect, fill, outline);
     final middle = rect.bottomCenter;
+    final radius = rect.height * .62;
     _paintScale(
       canvas,
       zero: middle,
@@ -530,9 +551,9 @@ class RulerRenderer extends Renderer<RulerTool> {
       marks: marks,
       millimetre: millimetre,
       down: -1,
+      without: radius,
     );
     // The protractor stands on the zero of the scale.
-    final radius = rect.height * .62;
     final arc = Paint()
       ..color = marks.color
       ..style = PaintingStyle.stroke

@@ -38,4 +38,15 @@ void main() {
     expect(place(at(300), [child], 0).bottom, lessThan(300));
     expect(place(at(300), [child, at(236)], 0).top, greaterThan(350));
   });
+
+  test('near the edge the bar moves aside instead of covering a branch', () {
+    const small = Size(1440, 810);
+    final own = Rect.fromLTWH(1200, 397, 142, 36);
+    final others = [
+      const Rect.fromLTWH(1200, 345, 152, 36),
+      const Rect.fromLTWH(1004, 448, 170, 46),
+    ];
+    final bar = place(own, others, 1, small);
+    expect(others.any(bar.overlaps), isFalse);
+  });
 }
