@@ -8,6 +8,7 @@ import 'package:butterfly/actions/context_menu.dart';
 import 'package:butterfly/actions/exit.dart';
 import 'package:butterfly/actions/export.dart';
 import 'package:butterfly/actions/full_screen.dart';
+import 'package:butterfly/actions/help.dart';
 import 'package:butterfly/actions/hide_ui.dart';
 import 'package:butterfly/actions/image_export.dart';
 import 'package:butterfly/actions/new.dart';
@@ -35,6 +36,7 @@ export 'package:butterfly/actions/context_menu.dart';
 export 'package:butterfly/actions/exit.dart';
 export 'package:butterfly/actions/export.dart';
 export 'package:butterfly/actions/full_screen.dart';
+export 'package:butterfly/actions/help.dart';
 export 'package:butterfly/actions/hide_ui.dart';
 export 'package:butterfly/actions/image_export.dart';
 export 'package:butterfly/actions/new.dart';
@@ -79,6 +81,7 @@ extension ShortcutDefinitionLocalization on ShortcutDefinition {
       svgExportShortcut => loc.exportAsSvgShortcut,
       packsShortcut => loc.packs,
       settingsShortcut => loc.settings,
+      helpShortcut => 'Tastenkürzel',
       exitShortcut => loc.exit,
       searchShortcut => loc.search,
       undoShortcut => loc.undo,
@@ -131,6 +134,7 @@ final keybinder = Keybinder(
     pdfExportShortcut,
     svgExportShortcut,
     settingsShortcut,
+    helpShortcut,
     changePathShortcut,
     saveShortcut,
     packsShortcut,

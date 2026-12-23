@@ -42,6 +42,7 @@ public class TaskLookActivity extends Activity {
                 TaskStore.ground(getApplicationContext(), 100 - view.getProgress());
                 TaskWidget.refresh(getApplicationContext());
                 DayWidget.refresh(getApplicationContext());
+                SmallWidgets.refresh(getApplicationContext());
             }
         });
         findViewById(R.id.schliessen).setOnClickListener(view -> finish());
@@ -54,6 +55,7 @@ public class TaskLookActivity extends Activity {
         TaskStore.ground(getApplicationContext(), 100 - bar.getProgress());
         TaskWidget.refresh(getApplicationContext());
         DayWidget.refresh(getApplicationContext());
+        SmallWidgets.refresh(getApplicationContext());
         super.onStop();
     }
 }

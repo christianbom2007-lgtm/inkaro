@@ -417,6 +417,50 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/tages_widget" />
         </receiver>
+        <receiver
+            android:name=".CountdownWidget"
+            android:exported="false"
+            android:label="Nächste Klausur">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/frist_widget" />
+        </receiver>
+        <receiver
+            android:name=".StartWidget"
+            android:exported="false"
+            android:label="Schnellstart">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/start_widget" />
+        </receiver>
+        <receiver
+            android:name=".MonthWidget"
+            android:exported="false"
+            android:label="Monat">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/monat_widget" />
+        </receiver>
+        <receiver
+            android:name=".RecentWidget"
+            android:exported="false"
+            android:label="Zuletzt geöffnet">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/zuletzt_widget" />
+        </receiver>
         <service
             android:name=".DayRows"
             android:exported="false"

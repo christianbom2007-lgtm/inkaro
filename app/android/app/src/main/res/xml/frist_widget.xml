@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:configure="dev.linwood.butterfly.TaskLookActivity"
+    android:description="@string/frist_widget"
+    android:initialLayout="@layout/frist_widget"
+    android:minWidth="110dp"
+    android:minHeight="80dp"
+    android:minResizeWidth="100dp"
+    android:minResizeHeight="40dp"
+    android:previewLayout="@layout/frist_widget"
+    android:previewImage="@mipmap/ic_launcher"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="2"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="1800000"
+    android:widgetCategory="home_screen|keyguard"
+    android:widgetFeatures="reconfigurable|configuration_optional" />

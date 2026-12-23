@@ -12,6 +12,7 @@ import 'package:args/args.dart';
 import 'package:butterfly/renderers/renderer.dart';
 import 'package:butterfly/services/page_code.dart';
 import 'package:butterfly/services/page_effects.dart';
+import 'package:butterfly/views/home/place.dart';
 import 'package:butterfly/views/page_code.dart';
 import 'package:butterfly/widgets/look.dart';
 import 'package:butterfly/widgets/focus_ring.dart';
@@ -227,6 +228,11 @@ class ButterflyApp extends StatelessWidget {
             builder: (context, state) => PageCodeRoute(
               code: PageCode.fromQuery(state.uri.queryParameters),
             ),
+          ),
+          GoRoute(
+            path: 'start/:place',
+            builder: (context, state) =>
+                PlaceRoute(place: state.pathParameters['place'] ?? ''),
           ),
           GoRoute(
             path: 'design',

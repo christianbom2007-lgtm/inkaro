@@ -37,9 +37,11 @@ import 'package:butterfly/views/files/recent.dart';
 import 'package:butterfly/views/files/view.dart';
 import 'package:butterfly/views/home/calendar.dart';
 import 'package:butterfly/views/home/day.dart';
+import 'package:butterfly/views/home/notes.dart';
 import 'package:butterfly/views/home/page.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keybinder/keybinder.dart';
 import 'package:lw_file_system/lw_file_system.dart';
 import 'package:material_leap/l10n/leap_localizations.dart';
 import 'package:butterfly/widgets/symbol.dart';
@@ -265,6 +267,7 @@ void main() {
             localizationsDelegates: const [
               ...AppLocalizations.localizationsDelegates,
               LeapLocalizations.delegate,
+              KeybinderLocalizations.delegate,
             ],
             supportedLocales: AppLocalizations.supportedLocales,
           ),
@@ -347,6 +350,24 @@ void main() {
     });
   }
 
+  testWidgets('ein Widget führt an seine Stelle in der App', (tester) async {
+    await openHome(tester, const Size(1920, 1080));
+    NotesHomeState.wanted.value = 'kalender';
+    await settle(tester);
+    expect(find.byType(CalendarView), findsOneWidget);
+    expect(NotesHomeState.wanted.value, isNull);
+    NotesHomeState.wanted.value = 'suchen';
+    await settle(tester);
+    expect(find.byType(CalendarView), findsNothing);
+    final focus = FocusManager.instance.primaryFocus?.context;
+    expect(focus?.findAncestorWidgetOfExactType<TextField>(), isNotNull);
+    NotesHomeState.wanted.value = 'unbekannt';
+    await settle(tester);
+    NotesHomeState.wanted.value = 'neu';
+    await settle(tester);
+    expect(find.byType(Dialog), findsOneWidget);
+  });
+
   testWidgets('Seitenleiste zeigt alle Bereiche', (tester) async {
     await openHome(tester, const Size(1920, 1080));
     for (final name in [
@@ -358,11 +379,11 @@ void main() {
       'Kalender',
       'Landkarte',
       'Schreibwaren',
-      'Papierkorb',
       'Nur auf diesem Gerät',
     ]) {
       expect(find.text(name), findsOneWidget, reason: name);
     }
+    expect(find.text('Papierkorb'), findsWidgets);
     await tester.tap(find.text('Kalender'));
     await settle(tester);
     expect(find.byType(CalendarView), findsOneWidget);
@@ -374,6 +395,55 @@ void main() {
     await tester.tap(find.text('Alle ansehen'));
     await settle(tester);
     expect(find.byType(DayView), findsNothing);
+  });
+
+  testWidgets('Maus und Tastatur reichen für die Startseite', (tester) async {
+    await openHome(tester, const Size(1280, 860), books: books);
+    Future<void> press(LogicalKeyboardKey key, {bool control = false}) async {
+      if (control) await tester.sendKeyDownEvent(LogicalKeyboardKey.control);
+      await tester.sendKeyEvent(key);
+      if (control) await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
+      await settle(tester);
+    }
+
+    // The right button opens what else belongs to a notebook.
+    await tester.tap(find.text('Physik'), buttons: kSecondaryButton);
+    await settle(tester);
+    expect(find.text('Umbenennen'), findsOneWidget);
+    await picture(tester, 'rechtsklick');
+    await press(LogicalKeyboardKey.escape);
+    expect(find.text('Umbenennen'), findsNothing);
+
+    final card = find
+        .ancestor(of: find.text('Physik'), matching: find.byType(Column))
+        .at(1);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.control);
+    await tester.tapAt(tester.getCenter(card) - const Offset(0, 30));
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.control);
+    await settle(tester);
+    expect(find.text('1 ausgewählt'), findsOneWidget);
+    expect(find.byType(HomePage), findsOneWidget);
+    await press(LogicalKeyboardKey.keyA, control: true);
+    expect(find.text('${books.length} ausgewählt'), findsOneWidget);
+    await picture(tester, 'auswahl');
+    await press(LogicalKeyboardKey.escape);
+    expect(find.text('${books.length} ausgewählt'), findsNothing);
+
+    await press(LogicalKeyboardKey.keyF, control: true);
+    await tester.enterText(find.byType(TextField), 'Recht');
+    await settle(tester);
+    expect(find.text('Physik'), findsNothing);
+    await press(LogicalKeyboardKey.escape);
+    expect(find.text('Physik'), findsOneWidget);
+
+    await press(LogicalKeyboardKey.f1);
+    expect(find.text('Im Notizbuch'), findsOneWidget);
+    await picture(tester, 'kuerzel');
+    // Below the dialog nothing may happen.
+    await press(LogicalKeyboardKey.keyA, control: true);
+    expect(find.textContaining('ausgewählt'), findsOneWidget);
+    expect(find.text('0 ausgewählt'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Notizbücher stehen im Regal, dicke sind dicker', (tester) async {

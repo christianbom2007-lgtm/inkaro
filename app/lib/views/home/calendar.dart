@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:butterfly/dialogs/home_widgets.dart';
 import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/api/open.dart';
 import 'package:butterfly/cubits/settings.dart';
@@ -535,24 +536,6 @@ class _CalendarViewState extends State<CalendarView>
     }
   }
 
-  Future<void> _pin() async {
-    var asked = false;
-    try {
-      asked = await TaskWidget.pin(day: true);
-    } catch (error, stackTrace) {
-      talker.warning('Kalender-Widget', error, stackTrace);
-    }
-    if (!mounted || asked) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Halte eine freie Stelle auf dem Startbildschirm gedrückt und wähle '
-          'dort unter Widgets Inkaro.',
-        ),
-      ),
-    );
-  }
-
   Future<void> _sheet(CalendarMode mode) async {
     final month = mode == CalendarMode.month;
     final (from, to) = month
@@ -659,9 +642,9 @@ class _CalendarViewState extends State<CalendarView>
             ),
             if (TaskWidget.isAvailable)
               (
-                'Auf den Startbildschirm',
-                PhosphorIconsLight.deviceTablet,
-                () => unawaited(_pin()),
+                'Widgets für den Startbildschirm',
+                PhosphorIconsLight.squaresFour,
+                () => unawaited(showHomeWidgets(context)),
               ),
             (
               'Kalender verwalten',

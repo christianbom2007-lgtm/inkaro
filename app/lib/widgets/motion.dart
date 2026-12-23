@@ -534,7 +534,15 @@ class _ProgressButtonState extends State<ProgressButton> {
 class SearchExpand extends StatefulWidget {
   final ValueChanged<String> onChanged;
   final double width;
-  const SearchExpand({super.key, required this.onChanged, this.width = 220});
+
+  /// Opens the field and puts the cursor into it.
+  final Listenable? call;
+  const SearchExpand({
+    super.key,
+    required this.onChanged,
+    this.width = 220,
+    this.call,
+  });
 
   @override
   State<SearchExpand> createState() => _SearchExpandState();
@@ -553,10 +561,14 @@ class _SearchExpandState extends State<SearchExpand> {
         setState(() => _open = false);
       }
     });
+    widget.call?.addListener(_find);
   }
+
+  void _find() => _open ? _focus.requestFocus() : _toggle();
 
   @override
   void dispose() {
+    widget.call?.removeListener(_find);
     _text.dispose();
     _focus.dispose();
     super.dispose();
@@ -614,17 +626,22 @@ class _SearchExpandState extends State<SearchExpand> {
                   alignment: Alignment.centerLeft,
                   minWidth: widget.width - 48,
                   maxWidth: widget.width - 48,
-                  child: TextField(
-                    controller: _text,
-                    focusNode: _focus,
-                    onChanged: (value) => widget.onChanged(value.trim()),
-                    decoration: const InputDecoration(
-                      hintText: 'Suchen',
-                      isDense: true,
-                      filled: false,
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
+                  child: CallbackShortcuts(
+                    bindings: {
+                      const SingleActivator(LogicalKeyboardKey.escape): _toggle,
+                    },
+                    child: TextField(
+                      controller: _text,
+                      focusNode: _focus,
+                      onChanged: (value) => widget.onChanged(value.trim()),
+                      decoration: const InputDecoration(
+                        hintText: 'Suchen',
+                        isDense: true,
+                        filled: false,
+                        border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                      ),
                     ),
                   ),
                 ),
@@ -1067,17 +1084,37 @@ class OriginMenu extends StatelessWidget {
     this.constraints,
   });
 
-  Future<void> _open(BuildContext context) async {
+  Future<void> _open(BuildContext context) {
     final box = context.findRenderObject()! as RenderBox;
-    final navigator = Navigator.of(context);
-    final action = await navigator.push(
+    return _show(
+      context,
+      box.localToGlobal(
+            Offset.zero,
+            ancestor: Navigator.of(context).context.findRenderObject(),
+          ) &
+          box.size,
+      entries,
+    );
+  }
+
+  /// The same menu where the mouse is, given in the coordinates of the window.
+  static Future<void> openAt(
+    BuildContext context,
+    Offset point,
+    List<(String, IconData, VoidCallback)> entries,
+  ) {
+    final area = Navigator.of(context).context.findRenderObject()! as RenderBox;
+    return _show(context, area.globalToLocal(point) & Size.zero, entries);
+  }
+
+  static Future<void> _show(
+    BuildContext context,
+    Rect source,
+    List<(String, IconData, VoidCallback)> entries,
+  ) async {
+    final action = await Navigator.of(context).push(
       _OriginMenuRoute(
-        source:
-            box.localToGlobal(
-              Offset.zero,
-              ancestor: navigator.context.findRenderObject(),
-            ) &
-            box.size,
+        source: source,
         entries: entries,
         time: motion(context, 200),
         label: MaterialLocalizations.of(context).modalBarrierDismissLabel,
@@ -1132,7 +1169,8 @@ class _OriginMenuRoute extends PopupRoute<VoidCallback> {
       final height = min(entries.length * _row + 12, room);
       final below =
           source.bottom + height + 8 <= screen.height - padding.bottom;
-      final left = (source.right - _width)
+      // From a button it opens to the left, at the mouse to the right.
+      final left = (source.isEmpty ? source.left : source.right - _width)
           .clamp(8.0, max(8.0, screen.width - _width - 8))
           .toDouble();
       final top = (below ? source.bottom : source.top - height)
@@ -1170,8 +1208,11 @@ class _OriginMenuRoute extends PopupRoute<VoidCallback> {
                   child: ListView(
                     padding: const EdgeInsets.symmetric(vertical: 6),
                     children: [
-                      for (final (label, icon, action) in entries)
+                      for (final (index, (label, icon, action))
+                          in entries.indexed)
                         InkWell(
+                          // The arrow keys lead on from here.
+                          autofocus: index == 0,
                           onTap: () => Navigator.pop(context, action),
                           child: SizedBox(
                             height: _row,

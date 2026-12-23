@@ -8,6 +8,7 @@ import 'package:butterfly/visualizer/text.dart';
 import 'package:butterfly/widgets/font_style_field.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:butterfly_api/butterfly_text.dart' as text;
+import 'package:dart_leap/dart_leap.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -104,6 +105,31 @@ void main() {
       },
     );
   }
+
+  testWidgets('der Farbknopf zeigt die Farbe, die der Text bekommt', (
+    tester,
+  ) async {
+    final painter = TextPainter();
+    addTearDown(painter.dispose);
+    await _pumpToolbar(
+      tester,
+      TextContext(
+        tool: LabelTool(foreground: SRGBColor.white),
+        textPainter: painter,
+      ),
+      (_) {},
+    );
+    expect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is Container &&
+            widget.decoration is BoxDecoration &&
+            (widget.decoration! as BoxDecoration).color ==
+                const Color(0xFFFFFFFF),
+      ),
+      findsOneWidget,
+    );
+  });
 
   testWidgets('font changes preserve styles outside and across the selection', (
     tester,

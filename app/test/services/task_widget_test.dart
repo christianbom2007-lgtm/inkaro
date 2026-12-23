@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:butterfly/services/drive_sync.dart';
 import 'package:butterfly/services/google_auth.dart';
@@ -8,6 +9,7 @@ import 'package:butterfly/services/task_widget.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:lw_file_system/lw_file_system.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 class _Secrets implements SecretStore {
@@ -48,6 +50,36 @@ void main() {
     await own.load();
   });
   tearDown(() => own.close());
+
+  test('das Zuletzt-Widget kennt nur Notizbücher auf diesem Gerät', () {
+    expect(
+      widgetNotes(const [
+        AssetLocation(path: 'Uni/Analysis.bfly'),
+        AssetLocation(path: 'fern.bfly', remote: 'wolke'),
+        AssetLocation(path: '/tmp/fremd.bfly', absolute: true),
+        AssetLocation(path: 'Text.tbfly'),
+      ]),
+      [
+        {'path': 'Uni/Analysis.bfly', 'name': 'Analysis'},
+        {'path': 'Text.tbfly', 'name': 'Text'},
+      ],
+    );
+  });
+
+  test('jedes Widget ist auch auf der Android-Seite da', () {
+    const main = 'android/app/src/main';
+    final channel = File('$main/java/dev/linwood/butterfly/TaskChannel.java')
+        .readAsStringSync();
+    final manifest = File('$main/AndroidManifest.xml').readAsStringSync();
+    for (final widget in HomeWidget.values) {
+      if (widget.id case final id?) {
+        final name = RegExp('case "$id":\\s+return (\\w+)\\.class;')
+            .firstMatch(channel)?[1];
+        expect(name, isNotNull, reason: id);
+        expect(manifest, contains('android:name=".$name"'));
+      }
+    }
+  });
 
   test(
     'eigene Aufgaben bleiben, im Widget Fälliges zuerst, Zurücknehmen geht',

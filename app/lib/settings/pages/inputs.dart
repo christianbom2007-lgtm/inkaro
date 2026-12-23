@@ -480,6 +480,7 @@ final _keyboardSettingsPage = SettingsLeapPage<ButterflySettings>(
           svgExportShortcut,
           packsShortcut,
           settingsShortcut,
+          helpShortcut,
           exitShortcut,
         ],
       ),

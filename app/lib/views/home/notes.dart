@@ -5,20 +5,20 @@ import 'package:butterfly/widgets/feel.dart';
 
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:typed_data';
 
 import 'package:butterfly/services/page_code.dart';
 import 'package:butterfly/views/page_code.dart';
 import 'package:butterfly/views/scanner.dart';
 import 'package:butterfly/widgets/look.dart';
-import 'package:butterfly/actions/new.dart';
-import 'package:butterfly/actions/settings.dart';
+import 'package:butterfly/actions/shortcuts.dart';
 import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/api/open.dart';
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/dialogs/connections.dart';
 import 'package:butterfly/dialogs/file_system/move.dart';
 import 'package:butterfly/dialogs/new_notebook.dart';
+import 'package:butterfly/dialogs/shortcuts.dart';
+import 'package:butterfly/helpers/device_role.dart';
 import 'package:butterfly/dialogs/versions.dart';
 import 'package:butterfly/main.dart';
 import 'package:butterfly/models/defaults.dart';
@@ -50,8 +50,10 @@ import 'package:butterfly/widgets/motion.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter/foundation.dart' show compute, kIsWeb;
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import 'package:lw_file_system/lw_file_system.dart';
+import 'package:lw_sysapi/lw_sysapi.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:butterfly/widgets/symbol.dart';
 import 'package:synchronized/synchronized.dart';
@@ -73,6 +75,10 @@ enum NotesSection {
   final String label;
   final IconData icon;
   const NotesSection(this.label, this.icon);
+
+  /// Whether it shows notebooks and nothing else.
+  bool get hasBooks =>
+      const {all, recent, favorites, unsorted, folder}.contains(this);
 
   /// Where the app can begin.
   static const starts = [all, day, recent, favorites, tasks, calendar];
@@ -146,6 +152,9 @@ class NotesHomeState extends State<NotesHome> {
   /// Only the start of the app leads to the chosen section. Coming back from a
   /// notebook does not.
   static bool _started = false;
+
+  /// Where a widget on the home screen wants to go.
+  static final wanted = ValueNotifier<String?>(null);
   NotesSection _section = NotesSection.all;
   String _folder = '', _search = '';
   List<FileSystemFile<NoteFile>> _files = [];
@@ -166,24 +175,44 @@ class NotesHomeState extends State<NotesHome> {
   /// One notebook at a time. Several thick ones at once would fill the memory.
   final _reading = Lock();
 
+  /// What is chosen to be moved or thrown away together, by path.
+  final _picked = <String>{};
+  String? _pickedLast;
+
+  /// The one that the keyboard stands on.
+  FileSystemFile<NoteFile>? _focused;
+  final _find = ValueNotifier(0);
+  ModalRoute<void>? _route;
+
   @override
   void initState() {
     super.initState();
+    HardwareKeyboard.instance.addHandler(_onKey);
     if (!_started) {
       _started = true;
       _section = NotesSection.atStart(context.read<SettingsCubit>().state);
     }
+    wanted.addListener(_goWanted);
     _changes = context.read<DriveSync>().filesChanged.listen((_) => reload());
     _connect();
     unawaited(BookUse.load());
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      if (await Favorites.isWelcomeDone || !mounted) return;
-      await showWelcome(context);
+      if (!await Favorites.isWelcomeDone && mounted) await showWelcome(context);
+      _goWanted();
     });
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _route = ModalRoute.of(context);
+  }
+
+  @override
   void dispose() {
+    HardwareKeyboard.instance.removeHandler(_onKey);
+    wanted.removeListener(_goWanted);
+    _find.dispose();
     _changes.cancel();
     super.dispose();
   }
@@ -232,6 +261,7 @@ class NotesHomeState extends State<NotesHome> {
       folders.sort((a, b) => _compare(a.path, b.path));
       setState(() {
         _files = files;
+        _picked.retainAll(files.map((e) => e.path));
         _folders = folders;
         _loading = false;
         _error = null;
@@ -398,21 +428,30 @@ class NotesHomeState extends State<NotesHome> {
       );
   }
 
-  Future<void> _delete(FileSystemEntity<NoteFile> entity) => _perform(() async {
-    await trashAsset(_system, entity.path);
+  Future<void> _delete(FileSystemEntity<NoteFile> entity) =>
+      _deleteAll([entity]);
+
+  Future<void> _deleteAll(
+    List<FileSystemEntity<NoteFile>> entities,
+  ) => _perform(() async {
+    for (final entity in entities) {
+      await trashAsset(_system, entity.path);
+    }
     _say(
-      '„${entity.fileNameWithoutExtension}“ liegt im Papierkorb.',
+      entities.length == 1
+          ? '„${entities.first.fileNameWithoutExtension}“ liegt im Papierkorb.'
+          : '${entities.length} Notizbücher liegen im Papierkorb.',
       widget.remote != null
           ? null
           : SnackBarAction(
               label: 'Rückgängig',
               onPressed: () => _perform(() async {
                 final store = await openNoteStore();
-                final path = _clean(entity.path);
-                final entry = (await store.trashEntries()).firstWhere(
-                  (e) => e.path == path,
-                );
-                await store.restore(entry);
+                final trash = await store.trashEntries();
+                for (final entity in entities) {
+                  final path = _clean(entity.path);
+                  await store.restore(trash.firstWhere((e) => e.path == path));
+                }
               }, 'Wiederherstellen ging nicht'),
             ),
     );
@@ -455,11 +494,13 @@ class NotesHomeState extends State<NotesHome> {
         );
       }, 'Das Titelblatt ließ sich nicht ändern');
 
-  Future<void> _move(FileSystemEntity<NoteFile> entity) async {
+  Future<void> _move(FileSystemEntity<NoteFile> entity) => _moveAll([entity]);
+
+  Future<void> _moveAll(List<FileSystemEntity<NoteFile>> entities) async {
     await openDialog(
       context: context,
       builder: (_) => FileSystemAssetMoveDialog(
-        assets: [entity.location],
+        assets: [for (final entity in entities) entity.location],
         fileSystem: _system,
       ),
     );
@@ -483,38 +524,58 @@ class NotesHomeState extends State<NotesHome> {
   String get _target => _section == NotesSection.folder ? _folder : '';
 
   Future<void> _import() => _perform(() async {
-    final files = await pickImportFiles();
-    for (final file in files) {
-      final (bytes, extension, name) = await readImportFile(file);
+    for (final file in await pickImportFiles()) {
       if (!mounted) return;
-      final template = await DocumentDefaults.createPaperTemplate(
-        Favorites.current.value.paper,
-      );
-      if (!mounted) return;
-      final result =
-          await ImportService(
-            context,
-            storage: widget.remote,
-            path: _target,
-            useDefaultStorage: false,
-          ).load(
-            data: bytes,
-            type: extension == 'bin' ? '' : extension,
-            document: template.createDocument(name: name),
-            preserveEncrypted: true,
-            ask: true,
-          );
-      if (result == null) continue;
-      final note =
-          result.file ?? (await withCover(await result.export())).toFile();
-      await _system.createFileWithName(
-        directory: _target,
-        name: name,
-        suffix: '.bfly',
-        note,
-      );
+      await _importOne(await readImportFile(file));
     }
   }, 'Der Import ging nicht');
+
+  /// Files that were dragged into the window.
+  Future<void> _drop(SystemDropDetails details) => _perform(() async {
+    final read = await details.readContents(maxBytes: 512 * 1024 * 1024);
+    for (final (:name, :content) in read.contents) {
+      final file = name ?? 'Import.${content.type.split('/').last}';
+      final dot = file.lastIndexOf('.');
+      if (dot <= 0 || !mounted) continue;
+      await _importOne((
+        content.data,
+        file.substring(dot + 1).toLowerCase(),
+        file.substring(0, dot),
+      ));
+    }
+    if (read.errors.isNotEmpty) throw read.errors.first;
+  }, 'Nicht alles ließ sich importieren');
+
+  Future<void> _importOne((Uint8List, String, String) file) async {
+    final (bytes, extension, name) = file;
+    if (!mounted) return;
+    final template = await DocumentDefaults.createPaperTemplate(
+      Favorites.current.value.paper,
+    );
+    if (!mounted) return;
+    final result =
+        await ImportService(
+          context,
+          storage: widget.remote,
+          path: _target,
+          useDefaultStorage: false,
+        ).load(
+          data: bytes,
+          type: extension == 'bin' ? '' : extension,
+          document: template.createDocument(name: name),
+          preserveEncrypted: true,
+          ask: true,
+        );
+    if (result == null) return;
+    final note =
+        result.file ?? (await withCover(await result.export())).toFile();
+    await _system.createFileWithName(
+      directory: _target,
+      name: name,
+      suffix: '.bfly',
+      note,
+    );
+  }
 
   Future<void> _newNotebook([Paper? paper]) => _perform(
     () => showNewNotebookDialog(
@@ -561,7 +622,205 @@ class NotesHomeState extends State<NotesHome> {
     return _section == NotesSection.recent ? result.take(20).toList() : result;
   }
 
+  List<FileSystemFile<NoteFile>> get _pickedFiles => [
+    for (final file in _files)
+      if (_picked.contains(file.path)) file,
+  ];
+
+  /// Whether the click was meant for choosing and not for opening.
+  bool _pick(FileSystemFile<NoteFile> file) {
+    final keys = HardwareKeyboard.instance;
+    final range = keys.isShiftPressed;
+    if (_picked.isEmpty &&
+        !range &&
+        !keys.isControlPressed &&
+        !keys.isMetaPressed) {
+      return false;
+    }
+    _togglePicked(file, range: range);
+    return true;
+  }
+
+  void _togglePicked(FileSystemFile<NoteFile> file, {bool range = false}) {
+    final shown = [for (final e in _visible) e.path];
+    final from = shown.indexOf(_pickedLast ?? ''),
+        to = shown.indexOf(file.path);
+    setState(() {
+      if (range && from >= 0 && to >= 0) {
+        _picked.addAll(
+          shown.sublist(math.min(from, to), math.max(from, to) + 1),
+        );
+      } else if (!_picked.remove(file.path)) {
+        _picked.add(file.path);
+      }
+      _pickedLast = file.path;
+    });
+  }
+
+  void _goWanted() {
+    final place = wanted.value;
+    if (place == null || !mounted) return;
+    wanted.value = null;
+    switch (place) {
+      case 'neu':
+        unawaited(_newNotebook());
+      case 'suchen':
+        _show(NotesSection.all);
+        // The bar with the search may only be there after this.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) _find.value++;
+        });
+      case 'tag':
+        _show(NotesSection.day);
+      case 'kalender':
+        _show(NotesSection.calendar);
+      case 'zuletzt':
+        _show(NotesSection.recent);
+    }
+  }
+
+  void _unpick() => setState(_picked.clear);
+
+  /// Works wherever the focus is, but not below a dialog or another page.
+  bool _onKey(KeyEvent event) {
+    if (event is! KeyDownEvent || !mounted || _route?.isCurrent == false) {
+      return false;
+    }
+    final focus = FocusManager.instance.primaryFocus?.context;
+    final typing = focus?.findAncestorStateOfType<EditableTextState>() != null;
+    final file = _focused;
+    final action = <(ShortcutActivator, VoidCallback)>[
+      (helpShortcut.defaultActivator, () => showShortcuts(context)),
+      (keybinder.getActivator(newShortcut.id), _newNotebook),
+      (HomeKeys.whiteboard, _newWhiteboard),
+      (HomeKeys.find, () => _find.value++),
+      (keybinder.getActivator(searchShortcut.id), () => _find.value++),
+      (HomeKeys.import, _import),
+      (HomeKeys.reload, reload),
+      (HomeKeys.settings, () => openSettings(context)),
+      (
+        keybinder.getActivator(settingsShortcut.id),
+        () => openSettings(context),
+      ),
+      if (!typing) ...[
+        if (_section.hasBooks || _search.isNotEmpty)
+          (
+            HomeKeys.selectAll,
+            () => setState(() => _picked.addAll(_visible.map((e) => e.path))),
+          ),
+        if (_picked.isNotEmpty) ...[
+          (const SingleActivator(LogicalKeyboardKey.escape), _unpick),
+          (HomeKeys.delete, _deletePicked),
+        ] else if (file != null) ...[
+          (HomeKeys.delete, () => _delete(file)),
+          (HomeKeys.rename, () => _rename(file)),
+          (
+            const SingleActivator(LogicalKeyboardKey.contextMenu),
+            () => _menuAtFocus(file),
+          ),
+          (
+            const SingleActivator(LogicalKeyboardKey.f10, shift: true),
+            () => _menuAtFocus(file),
+          ),
+        ],
+      ],
+    ].where((e) => e.$1.accepts(event, HardwareKeyboard.instance)).firstOrNull;
+    action?.$2();
+    return action != null;
+  }
+
+  void _menuAtFocus(FileSystemFile<NoteFile> file) {
+    final box = FocusManager.instance.primaryFocus?.context?.findRenderObject();
+    if (box is! RenderBox) return;
+    unawaited(
+      OriginMenu.openAt(
+        context,
+        box.localToGlobal(box.size.center(Offset.zero)),
+        _menuOf(file).entries,
+      ),
+    );
+  }
+
+  Future<void> _deletePicked() {
+    final files = _pickedFiles;
+    _unpick();
+    return _deleteAll(files);
+  }
+
+  Future<void> _movePicked() async {
+    await _moveAll(_pickedFiles);
+    if (mounted) _unpick();
+  }
+
+  /// What can be done with several at once. It comes up from below, so that
+  /// nothing on the page moves.
+  Widget _pickedBar() {
+    final colors = ColorScheme.of(context);
+    final shown = _picked.isNotEmpty;
+    return Positioned(
+      left: 28,
+      right: 28,
+      bottom: 20,
+      child: IgnorePointer(
+        ignoring: !shown,
+        child: ExcludeFocus(
+          excluding: !shown,
+          child: AnimatedSlide(
+            offset: Offset(0, shown ? 0 : 1.6),
+            duration: motion(context, 280),
+            curve: shown ? Curves.easeOutBack : Curves.easeInCubic,
+            child: AnimatedOpacity(
+              opacity: shown ? 1 : 0,
+              duration: motion(context, 160),
+              child: Center(
+                child: Material(
+                  color: colors.surfaceContainerHighest,
+                  elevation: 6,
+                  shadowColor: colors.primary.withValues(alpha: .4),
+                  borderRadius: BorderRadius.circular(28),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 6, 6, 6),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Flexible(
+                          child: Text(
+                            '${_picked.length} ausgewählt',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        TextButton.icon(
+                          onPressed: _movePicked,
+                          icon: const PhosphorIcon(
+                            PhosphorIconsLight.folderOpen,
+                          ),
+                          label: const Text('Verschieben'),
+                        ),
+                        TextButton.icon(
+                          onPressed: _deletePicked,
+                          icon: const PhosphorIcon(PhosphorIconsLight.trash),
+                          label: const Text('Papierkorb'),
+                        ),
+                        IconButton(
+                          onPressed: _unpick,
+                          tooltip: 'Auswahl aufheben',
+                          icon: const PhosphorIcon(PhosphorIconsLight.x),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   void _show(NotesSection section, [String folder = '']) => setState(() {
+    _picked.clear();
     _section = section;
     _folder = folder;
   });
@@ -677,6 +936,12 @@ class NotesHomeState extends State<NotesHome> {
                           PhosphorIconsLight.magicWand,
                           () => showWelcome(context),
                         ),
+                        if (!isWritingDevice)
+                          (
+                            'Tastenkürzel',
+                            PhosphorIconsLight.keyboard,
+                            () => showShortcuts(context),
+                          ),
                       ],
                     ),
                     IconButton(
@@ -894,24 +1159,41 @@ class NotesHomeState extends State<NotesHome> {
         if (mounted) setState(() {});
       },
       onTap: () => _open(file),
-      menu: _EntityMenu(
-        starred: settings.state.isStarred(file.location),
-        onStar: () async {
-          await settings.toggleStarred(file.location);
-          if (mounted) setState(() {});
-        },
-        onFan: fan,
-        onCover: () => _chooseCover(file),
-        onRename: () => _rename(file),
-        onMove: () => _move(file),
-        onVersions: widget.remote != null || kIsWeb
-            ? null
-            : () async {
-                await showVersionsDialog(context, file.path);
-                if (mounted) await reload();
-              },
-        onDelete: () => _delete(file),
-      ),
+      menu: _menuOf(file),
+      picked: _picked.contains(file.path),
+      onPick: () => _pick(file),
+      onFocus: (focused) {
+        if (focused) {
+          _focused = file;
+        } else if (_focused?.path == file.path) {
+          _focused = null;
+        }
+      },
+    );
+  }
+
+  _EntityMenu _menuOf(FileSystemFile<NoteFile> file) {
+    final settings = context.read<SettingsCubit>();
+    return _EntityMenu(
+      onSelect: () => _togglePicked(file),
+      starred: settings.state.isStarred(file.location),
+      onStar: () async {
+        await settings.toggleStarred(file.location);
+        if (mounted) setState(() {});
+      },
+      onFan: PageEffect.fan.isOn(settings.state)
+          ? () => unawaited(_fanOut(file))
+          : null,
+      onCover: () => _chooseCover(file),
+      onRename: () => _rename(file),
+      onMove: () => _move(file),
+      onVersions: widget.remote != null || kIsWeb
+          ? null
+          : () async {
+              await showVersionsDialog(context, file.path);
+              if (mounted) await reload();
+            },
+      onDelete: () => _delete(file),
     );
   }
 
@@ -1073,6 +1355,7 @@ class NotesHomeState extends State<NotesHome> {
     final actions = [
       SearchExpand(
         width: math.min(220, math.max(120, width - 210)),
+        call: _find,
         onChanged: (value) => setState(() => _search = value),
       ),
       // Where no books are shown there is nothing to choose.
@@ -1204,48 +1487,63 @@ class NotesHomeState extends State<NotesHome> {
                     ),
                   ),
                   Expanded(
-                    child: SkeletonHandoff(
-                      ready: !_loading,
-                      skeleton: _grid([
-                        for (var i = 0; i < 8; i++)
-                          const Padding(
-                            padding: EdgeInsets.only(bottom: 46),
-                            child: Skeleton(radius: 8),
+                    child: SystemDropTarget(
+                      showFeedback: true,
+                      onDrop: _drop,
+                      child: Stack(
+                        children: [
+                          Positioned.fill(
+                            child: SkeletonHandoff(
+                              ready: !_loading,
+                              skeleton: _grid([
+                                for (var i = 0; i < 8; i++)
+                                  const Padding(
+                                    padding: EdgeInsets.only(bottom: 46),
+                                    child: Skeleton(radius: 8),
+                                  ),
+                              ]),
+                              child: _error != null
+                                  ? _empty(
+                                      PhosphorIconsLight.warning,
+                                      'Die Notizen konnten nicht gelesen werden.\n$_error',
+                                    )
+                                  : _search.isNotEmpty
+                                  ? _notes()
+                                  : switch (_section) {
+                                      NotesSection.trash => _trashList(),
+                                      NotesSection.tasks => const TasksView(),
+                                      NotesSection.calendar =>
+                                        const CalendarView(),
+                                      NotesSection.day => DayView(
+                                        onTasks: () =>
+                                            _show(NotesSection.tasks),
+                                        onCalendar: () =>
+                                            _show(NotesSection.calendar),
+                                        onSheet: _openDayPage,
+                                        recent: [
+                                          for (final file in _latest(6))
+                                            _card(file),
+                                        ],
+                                      ),
+                                      NotesSection.stationery => _stationery(),
+                                      NotesSection.map => NoteMap(
+                                        stars: _readStars(),
+                                        onOpen: (path) async {
+                                          await openFile(
+                                            context,
+                                            false,
+                                            AssetLocation.local(path),
+                                          );
+                                          if (mounted) await reload();
+                                        },
+                                      ),
+                                      _ => _notes(),
+                                    },
+                            ),
                           ),
-                      ]),
-                      child: _error != null
-                          ? _empty(
-                              PhosphorIconsLight.warning,
-                              'Die Notizen konnten nicht gelesen werden.\n$_error',
-                            )
-                          : _search.isNotEmpty
-                          ? _notes()
-                          : switch (_section) {
-                              NotesSection.trash => _trashList(),
-                              NotesSection.tasks => const TasksView(),
-                              NotesSection.calendar => const CalendarView(),
-                              NotesSection.day => DayView(
-                                onTasks: () => _show(NotesSection.tasks),
-                                onCalendar: () => _show(NotesSection.calendar),
-                                onSheet: _openDayPage,
-                                recent: [
-                                  for (final file in _latest(6)) _card(file),
-                                ],
-                              ),
-                              NotesSection.stationery => _stationery(),
-                              NotesSection.map => NoteMap(
-                                stars: _readStars(),
-                                onOpen: (path) async {
-                                  await openFile(
-                                    context,
-                                    false,
-                                    AssetLocation.local(path),
-                                  );
-                                  if (mounted) await reload();
-                                },
-                              ),
-                              _ => _notes(),
-                            },
+                          _pickedBar(),
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -1290,7 +1588,7 @@ String _date(DateTime time) =>
 
 class _EntityMenu extends StatelessWidget {
   final VoidCallback onRename, onMove, onDelete;
-  final VoidCallback? onStar, onNewFolder, onVersions, onFan, onCover;
+  final VoidCallback? onStar, onNewFolder, onVersions, onFan, onCover, onSelect;
   final bool starred;
   const _EntityMenu({
     required this.onRename,
@@ -1301,6 +1599,7 @@ class _EntityMenu extends StatelessWidget {
     this.onVersions,
     this.onFan,
     this.onCover,
+    this.onSelect,
     this.starred = false,
   });
 
@@ -1308,29 +1607,32 @@ class _EntityMenu extends StatelessWidget {
   Widget build(BuildContext context) => OriginMenu(
     tooltip: 'Mehr',
     icon: PhosphorIconsLight.dotsThreeVertical,
-    entries: [
-      if (onNewFolder != null)
-        ('Unterordner', PhosphorIconsLight.folderPlus, onNewFolder!),
-      if (onStar != null)
-        (
-          starred ? 'Kein Favorit mehr' : 'Zu den Favoriten',
-          PhosphorIconsLight.heart,
-          onStar!,
-        ),
-      if (onFan != null)
-        ('Seiten auffächern', PhosphorIconsLight.cards, onFan!),
-      if (onCover != null) ('Titelblatt', PhosphorIconsLight.image, onCover!),
-      ('Umbenennen', PhosphorIconsLight.pencilSimple, onRename),
-      ('Verschieben', PhosphorIconsLight.folderOpen, onMove),
-      if (onVersions != null)
-        (
-          'Ältere Fassungen',
-          PhosphorIconsLight.clockCounterClockwise,
-          onVersions!,
-        ),
-      ('In den Papierkorb', PhosphorIconsLight.trash, onDelete),
-    ],
+    entries: entries,
   );
+
+  List<(String, IconData, VoidCallback)> get entries => [
+    if (onNewFolder != null)
+      ('Unterordner', PhosphorIconsLight.folderPlus, onNewFolder!),
+    if (onStar != null)
+      (
+        starred ? 'Kein Favorit mehr' : 'Zu den Favoriten',
+        PhosphorIconsLight.heart,
+        onStar!,
+      ),
+    if (onFan != null) ('Seiten auffächern', PhosphorIconsLight.cards, onFan!),
+    if (onCover != null) ('Titelblatt', PhosphorIconsLight.image, onCover!),
+    ('Umbenennen', PhosphorIconsLight.pencilSimple, onRename),
+    ('Verschieben', PhosphorIconsLight.folderOpen, onMove),
+    if (onVersions != null)
+      (
+        'Ältere Fassungen',
+        PhosphorIconsLight.clockCounterClockwise,
+        onVersions!,
+      ),
+    if (onSelect != null)
+      ('Auswählen', PhosphorIconsLight.checkCircle, onSelect!),
+    ('In den Papierkorb', PhosphorIconsLight.trash, onDelete),
+  ];
 }
 
 class _NoteCard extends StatelessWidget {
@@ -1345,7 +1647,10 @@ class _NoteCard extends StatelessWidget {
   final ShelfMaterial material;
   final VoidCallback onTap, onStar;
   final VoidCallback? onFan;
-  final Widget menu;
+  final _EntityMenu menu;
+  final bool picked;
+  final bool Function() onPick;
+  final ValueChanged<bool> onFocus;
   const _NoteCard({
     super.key,
     required this.name,
@@ -1357,6 +1662,9 @@ class _NoteCard extends StatelessWidget {
     required this.onTap,
     required this.onStar,
     required this.menu,
+    required this.picked,
+    required this.onPick,
+    required this.onFocus,
     this.onFan,
     this.view = BookView.covers,
     this.material = ShelfMaterial.slate,
@@ -1364,6 +1672,7 @@ class _NoteCard extends StatelessWidget {
 
   /// The cover opens from where it is seen.
   void _open(BuildContext cover, _Info? info) {
+    if (onPick()) return;
     final settings = cover.read<SettingsCubit>().state;
     final box = cover.findRenderObject();
     if (PageEffect.open.isOn(settings) && box is RenderBox && box.hasSize) {
@@ -1475,7 +1784,79 @@ class _NoteCard extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => Focus(
+    canRequestFocus: false,
+    skipTraversal: true,
+    onFocusChange: onFocus,
+    child: GestureDetector(
+      onSecondaryTapUp: (e) =>
+          OriginMenu.openAt(context, e.globalPosition, menu.entries),
+      onLongPressStart: (e) {
+        unawaited(HapticFeedback.selectionClick());
+        unawaited(OriginMenu.openAt(context, e.globalPosition, menu.entries));
+      },
+      child: Stack(
+        clipBehavior: Clip.none,
+        fit: view == BookView.list ? StackFit.loose : StackFit.expand,
+        children: [_content(context), _mark(context)],
+      ),
+    ),
+  );
+
+  /// Says that this one is chosen.
+  Widget _mark(BuildContext context) {
+    final colors = ColorScheme.of(context);
+    // A little outside, so that it does not touch the cover and the name.
+    final out = view == BookView.list ? 0.0 : 7.0;
+    return Positioned(
+      left: -out,
+      right: -out,
+      top: -out,
+      bottom: -out / 2,
+      child: IgnorePointer(
+        child: AnimatedOpacity(
+          opacity: picked ? 1 : 0,
+          duration: motion(context, 140),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: colors.primary.withValues(alpha: .12),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: colors.primary, width: 2),
+            ),
+            child: Align(
+              alignment: view == BookView.list
+                  ? Alignment.centerLeft
+                  : Alignment.topLeft,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: AnimatedScale(
+                  scale: picked ? 1 : .4,
+                  duration: motion(context, 260),
+                  curve: Curves.easeOutBack,
+                  // The ring keeps it visible on light covers, too.
+                  child: CircleAvatar(
+                    radius: 14,
+                    backgroundColor: colors.surface,
+                    child: CircleAvatar(
+                      radius: 12,
+                      backgroundColor: colors.primary,
+                      child: PhosphorIcon(
+                        PhosphorIconsLight.check,
+                        size: 16,
+                        color: colors.onPrimary,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _content(BuildContext context) {
     final colors = ColorScheme.of(context);
     final book = FutureBuilder(future: info, builder: _book);
     final label = Row(

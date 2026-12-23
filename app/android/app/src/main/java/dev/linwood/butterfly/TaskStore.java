@@ -65,6 +65,15 @@ final class TaskStore {
         return store(context).getString("day", "[]");
     }
 
+    /** The notebooks used last. */
+    static void recent(Context context, String notes) {
+        store(context).edit().putString("recent", notes).apply();
+    }
+
+    static String recent(Context context) {
+        return store(context).getString("recent", "[]");
+    }
+
     static boolean usesGoogle(Context context) {
         return store(context).getBoolean("google", false);
     }

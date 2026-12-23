@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui';
 
+import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/models/own_event.dart';
 import 'package:butterfly/services/all_events.dart';
 import 'package:butterfly/services/drive_sync.dart';
@@ -14,10 +15,11 @@ import 'package:butterfly/services/logger.dart';
 import 'package:butterfly/services/own_tasks.dart';
 import 'package:butterfly/services/task_text.dart';
 import 'package:collection/collection.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show kIsWeb, listEquals;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:lw_file_system/lw_file_system.dart';
 
 /// Connects the tasks with the widget on the Android home screen.
 ///
@@ -105,10 +107,46 @@ class TaskWidget {
   /// Opens the settings of the widget, such as how much shines through.
   static Future<void> settings() => _channel.invokeMethod('settings');
 
+  /// Hands the notebooks over that were opened last.
+  static Future<void> showRecent(List<AssetLocation> history) async {
+    try {
+      await _channel.invokeMethod('recent', jsonEncode(widgetNotes(history)));
+    } catch (error, stackTrace) {
+      talker.warning('Zuletzt-Widget', error, stackTrace);
+    }
+  }
+
   /// Asks Android to put the widget on the home screen.
-  static Future<bool> pin({bool day = false}) async =>
-      await _channel.invokeMethod<bool>('pin', day ? 'day' : null) ?? false;
+  static Future<bool> pin([HomeWidget widget = HomeWidget.tasks]) async =>
+      await _channel.invokeMethod<bool>('pin', widget.id) ?? false;
 }
+
+/// The widgets for the Android home screen.
+enum HomeWidget {
+  tasks(null, 'Aufgaben', 'Abhaken und neue notieren'),
+  day('day', 'Kalender', 'Die nächsten Termine als Liste'),
+  month('month', 'Monat', 'Ein Punkt an jedem Tag mit Terminen'),
+  countdown('countdown', 'Nächste Klausur', 'Wie viele Tage noch bleiben'),
+  start('start', 'Schnellstart', 'Notizbuch, Tagesseite und Suche'),
+  recent('recent', 'Zuletzt geöffnet', 'Mit einem Tipp weiterschreiben');
+
+  /// The name on the Android side.
+  final String? id;
+  final String label, text;
+  const HomeWidget(this.id, this.label, this.text);
+}
+
+/// The notebooks as the widget shows them.
+List<Map<String, String>> widgetNotes(List<AssetLocation> history) => [
+  for (final e
+      in history
+          .where((e) => e.remote.isEmpty && !e.absolute && e.path.isNotEmpty)
+          .take(5))
+    {
+      'path': e.path,
+      'name': e.path.split('/').last.replaceFirst(RegExp(r'\.t?bfly$'), ''),
+    },
+];
 
 String googleKey(GoogleTask task) =>
     'google:${jsonEncode([task.listId, task.id])}';
@@ -292,6 +330,14 @@ class _TaskWidgetLinkState extends State<TaskWidgetLink> {
     final events = context.read<OwnEvents>();
     final google = context.read<GoogleCalendar>();
     final others = context.read<OtherCalendars>();
+    final settings = context.read<SettingsCubit>();
+    List<AssetLocation>? shown;
+    void showRecent(List<AssetLocation> history) {
+      if (listEquals(shown, history)) return;
+      shown = history;
+      unawaited(TaskWidget.showRecent(history));
+    }
+
     void show() {
       _soon?.cancel();
       _soon = Timer(const Duration(seconds: 1), () {
@@ -316,8 +362,10 @@ class _TaskWidgetLinkState extends State<TaskWidgetLink> {
       events.stream.listen((_) => show()),
       google.stream.listen((_) => show()),
       others.stream.listen((_) => show()),
+      settings.stream.listen((state) => showRecent(state.history)),
     ];
     show();
+    showRecent(settings.state.history);
     await widget.start();
   }
 

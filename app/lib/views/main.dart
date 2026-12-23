@@ -1033,6 +1033,7 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
       PdfExportIntent: PdfExportAction(context),
       ExportIntent: ExportAction(context),
       SettingsIntent: SettingsAction(context),
+      HelpIntent: HelpAction(context),
       ColorPaletteIntent: ColorPaletteAction(context),
       BackgroundIntent: BackgroundAction(context),
       ChangePathIntent: ChangePathAction(context),

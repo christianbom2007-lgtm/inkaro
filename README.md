@@ -18,7 +18,7 @@
 
 ![Ein Skript mit karierter Notizspalte](docs/bilder/skript.png)
 
-Inkaro ist für Vorlesung und Schule gemacht: das Skript öffnen, daneben mitschreiben, Wichtiges markieren und später am Computer alles wiederfinden. Geschrieben wird auf dem Tablet mit dem Stift, gelesen und getippt auch unter Windows. Wer Obsidian benutzt, hat seine Notizbücher dort automatisch als PDF und Notiz.
+Inkaro ist für Vorlesung und Schule gemacht: das Skript öffnen, daneben mitschreiben, Wichtiges markieren und später am Computer alles wiederfinden. Geschrieben wird auf dem Tablet mit dem Stift, gelesen und getippt auch unter Windows. Am Computer reichen Maus und Tastatur: Rechtsklick, mehrere Notizbücher auswählen, Dateien ins Fenster ziehen, und F1 zeigt alle Tastenkürzel. Wer Obsidian benutzt, hat seine Notizbücher dort automatisch als PDF und Notiz.
 
 Die App ist noch jung. Sie ist für den eigenen Gebrauch entstanden und wird Stück für Stück ausgebaut. Was schon geht und was noch fehlt, steht offen in [ANFORDERUNGEN.md](ANFORDERUNGEN.md). Bitte noch nichts Wichtiges nur hier ablegen.
 
@@ -98,7 +98,8 @@ Mindmaps, ER-Modelle und Tabellen lassen sich mit der Schrift zusammen verschieb
 - Zu jedem Termin eine Notiz, dazu Wochen- und Monatsblätter zum Beschreiben
 - Andere Kalender als Link oder `.ics`-Datei, Google Kalender zum Mitlesen; eigene Termine auf Wunsch auch dort sichtbar
 - Das Wetter ist der Durchschnitt aus vier Wetterdiensten. Sind sie sich uneins, steht es dabei
-- Eigene Aufgabenliste mit Widget für den Android-Startbildschirm, auch mit Google Tasks und Aufgaben aus Obsidian
+- Eigene Aufgabenliste, auch mit Google Tasks und Aufgaben aus Obsidian
+- Sechs Widgets für den Android-Startbildschirm: Aufgaben, Kalender, Monat, Tage bis zur nächsten Klausur, Schnellstart und zuletzt geöffnete Notizbücher
 - Landkarte aller Notizen und ihrer Verknüpfungen
 
 ### Sicher und überall

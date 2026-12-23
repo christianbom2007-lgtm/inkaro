@@ -1,3 +1,4 @@
+import 'package:butterfly/dialogs/home_widgets.dart';
 import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/widgets/google_hint.dart';
 
@@ -309,21 +310,6 @@ class _TasksViewState extends State<TasksView> {
     );
   }
 
-  Future<void> _pin() async {
-    var asked = false;
-    try {
-      asked = await TaskWidget.pin();
-    } catch (error, stackTrace) {
-      talker.warning('Aufgaben-Widget', error, stackTrace);
-    }
-    if (mounted && !asked) {
-      _say(
-        'Halte eine freie Stelle auf dem Startbildschirm gedrückt und wähle '
-        'dort unter Widgets Inkaro.',
-      );
-    }
-  }
-
   void _stopWaiting() {
     if (_stop?.isCompleted == false) _stop?.complete();
   }
@@ -558,14 +544,9 @@ class _TasksViewState extends State<TasksView> {
               ],
               if (TaskWidget.isAvailable) ...[
                 (
-                  'Widget auf den Startbildschirm',
+                  'Widgets für den Startbildschirm',
                   PhosphorIconsLight.squaresFour,
-                  () => unawaited(_pin()),
-                ),
-                (
-                  'Aussehen des Widgets',
-                  PhosphorIconsLight.dropHalf,
-                  () => unawaited(TaskWidget.settings()),
+                  () => unawaited(showHomeWidgets(context)),
                 ),
               ],
               google.connected

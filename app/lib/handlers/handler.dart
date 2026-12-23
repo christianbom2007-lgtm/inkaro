@@ -20,6 +20,7 @@ import 'package:butterfly/dialogs/export/batch.dart';
 import 'package:butterfly/helpers/brightness.dart';
 import 'package:butterfly/helpers/shape_recognition.dart';
 import 'package:butterfly/helpers/scribble.dart';
+import 'package:butterfly/helpers/device_role.dart';
 import 'package:butterfly/helpers/element.dart';
 import 'package:butterfly/helpers/page.dart';
 import 'package:butterfly/helpers/point.dart';

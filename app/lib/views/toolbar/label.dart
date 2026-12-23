@@ -223,6 +223,10 @@ class _LabelToolbarViewState extends State<LabelToolbarView> {
       );
     }
 
+    // What the text gets as long as nobody chose a colour for it.
+    final usualColor =
+        value.labelElement?.foreground ?? widget.value.tool.foreground;
+
     final fontParagraph =
         value is TextContext &&
         (value.forceParagraph ??
@@ -385,7 +389,9 @@ class _LabelToolbarViewState extends State<LabelToolbarView> {
                             width: 42,
                             height: 42,
                             decoration: BoxDecoration(
-                              color: property!.getColor(paragraph).toColor(),
+                              color: property!
+                                  .getColor(paragraph, usualColor)
+                                  .toColor(),
                               border: Border.all(
                                 color: Theme.of(context).primaryColor,
                                 width: 2,
@@ -399,7 +405,7 @@ class _LabelToolbarViewState extends State<LabelToolbarView> {
                             final result = await openDialog<SRGBColor>(
                               context: context,
                               builder: (_) => ColorPalettePickerDialog(
-                                value: property.getColor(paragraph),
+                                value: property.getColor(paragraph, usualColor),
                                 bloc: context.read<DocumentBloc>(),
                               ),
                             );

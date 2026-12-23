@@ -37,6 +37,12 @@ final class TaskChannel {
                     case "day":
                         TaskStore.day(context, call.arguments());
                         DayWidget.refresh(context);
+                        SmallWidgets.refresh(context);
+                        result.success(null);
+                        break;
+                    case "recent":
+                        TaskStore.recent(context, call.arguments());
+                        SmallWidgets.refresh(context);
                         result.success(null);
                         break;
                     case "take":
@@ -48,8 +54,7 @@ final class TaskChannel {
                         result.success(null);
                         break;
                     case "pin":
-                        result.success(pin(context, "day".equals(call.arguments())
-                                ? DayWidget.class : TaskWidget.class));
+                        result.success(pin(context, widget(call.arguments())));
                         break;
                     case "settings":
                         context.startActivity(new Intent(context, TaskLookActivity.class)
@@ -106,6 +111,23 @@ final class TaskChannel {
             }
         });
         return true;
+    }
+
+    private static Class<?> widget(@Nullable String name) {
+        switch (name == null ? "" : name) {
+            case "day":
+                return DayWidget.class;
+            case "countdown":
+                return CountdownWidget.class;
+            case "start":
+                return StartWidget.class;
+            case "month":
+                return MonthWidget.class;
+            case "recent":
+                return RecentWidget.class;
+            default:
+                return TaskWidget.class;
+        }
     }
 
     private static boolean pin(Context context, Class<?> widget) {

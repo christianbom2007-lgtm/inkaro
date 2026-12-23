@@ -135,7 +135,14 @@ public class MainActivity extends FlutterActivity {
     @Nullable
     private static String sheetRoute(@Nullable Intent intent) {
         Uri uri = intent == null ? null : intent.getData();
-        if (uri == null || !"inkaro".equals(uri.getScheme()) || !"blatt".equals(uri.getHost())) {
+        if (uri == null || !"inkaro".equals(uri.getScheme())) {
+            return null;
+        }
+        // From a widget.
+        if ("start".equals(uri.getHost()) && uri.getEncodedPath() != null) {
+            return "/start" + uri.getEncodedPath();
+        }
+        if (!"blatt".equals(uri.getHost())) {
             return null;
         }
         String query = uri.getEncodedQuery();
