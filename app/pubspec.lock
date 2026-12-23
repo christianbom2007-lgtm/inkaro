@@ -892,11 +892,9 @@ packages:
   material_leap:
     dependency: "direct main"
     description:
-      path: "packages/material_leap"
-      ref: fa99dec12b1ee483c45caf11820df097d4536411
-      resolved-ref: fa99dec12b1ee483c45caf11820df097d4536411
-      url: "https://github.com/LinwoodDev/dart_pkgs.git"
-    source: git
+      path: "../packages/material_leap"
+      relative: true
+    source: path
     version: "0.0.1"
   material_ui:
     dependency: "direct main"

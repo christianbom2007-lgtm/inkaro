@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:ui';
 
+import 'package:butterfly/cubits/settings.dart';
+import 'package:butterfly/models/edition.dart';
 import 'package:butterfly/models/quick.dart';
 import 'package:butterfly/models/tint.dart';
 export 'package:butterfly/models/tint.dart';
@@ -71,6 +73,10 @@ enum TitleButton {
 
   final String label;
   const TitleButton(this.label);
+
+  /// Without the ones that are switched off as a whole.
+  bool isOn(ButterflySettings settings) =>
+      this != calculator || AppPart.calculator.isOn(settings);
 }
 
 /// What lies behind the paper and on the start page.

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:butterfly/models/edition.dart';
 import 'package:butterfly/services/folder_looks.dart';
 import 'package:butterfly/models/dark_hours.dart';
 import 'package:butterfly/models/design.dart';
@@ -930,7 +931,7 @@ sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
           if (entry.value is num && (entry.value as num).isFinite)
             entry.key: (entry.value as num).toDouble(),
       },
-      design: prefs.getString('design') ?? '',
+      design: prefs.getString('design') ?? Edition.design,
       bannerVisibility: prefs.containsKey('banner_visibility')
           ? _enumByNameOr(
               BannerVisibility.values,
@@ -1522,7 +1523,7 @@ class SettingsCubit(SharedPreferences prefs)
   }
 
   Future<void> resetDesign() async {
-    emit(state.copyWith(design: ''));
+    emit(state.copyWith(design: Edition.design));
     return save();
   }
 

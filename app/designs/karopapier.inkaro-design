@@ -1,0 +1,13 @@
+{
+  "inkaro-design": 1,
+  "name": "Karopapier",
+  "colors": "welt:glacier",
+  "kit": {
+    "backdrop": "squares",
+    "backdropStrength": 0.25,
+    "radius": 8,
+    "inset": 8
+  },
+  "mode": "light",
+  "font": "roboto"
+}

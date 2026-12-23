@@ -1,0 +1,22 @@
+{
+  "color": "颜色",
+  "red": "红色的",
+  "green": "绿色",
+  "blue": "蓝色",
+  "minimize": "最小化",
+  "maximize": "最大化",
+  "close": "关闭",
+  "exitAlwaysOnTop": "总是在顶部退出",
+  "alwaysOnTop": "总是在顶端",
+  "exitFullScreen": "退出全屏",
+  "fullScreen": "全屏",
+  "restore": "恢复",
+  "copyMessage": "复制到剪贴板",
+  "reset": "重置",
+  "shouldNotEmpty": "此值不应为空",
+  "alreadyExists": "此元素已存在",
+  "create": "创建",
+  "enterName": "请输入一个名称",
+  "name": "名称",
+  "invalidName": "无效的名称"
+}

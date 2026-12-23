@@ -1,0 +1,22 @@
+{
+  "color": "Farge",
+  "red": "Rød",
+  "green": "Grønn",
+  "blue": "Blå",
+  "minimize": "Minimer",
+  "maximize": "Maksimer",
+  "close": "Lukk",
+  "exitAlwaysOnTop": "Avslutt alltid øverst",
+  "alwaysOnTop": "Alltid øverst",
+  "exitFullScreen": "Avslutt fullskjerm",
+  "fullScreen": "Full skjerm",
+  "restore": "Gjenopprett",
+  "copyMessage": "Kopiert til utklippstavle",
+  "reset": "Tilbakestill",
+  "shouldNotEmpty": "Denne verdien kan ikke være tom",
+  "alreadyExists": "Dette elementet finnes allerede",
+  "create": "Opprett",
+  "enterName": "Vennligst skriv inn et navn",
+  "name": "Navn",
+  "invalidName": "Ugyldig navn"
+}

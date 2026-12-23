@@ -1,3 +1,4 @@
+import 'package:butterfly/models/edition.dart';
 import 'package:butterfly/services/card_index.dart';
 import 'package:butterfly/dialogs/paper.dart';
 import 'package:butterfly/dialogs/cover.dart';
@@ -89,8 +90,18 @@ enum NotesSection {
   bool get hasBooks =>
       const {all, recent, favorites, unsorted, folder}.contains(this);
 
+  bool get inEdition => switch (this) {
+    tasks => AppPart.tasks.inEdition,
+    calendar => AppPart.calendar.inEdition,
+    map => AppPart.map.inEdition,
+    _ => true,
+  };
+
   /// Where the app can begin.
-  static const starts = [all, day, recent, favorites, tasks, calendar];
+  static final starts = [
+    for (final section in const [all, day, recent, favorites, tasks, calendar])
+      if (section.inEdition) section,
+  ];
 
   static NotesSection atStart(ButterflySettings settings) =>
       starts.firstWhere((e) => settings.hasFlag(e._flag), orElse: () => all);
@@ -113,7 +124,7 @@ enum NotesSection {
   /// a newer version stands at the end.
   static List<(NotesSection, bool)> plan(Kit kit) => orderOf(
     kit.sections,
-    _movable,
+    [..._movable.where((e) => e.inEdition)],
     always: const {all},
     hiddenAtFirst: const {recent, unsorted, highlighted},
   );

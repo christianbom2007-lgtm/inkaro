@@ -1,0 +1,13 @@
+{
+  "inkaro-design": 1,
+  "name": "Leuchtturm",
+  "colors": "welt:north",
+  "kit": {
+    "radius": 28,
+    "inset": 14,
+    "shadow": 10,
+    "symbols": "filled"
+  },
+  "position": "bottom",
+  "panel": "bottom"
+}

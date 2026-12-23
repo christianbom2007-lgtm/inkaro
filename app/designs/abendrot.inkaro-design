@@ -1,0 +1,13 @@
+{
+  "inkaro-design": 1,
+  "name": "Abendrot",
+  "colors": "welt:dusk",
+  "kit": {
+    "backdrop": "gradient",
+    "backdropStrength": 0.7,
+    "radius": 22,
+    "inset": 10
+  },
+  "glass": true,
+  "strength": 0.8
+}

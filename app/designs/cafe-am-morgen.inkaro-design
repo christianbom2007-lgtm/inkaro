@@ -1,0 +1,12 @@
+{
+  "inkaro-design": 1,
+  "name": "Café am Morgen",
+  "colors": "welt:coffee",
+  "kit": {
+    "look": "line",
+    "radius": 12,
+    "shadow": 0,
+    "writing": "pale"
+  },
+  "mode": "light"
+}

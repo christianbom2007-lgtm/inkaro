@@ -1,0 +1,12 @@
+{
+  "inkaro-design": 1,
+  "name": "Waldlichtung",
+  "colors": "welt:forest",
+  "kit": {
+    "radius": 24,
+    "inset": 12,
+    "backdrop": "waves",
+    "backdropStrength": 0.35
+  },
+  "position": "left"
+}

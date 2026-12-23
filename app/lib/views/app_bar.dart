@@ -1,3 +1,4 @@
+import 'package:butterfly/models/edition.dart';
 import 'package:butterfly/dialogs/bars.dart';
 import 'package:butterfly/dialogs/page_templates.dart';
 import 'package:butterfly/dialogs/flashcards.dart';
@@ -743,7 +744,9 @@ class _AppBarTitleState extends State<_AppBarTitle> {
             ),
           if (!widget.isMobile)
             for (final button in settings.kit.buttons)
-              if (button == TitleButton.calculator)
+              if (!button.isOn(settings))
+                const SizedBox.shrink()
+              else if (button == TitleButton.calculator)
                 ValueListenableBuilder(
                   valueListenable: calculatorOpen,
                   builder: (context, open, _) => IconButton(
@@ -874,6 +877,9 @@ class MainPopupMenu extends StatelessWidget {
         List<AssetLocation> history,
         bool navigationRail,
         List<TitleButton> buttons,
+        bool calculator,
+        bool cards,
+        bool talk,
       })
     >(
       selector: (state) => (
@@ -881,6 +887,9 @@ class MainPopupMenu extends StatelessWidget {
         history: state.history,
         navigationRail: state.navigationRail,
         buttons: state.kit.buttons,
+        calculator: AppPart.calculator.isOn(state),
+        cards: AppPart.cards.isOn(state),
+        talk: AppPart.talk.isOn(state),
       ),
       builder: (context, settings) {
         return BlocSelector<WindowCubit, WindowState, bool>(
@@ -935,7 +944,10 @@ class MainPopupMenu extends StatelessWidget {
                           // chosen, so these use the one of the menu.
                           if (loaded)
                             for (final button in TitleButton.values)
-                              if (compact || !settings.buttons.contains(button))
+                              if ((compact ||
+                                      !settings.buttons.contains(button)) &&
+                                  (button != TitleButton.calculator ||
+                                      settings.calculator))
                                 MenuItemButton(
                                   leadingIcon: PhosphorIcon(
                                     titleButtonIcon(button),
@@ -985,7 +997,7 @@ class MainPopupMenu extends StatelessWidget {
                               onPressed: () => showPageTemplates(context),
                               child: const Text('Seitenvorlagen'),
                             ),
-                          if (loaded)
+                          if (loaded && settings.cards)
                             MenuItemButton(
                               leadingIcon: const PhosphorIcon(
                                 PhosphorIconsLight.cards,
@@ -996,7 +1008,7 @@ class MainPopupMenu extends StatelessWidget {
                               ),
                               child: const Text('Karteikarten lernen'),
                             ),
-                          if (loaded)
+                          if (loaded && settings.talk)
                             MenuItemButton(
                               leadingIcon: const PhosphorIcon(
                                 PhosphorIconsLight.monitorPlay,

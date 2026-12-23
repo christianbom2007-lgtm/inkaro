@@ -142,7 +142,8 @@ Mindmaps, ER-Modelle und Tabellen lassen sich mit der Schrift zusammen verschieb
 - Eigene Farben für Titelblätter mischen, mit Vorschau
 - Baukasten für die Leisten: am Griff an jeden Rand oder frei auf das Blatt ziehen, in einem kleinen Bild des Bildschirms anordnen, festsetzen, verschmelzen, beim Schreiben ausweichen lassen, Rundung, Farben und Knöpfe selbst bestimmen. Acht Vorlagen als Anfang
 - Jede Farbe der Oberfläche einzeln wählen oder an eine andere koppeln, eigene Farbwelten auch aus einem Foto, vier Symbolstile, Tempo der Bewegungen. Text bleibt dabei immer lesbar, und das Logo trägt die gewählte Farbe
-- Eigene Designs unter einem Namen speichern, in der Notiz wechseln und als Datei, Link oder QR-Code weitergeben. Ein fremdes Design wird geprüft und erst gezeigt, bevor sich etwas ändert
+- Eigene Designs unter einem Namen speichern, in der Notiz wechseln und als Datei, Link oder QR-Code weitergeben, dazu eine Galerie mit fertigen. Ein fremdes Design wird geprüft und erst gezeigt, bevor sich etwas ändert
+- Was man nie braucht, lässt sich ausschalten, etwa Taschenrechner, Karteikarten oder Zeichenwerkzeuge. Die Menüs werden kürzer, in den Notizbüchern bleibt alles erhalten
 - Favoritenleiste mit gemerkten Stiften und eigenen Aktionen: Ein Knopf kann mehrere Schritte hintereinander ausführen, zum Beispiel neue Seite, Datum und Uhrzeit
 - Werkzeuge auf Wunsch in den Reitern Schreiben, Einfügen und Ansicht
 - Hinter dem Papier und auf der Startseite ein Verlauf, ein Muster oder ein eigenes Bild, dazu ein eigenes Logo in der App
@@ -162,13 +163,13 @@ Geschrieben ist die App in Dart mit [Flutter](https://flutter.dev). Der Quelltex
 
 ## Eine eigene Fassung daraus machen
 
-Inkaro darf und soll abgewandelt werden, etwa für ein Fach, eine Schule oder ganz andere Zwecke. Gute Stellen zum Anfangen:
+Inkaro darf und soll abgewandelt werden, etwa für ein Fach, eine Schule oder ganz andere Zwecke. Name, Farben, Logo und die gewünschten Bereiche stehen in [`fassung.json`](fassung.json), ein Skript überträgt sie auf Windows und Android:
 
-- `app/lib/models/paper.dart` beschreibt die Papiere, `cover_motifs.dart` daneben die Bilder der Titelblätter. Ein neues Fach ist dort eine kurze Funktion.
-- `app/lib/services/convert` wandelt fremde Dateien um. Ein neues Format ist dort eine eigene Datei.
-- `app/lib/models/kit.dart` beschreibt, was sich an den Leisten einstellen lässt, `kit_presets.dart` daneben die Vorlagen.
-- `app/lib/services/page_effects.dart` listet alle abschaltbaren Effekte.
-- `packages/notiz_sync` nimmt weitere Speicherorte auf, ohne dass die App sich ändert.
+```bash
+python3 tools/eigene_fassung.py
+```
+
+Die [Anleitung für Entwickler](docs/ENTWICKELN.md) erklärt die Felder und zeigt, wo neue Titelblätter, Dateiformate, Speicherorte und Effekte hinkommen. Eigene Designs legt man als Datei nach `app/designs`, dann stehen sie in der Galerie der App.
 
 Die Lizenz verlangt, dass eine weitergegebene Fassung ihren Quelltext ebenfalls offenlegt.
 

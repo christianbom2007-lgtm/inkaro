@@ -1,0 +1,22 @@
+{
+  "color": "Väri",
+  "red": "Punainen",
+  "green": "Vihreä",
+  "blue": "Sininen",
+  "minimize": "Pienennä",
+  "maximize": "Suurenna",
+  "close": "Sulje",
+  "exitAlwaysOnTop": "Poistu Aina Päältä",
+  "alwaysOnTop": "Aina Ylhäällä",
+  "exitFullScreen": "Poistu Koko Näyttötilasta",
+  "fullScreen": "Koko Näyttö",
+  "restore": "Palauta",
+  "copyMessage": "Kopioitu leikepöydälle",
+  "reset": "Palauta",
+  "shouldNotEmpty": "Tämä arvo ei saa olla tyhjä",
+  "alreadyExists": "Tämä elementti on jo olemassa",
+  "create": "Luo",
+  "enterName": "Anna nimi",
+  "name": "Nimi",
+  "invalidName": "Virheellinen nimi"
+}

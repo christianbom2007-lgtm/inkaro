@@ -54,6 +54,12 @@ final _generalSettingsPage = SettingsLeapPage<ButterflySettings>(
           icon: PhosphorIconsLight.code,
           onTap: (context) => _openUrl(Uri.parse(projectUrl)),
         ),
+        if (Edition.name != originName)
+          SettingsLeapActionSetting(
+            displayName: (context) => '$originName, die Vorlage dieser App',
+            icon: PhosphorIconsLight.gitFork,
+            onTap: (context) => _openUrl(Uri.parse(originUrl)),
+          ),
         SettingsLeapActionSetting(
           displayName: (context) => 'Butterfly, die Grundlage von Inkaro',
           icon: PhosphorIconsLight.gitFork,

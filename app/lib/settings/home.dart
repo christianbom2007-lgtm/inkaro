@@ -1,3 +1,6 @@
+import 'package:butterfly/views/calculator.dart';
+import 'package:butterfly/models/edition.dart';
+import 'package:butterfly/models/origin.dart';
 import 'package:butterfly/dialogs/bars.dart';
 import 'package:butterfly/dialogs/sidebar.dart';
 import 'package:butterfly/views/quick_bar.dart';

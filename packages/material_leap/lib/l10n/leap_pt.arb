@@ -1,0 +1,22 @@
+{
+  "color": "Cor",
+  "red": "Vermelho",
+  "green": "Verde",
+  "blue": "azul",
+  "minimize": "Minimizar",
+  "maximize": "Maximizar",
+  "close": "FECHAR",
+  "exitAlwaysOnTop": "Sair Sempre no Topo",
+  "alwaysOnTop": "Sempre no Topo",
+  "exitFullScreen": "Sair de Tela Cheia",
+  "fullScreen": "Tela Cheia",
+  "restore": "RESTAURAR",
+  "copyMessage": "Copiado para o clipboard",
+  "reset": "Redefinir",
+  "shouldNotEmpty": "Este valor não deve ser vazio",
+  "alreadyExists": "Este elemento já existe",
+  "create": "Criar",
+  "enterName": "Por favor, digite um nome",
+  "name": "Nome",
+  "invalidName": "Nome inválido"
+}

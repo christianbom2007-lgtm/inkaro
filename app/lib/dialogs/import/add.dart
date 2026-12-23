@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:butterfly/models/edition.dart';
 import 'package:butterfly/models/brushes.dart';
 import 'package:butterfly/widgets/brush_sample.dart';
 import 'package:butterfly/widgets/feel.dart';
@@ -146,6 +147,14 @@ class _AddDialogState extends State<AddDialog> {
     if (!PageEffect.secret.isOn(settings)) {
       presets.removeWhere((e) => e.item is SecretTool);
     }
+    presets.removeWhere(
+      (e) => switch (e.item) {
+        MindmapTool() => !AppPart.mindmap.isOn(settings),
+        DiagramTool() => !AppPart.diagram.isOn(settings),
+        final tool =>
+          _Group.of(tool) == _Group.drawing && !AppPart.drawing.isOn(settings),
+      },
+    );
     return presets;
   }
 
@@ -456,18 +465,20 @@ class _AddDialogState extends State<AddDialog> {
 
     /// Things that open a window of their own instead of becoming a tool.
     final extras = [
-      (
-        'Funktion zeichnen',
-        PhosphorIconsLight.function,
-        const ['graph', 'plotter', 'mathe', 'kurve', 'formel'],
-        (BuildContext root) => showGraphDialog(root, editorController, bloc),
-      ),
-      (
-        'Code',
-        PhosphorIconsLight.code,
-        const ['programm', 'python', 'javascript', 'informatik', 'ausführen'],
-        (BuildContext root) => showCodeDialog(root, editorController, bloc),
-      ),
+      if (AppPart.graph.isOn(settings))
+        (
+          'Funktion zeichnen',
+          PhosphorIconsLight.function,
+          const ['graph', 'plotter', 'mathe', 'kurve', 'formel'],
+          (BuildContext root) => showGraphDialog(root, editorController, bloc),
+        ),
+      if (AppPart.code.isOn(settings))
+        (
+          'Code',
+          PhosphorIconsLight.code,
+          const ['programm', 'python', 'javascript', 'informatik', 'ausführen'],
+          (BuildContext root) => showCodeDialog(root, editorController, bloc),
+        ),
     ];
 
     return Material(

@@ -1,0 +1,13 @@
+{
+  "inkaro-design": 1,
+  "name": "Nur das Blatt",
+  "colors": "welt:moss",
+  "kit": {
+    "look": "bare",
+    "writing": "hide",
+    "shadow": 0,
+    "handle": false
+  },
+  "position": "bottom",
+  "panel": "bottom"
+}

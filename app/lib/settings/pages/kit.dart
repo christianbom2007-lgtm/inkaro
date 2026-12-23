@@ -9,7 +9,13 @@ Future<void> _kit(
 final _kitSettingsPage = SettingsLeapPage<ButterflySettings>(
   displayName: (context) => 'Baukasten',
   icon: PhosphorIconsLight.layout,
-  onReset: (context, state) => context.read<SettingsCubit>().resetKit(),
+  onReset: (context, state) async {
+    final cubit = context.read<SettingsCubit>();
+    for (final part in AppPart.choices) {
+      if (!part.isOn(state)) await cubit.removeFlag(part.flag);
+    }
+    await cubit.resetKit();
+  },
   sections: {
     'preset': SettingsLeapSection(
       settings: [
@@ -22,7 +28,13 @@ final _kitSettingsPage = SettingsLeapPage<ButterflySettings>(
         SettingsLeapCustomSetting(
           id: 'kitDesigns',
           displayName: (context) => 'Eigene Designs',
-          keywords: const ['Speichern', 'Teilen', 'QR-Code', 'Arbeitsbereich'],
+          keywords: const [
+            'Speichern',
+            'Teilen',
+            'QR-Code',
+            'Arbeitsbereich',
+            'Galerie',
+          ],
           builder: (context, state) => _KitDesigns(state),
         ),
       ],
@@ -189,6 +201,17 @@ final _kitSettingsPage = SettingsLeapPage<ButterflySettings>(
         SettingsLeapCustomSetting(
           displayName: (context) => AppLocalizations.of(context).toolbarRows,
           builder: _toolbarRowsSetting,
+        ),
+      ],
+    ),
+    'parts': SettingsLeapSection(
+      displayName: (context) => 'Funktionen',
+      settings: [
+        SettingsLeapCustomSetting(
+          id: 'kitParts',
+          displayName: (context) => 'Funktionen ein- und ausschalten',
+          keywords: [for (final part in AppPart.choices) part.label],
+          builder: (context, state) => _KitParts(state),
         ),
       ],
     ),
@@ -669,6 +692,11 @@ class _KitDesigns extends StatelessWidget {
                 label: const Text('Jetzigen Stand speichern'),
               ),
               TextButton.icon(
+                onPressed: () => showDesignGallery(context),
+                icon: const PhosphorIcon(PhosphorIconsLight.squaresFour),
+                label: const Text('Galerie'),
+              ),
+              TextButton.icon(
                 onPressed: () => openDesignFile(context),
                 icon: const PhosphorIcon(PhosphorIconsLight.folderOpen),
                 label: const Text('Datei öffnen'),
@@ -896,11 +924,12 @@ class _KitButtons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final shown = kit.buttons;
+    final settings = context.watch<SettingsCubit>().state;
+    final shown = [...kit.buttons.where((e) => e.isOn(settings))];
     final all = [
       ...shown,
       for (final button in TitleButton.values)
-        if (!shown.contains(button)) button,
+        if (!shown.contains(button) && button.isOn(settings)) button,
     ];
     return Column(
       crossAxisAlignment: .start,
@@ -1229,6 +1258,40 @@ class _KitQuick extends StatelessWidget {
           label: const Text('Eigene Aktion bauen'),
         ),
       ),
+    ],
+  );
+}
+
+/// What somebody never uses can go, so that the menus stay short.
+class _KitParts extends StatelessWidget {
+  final ButterflySettings state;
+  const _KitParts(this.state);
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: .start,
+    children: [
+      const Padding(
+        padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
+        child: Text(
+          'Was aus ist, verschwindet aus Menüs und Leisten. In deinen '
+          'Notizbüchern bleibt alles, was du damit gemacht hast.',
+        ),
+      ),
+      for (final part in AppPart.choices)
+        SwitchListTile(
+          secondary: PhosphorIcon(part.icon),
+          title: Text(part.label),
+          subtitle: Text(part.hint),
+          value: part.isOn(state),
+          onChanged: (value) {
+            final cubit = context.read<SettingsCubit>();
+            value ? cubit.removeFlag(part.flag) : cubit.addFlag(part.flag);
+            if (part == AppPart.calculator && !value) {
+              calculatorOpen.value = false;
+            }
+          },
+        ),
     ],
   );
 }

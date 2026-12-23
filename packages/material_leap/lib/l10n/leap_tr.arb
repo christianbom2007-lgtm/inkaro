@@ -1,0 +1,22 @@
+{
+  "color": "Renk",
+  "red": "Kırmızı",
+  "green": "Yeşil",
+  "blue": "Mavi",
+  "minimize": "Küçült",
+  "maximize": "Büyüt",
+  "close": "Kapat",
+  "exitAlwaysOnTop": "Her Zaman Üstte'den Çık",
+  "alwaysOnTop": "Her Zaman Üstte",
+  "exitFullScreen": "Tam Ekrandan Çık",
+  "fullScreen": "Tam Ekran",
+  "restore": "Geri Yükle",
+  "copyMessage": "Panoya kopyalandı",
+  "reset": "Sıfırla",
+  "shouldNotEmpty": "Bu değer boş bırakılamaz",
+  "alreadyExists": "Bu öge zaten mevcut",
+  "create": "Oluştur",
+  "enterName": "Lütfen bir ad girin",
+  "name": "Ad",
+  "invalidName": "Geçersiz ad"
+}

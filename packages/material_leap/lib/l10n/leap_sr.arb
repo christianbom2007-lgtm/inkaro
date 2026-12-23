@@ -1,0 +1,22 @@
+{
+  "color": "Боја",
+  "red": "Црвена",
+  "green": "Зелена",
+  "blue": "Плава",
+  "minimize": "Умањи",
+  "maximize": "Увећај",
+  "close": "Затвори",
+  "exitAlwaysOnTop": "Изађи из Увек на врху",
+  "alwaysOnTop": "Увек на врху",
+  "exitFullScreen": "Изађи из целог екрана",
+  "fullScreen": "Цео екран",
+  "restore": "Врати",
+  "copyMessage": "Копирано у оставу",
+  "reset": "Ресетуј",
+  "shouldNotEmpty": "Ова вредност не сме бити празна",
+  "alreadyExists": "Овај елемент већ постоји",
+  "create": "Направи",
+  "enterName": "Молимо унесите име",
+  "name": "Име",
+  "invalidName": "Неважеће име"
+}

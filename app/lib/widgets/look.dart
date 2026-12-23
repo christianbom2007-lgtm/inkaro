@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import 'package:butterfly/models/edition.dart';
 import 'package:butterfly/services/own_pictures.dart';
 import 'package:butterfly/widgets/backdrop.dart';
 import 'package:butterfly/main.dart';
@@ -75,7 +76,7 @@ class AppLogo extends StatelessWidget {
 
   Widget _crystal(BuildContext context) {
     final accent = Look.of(context)?.accent ?? inkaroBlue;
-    if (accent == inkaroBlue) {
+    if (accent == inkaroBlue || Edition.ownLogo) {
       return Image.asset(logoAsset, width: size, height: size);
     }
     return SvgPicture.string(crystalSvg(accent), width: size, height: size);

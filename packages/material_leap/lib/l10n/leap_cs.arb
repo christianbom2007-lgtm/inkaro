@@ -1,0 +1,22 @@
+{
+  "color": "Barva",
+  "red": "Červená",
+  "green": "Zelená",
+  "blue": "Modrá",
+  "minimize": "Minimalizovat",
+  "maximize": "Maximalizovat",
+  "close": "Zavřít",
+  "exitAlwaysOnTop": "Ukončit vždy nahoře",
+  "alwaysOnTop": "Vždy nahoře",
+  "exitFullScreen": "Ukončit celou obrazovku",
+  "fullScreen": "Celá obrazovka",
+  "restore": "Obnovit",
+  "copyMessage": "Zkopírováno do schránky",
+  "reset": "Resetovat",
+  "shouldNotEmpty": "Tato hodnota by neměla být prázdná",
+  "alreadyExists": "Tento prvek již existuje",
+  "create": "Vytvořit",
+  "enterName": "Zadejte název",
+  "name": "Název",
+  "invalidName": "Neplatný název"
+}

@@ -1,0 +1,22 @@
+{
+  "color": "اللون",
+  "red": "أحمر",
+  "green": "أخضر",
+  "blue": "أزرق",
+  "minimize": "صغّر",
+  "maximize": "تكبير",
+  "close": "أغلق",
+  "exitAlwaysOnTop": "الخروج من البقاء فوق النوافذ الاخرى",
+  "alwaysOnTop": "البقاء فوق النوافذ الاخرى",
+  "exitFullScreen": "الخروج من ملء الشاشة",
+  "fullScreen": "ملء الشاشة",
+  "restore": "إستعادة",
+  "copyMessage": "نسخ إلى الحافظة",
+  "reset": "إعادة التعيين",
+  "shouldNotEmpty": "يجب ألا تكون هذه القيمة فارغة",
+  "alreadyExists": "هذا العنصر موجود بالفعل",
+  "create": "إنشاء",
+  "enterName": "يرجى إدخال اسم",
+  "name": "الاسم",
+  "invalidName": "الاسم غير صالح"
+}

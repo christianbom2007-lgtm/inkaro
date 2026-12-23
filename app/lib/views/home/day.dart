@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:butterfly/models/edition.dart';
 import 'package:butterfly/services/card_index.dart';
 import 'package:butterfly/views/home/cards.dart';
 import 'package:butterfly/dialogs/calendars.dart';
@@ -84,9 +85,16 @@ enum DayPart {
   final PhosphorIconData icon;
   const DayPart(this.label, this.icon);
 
+  bool get inEdition => switch (this) {
+    calendar || deadlines => AppPart.calendar.inEdition,
+    tasks => AppPart.tasks.inEdition,
+    cards => AppPart.cards.inEdition,
+    _ => true,
+  };
+
   static List<(DayPart, bool)> plan(Kit kit) => orderOf(
     kit.dayParts,
-    values,
+    [...values.where((e) => e.inEdition)],
     hiddenAtFirst: const {deadlines, favorites, habits, diary},
   );
 }

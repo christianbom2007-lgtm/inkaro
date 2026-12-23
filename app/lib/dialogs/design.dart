@@ -9,6 +9,7 @@ import 'package:butterfly/services/logger.dart';
 import 'package:butterfly/theme.dart';
 import 'package:butterfly/widgets/app_picture.dart';
 import 'package:butterfly/widgets/feel.dart';
+import 'package:butterfly/widgets/motion.dart';
 import 'package:butterfly/widgets/symbol.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -277,6 +278,107 @@ Future<void> pasteDesign(BuildContext context) async {
       context,
       Design.parseAny(data?.text ?? ''),
       problem: 'In der Zwischenablage liegt kein Design.',
+    );
+  }
+}
+
+/// The designs that come with the app. Whoever puts a file into the folder
+/// `designs` adds one.
+Future<List<Design>> galleryDesigns() async {
+  final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
+  final designs = <Design>[];
+  for (final file in manifest.listAssets()) {
+    if (!file.startsWith('designs/')) continue;
+    final design = Design.parse(await rootBundle.loadString(file));
+    if (design == null) {
+      talker.warning('Kein Design: $file');
+    } else {
+      designs.add(design);
+    }
+  }
+  return designs;
+}
+
+Future<void> showDesignGallery(BuildContext context) =>
+    openDialog<void>(context: context, builder: (_) => const _GalleryDialog());
+
+class _GalleryDialog extends StatefulWidget {
+  const _GalleryDialog();
+
+  @override
+  State<_GalleryDialog> createState() => _GalleryDialogState();
+}
+
+class _GalleryDialogState extends State<_GalleryDialog> {
+  late final _designs = galleryDesigns();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = ColorScheme.of(context), texts = TextTheme.of(context);
+    return AlertDialog(
+      title: const Text('Galerie'),
+      content: SizedBox(
+        width: 720,
+        child: FutureBuilder(
+          future: _designs,
+          builder: (context, snapshot) {
+            final designs = snapshot.data;
+            if (designs == null) {
+              return const SizedBox(height: 240, child: Loading());
+            }
+            return SingleChildScrollView(
+              child: Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                alignment: WrapAlignment.center,
+                children: [
+                  for (final (index, design) in designs.indexed)
+                    Appear(
+                      index: index,
+                      child: Press(
+                        child: SizedBox(
+                          width: 168,
+                          child: Material(
+                            color: colors.surfaceContainer,
+                            clipBehavior: Clip.antiAlias,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(16),
+                              side: BorderSide(color: colors.outlineVariant),
+                            ),
+                            child: InkWell(
+                              onTap: () => offerDesign(context, design),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  DesignPicture(design),
+                                  Padding(
+                                    padding: const EdgeInsets.all(12),
+                                    child: Text(
+                                      design.name,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: texts.titleSmall,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Schließen'),
+        ),
+      ],
     );
   }
 }

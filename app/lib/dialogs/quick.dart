@@ -1,3 +1,4 @@
+import 'package:butterfly/models/edition.dart';
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/models/quick.dart';
 import 'package:butterfly/views/quick_bar.dart';
@@ -135,11 +136,15 @@ class _QuickDialogState extends State<_QuickDialog> {
                   ),
                   menuChildren: [
                     for (final step in QuickStep.values)
-                      MenuItemButton(
-                        leadingIcon: PhosphorIcon(step.icon),
-                        onPressed: () => _steps([...steps, step]),
-                        child: Text(step.label),
-                      ),
+                      if (step != QuickStep.calculator ||
+                          AppPart.calculator.isOn(
+                            context.read<SettingsCubit>().state,
+                          ))
+                        MenuItemButton(
+                          leadingIcon: PhosphorIcon(step.icon),
+                          onPressed: () => _steps([...steps, step]),
+                          child: Text(step.label),
+                        ),
                   ],
                   builder: (context, menu, _) => TextButton.icon(
                     onPressed: () => menu.isOpen ? menu.close() : menu.open(),

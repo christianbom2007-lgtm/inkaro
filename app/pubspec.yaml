@@ -74,10 +74,7 @@ dependencies:
       ref: e1fb7dfc273b989e545b8690eca8faa71fc93f86
       path: packages/settings_leap
   material_leap:
-    git:
-      url: https://github.com/LinwoodDev/dart_pkgs.git
-      ref: fa99dec12b1ee483c45caf11820df097d4536411
-      path: packages/material_leap
+    path: ../packages/material_leap
   lw_sysapi:
     git:
       url: https://github.com/LinwoodDev/dart_pkgs.git
@@ -147,6 +144,11 @@ dependencies:
   #flutter_native_splash: ^2.4.7
   material_ui: ^1.8.0
   device_info_plus: ^13.3.0
+dependency_overrides:
+  # settings_leap asks for the unchanged one.
+  material_leap:
+    path: ../packages/material_leap
+
 dev_dependencies:
   integration_test:
     sdk: flutter
@@ -205,6 +207,7 @@ flutter:
     - images/nightly.svg
     - templates/
     - defaults/
+    - designs/
     - fonts/Comfortaa-LICENSE.txt
     - fonts/Roboto-LICENSE.txt
     - fonts/Phosphor-LICENSE.txt

@@ -1,0 +1,22 @@
+{
+  "color": "Kleur",
+  "red": "Rooi",
+  "green": "Groen",
+  "blue": "Blou",
+  "minimize": "Minimaliseer",
+  "maximize": "Maksimeer",
+  "close": "Maak toe",
+  "exitAlwaysOnTop": "Verlaat Altyd Bo",
+  "alwaysOnTop": "Altyd Bo",
+  "exitFullScreen": "Verlaat Volskerm",
+  "fullScreen": "Volskerm",
+  "restore": "Herstel",
+  "copyMessage": "Gekopieer na knipbord",
+  "reset": "Herstel",
+  "shouldNotEmpty": "Hierdie waarde moet nie leeg wees nie",
+  "alreadyExists": "Hierdie element bestaan reeds",
+  "create": "Skep",
+  "enterName": "Voer asseblief 'n naam in",
+  "name": "Naam",
+  "invalidName": "Ongeldige naam"
+}

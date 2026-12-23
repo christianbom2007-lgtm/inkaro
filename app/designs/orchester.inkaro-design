@@ -1,0 +1,12 @@
+{
+  "inkaro-design": 1,
+  "name": "Orchester",
+  "colors": "welt:wine",
+  "kit": {
+    "symbols": "filled",
+    "inset": 8,
+    "shadow": 8,
+    "options": "beside"
+  },
+  "position": "left"
+}

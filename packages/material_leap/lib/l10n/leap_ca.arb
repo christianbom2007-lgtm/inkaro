@@ -1,0 +1,22 @@
+{
+  "color": "Color",
+  "red": "Vermell",
+  "green": "Verd",
+  "blue": "Blau",
+  "minimize": "Minimitzar",
+  "maximize": "Maximitzar",
+  "close": "Tancar",
+  "exitAlwaysOnTop": "Sortir de Sempre a dalt",
+  "alwaysOnTop": "Sempre a dalt",
+  "exitFullScreen": "Sortir de Pantalla completa",
+  "fullScreen": "Pantalla completa",
+  "restore": "Restaurar",
+  "copyMessage": "Copiat al porta-retalls",
+  "reset": "Restablir",
+  "shouldNotEmpty": "Aquest valor no hauria d'estar buit",
+  "alreadyExists": "Aquest element ja existeix",
+  "create": "Crear",
+  "enterName": "Si us plau, introduïu un nom",
+  "name": "Nom",
+  "invalidName": "Nom no vàlid"
+}

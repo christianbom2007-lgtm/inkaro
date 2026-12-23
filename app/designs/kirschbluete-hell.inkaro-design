@@ -1,0 +1,13 @@
+{
+  "inkaro-design": 1,
+  "name": "Kirschblüte hell",
+  "colors": "welt:cherry",
+  "kit": {
+    "radius": 20,
+    "inset": 8,
+    "shadow": 3,
+    "backdrop": "dots",
+    "backdropStrength": 0.3
+  },
+  "mode": "light"
+}

@@ -1,0 +1,11 @@
+{
+  "inkaro-design": 1,
+  "name": "Hörsaal bei Nacht",
+  "colors": "welt:ink",
+  "kit": {
+    "writing": "dodge",
+    "shadow": 2
+  },
+  "glass": true,
+  "strength": 0.6
+}

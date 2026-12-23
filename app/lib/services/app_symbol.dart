@@ -1,5 +1,6 @@
 import 'dart:ui' as ui;
 
+import 'package:butterfly/models/edition.dart';
 import 'package:butterfly/services/logger.dart';
 import 'package:butterfly/widgets/look.dart';
 import 'package:flutter/foundation.dart';
@@ -55,6 +56,7 @@ Future<Uint8List> _draw(Color accent, int size) async {
 /// Gives the app symbol outside of the app the chosen colour: on the home
 /// screen of Android, in the title bar and the task bar of Windows.
 Future<void> applyAppSymbol(Color accent) async {
+  if (Edition.ownLogo) return;
   try {
     switch (defaultTargetPlatform) {
       case TargetPlatform.android when !kIsWeb:

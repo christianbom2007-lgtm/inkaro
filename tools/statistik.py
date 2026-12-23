@@ -32,6 +32,8 @@ def git(*args):
 
 def counts(path):
     generated = path.endswith((".g.dart", ".freezed.dart"))
+    if path.startswith("packages/material_leap/"):  # fast unverändert übernommen
+        return False
     return Path(path).suffix in KINDS and not generated and "/generated/" not in path
 
 

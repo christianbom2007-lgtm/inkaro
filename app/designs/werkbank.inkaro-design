@@ -1,0 +1,12 @@
+{
+  "inkaro-design": 1,
+  "name": "Werkbank",
+  "colors": "welt:graphite",
+  "kit": {
+    "merged": true,
+    "radius": 0,
+    "inset": 0,
+    "symbols": "duo"
+  },
+  "position": "inline"
+}

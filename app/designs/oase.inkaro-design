@@ -1,0 +1,13 @@
+{
+  "inkaro-design": 1,
+  "name": "Oase",
+  "colors": "welt:desert",
+  "kit": {
+    "symbols": "duo",
+    "radius": 18,
+    "inset": 10,
+    "align": "start"
+  },
+  "position": "left",
+  "glass": true
+}

@@ -1,0 +1,22 @@
+{
+  "color": "Culoare",
+  "red": "Roșu",
+  "green": "Verde",
+  "blue": "Albastru",
+  "minimize": "Minimizează",
+  "maximize": "Maximizează",
+  "close": "Inchide",
+  "exitAlwaysOnTop": "Ieșiți întotdeauna sus",
+  "alwaysOnTop": "Întotdeauna sus",
+  "exitFullScreen": "Ieșiți din ecran complet",
+  "fullScreen": "Ecran complet",
+  "restore": "Restaurează",
+  "copyMessage": "Copiat în clipboard",
+  "reset": "Resetează",
+  "shouldNotEmpty": "Această valoare nu trebuie să fie goală",
+  "alreadyExists": "Acest element există deja",
+  "create": "Crează",
+  "enterName": "Te rugăm să introduci un nume",
+  "name": "Nume",
+  "invalidName": "Nume invalid"
+}

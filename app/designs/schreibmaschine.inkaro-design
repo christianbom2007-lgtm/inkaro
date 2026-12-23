@@ -1,0 +1,14 @@
+{
+  "inkaro-design": 1,
+  "name": "Schreibmaschine",
+  "colors": "welt:brass",
+  "kit": {
+    "look": "line",
+    "radius": 4,
+    "inset": 10,
+    "shadow": 0,
+    "symbols": "bold",
+    "otherHeadings": true
+  },
+  "font": "roboto"
+}

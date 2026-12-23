@@ -1,0 +1,71 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+
+import 'leap_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for English (`en`).
+class LeapLocalizationsEn extends LeapLocalizations {
+  LeapLocalizationsEn([String locale = 'en']) : super(locale);
+
+  @override
+  String get color => 'Color';
+
+  @override
+  String get red => 'Red';
+
+  @override
+  String get green => 'Green';
+
+  @override
+  String get blue => 'Blue';
+
+  @override
+  String get minimize => 'Minimize';
+
+  @override
+  String get maximize => 'Maximize';
+
+  @override
+  String get close => 'Close';
+
+  @override
+  String get exitAlwaysOnTop => 'Exit Always On Top';
+
+  @override
+  String get alwaysOnTop => 'Always On Top';
+
+  @override
+  String get exitFullScreen => 'Exit Full Screen';
+
+  @override
+  String get fullScreen => 'Full Screen';
+
+  @override
+  String get restore => 'Restore';
+
+  @override
+  String get copyMessage => 'Copied to clipboard';
+
+  @override
+  String get reset => 'Reset';
+
+  @override
+  String get shouldNotEmpty => 'This value should not be empty';
+
+  @override
+  String get alreadyExists => 'This element already exists';
+
+  @override
+  String get create => 'Create';
+
+  @override
+  String get enterName => 'Please enter a name';
+
+  @override
+  String get name => 'Name';
+
+  @override
+  String get invalidName => 'Invalid name';
+}
