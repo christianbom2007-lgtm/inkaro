@@ -416,8 +416,8 @@ class _EditToolbarState extends State<EditToolbar> {
                                         }
                                         if (tool is EraserTool) {
                                           tooltip = tool.mode == .stroke
-                                              ? 'Radierer: ganzer Strich'
-                                              : 'Radierer: nur die Stelle';
+                                              ? 'Radierer: nur die Stelle'
+                                              : 'Radierer: ganzer Strich';
                                         }
                                         final status = handler.getStatus(bloc);
                                         final theme = Theme.of(context);

@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/widgets/motion.dart';
 import 'package:butterfly/services/calculator.dart';
 import 'package:butterfly/services/calculator_tools.dart';
@@ -354,20 +355,22 @@ class _CalculatorState extends State<Calculator> {
     child: Row(spacing: 6, children: keys),
   );
 
-  Widget _buildModes() => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    child: Row(
-      spacing: 6,
-      children: [
-        for (final mode in CalculatorMode.values)
-          ChoiceChip(
-            avatar: PhosphorIcon(mode.icon, size: 16),
-            label: Text(mode.title),
-            showCheckmark: false,
-            selected: _memory.mode == mode,
-            onSelected: (_) => _setMode(mode),
-          ),
-      ],
+  Widget _buildModes() => SideFade(
+    child: SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        spacing: 6,
+        children: [
+          for (final mode in CalculatorMode.values)
+            ChoiceChip(
+              avatar: PhosphorIcon(mode.icon, size: 16),
+              label: Text(mode.title),
+              showCheckmark: false,
+              selected: _memory.mode == mode,
+              onSelected: (_) => _setMode(mode),
+            ),
+        ],
+      ),
     ),
   );
 

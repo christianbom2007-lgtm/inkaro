@@ -77,6 +77,14 @@
 - [ ] Google Kalender auf der Tagesseite (eingebaut, noch nie mit einem echten Konto geprüft)
 - [x] Landkarte der Notizen, QR-Code auf dem Ausdruck
 - [x] Echte Tinte, Umblättern, Radierkrümel, Zerknüllen, Leuchtstifte, Titelblätter mit Tiefe
+- [x] Laserpointer mit verglühender Spur
+- [x] Himmel auf der Tagesseite, der Uhrzeit und Wetter folgt
+- [x] Bücherregal mit Buchrücken, Buch klappt beim Öffnen auf; Seitenfächer, Gebrauchsspuren und Geheimtinte zum Einschalten
+- [x] Achtzehn Farbwelten aus je drei Farben, hell und dunkel, Lesbarkeit jeder Kombination geprüft
+- [x] Design-Details: sichtbarer Fokus mit der Tabulatortaste, ausblendende Ränder bei seitlichem Scrollen, hängende Anführungszeichen, farbige Schatten, eine gemeinsame linke Kante
+- [x] Sechs Stile für die ganze App, Notizbücher als Regal, Titelblätter oder Liste
+- [x] Alle Effekte mit einem Schalter abschaltbar
+- [x] Tutorial mit gezeichneten Vorführungen
 - [x] ER-Modelle mit Symbolen und Verbindungen
 - [x] Papier wechseln, ohne dass etwas Geschriebenes verloren geht
 - [x] Ein grauer Knopf sagt beim Antippen, was fehlt

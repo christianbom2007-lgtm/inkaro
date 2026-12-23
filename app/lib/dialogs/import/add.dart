@@ -8,6 +8,7 @@ import 'package:butterfly/handlers/handler.dart';
 import 'package:butterfly/helpers/brightness.dart';
 import 'package:butterfly/helpers/color.dart';
 import 'package:butterfly/services/import.dart';
+import 'package:butterfly/services/page_effects.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:butterfly/visualizer/tool.dart';
 import 'package:butterfly_api/butterfly_api.dart';
@@ -32,7 +33,7 @@ enum _Group {
   const _Group(this.title, this.icon);
 
   static _Group of(Tool tool) => switch (tool) {
-    PenTool() || EraserTool() || TapeTool() => pens,
+    PenTool() || EraserTool() || TapeTool() || SecretTool() => pens,
     ShapeTool() || PolygonTool() => shapes,
     ImportTool() ||
     AssetTool() ||
@@ -130,9 +131,13 @@ class _AddDialogState extends State<AddDialog> {
     }
 
     final fileSystem = context.read<ButterflyFileSystem>();
+    final settings = context.read<SettingsCubit>().state;
     final packs = await fileSystem.getCoreAndUserPacks();
     for (final pack in packs) {
       addPack(pack.$2, pack.$1);
+    }
+    if (!PageEffect.secret.isOn(settings)) {
+      presets.removeWhere((e) => e.item is SecretTool);
     }
     return presets;
   }

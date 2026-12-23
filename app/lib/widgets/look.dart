@@ -241,7 +241,8 @@ class LookPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final current = accentOfDesign(design);
-    final own = !accents.any((e) => e.$2 == current);
+    final world = ColorWorld.of(design);
+    final own = world == null && !accents.any((e) => e.$2 == current);
     Widget dot(
       String name,
       Color color,
@@ -278,17 +279,32 @@ class LookPicker extends StatelessWidget {
     );
     return Column(
       mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        const LookTitle('Farbwelt'),
         Wrap(
           spacing: 12,
           runSpacing: 12,
-          alignment: WrapAlignment.center,
+          children: [
+            for (final e in ColorWorld.values)
+              _WorldTile(
+                world: e,
+                selected: e == world,
+                onTap: () => onDesign(e.design),
+              ),
+          ],
+        ),
+        const SizedBox(height: 24),
+        const LookTitle('Oder eine einzelne Farbe'),
+        Wrap(
+          spacing: 12,
+          runSpacing: 12,
           children: [
             for (final (name, color) in accents)
               dot(
                 name,
                 color,
-                color == current,
+                world == null && color == current,
                 () => onDesign(designOfAccent(color)),
               ),
             dot(
@@ -303,7 +319,9 @@ class LookPicker extends StatelessWidget {
             ),
           ],
         ),
+        const SizedBox(height: 12),
         SwitchListTile(
+          contentPadding: EdgeInsets.zero,
           title: const Text('Glas'),
           subtitle: const Text('Leisten lassen das Blatt durchscheinen'),
           value: glass,
@@ -311,6 +329,7 @@ class LookPicker extends StatelessWidget {
         ),
         if (glass)
           ListTile(
+            contentPadding: EdgeInsets.zero,
             title: const Text('Stärke'),
             subtitle: Slider(
               value: strength,
@@ -320,6 +339,89 @@ class LookPicker extends StatelessWidget {
             ),
           ),
       ],
+    );
+  }
+}
+
+/// The name of a group of choices, on the same edge as the choices.
+class LookTitle extends StatelessWidget {
+  final String text;
+  const LookTitle(this.text, {super.key});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Text(text, style: TextTheme.of(context).titleSmall),
+  );
+}
+
+/// One [ColorWorld], each colour as large as it is used.
+class _WorldTile extends StatelessWidget {
+  final ColorWorld world;
+  final bool selected;
+  final VoidCallback onTap;
+  const _WorldTile({
+    required this.world,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = ColorScheme.of(context);
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: 'Farbwelt ${world.label}',
+      excludeSemantics: true,
+      onTap: onTap,
+      child: Material(
+        color: world.main,
+        clipBehavior: Clip.antiAlias,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(
+            color: selected ? colors.onSurface : colors.outlineVariant,
+            width: selected ? 3 : 1,
+          ),
+        ),
+        child: InkWell(
+          onTap: onTap,
+          child: SizedBox(
+            width: 124,
+            height: 76,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 8, 8, 0),
+                    child: Text(
+                      world.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+                SizedBox(
+                  height: 26,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Expanded(flex: 3, child: ColoredBox(color: world.paper)),
+                      Expanded(child: ColoredBox(color: world.accent)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

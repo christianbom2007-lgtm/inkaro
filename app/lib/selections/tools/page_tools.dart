@@ -59,6 +59,51 @@ class TapeToolSelection extends ToolSelection<TapeTool> {
       : super.insert(element);
 }
 
+class SecretToolSelection extends ToolSelection<SecretTool> {
+  SecretToolSelection(super.selected);
+
+  @override
+  List<Widget> buildProperties(BuildContext context) => [
+    ...super.buildProperties(context),
+    const ListTile(
+      title: Text('Die Schrift trocknet und ist dann kaum zu sehen.'),
+      subtitle: Text('Stelle auf „Reiben“ und fahre darüber, um sie zu lesen.'),
+    ),
+    SwitchListTile(
+      title: const Text('Reiben statt schreiben'),
+      value: selected.first.rub,
+      onChanged: (value) =>
+          update(context, selected.map((e) => e.copyWith(rub: value)).toList()),
+    ),
+    ExactSlider(
+      header: const Text('Strichstärke'),
+      value: selected.first.strokeWidth,
+      min: .5,
+      max: 30,
+      defaultValue: 3,
+      onChangeEnd: (value) => update(
+        context,
+        selected.map((e) => e.copyWith(strokeWidth: value)).toList(),
+      ),
+    ),
+    ColorField(
+      title: const Text('Farbe'),
+      value: selected.first.color,
+      onChanged: (value) => update(
+        context,
+        selected
+            .map((e) => e.copyWith(color: value.withValues(a: 0xFF)))
+            .toList(),
+      ),
+    ),
+  ];
+
+  @override
+  Selection insert(dynamic element) => element is SecretTool
+      ? SecretToolSelection([...selected, element])
+      : super.insert(element);
+}
+
 class MindmapToolSelection extends ToolSelection<MindmapTool> {
   MindmapToolSelection(super.selected);
 

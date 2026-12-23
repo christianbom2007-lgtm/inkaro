@@ -1,12 +1,26 @@
-<img src="docs/bilder/logo.png" width="96" alt="">
+<p align="center">
+  <img src="docs/bilder/logo.png" width="104" alt="">
+</p>
 
-# Inkaro
+<h1 align="center">Inkaro</h1>
 
-Inkaro ist eine App zum Schreiben mit dem Stift, für Android-Tablets und Windows. Man legt Notizbücher auf kariertem A3-Papier an, schreibt mit, scannt Blätter ein, markiert in PDFs und hat alles auf beiden Geräten. Wer Obsidian benutzt, findet seine Notizbücher dort automatisch als PDF und Notiz wieder.
+<p align="center">
+  Notizbücher für den Stift, auf Android-Tablets und Windows.<br>
+  Frei, ohne Konto und mit offenem Quelltext.
+</p>
 
-![Eine Seite in Inkaro](docs/bilder/schreiben.png)
+<p align="center">
+  <a href="https://github.com/christianbom2007-lgtm/inkaro/releases/tag/aktuell"><b>Herunterladen</b></a>
+  &nbsp;·&nbsp; <a href="#erste-schritte">Erste Schritte</a>
+  &nbsp;·&nbsp; <a href="#was-die-app-kann">Was die App kann</a>
+  &nbsp;·&nbsp; <a href="DATENSCHUTZ.md">Datenschutz</a>
+</p>
 
-Die App ist noch jung. Sie ist für den eigenen Gebrauch entstanden und wird gerade Stück für Stück ausgebaut. Was schon geht und was noch fehlt, steht offen in [ANFORDERUNGEN.md](ANFORDERUNGEN.md). Bitte noch nichts Wichtiges nur hier ablegen.
+![Das Bücherregal auf der Startseite](docs/bilder/regal.png)
+
+Inkaro ist für Leute, die mit der Hand mitschreiben und ihre Sachen trotzdem am Computer brauchen. Man schreibt auf kariertem A3-Papier, scannt Blätter ein, markiert in PDFs und findet alles auf beiden Geräten wieder. Wer Obsidian benutzt, hat seine Notizbücher dort automatisch als PDF und Notiz.
+
+Die App ist noch jung. Sie ist für den eigenen Gebrauch entstanden und wird Stück für Stück ausgebaut. Was schon geht und was noch fehlt, steht offen in [ANFORDERUNGEN.md](ANFORDERUNGEN.md). Bitte noch nichts Wichtiges nur hier ablegen.
 
 ## Installieren
 
@@ -18,48 +32,67 @@ Die aktuellen Dateien liegen auf der [Download-Seite](https://github.com/christi
 
 ## Erste Schritte
 
-1. Beim ersten Start fragt eine kurze Einführung nach Schreibhand, Stift, Papier und Titelblatt. Sie lässt sich über den Zauberstab auf der Startseite wiederholen.
-2. Oben rechts auf „Notizbuch“ tippen, Titelblatt und Papier wählen, losschreiben.
-3. Verschreiber kritzelt man einfach durch. Hält man den Stift am Ende eines Strichs kurz still, wird daraus eine gerade Linie oder eine saubere Form.
-4. Zum Scannen dient das Symbol mit dem Rahmen neben dem Titel. Die App zeigt den Blattrand schon im Kamerabild, löst aus, sobald das Blatt ruhig liegt, zieht es gerade und gleicht Schatten aus. Ein Tipp auf das kleine Bild öffnet die Ecken zum Nachziehen.
+Beim ersten Start fragt eine kurze Einführung nach Aussehen, Schreibhand, Papier und Titelblatt. Danach zeigt ein Tutorial in zehn kleinen Vorführungen, wie alles geht. Beides steckt später hinter dem Fragezeichen auf der Startseite.
 
-   ![Ein Foto vor und nach dem Scannen](docs/bilder/scannen.png)
+![Ein Kapitel aus dem Tutorial](docs/bilder/tutorial.png)
 
-5. Ein Notizbuch läuft von oben nach unten durch. Der Knopf unten links legt ein neues Blatt hinter das aktuelle.
-6. Sobald ein Stift benutzt wird, schreibt nur noch er. Der Finger scrollt, die aufliegende Hand zählt nicht. Zweimal auf den Radierer tippen wechselt zwischen ganzem Strich und einzelner Stelle.
-7. Mit dem Lasso wählt man aus. Ein Tipp auf die Auswahl zeigt Kopieren, Duplizieren, Löschen und mehr.
-8. Unten links auf der Startseite verbindet man den Abgleich und den Obsidian-Vault. Zur Wahl stehen Google Drive, Nextcloud, WebDAV und unter Windows ein eigener Ordner.
+Das Wichtigste in Kürze:
 
-Ohne Anmeldung bleiben alle Notizen auf dem Gerät.
+- Oben rechts auf „Notizbuch“ tippen, Titelblatt und Papier wählen, losschreiben.
+- Sobald ein Stift benutzt wird, schreibt nur noch er. Der Finger scrollt, die aufliegende Hand zählt nicht.
+- Verschreiber kritzelt man einfach durch. Hält man den Stift am Ende eines Strichs kurz still, wird daraus eine gerade Linie oder eine saubere Form.
+- Zweimal auf den Radierer tippen wechselt zwischen ganzem Strich und einzelner Stelle.
+- Unten links auf der Startseite verbindet man den Abgleich und den Obsidian-Vault. Ohne Anmeldung bleiben alle Notizen auf dem Gerät.
 
-## Was neu ist gegenüber Butterfly
+## Was die App kann
 
-- Startseite mit Ordnern in Ordnern, Favoriten und Papierkorb
-- A3-Papier mit Rand als Standard, viele weitere Papiere, Titelblätter, dunkles Aussehen
-- Kritzeln zum Löschen, Marker unter der Schrift statt darüber
-- Laufender Abgleich mit Google Drive, Nextcloud, WebDAV oder einem Ordner, der bei Konflikten beide Fassungen behält
-- Ältere Fassungen eines Notizbuchs ansehen und zurückholen
-- Mindmaps, Tabellen, Lineal und Geodreieck, Klebeband zum Abdecken, Taschenrechner
-- Gestrichelte und gepunktete Linien, gefüllte Formen
-- Eine Seite oder das ganze Notizbuch als PDF oder Bild, mit wählbarer Dateigröße
-- Eigener Bereich für Aufgaben mit Widget für den Android-Startbildschirm, dazu Aufgaben aus Google Tasks und Obsidian
-- Notizbücher in Obsidian lesen
-- Tagesseite mit fälligen Aufgaben, Terminen aus Google Kalender und dem Wetter Stunde für Stunde, dazu ein Blatt für die Notizen des Tages
-- Landkarte aller Notizen und ihrer Verknüpfungen
-- Eine zweite Seite im kleinen Fenster neben der eigenen, etwa die Formelsammlung
+### Schreiben
+
+![Eine Seite mit Handschrift](docs/bilder/schreiben.png)
+
+- A3-Papier mit Rand als Standard, dazu viele andere Papiere, Whiteboards ohne Rand und Titelblätter für verschiedene Fächer
+- Alle Blätter eines Notizbuchs laufen durchgehend von oben nach unten
+- Marker, der unter der Schrift liegt, auch in PDFs und Bildern
+- Laserpointer, dessen Spur nach einem Moment verglüht
+- Gestrichelte und gepunktete Linien, gefüllte Formen, Lineal und Geodreieck
+- Tabellen, Mindmaps und ER-Modelle, die sich mit der Schrift zusammen verschieben lassen
+- Klebeband zum Abdecken, Taschenrechner, getippter Text genau auf den Linien des Papiers
+- Eine zweite Seite im kleinen Fenster daneben, etwa die Formelsammlung
+
+### Scannen und Dokumente
+
+![Ein Foto vor und nach dem Scannen](docs/bilder/scannen.png)
+
+- Die Kamera findet den Blattrand, löst bei ruhigem Bild aus, zieht das Blatt gerade und gleicht Schatten aus
+- PDFs beschreiben, Ausschnitte und Text daraus kopieren, auf Wunsch dunkel lesen
+- Bilder zuschneiden und entzerren
+- Seiten oder ganze Notizbücher als PDF oder Bild ausgeben, mit wählbarer Dateigröße
 - QR-Code auf dem Ausdruck, der beim Scannen zur Seite zurückführt
-- Lesbare PDFs zusätzlich zu den Notizdateien in Google Drive
-- Tabellen und ER-Modelle, die mit der Schrift zusammen verschoben werden
-- Umblättern, Radierkrümel, nasse Tinte und leuchtende Textmarker, jeweils einzeln abschaltbar
-- Scanner mit Weißabgleich, Bilder zuschneiden und entzerren
-- Ausschnitte aus Bildern und PDFs kopieren, aus PDFs auch den Text
-- PDFs und Bilder mit einem Schalter dunkel lesen, wobei Farben ihren Ton behalten
-- Whiteboards, die sich aus dem Notizbuch heraus öffnen lassen
-- Getippter Text steht genau auf den Linien des Papiers
-- Hauptfarbe frei wählbar, das App-Symbol zieht mit, auf Wunsch mit Glas-Look, dazu ein paar Animationen
-- Titelblätter mit Motiven für verschiedene Fächer
-- Durchgehendes Scrollen über alle Blätter eines Notizbuchs
-- Kurze Werkzeugleiste mit wenigen festen Farben und Strichstärken
+
+### Den Tag im Blick
+
+![Die Tagesseite mit Wetter, Terminen und Aufgaben](docs/bilder/tagesseite.png)
+
+- Tagesseite mit Aufgaben, Terminen aus Google Kalender und dem Wetter Stunde für Stunde. Der Himmel darüber folgt der Uhrzeit und dem Wetter
+- Eigene Aufgabenliste mit Widget für den Android-Startbildschirm, auch mit Google Tasks und Aufgaben aus Obsidian
+- Landkarte aller Notizen und ihrer Verknüpfungen
+
+### Sicher und überall
+
+- Laufender Abgleich mit Google Drive, Nextcloud, WebDAV oder einem Ordner. Ändern sich zwei Geräte gleichzeitig, bleiben beide Fassungen erhalten
+- Ältere Fassungen ansehen und zurückholen, Papierkorb für Gelöschtes
+- Notizbücher zusätzlich als lesbare PDFs in Google Drive und im Obsidian-Vault
+
+### So, wie es dir gefällt
+
+![Vier der sechs Stile](docs/bilder/stile.png)
+
+- Sechs Stile für die ganze App: Bücher auf Schiefer, Nussbaum, Eiche oder Glas, flache Titelblätter oder eine schlichte Liste
+- Volle Notizbücher haben einen dickeren Rücken und klappen beim Öffnen auf
+- Achtzehn Farbwelten aus je drei Farben, die zusammenpassen, von Samt bis Messing; dazu eine frei wählbare Hauptfarbe
+- Dunkles und helles Aussehen in jeder davon
+- Umblättern, Radierkrümel, zerknüllte Seiten, leuchtende Textmarker. Dazu zum Einschalten: nasse Tinte, Geheimtinte, Seitenfächer und Gebrauchsspuren
+- Alles davon einzeln oder mit einem Schalter gemeinsam abschaltbar
 
 ## Worauf es aufbaut
 

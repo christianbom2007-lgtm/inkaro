@@ -22,6 +22,7 @@ import 'package:butterfly/main.dart';
 import 'package:butterfly/models/defaults.dart';
 import 'package:butterfly/models/paper.dart';
 import 'package:butterfly/renderers/renderer.dart';
+import 'package:butterfly/dialogs/tutorial.dart';
 import 'package:butterfly/dialogs/welcome.dart';
 import 'package:butterfly/services/day_page.dart';
 import 'package:butterfly/services/drive_sync.dart';
@@ -36,8 +37,11 @@ import 'package:butterfly/services/own_tasks.dart';
 import 'package:butterfly/services/page_effects.dart';
 import 'package:butterfly/services/obsidian_sync.dart';
 import 'package:butterfly/views/home/day.dart';
+import 'package:butterfly/views/home/fan.dart';
+import 'package:butterfly/views/home/shelf.dart';
 import 'package:butterfly/views/home/tasks.dart';
 import 'package:butterfly/services/trash.dart';
+import 'package:butterfly/widgets/app_style.dart';
 import 'package:butterfly/widgets/motion.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter/foundation.dart' show compute, kIsWeb;
@@ -66,7 +70,14 @@ enum NotesSection {
   const NotesSection(this.label, this.icon);
 }
 
-typedef _Info = ({Uint8List? thumbnail, DateTime? updated});
+typedef _Info = ({
+  Uint8List? thumbnail,
+  DateTime? updated,
+  int pages,
+  Color? edge,
+});
+
+const _Info _noInfo = (thumbnail: null, updated: null, pages: 1, edge: null);
 
 /// Thick notebooks are read in the background, so that the start page never
 /// stands still.
@@ -83,6 +94,8 @@ _Info? _readInfo((Uint8List, String?) note) {
       : (
           thumbnail: data.getThumbnail(),
           updated: data.getMetadata()?.updatedAt,
+          pages: data.getAssets('$kPagesArchiveDirectory/').length,
+          edge: null,
         );
 }
 
@@ -136,6 +149,7 @@ class NotesHomeState extends State<NotesHome> {
     super.initState();
     _changes = context.read<DriveSync>().filesChanged.listen((_) => reload());
     _connect();
+    unawaited(BookUse.load());
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (await Favorites.isWelcomeDone || !mounted) return;
       await showWelcome(context);
@@ -253,14 +267,20 @@ class NotesHomeState extends State<NotesHome> {
   Future<_Info> _infoOf(FileSystemFile<NoteFile> file) =>
       _infos.putIfAbsent(_keyOf(file), () {
         final remote = widget.remote;
-        return _read<_Info>(
-          file,
-          (thumbnail: null, updated: null),
-          (note) => _aside((
+        return _read<_Info>(file, _noInfo, (note) async {
+          final info = await _aside((
             note.data,
             connectionNotePassword(remote, note),
-          ), _readInfo),
-        );
+          ), _readInfo);
+          final picture = info?.thumbnail;
+          if (info == null || picture == null || picture.isEmpty) return info;
+          return (
+            thumbnail: picture,
+            updated: info.updated,
+            pages: info.pages,
+            edge: await edgeColor(picture),
+          );
+        });
       });
 
   Future<bool> _isHighlighted(FileSystemFile<NoteFile> file) =>
@@ -592,12 +612,22 @@ class NotesHomeState extends State<NotesHome> {
                       ),
                     ),
                     const _ThemeSwitch(),
-                    IconButton(
+                    OriginMenu(
+                      icon: PhosphorIconsLight.question,
+                      tooltip: 'Hilfe',
                       constraints: _small,
-                      padding: EdgeInsets.zero,
-                      icon: const Icon(PhosphorIconsLight.magicWand),
-                      tooltip: 'Einführung',
-                      onPressed: () => showWelcome(context),
+                      entries: [
+                        (
+                          'Tutorial ansehen',
+                          PhosphorIconsLight.playCircle,
+                          () => showTutorial(context),
+                        ),
+                        (
+                          'Einführung',
+                          PhosphorIconsLight.magicWand,
+                          () => showWelcome(context),
+                        ),
+                      ],
                     ),
                     IconButton(
                       constraints: _small,
@@ -756,9 +786,46 @@ class NotesHomeState extends State<NotesHome> {
     ),
   );
 
-  Widget _card(FileSystemFile<NoteFile> file) {
+  Future<void> _open(FileSystemFile<NoteFile> file) async {
+    unawaited(BookUse.opened(_clean(file.path)));
+    await openFile(context, false, file.location);
+    if (mounted) await reload();
+  }
+
+  Future<void> _fanOut(FileSystemFile<NoteFile> file) => _perform(() async {
+    final note = await _read<NoteData?>(
+      file,
+      null,
+      (note) async => note.isEncrypted() ? null : note.load(),
+    );
+    if (!mounted) return;
+    if (note == null) {
+      return _say('Dieses Notizbuch lässt sich nicht auffächern.');
+    }
+    final page = await showPageFan(
+      context,
+      note,
+      file.fileNameWithoutExtension,
+    );
+    if (page == null || !mounted) return;
+    ProjectPage.openAt(file.path, page);
+    await _open(file);
+  }, 'Die Seiten konnten nicht gezeigt werden');
+
+  /// On the shelf it stands with its back visible.
+  Widget _card(
+    FileSystemFile<NoteFile> file, {
+    BookView view = BookView.covers,
+  }) {
     final settings = context.read<SettingsCubit>();
+    final fan = PageEffect.fan.isOn(settings.state)
+        ? () => unawaited(_fanOut(file))
+        : null;
     return _NoteCard(
+      path: _clean(file.path),
+      view: view,
+      material: ShelfMaterial.of(settings.state),
+      onFan: fan,
       key: ValueKey(_keyOf(file)),
       name: file.fileNameWithoutExtension,
       folder: _section == NotesSection.folder ? '' : _parent(file.path),
@@ -769,16 +836,14 @@ class NotesHomeState extends State<NotesHome> {
         await settings.toggleStarred(file.location);
         if (mounted) setState(() {});
       },
-      onTap: () async {
-        await openFile(context, false, file.location);
-        if (mounted) await reload();
-      },
+      onTap: () => _open(file),
       menu: _EntityMenu(
         starred: settings.state.isStarred(file.location),
         onStar: () async {
           await settings.toggleStarred(file.location);
           if (mounted) setState(() {});
         },
+        onFan: fan,
         onRename: () => _rename(file),
         onMove: () => _move(file),
         onVersions: widget.remote != null || kIsWeb
@@ -804,7 +869,7 @@ class NotesHomeState extends State<NotesHome> {
           }
           final marked = [
             for (final (index, file) in files.indexed)
-              if (infos[index]) _card(file),
+              if (infos[index]) _card(file, view: _view),
           ];
           return marked.isEmpty
               ? _empty(
@@ -812,7 +877,7 @@ class NotesHomeState extends State<NotesHome> {
                   'Notizen, in denen du etwas mit dem Marker\n'
                   'hervorhebst, erscheinen hier.',
                 )
-              : _grid(marked);
+              : _books(marked);
         },
       );
     }
@@ -839,7 +904,48 @@ class NotesHomeState extends State<NotesHome> {
               ),
       );
     }
-    return _grid([for (final file in files) _card(file)]);
+    return _books([for (final file in files) _card(file, view: _view)]);
+  }
+
+  BookView get _view => BookView.of(context.read<SettingsCubit>().state);
+
+  /// Rows of books on boards that go from one side to the other.
+  Widget _books(List<Widget> books) {
+    final view = _view;
+    if (view == BookView.covers) return _grid(books);
+    if (view == BookView.list) {
+      return ListView.builder(
+        padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
+        itemCount: books.length,
+        itemBuilder: (_, index) => Appear(index: index, child: books[index]),
+      );
+    }
+    final material = ShelfMaterial.of(context.read<SettingsCubit>().state);
+    return LayoutBuilder(
+      builder: (context, size) {
+        const widest = 216.0;
+        final columns = math.max(1, (size.maxWidth / widest).ceil());
+        final empty = -books.length % columns;
+        return GridView.builder(
+          padding: const EdgeInsets.only(bottom: 28),
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: columns,
+            mainAxisSpacing: 18,
+            childAspectRatio: .66,
+          ),
+          itemCount: books.length + empty,
+          itemBuilder: (_, index) => index < books.length
+              ? Appear(index: index, child: books[index])
+              // The board goes on where no book stands yet.
+              : Column(
+                  children: [
+                    Expanded(child: ShelfPlace(material: material)),
+                    const SizedBox(height: _NoteCard.labels),
+                  ],
+                ),
+        );
+      },
+    );
   }
 
   Iterable<FileSystemFile<NoteFile>> _latest(int count) =>
@@ -911,6 +1017,26 @@ class NotesHomeState extends State<NotesHome> {
         width: math.min(220, math.max(120, width - 210)),
         onChanged: (value) => setState(() => _search = value),
       ),
+      // Where no books are shown there is nothing to choose.
+      if (!const {
+        NotesSection.tasks,
+        NotesSection.map,
+        NotesSection.stationery,
+        NotesSection.trash,
+        NotesSection.day,
+      }.contains(_section))
+        OriginMenu(
+          icon: _view.icon,
+          tooltip: 'Ansicht',
+          entries: [
+            for (final view in BookView.values)
+              (
+                view.label,
+                view.icon,
+                () => view.choose(context.read<SettingsCubit>()),
+              ),
+          ],
+        ),
       IconButton(
         icon: const Icon(PhosphorIconsLight.arrowClockwise),
         tooltip: 'Aktualisieren',
@@ -974,7 +1100,15 @@ class NotesHomeState extends State<NotesHome> {
         const SizedBox(height: 8),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          child: Row(children: actions),
+          // Seven of them must fit beside the sidebar of a small tablet.
+          child: IconButtonTheme(
+            data: IconButtonThemeData(
+              style: IconButton.styleFrom(
+                visualDensity: const VisualDensity(horizontal: -2),
+              ),
+            ),
+            child: Row(children: actions),
+          ),
         ),
       ],
     );
@@ -982,6 +1116,14 @@ class NotesHomeState extends State<NotesHome> {
 
   @override
   Widget build(BuildContext context) {
+    // The switches for these change what the cards below are made of.
+    context.select<SettingsCubit, (BookView, ShelfMaterial, bool)>(
+      (e) => (
+        BookView.of(e.state),
+        ShelfMaterial.of(e.state),
+        PageEffect.fan.isOn(e.state),
+      ),
+    );
     final title = _section == NotesSection.folder
         ? _folder.replaceAll('/', ' › ')
         : _section.label;
@@ -1085,7 +1227,7 @@ String _date(DateTime time) =>
 
 class _EntityMenu extends StatelessWidget {
   final VoidCallback onRename, onMove, onDelete;
-  final VoidCallback? onStar, onNewFolder, onVersions;
+  final VoidCallback? onStar, onNewFolder, onVersions, onFan;
   final bool starred;
   const _EntityMenu({
     required this.onRename,
@@ -1094,6 +1236,7 @@ class _EntityMenu extends StatelessWidget {
     this.onStar,
     this.onNewFolder,
     this.onVersions,
+    this.onFan,
     this.starred = false,
   });
 
@@ -1110,6 +1253,8 @@ class _EntityMenu extends StatelessWidget {
           PhosphorIconsLight.heart,
           onStar!,
         ),
+      if (onFan != null)
+        ('Seiten auffächern', PhosphorIconsLight.cards, onFan!),
       ('Umbenennen', PhosphorIconsLight.pencilSimple, onRename),
       ('Verschieben', PhosphorIconsLight.folderOpen, onMove),
       if (onVersions != null)
@@ -1124,15 +1269,22 @@ class _EntityMenu extends StatelessWidget {
 }
 
 class _NoteCard extends StatelessWidget {
-  final String name, folder;
+  /// Height of the name and the date below a book.
+  static const labels = 54.0;
+
+  final String name, folder, path;
   final DateTime? changed;
   final Future<_Info> info;
   final bool starred;
+  final BookView view;
+  final ShelfMaterial material;
   final VoidCallback onTap, onStar;
+  final VoidCallback? onFan;
   final Widget menu;
   const _NoteCard({
     super.key,
     required this.name,
+    required this.path,
     required this.folder,
     required this.changed,
     required this.info,
@@ -1140,104 +1292,210 @@ class _NoteCard extends StatelessWidget {
     required this.onTap,
     required this.onStar,
     required this.menu,
+    this.onFan,
+    this.view = BookView.covers,
+    this.material = ShelfMaterial.slate,
   });
 
-  Widget _deep(BuildContext context, Widget cover) {
-    final on = context.select<SettingsCubit, bool>(
-      (e) => PageEffect.depth.isOn(e.state),
+  /// The cover opens from where it is seen.
+  void _open(BuildContext cover, _Info? info) {
+    final settings = cover.read<SettingsCubit>().state;
+    final box = cover.findRenderObject();
+    if (PageEffect.open.isOn(settings) && box is RenderBox && box.hasSize) {
+      openBook(
+        cover,
+        from: MatrixUtils.transformRect(
+          box.getTransformTo(null),
+          Offset.zero & box.size,
+        ),
+        cover: info?.thumbnail,
+        color: info?.edge ?? ColorScheme.of(cover).primaryContainer,
+        turned: shelf ? ShelfBook.rest : 0,
+      );
+    }
+    onTap();
+  }
+
+  bool get shelf => view == BookView.shelf;
+
+  Widget _framed(Widget book) =>
+      shelf ? ShelfPlace(material: material, child: book) : book;
+
+  Widget _cover(BuildContext context, AsyncSnapshot<_Info> snapshot) {
+    final colors = ColorScheme.of(context);
+    final image = snapshot.data?.thumbnail;
+    final worn = context.select<SettingsCubit, bool>(
+      (e) => PageEffect.wear.isOn(e.state),
     );
-    return on && motion(context, 1) != Duration.zero
-        ? DepthCover(radius: BorderRadius.circular(8), child: cover)
-        : cover;
+    return Material(
+      color: colors.surfaceContainerHigh,
+      clipBehavior: worn ? Clip.none : Clip.antiAlias,
+      shape: RoundedRectangleBorder(
+        borderRadius: view == BookView.list
+            ? BorderRadius.circular(4)
+            : shelf
+            ? const BorderRadius.horizontal(right: Radius.circular(4))
+            : BorderRadius.circular(8),
+        side: BorderSide(color: colors.outlineVariant),
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        clipBehavior: Clip.none,
+        children: [
+          SkeletonHandoff(
+            ready: snapshot.connectionState == ConnectionState.done,
+            skeleton: const Skeleton(),
+            child: image == null || image.isEmpty
+                ? const SizedBox.expand()
+                : Image.memory(
+                    image,
+                    fit: BoxFit.cover,
+                    gaplessPlayback: true,
+                    errorBuilder: (_, _, _) => const SizedBox.expand(),
+                  ),
+          ),
+          if (worn)
+            WearMarks(
+              wear: BookUse.wearOf(path, snapshot.data?.pages ?? 1),
+              name: path,
+            ),
+          Material(
+            type: MaterialType.transparency,
+            child: Builder(
+              builder: (cover) =>
+                  InkWell(onTap: () => _open(cover, snapshot.data)),
+            ),
+          ),
+          if (view != BookView.list)
+            Positioned(
+              top: 2,
+              right: 2,
+              child: LiquidHeart(filled: starred, onPressed: onStar),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _book(BuildContext context, AsyncSnapshot<_Info> snapshot) {
+    final deep =
+        context.select<SettingsCubit, bool>(
+          (e) => PageEffect.depth.isOn(e.state),
+        ) &&
+        motion(context, 1) != Duration.zero;
+    final cover = _cover(context, snapshot);
+    if (view == BookView.list) return cover;
+    if (shelf) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        // The back of the book is not a part of the cover.
+        child: GestureDetector(
+          onTap: () => _open(context, snapshot.data),
+          child: ShelfBook(
+            cover: cover,
+            title: name,
+            pages: snapshot.data?.pages ?? 1,
+            color:
+                snapshot.data?.edge ??
+                ColorScheme.of(context).surfaceContainerHighest,
+            leans: deep,
+          ),
+        ),
+      );
+    }
+    final pressed = Press(depth: .03, child: cover);
+    return deep
+        ? DepthCover(radius: BorderRadius.circular(8), child: pressed)
+        : pressed;
   }
 
   @override
   Widget build(BuildContext context) {
     final colors = ColorScheme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final book = FutureBuilder(future: info, builder: _book);
+    final label = Row(
       children: [
         Expanded(
-          child: _deep(
-            context,
-            Press(
-              depth: .03,
-              child: Material(
-                color: colors.surfaceContainerHigh,
-                clipBehavior: Clip.antiAlias,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8),
-                  side: BorderSide(color: colors.outlineVariant),
-                ),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    FutureBuilder(
-                      future: info,
-                      builder: (context, snapshot) {
-                        final image = snapshot.data?.thumbnail;
-                        return SkeletonHandoff(
-                          ready:
-                              snapshot.connectionState == ConnectionState.done,
-                          skeleton: const Skeleton(),
-                          child: image == null || image.isEmpty
-                              ? const SizedBox.expand()
-                              : Image.memory(
-                                  image,
-                                  fit: BoxFit.cover,
-                                  gaplessPlayback: true,
-                                  errorBuilder: (_, _, _) =>
-                                      const SizedBox.expand(),
-                                ),
-                        );
-                      },
-                    ),
-                    Material(
-                      type: MaterialType.transparency,
-                      child: InkWell(onTap: onTap),
-                    ),
-                    Positioned(
-                      top: 2,
-                      right: 2,
-                      child: LiquidHeart(filled: starred, onPressed: onStar),
-                    ),
-                  ],
-                ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                name,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextTheme.of(context).titleSmall,
+              ),
+              Text(
+                [
+                  if (folder.isNotEmpty) folder,
+                  if (changed != null) _date(changed!),
+                ].join(' · '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant),
+              ),
+            ],
+          ),
+        ),
+        if (view != BookView.list) menu,
+      ],
+    );
+    if (view == BookView.list) {
+      return FutureBuilder(
+        future: info,
+        builder: (context, snapshot) => Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () => _open(context, snapshot.data),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 7, 0, 7),
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 38,
+                    height: 52,
+                    child: IgnorePointer(child: _book(context, snapshot)),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(child: label),
+                  LiquidHeart(
+                    filled: starred,
+                    onPressed: onStar,
+                    color: colors.onSurfaceVariant,
+                  ),
+                  menu,
+                ],
               ),
             ),
           ),
         ),
-        const SizedBox(height: 6),
-        Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextTheme.of(context).titleSmall,
-                  ),
-                  Text(
-                    [
-                      if (folder.isNotEmpty) folder,
-                      if (changed != null) _date(changed!),
-                    ].join(' · '),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            menu,
-          ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          child: _framed(
+            onFan == null
+                ? book
+                : SpreadDetector(onSpread: onFan!, child: book),
+          ),
         ),
+        if (shelf) ...[
+          SizedBox(
+            height: labels,
+            child: Padding(
+              // On one edge with the headline above.
+              padding: const EdgeInsets.fromLTRB(28, 0, 4, 0),
+              child: label,
+            ),
+          ),
+        ] else ...[
+          const SizedBox(height: 6),
+          label,
+        ],
       ],
     );
   }

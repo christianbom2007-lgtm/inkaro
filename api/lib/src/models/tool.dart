@@ -320,6 +320,16 @@ sealed class Tool extends PackAsset with _$Tool {
     @Default(36) double strokeWidth,
   }) = TapeTool;
 
+  /// Writes with ink that can hardly be seen until it is rubbed.
+  factory Tool.secret({
+    @Default('') String name,
+    @Default('') String displayIcon,
+    @IdJsonConverter() String? id,
+    @Default(SRGBColor(0xFF7C5CFF)) @ColorJsonConverter() SRGBColor color,
+    @Default(3) double strokeWidth,
+    @Default(false) bool rub,
+  }) = SecretTool;
+
   factory Tool.mindmap({
     @Default('') String name,
     @Default('') String displayIcon,
@@ -374,6 +384,7 @@ sealed class Tool extends PackAsset with _$Tool {
     BarcodeTool() => .surface,
     PolygonTool() => .surface,
     TapeTool() => .surface,
+    SecretTool() => .surface,
     MindmapTool() => .surface,
     DiagramTool() => .surface,
   };

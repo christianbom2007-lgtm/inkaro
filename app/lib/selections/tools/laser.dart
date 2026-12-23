@@ -10,25 +10,13 @@ class LaserToolSelection extends ToolSelection<LaserTool> {
       ExactSlider(
         header: Text(AppLocalizations.of(context).strokeWidth),
         value: selected.first.strokeWidth,
-        min: 0,
+        min: 1,
         max: 70,
         sliderStep: 1,
-        defaultValue: 5,
+        defaultValue: 6,
         onChangeEnd: (value) => update(
           context,
           selected.map((e) => e.copyWith(strokeWidth: value)).toList(),
-        ),
-      ),
-      ExactSlider(
-        header: Text(AppLocalizations.of(context).thinning),
-        value: selected.first.thinning,
-        min: 0,
-        max: 1,
-        sliderStep: 0.1,
-        defaultValue: .4,
-        onChangeEnd: (value) => update(
-          context,
-          selected.map((e) => e.copyWith(thinning: value)).toList(),
         ),
       ),
       ColorField(
@@ -43,9 +31,9 @@ class LaserToolSelection extends ToolSelection<LaserTool> {
         value: selected.first.duration,
         min: 0,
         max: 20,
-        sliderStep: 1,
-        defaultValue: 5,
-        header: Text(AppLocalizations.of(context).duration),
+        sliderStep: .1,
+        defaultValue: .3,
+        header: const Text('Sekunden, bis die Spur verglüht'),
         onChangeEnd: (value) => update(
           context,
           selected.map((e) => e.copyWith(duration: value)).toList(),
@@ -54,28 +42,28 @@ class LaserToolSelection extends ToolSelection<LaserTool> {
       ExactSlider(
         value: selected.first.hideDuration,
         min: 0.1,
-        max: 2,
-        sliderStep: 0.1,
-        defaultValue: 0.5,
-        header: Text(AppLocalizations.of(context).hideDuration),
+        max: 5,
+        sliderStep: .1,
+        defaultValue: 1.1,
+        header: const Text('Sekunden, die das Verglühen dauert'),
         onChangeEnd: (value) => update(
           context,
           selected.map((e) => e.copyWith(hideDuration: value)).toList(),
         ),
       ),
       ListTile(
-        title: Text(AppLocalizations.of(context).animation),
+        title: const Text('Verglühen'),
         trailing: DropdownMenu<LaserAnimation>(
           dropdownMenuEntries: LaserAnimation.values
               .map(
                 (e) => DropdownMenuEntry(
                   value: e,
                   label: switch (e) {
-                    .fade => LeapLocalizations.of(context).color,
-                    .path => AppLocalizations.of(context).path,
+                    .fade => 'Alles zusammen',
+                    .path => 'Vom Anfang her',
                   },
                   leadingIcon: Icon(switch (e) {
-                    .fade => PhosphorIconsLight.palette,
+                    .fade => PhosphorIconsLight.circleHalf,
                     .path => PhosphorIconsLight.path,
                   }),
                 ),

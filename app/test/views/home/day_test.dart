@@ -2,7 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/services/drive_sync.dart';
+import 'package:butterfly/services/page_effects.dart';
 import 'package:butterfly/services/google_auth.dart';
 import 'package:butterfly/services/google_calendar.dart';
 import 'package:butterfly/services/google_tasks.dart';
@@ -10,6 +12,7 @@ import 'package:butterfly/services/obsidian_sync.dart';
 import 'package:butterfly/services/own_tasks.dart';
 import 'package:butterfly/services/weather.dart';
 import 'package:butterfly/views/home/day.dart';
+import 'package:butterfly/views/home/sky.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -87,11 +90,14 @@ void main() {
     WidgetTester tester, {
     bool google = true,
     bool place = true,
+    bool effects = true,
+    int hour = 10,
     Size size = const Size(1000, 1100),
     double text = 1,
     Brightness brightness = Brightness.dark,
   }) async {
     sheets = lists = 0;
+    await tester.pumpWidget(const SizedBox());
     tester.view
       ..physicalSize = size
       ..devicePixelRatio = 1;
@@ -107,12 +113,15 @@ void main() {
         {'id': '3', 'title': 'Ladekabel suchen'},
       ]),
     });
+    final settings = SettingsCubit(await SharedPreferences.getInstance());
+    if (!effects) await settings.addFlag(PageEffect.allOff);
     final client = MockClient(answer);
     GoogleClient keys() => const GoogleClient('x', 'y');
     final secrets = _Secrets(google ? 'dauerhaft' : null);
     await tester.pumpWidget(
       MultiBlocProvider(
         providers: [
+          BlocProvider(create: (_) => settings),
           BlocProvider(create: (_) => DriveSync()),
           BlocProvider(create: (_) => ObsidianSync()),
           BlocProvider(create: (_) => OwnTasks()..load()),
@@ -149,7 +158,7 @@ void main() {
           ),
           home: Scaffold(
             body: DayView(
-              now: () => at(10, 40),
+              now: () => at(hour, 40),
               onTasks: () => lists++,
               onSheet: () => sheets++,
               recent: [
@@ -204,8 +213,10 @@ void main() {
     // What has no date waits on the page with all tasks.
     expect(find.text('Ladekabel suchen'), findsNothing);
     await picture(tester, 'tag_breit');
-    await tester.tap(find.text('Alle ansehen, 1 mehr'));
     await tester.tap(find.text('Tagesnotiz'));
+    await tester.ensureVisible(find.text('Alle ansehen, 1 mehr'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Alle ansehen, 1 mehr'));
     expect((sheets, lists), (1, 1));
   });
 
@@ -267,6 +278,25 @@ void main() {
     );
     await picture(tester, 'tag_gross');
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('der Himmel folgt der Uhrzeit und lässt sich abschalten', (
+    tester,
+  ) async {
+    for (final hour in [2, 7, 13, 16, 19]) {
+      await open(tester, hour: hour);
+      expect(find.byType(LivingSky), findsOneWidget);
+      await picture(tester, 'himmel_$hour');
+    }
+    for (final day in ['9°', '1°', '17°']) {
+      await tester.tap(find.text(day).first);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      await picture(tester, 'himmel_tag_$day');
+    }
+    await open(tester, effects: false);
+    expect(find.byType(LivingSky), findsNothing);
+    expect(find.text('Guten Morgen'), findsOneWidget);
   });
 
   test('sagt, wie lange es noch dauert', () {

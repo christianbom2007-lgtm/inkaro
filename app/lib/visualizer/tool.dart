@@ -64,13 +64,14 @@ extension SelectModeVisualizer on SelectMode {
 
 extension EraserModeVisualizer on EraserMode {
   String getLocalizedName(BuildContext context) => switch (this) {
-    .stroke => 'Ganzer Strich',
-    .path => 'Nur die Stelle',
+    // The names of the format sound the other way round.
+    .stroke => 'Nur die Stelle',
+    .path => 'Ganzer Strich',
   };
 
   PhosphorIconData icon({bool filled = false}) => switch (this) {
-    .stroke => filled ? PhosphorIconsFill.broom : PhosphorIconsLight.broom,
-    .path => filled ? PhosphorIconsFill.eraser : PhosphorIconsLight.eraser,
+    .stroke => filled ? PhosphorIconsFill.eraser : PhosphorIconsLight.eraser,
+    .path => filled ? PhosphorIconsFill.broom : PhosphorIconsLight.broom,
   };
 }
 
@@ -111,7 +112,7 @@ extension ToolVisualizer on Tool {
       EraserTool() => loc.eraser,
       CollectionTool() => loc.collection,
       AreaTool() => loc.area,
-      LaserTool() => loc.laser,
+      LaserTool() => 'Laserpointer',
       ShapeTool() => loc.shape,
       TableTool() => loc.table,
       SpacerTool() => loc.spacer,
@@ -127,6 +128,7 @@ extension ToolVisualizer on Tool {
       BarcodeTool() => loc.barcode,
       PolygonTool() => loc.polygon,
       TapeTool() => 'Klebeband',
+      SecretTool() => 'Geheimtinte',
       MindmapTool() => 'Mindmap',
       DiagramTool() => 'ER-Modell',
     };
@@ -179,7 +181,7 @@ extension ToolVisualizer on Tool {
     AreaTool() =>
       filled ? PhosphorIconsFill.monitor : PhosphorIconsLight.monitor,
     LaserTool() =>
-      filled ? PhosphorIconsFill.cursor : PhosphorIconsLight.cursor,
+      filled ? PhosphorIconsFill.flashlight : PhosphorIconsLight.flashlight,
     ShapeTool tool => tool.property.shape.icon(filled: filled),
     TableTool() => filled ? PhosphorIconsFill.table : PhosphorIconsLight.table,
     SpacerTool tool =>
@@ -210,6 +212,8 @@ extension ToolVisualizer on Tool {
     BarcodeTool tool => tool.barcodeType.icon(filled: filled),
     PolygonTool() =>
       filled ? PhosphorIconsFill.polygon : PhosphorIconsLight.polygon,
+    SecretTool() =>
+      filled ? PhosphorIconsFill.detective : PhosphorIconsLight.detective,
     TapeTool() =>
       filled ? PhosphorIconsFill.eyeSlash : PhosphorIconsLight.eyeSlash,
     MindmapTool() =>

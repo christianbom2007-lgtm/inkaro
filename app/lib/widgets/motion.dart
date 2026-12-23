@@ -781,24 +781,17 @@ class DeviceTilt {
   }
 }
 
-/// A cover that lies a little above the page: it leans with the tablet or
-/// towards the mouse, light moves over it and its shadow moves away.
-class DepthCover extends StatefulWidget {
+/// Listens to the sensor as long as [child] can be seen.
+class TiltUser extends StatefulWidget {
   final Widget child;
-  final BorderRadius radius;
-  const DepthCover({super.key, required this.child, required this.radius});
+  final bool uses;
+  const TiltUser({super.key, required this.child, this.uses = true});
 
   @override
-  State<DepthCover> createState() => _DepthCoverState();
+  State<TiltUser> createState() => _TiltUserState();
 }
 
-class _DepthCoverState extends State<DepthCover>
-    with SingleTickerProviderStateMixin, WidgetsBindingObserver {
-  late final _hover = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 260),
-  );
-  Offset _mouse = Offset.zero;
+class _TiltUserState extends State<TiltUser> with WidgetsBindingObserver {
   bool _uses = false, _visible = true;
 
   @override
@@ -814,6 +807,12 @@ class _DepthCoverState extends State<DepthCover>
   }
 
   @override
+  void didUpdateWidget(TiltUser oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _update();
+  }
+
+  @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _visible = state == AppLifecycleState.resumed;
     _update();
@@ -821,7 +820,8 @@ class _DepthCoverState extends State<DepthCover>
 
   /// The sensor sleeps while something else covers the start page.
   void _update() {
-    final uses = _visible && TickerMode.valuesOf(context).enabled;
+    final uses =
+        widget.uses && _visible && TickerMode.valuesOf(context).enabled;
     if (uses == _uses) return;
     _uses = uses;
     uses ? DeviceTilt._use() : DeviceTilt._leave();
@@ -831,6 +831,34 @@ class _DepthCoverState extends State<DepthCover>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     if (_uses) DeviceTilt._leave();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
+/// A cover that lies a little above the page: it leans with the tablet or
+/// towards the mouse, light moves over it and its shadow moves away.
+class DepthCover extends StatefulWidget {
+  final Widget child;
+  final BorderRadius radius;
+  const DepthCover({super.key, required this.child, required this.radius});
+
+  @override
+  State<DepthCover> createState() => _DepthCoverState();
+}
+
+class _DepthCoverState extends State<DepthCover>
+    with SingleTickerProviderStateMixin {
+  late final _hover = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 260),
+  );
+  Offset _mouse = Offset.zero;
+
+  @override
+  void dispose() {
     _hover.dispose();
     super.dispose();
   }
@@ -847,66 +875,68 @@ class _DepthCoverState extends State<DepthCover>
   }
 
   @override
-  Widget build(BuildContext context) => MouseRegion(
-    onEnter: (event) {
-      _move(event);
-      _hover.forward();
-    },
-    onHover: _move,
-    onExit: (_) => _hover.reverse(),
-    child: AnimatedBuilder(
-      animation: Listenable.merge([_hover, DeviceTilt.value]),
-      child: RepaintBoundary(child: widget.child),
-      builder: (context, child) {
-        final lean =
-            _mouse * Curves.easeOutCubic.transform(_hover.value) +
-            DeviceTilt.value.value;
-        final light = Alignment(-lean.dx * 1.2, -lean.dy * 1.2);
-        final strength = min(1.0, lean.distance);
-        return DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: widget.radius,
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: .16 + .16 * strength),
-                blurRadius: 8 + 8 * strength,
-                offset: Offset(-lean.dx * 9, 3 - lean.dy * 7),
-              ),
-            ],
-          ),
-          child: Transform(
-            alignment: Alignment.center,
-            transform: Matrix4.identity()
-              ..setEntry(3, 2, .0014)
-              ..rotateX(-lean.dy * .13)
-              ..rotateY(lean.dx * .16),
-            child: Stack(
-              fit: StackFit.passthrough,
-              children: [
-                child!,
-                if (strength > .01)
-                  Positioned.fill(
-                    child: IgnorePointer(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          borderRadius: widget.radius,
-                          gradient: RadialGradient(
-                            center: light,
-                            radius: 1.1,
-                            colors: [
-                              Colors.white.withValues(alpha: .2 * strength),
-                              Colors.white.withValues(alpha: 0),
-                            ],
+  Widget build(BuildContext context) => TiltUser(
+    child: MouseRegion(
+      onEnter: (event) {
+        _move(event);
+        _hover.forward();
+      },
+      onHover: _move,
+      onExit: (_) => _hover.reverse(),
+      child: AnimatedBuilder(
+        animation: Listenable.merge([_hover, DeviceTilt.value]),
+        child: RepaintBoundary(child: widget.child),
+        builder: (context, child) {
+          final lean =
+              _mouse * Curves.easeOutCubic.transform(_hover.value) +
+              DeviceTilt.value.value;
+          final light = Alignment(-lean.dx * 1.2, -lean.dy * 1.2);
+          final strength = min(1.0, lean.distance);
+          return DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: widget.radius,
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: .16 + .16 * strength),
+                  blurRadius: 8 + 8 * strength,
+                  offset: Offset(-lean.dx * 9, 3 - lean.dy * 7),
+                ),
+              ],
+            ),
+            child: Transform(
+              alignment: Alignment.center,
+              transform: Matrix4.identity()
+                ..setEntry(3, 2, .0014)
+                ..rotateX(-lean.dy * .13)
+                ..rotateY(lean.dx * .16),
+              child: Stack(
+                fit: StackFit.passthrough,
+                children: [
+                  child!,
+                  if (strength > .01)
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            borderRadius: widget.radius,
+                            gradient: RadialGradient(
+                              center: light,
+                              radius: 1.1,
+                              colors: [
+                                Colors.white.withValues(alpha: .2 * strength),
+                                Colors.white.withValues(alpha: 0),
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-              ],
+                ],
+              ),
             ),
-          ),
-        );
-      },
+          );
+        },
+      ),
     ),
   );
 }
@@ -916,11 +946,15 @@ class LiquidHeart extends StatefulWidget {
   final bool filled;
   final VoidCallback onPressed;
   final double size;
+
+  /// Of the outline. White on a cover, which may have any colour.
+  final Color color;
   const LiquidHeart({
     super.key,
     required this.filled,
     required this.onPressed,
     this.size = 22,
+    this.color = Colors.white,
   });
 
   @override
@@ -965,7 +999,7 @@ class _LiquidHeartState extends State<LiquidHeart>
         scale: 1 + .18 * sin(pi * _controller.value),
         child: CustomPaint(
           size: Size.square(widget.size),
-          painter: _HeartPainter(_controller.value),
+          painter: _HeartPainter(_controller.value, widget.color),
         ),
       ),
     ),
@@ -974,7 +1008,8 @@ class _LiquidHeartState extends State<LiquidHeart>
 
 class _HeartPainter extends CustomPainter {
   final double level;
-  _HeartPainter(this.level);
+  final Color outline;
+  _HeartPainter(this.level, this.outline);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -1009,12 +1044,13 @@ class _HeartPainter extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = w * .075
         ..strokeJoin = StrokeJoin.round
-        ..color = Color.lerp(Colors.white, const Color(0xFFE5484D), level)!,
+        ..color = Color.lerp(outline, const Color(0xFFE5484D), level)!,
     );
   }
 
   @override
-  bool shouldRepaint(_HeartPainter oldDelegate) => oldDelegate.level != level;
+  bool shouldRepaint(_HeartPainter old) =>
+      old.level != level || old.outline != outline;
 }
 
 /// Opens a menu that grows out of the button it belongs to.
@@ -1022,11 +1058,13 @@ class OriginMenu extends StatelessWidget {
   final IconData icon;
   final String tooltip;
   final List<(String, IconData, VoidCallback)> entries;
+  final BoxConstraints? constraints;
   const OriginMenu({
     super.key,
     required this.icon,
     required this.tooltip,
     required this.entries,
+    this.constraints,
   });
 
   Future<void> _open(BuildContext context) async {
@@ -1050,7 +1088,9 @@ class OriginMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IconButton(
-    icon: Icon(icon, size: 20),
+    icon: Icon(icon, size: constraints == null ? 20 : null),
+    padding: constraints == null ? null : EdgeInsets.zero,
+    constraints: constraints,
     tooltip: tooltip,
     onPressed: () => _open(context),
   );

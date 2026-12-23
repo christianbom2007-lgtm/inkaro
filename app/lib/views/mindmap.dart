@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/bloc/element_queue.dart';
 import 'package:butterfly/cubits/transform.dart';
@@ -898,136 +899,141 @@ class _MindmapLayerState extends State<MindmapLayer> {
           borderRadius: BorderRadius.circular(height / 2),
           color: Theme.of(context).colorScheme.surfaceContainerHigh,
           clipBehavior: Clip.antiAlias,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: Row(
-              children: [
-                button(
-                  PhosphorIconsLight.arrowElbowDownRight,
-                  'Unterpunkt (Tab)',
-                  () => unawaited(_add(focus, sibling: false)),
-                ),
-                if (!root)
+          child: SideFade(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Row(
+                children: [
                   button(
-                    PhosphorIconsLight.plus,
-                    'Punkt daneben (Eingabe)',
-                    () => unawaited(_add(focus, sibling: true)),
+                    PhosphorIconsLight.arrowElbowDownRight,
+                    'Unterpunkt (Tab)',
+                    () => unawaited(_add(focus, sibling: false)),
                   ),
-                button(
-                  PhosphorIconsLight.textT,
-                  'Text ändern',
-                  () => mindmapFocus.value = MindmapFocus(
-                    focus.map,
-                    focus.node,
-                    edit: true,
+                  if (!root)
+                    button(
+                      PhosphorIconsLight.plus,
+                      'Punkt daneben (Eingabe)',
+                      () => unawaited(_add(focus, sibling: true)),
+                    ),
+                  button(
+                    PhosphorIconsLight.textT,
+                    'Text ändern',
+                    () => mindmapFocus.value = MindmapFocus(
+                      focus.map,
+                      focus.node,
+                      edit: true,
+                    ),
                   ),
-                ),
-                if (!root)
-                  MenuAnchor(
-                    menuChildren: [
-                      Padding(
-                        padding: const EdgeInsets.all(8),
-                        child: Wrap(
-                          spacing: 4,
-                          children: [
-                            for (final color in mindmapColors)
-                              IconButton(
-                                icon: Icon(
-                                  PhosphorIconsFill.circle,
-                                  color: color.toColor(),
-                                ),
-                                onPressed: () => unawaited(
-                                  _apply(
-                                    focus.map,
-                                    (root) => root.update(
-                                      focus.node,
-                                      (node) => node.copyWith(color: color),
+                  if (!root)
+                    MenuAnchor(
+                      menuChildren: [
+                        Padding(
+                          padding: const EdgeInsets.all(8),
+                          child: Wrap(
+                            spacing: 4,
+                            children: [
+                              for (final color in mindmapColors)
+                                IconButton(
+                                  icon: Icon(
+                                    PhosphorIconsFill.circle,
+                                    color: color.toColor(),
+                                  ),
+                                  onPressed: () => unawaited(
+                                    _apply(
+                                      focus.map,
+                                      (root) => root.update(
+                                        focus.node,
+                                        (node) => node.copyWith(color: color),
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
-                          ],
+                            ],
+                          ),
                         ),
+                      ],
+                      builder: (context, menu, _) => IconButton(
+                        icon: Icon(PhosphorIconsFill.circle, color: box.color),
+                        tooltip: 'Farbe',
+                        onPressed: () =>
+                            menu.isOpen ? menu.close() : menu.open(),
+                      ),
+                    ),
+                  if (box.node.children.isNotEmpty)
+                    button(
+                      box.node.collapsed
+                          ? PhosphorIconsLight.arrowsOutSimple
+                          : PhosphorIconsLight.arrowsInSimple,
+                      box.node.collapsed ? 'Aufklappen' : 'Zuklappen',
+                      () => _toggle(focus),
+                    ),
+                  if (!root)
+                    button(
+                      PhosphorIconsLight.trash,
+                      'Zweig löschen',
+                      () => _remove(focus),
+                    ),
+                  MenuAnchor(
+                    menuChildren: [
+                      for (final (layout, name, icon) in const [
+                        (
+                          MindmapLayout.both,
+                          'Nach beiden Seiten',
+                          PhosphorIconsLight.arrowsHorizontal,
+                        ),
+                        (
+                          MindmapLayout.right,
+                          'Nach rechts',
+                          PhosphorIconsLight.arrowRight,
+                        ),
+                        (
+                          MindmapLayout.down,
+                          'Nach unten',
+                          PhosphorIconsLight.arrowDown,
+                        ),
+                      ])
+                        MenuItemButton(
+                          leadingIcon: Icon(icon),
+                          trailingIcon: map.element.layout == layout
+                              ? const Icon(PhosphorIconsLight.check)
+                              : null,
+                          onPressed: () => unawaited(
+                            _apply(
+                              focus.map,
+                              (root) => root,
+                              also: (element) =>
+                                  element.copyWith(layout: layout),
+                            ),
+                          ),
+                          child: Text(name),
+                        ),
+                      const Divider(),
+                      MenuItemButton(
+                        leadingIcon: const Icon(PhosphorIconsLight.copy),
+                        onPressed: () => unawaited(
+                          Clipboard.setData(
+                            ClipboardData(text: map.element.root.toOutline()),
+                          ),
+                        ),
+                        child: const Text('Als Liste kopieren'),
+                      ),
+                      MenuItemButton(
+                        leadingIcon: const Icon(PhosphorIconsLight.trash),
+                        onPressed: () => _remove(
+                          MindmapFocus(focus.map, map.element.root.id),
+                        ),
+                        child: const Text('Ganze Mindmap löschen'),
                       ),
                     ],
                     builder: (context, menu, _) => IconButton(
-                      icon: Icon(PhosphorIconsFill.circle, color: box.color),
-                      tooltip: 'Farbe',
+                      icon: const Icon(PhosphorIconsLight.dotsThreeVertical),
+                      tooltip: 'Anordnung und mehr',
                       onPressed: () => menu.isOpen ? menu.close() : menu.open(),
                     ),
                   ),
-                if (box.node.children.isNotEmpty)
-                  button(
-                    box.node.collapsed
-                        ? PhosphorIconsLight.arrowsOutSimple
-                        : PhosphorIconsLight.arrowsInSimple,
-                    box.node.collapsed ? 'Aufklappen' : 'Zuklappen',
-                    () => _toggle(focus),
-                  ),
-                if (!root)
-                  button(
-                    PhosphorIconsLight.trash,
-                    'Zweig löschen',
-                    () => _remove(focus),
-                  ),
-                MenuAnchor(
-                  menuChildren: [
-                    for (final (layout, name, icon) in const [
-                      (
-                        MindmapLayout.both,
-                        'Nach beiden Seiten',
-                        PhosphorIconsLight.arrowsHorizontal,
-                      ),
-                      (
-                        MindmapLayout.right,
-                        'Nach rechts',
-                        PhosphorIconsLight.arrowRight,
-                      ),
-                      (
-                        MindmapLayout.down,
-                        'Nach unten',
-                        PhosphorIconsLight.arrowDown,
-                      ),
-                    ])
-                      MenuItemButton(
-                        leadingIcon: Icon(icon),
-                        trailingIcon: map.element.layout == layout
-                            ? const Icon(PhosphorIconsLight.check)
-                            : null,
-                        onPressed: () => unawaited(
-                          _apply(
-                            focus.map,
-                            (root) => root,
-                            also: (element) => element.copyWith(layout: layout),
-                          ),
-                        ),
-                        child: Text(name),
-                      ),
-                    const Divider(),
-                    MenuItemButton(
-                      leadingIcon: const Icon(PhosphorIconsLight.copy),
-                      onPressed: () => unawaited(
-                        Clipboard.setData(
-                          ClipboardData(text: map.element.root.toOutline()),
-                        ),
-                      ),
-                      child: const Text('Als Liste kopieren'),
-                    ),
-                    MenuItemButton(
-                      leadingIcon: const Icon(PhosphorIconsLight.trash),
-                      onPressed: () =>
-                          _remove(MindmapFocus(focus.map, map.element.root.id)),
-                      child: const Text('Ganze Mindmap löschen'),
-                    ),
-                  ],
-                  builder: (context, menu, _) => IconButton(
-                    icon: const Icon(PhosphorIconsLight.dotsThreeVertical),
-                    tooltip: 'Anordnung und mehr',
-                    onPressed: () => menu.isOpen ? menu.close() : menu.open(),
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

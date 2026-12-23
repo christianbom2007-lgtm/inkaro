@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/bloc/element_queue.dart';
 import 'package:butterfly/cubits/transform.dart';
@@ -97,24 +98,26 @@ class DiagramPalette extends StatelessWidget implements PreferredSizeWidget {
   Size get preferredSize => const Size.fromHeight(52);
 
   @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    scrollDirection: Axis.horizontal,
-    child: Row(
-      mainAxisSize: .min,
-      children: [
-        for (final value in DiagramShape.values)
-          IconButton(
-            tooltip: diagramShapeName(value),
-            isSelected: value == shape,
-            style: value == shape
-                ? IconButton.styleFrom(
-                    backgroundColor: ColorScheme.of(context).primaryContainer,
-                  )
-                : null,
-            onPressed: () => onChanged(value),
-            icon: DiagramSymbol(value),
-          ),
-      ],
+  Widget build(BuildContext context) => SideFade(
+    child: SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        mainAxisSize: .min,
+        children: [
+          for (final value in DiagramShape.values)
+            IconButton(
+              tooltip: diagramShapeName(value),
+              isSelected: value == shape,
+              style: value == shape
+                  ? IconButton.styleFrom(
+                      backgroundColor: ColorScheme.of(context).primaryContainer,
+                    )
+                  : null,
+              onPressed: () => onChanged(value),
+              icon: DiagramSymbol(value),
+            ),
+        ],
+      ),
     ),
   );
 }
@@ -864,10 +867,12 @@ class _DiagramLayerState extends State<DiagramLayer> {
         child: GlassCard(
           elevation: 4,
           margin: EdgeInsets.zero,
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 6),
-            child: Row(children: buttons),
+          child: SideFade(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 6),
+              child: Row(children: buttons),
+            ),
           ),
         ),
       ),

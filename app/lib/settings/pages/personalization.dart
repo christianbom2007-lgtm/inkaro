@@ -16,7 +16,9 @@ final _personalizationSettingsPage = SettingsLeapPage<ButterflySettings>(
       nativeTitleBar: defaults.nativeTitleBar,
       flags: [
         for (final flag in current.flags)
-          if (!PageEffect.values.any((e) => e.flag == flag)) flag,
+          if (flag != PageEffect.allOff &&
+              !PageEffect.values.any((e) => e.flag == flag))
+            flag,
       ],
     ),
   ),
@@ -144,8 +146,17 @@ final _personalizationSettingsPage = SettingsLeapPage<ButterflySettings>(
       ],
     ),
     'effects': SettingsLeapSection(
-      displayName: (context) => 'Kleine Effekte',
+      displayName: (context) => 'Effekte',
       settings: [
+        SettingsLeapBoolSetting(
+          id: PageEffect.allOff,
+          displayName: (context) => 'Alle Effekte',
+          hintBuilder: (context) =>
+              'Schaltet alles darunter auf einmal ab und wieder an',
+          icon: PhosphorIconsLight.sparkle,
+          read: PageEffect.areOn,
+          write: (context, value) => setEffects(context, value),
+        ),
         for (final effect in PageEffect.values)
           SettingsLeapBoolSetting(
             id: effect.flag,
@@ -158,8 +169,15 @@ final _personalizationSettingsPage = SettingsLeapPage<ButterflySettings>(
               .ink => PhosphorIconsLight.drop,
               .glow => PhosphorIconsLight.highlighter,
               .depth => PhosphorIconsLight.cube,
+              .sky => PhosphorIconsLight.cloudSun,
+              .shelf => PhosphorIconsLight.books,
+              .open => PhosphorIconsLight.book,
+              .fan => PhosphorIconsLight.cards,
+              .wear => PhosphorIconsLight.coffee,
+              .secret => PhosphorIconsLight.detective,
             },
-            read: effect.isOn,
+            enabled: (context, state) => PageEffect.areOn(state),
+            read: effect.isChosen,
             write: (context, value) {
               final cubit = context.read<SettingsCubit>();
               value == effect.atStart

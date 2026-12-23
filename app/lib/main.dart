@@ -3,7 +3,9 @@ import 'package:butterfly/widgets/feel.dart';
 import 'dart:io';
 
 import 'package:args/args.dart';
+import 'package:butterfly/renderers/renderer.dart';
 import 'package:butterfly/services/page_code.dart';
+import 'package:butterfly/services/page_effects.dart';
 import 'package:butterfly/views/page_code.dart';
 import 'package:butterfly/widgets/look.dart';
 import 'package:butterfly/widgets/focus_ring.dart';
@@ -428,6 +430,7 @@ class ButterflyApp extends StatelessWidget {
             ],
             child: TaskWidgetLink(child: child ?? Container()),
           );
+          PenRenderer.hidesSecrets = PageEffect.secret.isOn(state);
           return RepositoryProvider(
             create: ButterflyFileSystem.build,
             dispose: (fileSystem) => fileSystem.dispose(),

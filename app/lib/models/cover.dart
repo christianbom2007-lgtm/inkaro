@@ -30,6 +30,9 @@ class CoverPalette {
     CoverPalette('Violett', '#1d1736', '#6a4fd6', '#d5c9ff', '#ffffff'),
     CoverPalette('Marker', '#17181c', '#ffd60a', '#ffffff', '#ffffff'),
     CoverPalette('Himmel', '#dbe5fb', '#2f5fd0', '#161c2e', '#161c2e'),
+    CoverPalette('Samt', '#2c2830', '#6b587c', '#f3bf4c', '#ffffff'),
+    CoverPalette('Waldrand', '#f3eadb', '#2d493b', '#ff7f50', '#1c2f25'),
+    CoverPalette('Hafen', '#1b274a', '#e7d7ba', '#f38c2b', '#ffffff'),
     CoverPalette('Kreide', '#f4f5f7', '#c3cad8', '#2f5fd0', '#161c2e'),
   ];
 }

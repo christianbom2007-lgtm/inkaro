@@ -120,6 +120,10 @@ Tool _$ToolFromJson(
           return TapeTool.fromJson(
             json
           );
+                case 'secret':
+          return SecretTool.fromJson(
+            json
+          );
                 case 'mindmap':
           return MindmapTool.fromJson(
             json
@@ -2239,6 +2243,82 @@ as String,id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_null
 as String?,color: null == color ? _self.color : color // ignore: cast_nullable_to_non_nullable
 as SRGBColor,strokeWidth: null == strokeWidth ? _self.strokeWidth : strokeWidth // ignore: cast_nullable_to_non_nullable
 as double,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class SecretTool extends Tool {
+   SecretTool({this.name = '', this.displayIcon = '', @IdJsonConverter() this.id, @ColorJsonConverter() this.color = const SRGBColor(0xFF7C5CFF), this.strokeWidth = 3, this.rub = false,  String? $type}): $type = $type ?? 'secret',super._();
+  factory SecretTool.fromJson(Map<String, dynamic> json) => _$SecretToolFromJson(json);
+
+@override@JsonKey() final  String name;
+@override@JsonKey() final  String displayIcon;
+@override@IdJsonConverter() final  String? id;
+@JsonKey()@ColorJsonConverter() final  SRGBColor color;
+@JsonKey() final  double strokeWidth;
+@JsonKey() final  bool rub;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of Tool
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SecretToolCopyWith<SecretTool> get copyWith => _$SecretToolCopyWithImpl<SecretTool>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SecretToolToJson(this, );
+}
+
+
+
+@override
+String toString() {
+    return 'Tool.secret(name: $name, displayIcon: $displayIcon, id: $id, color: $color, strokeWidth: $strokeWidth, rub: $rub)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SecretToolCopyWith<$Res> implements $ToolCopyWith<$Res> {
+  factory $SecretToolCopyWith(SecretTool value, $Res Function(SecretTool) _then) = _$SecretToolCopyWithImpl;
+@override @useResult
+$Res call({
+ String name, String displayIcon,@IdJsonConverter() String? id,@ColorJsonConverter() SRGBColor color, double strokeWidth, bool rub
+});
+
+
+
+
+}
+/// @nodoc
+class _$SecretToolCopyWithImpl<$Res>
+    implements $SecretToolCopyWith<$Res> {
+  _$SecretToolCopyWithImpl(this._self, this._then);
+
+  final SecretTool _self;
+  final $Res Function(SecretTool) _then;
+
+/// Create a copy of Tool
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? displayIcon = null,Object? id = freezed,Object? color = null,Object? strokeWidth = null,Object? rub = null,}) {
+  return _then(SecretTool(
+name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,displayIcon: null == displayIcon ? _self.displayIcon : displayIcon // ignore: cast_nullable_to_non_nullable
+as String,id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String?,color: null == color ? _self.color : color // ignore: cast_nullable_to_non_nullable
+as SRGBColor,strokeWidth: null == strokeWidth ? _self.strokeWidth : strokeWidth // ignore: cast_nullable_to_non_nullable
+as double,rub: null == rub ? _self.rub : rub // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

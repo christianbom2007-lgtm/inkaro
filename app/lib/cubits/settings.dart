@@ -2110,6 +2110,16 @@ class SettingsCubit(SharedPreferences prefs)
     return save();
   }
 
+  /// Several at once, so nothing is built for a state in between.
+  Future<void> setFlags(Map<String, bool> values) {
+    final flags = state.flags.toSet();
+    for (final MapEntry(:key, :value) in values.entries) {
+      value ? flags.add(key) : flags.remove(key);
+    }
+    emit(state.copyWith(flags: flags.toList()));
+    return save();
+  }
+
   Future<void> resetFlags() {
     emit(state.copyWith(flags: []));
     return save();

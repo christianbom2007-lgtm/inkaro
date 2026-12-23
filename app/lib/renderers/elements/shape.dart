@@ -115,6 +115,26 @@ class ShapeRenderer extends Renderer<ShapeElement> {
   }
 
   /// Draws a path with the appropriate stroke style (solid, dashed, or dotted)
+  /// Impeller has shortcuts for ovals and boxes that calculate with half
+  /// precision: an oval wider than about 500 became a box and a gradient longer
+  /// than 256 broke off. An empty step at the end of the path, here and at the
+  /// oval, makes it draw the outline itself.
+  Path _exactPath(RRect box) {
+    final gradient =
+        element.property.paint is GradientElementPaint ||
+        switch (element.property.shape) {
+          RectangleShape(:final fillPaint) => fillPaint is GradientElementPaint,
+          _ => false,
+        };
+    // Without any rounding it would still be taken for a plain box.
+    final shape = gradient && box.isRect
+        ? RRect.fromRectXY(box.outerRect, .01, .01)
+        : box;
+    return Path()
+      ..addRRect(shape)
+      ..moveTo(box.center.dx, box.center.dy);
+  }
+
   void _drawStyledPath(Canvas canvas, Path path, Paint paint) {
     final strokeStyle = element.property.strokeStyle;
     if (strokeStyle == .solid) {
@@ -154,7 +174,7 @@ class ShapeRenderer extends Renderer<ShapeElement> {
       final bottomRightCornerRadius = Radius.circular(
         shape.bottomRightCornerRadius / 100 * drawRect.shortestSide,
       );
-      canvas.drawRRect(
+      final path = _exactPath(
         RRect.fromRectAndCorners(
           drawRect,
           topLeft: topLeftCornerRadius,
@@ -162,28 +182,15 @@ class ShapeRenderer extends Renderer<ShapeElement> {
           bottomLeft: bottomLeftCornerRadius,
           bottomRight: bottomRightCornerRadius,
         ),
-        _buildPaint(paint: shape.fillPaint, style: .fill),
       );
-      if (strokeWidth > 0) {
-        final rrect = RRect.fromRectAndCorners(
-          drawRect,
-          topLeft: topLeftCornerRadius,
-          topRight: topRightCornerRadius,
-          bottomLeft: bottomLeftCornerRadius,
-          bottomRight: bottomRightCornerRadius,
-        );
-        final path = Path()..addRRect(rrect);
-        _drawStyledPath(canvas, path, paint);
-      }
+      canvas.drawPath(path, _buildPaint(paint: shape.fillPaint, style: .fill));
+      if (strokeWidth > 0) _drawStyledPath(canvas, path, paint);
     } else if (shape is CircleShape) {
-      canvas.drawOval(
-        drawRect,
-        _buildPaint(paint: shape.fillPaint, style: .fill),
-      );
-      if (strokeWidth > 0) {
-        final path = Path()..addOval(drawRect);
-        _drawStyledPath(canvas, path, paint);
-      }
+      final path = Path()
+        ..addOval(drawRect)
+        ..moveTo(drawRect.center.dx, drawRect.center.dy);
+      canvas.drawPath(path, _buildPaint(paint: shape.fillPaint, style: .fill));
+      if (strokeWidth > 0) _drawStyledPath(canvas, path, paint);
     } else if (shape is LineShape) {
       final path = Path()
         ..moveTo(element.firstPosition.x, element.firstPosition.y)

@@ -9,6 +9,7 @@ import 'package:butterfly/services/page_effects.dart';
 import 'package:butterfly/widgets/motion.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:dart_leap/dart_leap.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -229,12 +230,97 @@ void main() {
     expect(matrix(), isNot(flat));
   });
 
-  test('die nasse Tinte ist ab Werk aus, alles andere an', () {
+  test('ab Werk an und aus, und ein Schalter für alles', () {
     const fresh = ButterflySettings();
+    const off = {
+      PageEffect.ink,
+      PageEffect.fan,
+      PageEffect.wear,
+      PageEffect.secret,
+    };
     for (final effect in PageEffect.values) {
-      expect(effect.isOn(fresh), effect != PageEffect.ink, reason: effect.name);
+      final atStart = !off.contains(effect);
+      expect(effect.isOn(fresh), atStart, reason: effect.name);
       final changed = fresh.copyWith(flags: [effect.flag]);
-      expect(effect.isOn(changed), effect == PageEffect.ink);
+      expect(effect.isOn(changed), !atStart);
+      // All off means all off, but what was chosen is still known.
+      final none = fresh.copyWith(flags: [effect.flag, PageEffect.allOff]);
+      expect(effect.isOn(none), isFalse);
+      expect(effect.isChosen(none), !atStart);
     }
+  });
+
+  Future<int> bright(WidgetTester tester) async {
+    late int count;
+    await tester.runAsync(() async {
+      final boundary = tester.renderObject<RenderRepaintBoundary>(
+        find.byKey(const Key('bild')),
+      );
+      final image = await boundary.toImage();
+      final data = (await image.toByteData())!;
+      count = 0;
+      for (var i = 0; i < data.lengthInBytes; i += 4) {
+        if (data.getUint8(i) > 90) count++;
+      }
+    });
+    return count;
+  }
+
+  testWidgets('die Spur des Laserpointers verglüht ganz', (tester) async {
+    // It is a tool, so it also works while all effects are off.
+    final effects = await show(tester, isOn: (_) => false);
+    expect(await bright(tester), 0);
+    for (var i = 0; i < 20; i++) {
+      effects.shine(
+        1,
+        Offset(100 + i * 12, 200),
+        color: const Color(0xFFFF3B4E),
+        width: 6,
+        hold: .3,
+        fade: 1.1,
+        together: false,
+        start: i == 0,
+      );
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    final whole = await bright(tester);
+    expect(whole, greaterThan(400));
+    effects.dim(1);
+    await tester.pump(const Duration(milliseconds: 900));
+    expect(await bright(tester), inExclusiveRange(0, whole));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(await bright(tester), 0);
+    expect(effects.isActive, isFalse);
+    // Nothing goes on moving afterwards, that would cost battery.
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('Geheimtinte ist nur eine Spur, und Reiben zeigt sie kurz', (
+    tester,
+  ) async {
+    addTearDown(() => PenRenderer.hidesSecrets = false);
+    final plain = _stroke(SRGBColor.white);
+    final secret = PenRenderer(
+      plain.element.copyWith(extra: const {secretInk: true}),
+    );
+    PenRenderer.hidesSecrets = false;
+    // Whoever turns the effect off can read everything.
+    expect(secret.isSecret, isTrue);
+    expect(secret.isHidden, isFalse);
+    PenRenderer.hidesSecrets = true;
+    expect(secret.isHidden, isTrue);
+    expect(plain.isHidden, isFalse);
+
+    final effects = await show(tester);
+    effects.reveal(secret, seconds: 1);
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(await bright(tester), greaterThan(100));
+    for (var i = 0; i < 60; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(await bright(tester), 0);
+    expect(effects.isActive, isFalse);
   });
 }

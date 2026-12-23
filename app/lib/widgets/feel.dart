@@ -128,6 +128,88 @@ final softShape = WidgetStateProperty.resolveWith<OutlinedBorder?>(
   ),
 );
 
+/// A row to be pushed sideways that fades out where it goes on, so nobody has
+/// to guess that there is more.
+class SideFade extends StatefulWidget {
+  final Widget child;
+  const SideFade({super.key, required this.child});
+
+  @override
+  State<SideFade> createState() => _SideFadeState();
+}
+
+class _SideFadeState extends State<SideFade> {
+  bool _before = false, _after = false;
+
+  bool _look(ScrollMetrics metrics) {
+    if (metrics.axis != Axis.horizontal) return false;
+    final before = metrics.extentBefore > 1, after = metrics.extentAfter > 1;
+    if (before != _before || after != _after) {
+      setState(() {
+        _before = before;
+        _after = after;
+      });
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      NotificationListener<ScrollMetricsNotification>(
+        onNotification: (e) => _look(e.metrics),
+        child: NotificationListener<ScrollUpdateNotification>(
+          onNotification: (e) => _look(e.metrics),
+          child: ShaderMask(
+            // Without anything to fade the mask leaves the picture as it is.
+            blendMode: _before || _after ? BlendMode.dstIn : BlendMode.dst,
+            shaderCallback: (rect) {
+              final edge = (28 / rect.width).clamp(0.0, .25);
+              return LinearGradient(
+                colors: [
+                  _before ? const Color(0x00000000) : const Color(0xFF000000),
+                  const Color(0xFF000000),
+                  const Color(0xFF000000),
+                  _after ? const Color(0x00000000) : const Color(0xFF000000),
+                ],
+                stops: [0, edge, 1 - edge, 1],
+              ).createShader(rect);
+            },
+            child: widget.child,
+          ),
+        ),
+      );
+}
+
+/// Text whose opening quotation mark stands in the margin, so that the first
+/// letter lines up with what is above and below.
+class HangingText extends StatelessWidget {
+  final String text;
+  final TextStyle? style;
+  const HangingText(this.text, {super.key, this.style});
+
+  @override
+  Widget build(BuildContext context) {
+    final line = Text(
+      text,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: style,
+    );
+    if (!text.startsWith('„')) return line;
+    final mark = TextPainter(
+      text: TextSpan(
+        text: '„',
+        style: DefaultTextStyle.of(context).style.merge(style),
+      ),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final width = mark.width;
+    mark.dispose();
+    return Transform.translate(offset: Offset(-width, 0), child: line);
+  }
+}
+
 /// Stands where something is still loading. Short waits show nothing, as a
 /// ring that only flashes up makes the app look slower than it is.
 class Loading extends StatefulWidget {

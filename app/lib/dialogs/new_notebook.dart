@@ -126,27 +126,29 @@ class _NewNotebookDialogState extends State<NewNotebookDialog> {
             const SizedBox(height: 12),
             SizedBox(
               height: 176,
-              child: ListView.separated(
-                scrollDirection: Axis.horizontal,
-                itemCount: CoverDesign.values.length + 1,
-                separatorBuilder: (_, _) => const SizedBox(width: 12),
-                itemBuilder: (context, index) {
-                  if (index == 0) {
+              child: SideFade(
+                child: ListView.separated(
+                  scrollDirection: Axis.horizontal,
+                  itemCount: CoverDesign.values.length + 1,
+                  separatorBuilder: (_, _) => const SizedBox(width: 12),
+                  itemBuilder: (context, index) {
+                    if (index == 0) {
+                      return PreviewTile(
+                        label: 'Ohne',
+                        selected: _design == null,
+                        onTap: () => setState(() => _design = null),
+                        child: const SizedBox.expand(),
+                      );
+                    }
+                    final design = CoverDesign.values[index - 1];
                     return PreviewTile(
-                      label: 'Ohne',
-                      selected: _design == null,
-                      onTap: () => setState(() => _design = null),
-                      child: const SizedBox.expand(),
+                      label: design.label,
+                      selected: design == _design,
+                      onTap: () => setState(() => _design = design),
+                      child: CoverImage(Cover(design, _palette)),
                     );
-                  }
-                  final design = CoverDesign.values[index - 1];
-                  return PreviewTile(
-                    label: design.label,
-                    selected: design == _design,
-                    onTap: () => setState(() => _design = design),
-                    child: CoverImage(Cover(design, _palette)),
-                  );
-                },
+                  },
+                ),
               ),
             ),
             const SizedBox(height: 20),

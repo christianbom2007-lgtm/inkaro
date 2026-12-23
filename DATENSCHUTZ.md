@@ -13,6 +13,7 @@ Stand: 23. Dezember 2026. Diese Seite beschreibt die Inkaro-App für Android und
 - Den Ort für das Wetter wählst du selbst. Nach dem Standort des Geräts fragt die App nicht. Ort und letzte Vorhersage liegen auf dem Gerät.
 - Aufgaben ohne Konto und das Widget liegen nur auf dem Gerät. Was im Widget steht, ist auf dem Startbildschirm sichtbar.
 - Für die Titelblätter liest die Startseite den Lagesensor des Tablets. Die Werte werden nicht gespeichert, und der Effekt lässt sich abschalten.
+- Damit oft benutzte Notizbücher auf Wunsch Gebrauchsspuren zeigen, zählt die App auf dem Gerät mit, wie oft du jedes öffnest. Die Zahl verlässt das Gerät nicht.
 - Zugänge zu Google und zu eigenen Servern liegen im geschützten Speicher des Betriebssystems.
 - Ist die Sicherung von Android eingeschaltet, kann Android App-Daten in deinem Google-Konto sichern. Das steuerst du in den Einstellungen des Geräts.
 

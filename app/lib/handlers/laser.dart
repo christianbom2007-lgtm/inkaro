@@ -1,77 +1,48 @@
 part of 'handler.dart';
 
+/// Only others in the same session need this stroke. Here the trail is drawn
+/// by the effects, which move with every frame.
+class _SharedLaser extends PenRenderer {
+  _SharedLaser(super.element);
+
+  @override
+  void build(
+    Canvas canvas,
+    Size size,
+    NoteData document,
+    DocumentPage page,
+    DocumentInfo info,
+    CameraTransform transform, [
+    ColorScheme? colorScheme,
+    bool foreground = false,
+  ]) {}
+}
+
+/// Points at something. The trail burns away and leaves nothing on the page.
 class LaserHandler extends Handler<LaserTool> with ColoredHandler {
-  bool _hideCursorWhileDrawing = false;
-  final Map<int, PenElement> _elements = {};
-  final List<PenElement> _submittedElements = [];
-  DateTime? _lastChanged;
-  Timer? _timer;
+  final _pointers = <int>{};
+  final _shared = <int, PenElement>{};
+  PageEffects? _effects;
+  Timer? _sharedEnd;
 
   LaserHandler(super.data);
-  Duration _getDuration() =>
-      Duration(milliseconds: (data.duration * 1000).round());
-  Duration _getHideDuration() =>
-      Duration(milliseconds: (data.hideDuration * 1000).round());
-  Duration _getFullDuration() => _getDuration() + _getHideDuration();
 
-  void _startTimer(DocumentBloc bloc) {
-    _lastChanged = DateTime.now();
-    _timer?.cancel();
-    _timer = Timer.periodic(const Duration(milliseconds: 50), (timer) {
-      final DateTime now = .now();
-      // Test if the last change was more than [duration] seconds ago
-      final difference = now.difference(_lastChanged!);
-      if (difference > _getFullDuration()) {
-        _stopTimer();
-      }
-      // Fade out the elements
-      bloc.refreshForegrounds();
-    });
-  }
+  PageEffects? _use(EventContext context) => _effects =
+      context.getEditorController().transformCubit.strip?.effects ?? _effects;
 
-  PenElement _updateElement(PenElement element, Duration difference) {
-    final duration = _getDuration();
-    final hideDuration = _getHideDuration();
-    final double delta =
-        ((difference - duration).inMilliseconds / hideDuration.inMilliseconds)
-            .clamp(0, 1);
-    if (data.animation == .path) {
-      final points = element.points;
-      final subPoints = points.sublist(
-        (points.length * delta).round(),
-        points.length,
-      );
-      return element.copyWith(points: subPoints);
-    }
-    var color = data.color;
-    final toolAlpha = color.a;
-    final alpha = ((1 - delta) * toolAlpha).clamp(0, 255).round();
-    color = color.withValues(a: alpha);
-    return element.copyWith(
-      property: element.property.copyWith(
-        paint: ElementPaint.solid(
-          color: color,
-          blur: element.property.paint.blur,
-        ),
+  bool _isShared(EventContext context) =>
+      context.getEditorController().networkingService.isActive;
+
+  Offset _place(PointerEvent event, EventContext context) {
+    final transform = context.getCameraTransform();
+    return transform.localToGlobal(
+      PointerManipulationHandler.calculatePointerPosition(
+        context.getToolState(),
+        event.localPosition,
+        context.viewportSize,
+        transform,
       ),
     );
-  }
-
-  List<PenElement> _getSubmitted() {
-    final difference = _lastChanged == null
-        ? Duration.zero
-        : DateTime.now().difference(_lastChanged!);
-    return _submittedElements
-        .map((e) => _updateElement(e, difference))
-        .toList();
-  }
-
-  void _stopTimer() {
-    _lastChanged = null;
-    _submittedElements.clear();
-    _elements.clear();
-    _timer?.cancel();
-    _timer = null;
   }
 
   @override
@@ -82,130 +53,113 @@ class LaserHandler extends Handler<LaserTool> with ColoredHandler {
     DocumentInfo info, [
     Area? currentArea,
   ]) => [
-    ..._elements.values.map((e) {
-      if (e.points.length > 1) return PenRenderer(e);
-      return null;
-    }).nonNulls,
-    ..._getSubmitted().map((e) => PenRenderer(e)),
+    for (final element in _shared.values)
+      if (element.points.length > 1) _SharedLaser(element),
   ];
 
-  @override
-  void resetInput(DocumentBloc bloc) {
-    _submit(bloc, _elements.keys.toList());
-    _elements.clear();
-    _submittedElements.clear();
-    _stopTimer();
-  }
-
-  @override
-  void dispose(DocumentBloc bloc) {
-    _stopTimer();
-  }
-
-  void _submit(DocumentBloc bloc, List<int> indexes) {
-    final elements = indexes.map((e) => _elements.remove(e)).nonNulls.toList();
-    if (elements.isEmpty) return;
-    _submittedElements.addAll(elements);
-    bloc.refreshForegrounds();
-  }
-
-  @override
-  void onPointerUp(PointerUpEvent event, EventContext context) {
-    addPoint(
-      context.buildContext,
+  void _point(PointerEvent event, EventContext context, {bool start = false}) {
+    final place = _place(event, context);
+    _use(context)?.shine(
       event.pointer,
-      event.localPosition,
-      context.viewportSize,
-      getPressureOfEvent(event),
-      event.kind,
+      place,
+      color: data.color.toColor(),
+      width: data.strokeWidth,
+      hold: data.duration,
+      fade: data.hideDuration,
+      together: data.animation == .fade,
+      start: start,
     );
-    _submit(context.getDocumentBloc(), [event.pointer]);
-  }
-
-  void addPoint(
-    BuildContext context,
-    int pointer,
-    Offset localPosition,
-    Size viewportSize,
-    double pressure,
-    PointerDeviceKind kind, {
-    bool forceCreate = false,
-  }) {
-    final bloc = context.read<DocumentBloc>();
-    final editorController = context.read<EditorController>();
-    final transform = context.read<TransformCubit>().state;
-    final state = bloc.state as DocumentLoadSuccess;
-    final penOnlyInput = editorController.inputCubit.effectivePenOnlyInput;
-    localPosition = PointerManipulationHandler.calculatePointerPosition(
-      editorController.toolCubit.state,
-      localPosition,
-      viewportSize,
-      transform,
-    );
-    if (penOnlyInput && (kind != .stylus && kind != .invertedStylus)) {
-      return;
-    }
-    if (!_elements.containsKey(pointer) && !forceCreate) {
-      return;
-    }
+    if (!_isShared(context)) return;
+    _sharedEnd?.cancel();
     final element =
-        _elements[pointer] ??
+        _shared[event.pointer] ??
         PenElement(
-          collection: state.currentCollection,
+          id: createUniqueId(),
           property: PenProperty(
-            strokeWidth: data.strokeWidth / transform.size,
-            thinning: data.thinning,
+            strokeWidth: data.strokeWidth / context.getCameraTransform().size,
+            thinning: 0,
             paint: ElementPaint.solid(color: data.color),
           ),
         );
-
-    _elements[pointer] = element.copyWith(
-      points: List<PathPoint>.from(element.points)
-        ..add(
-          PathPoint.fromPoint(
-            transform.localToGlobal(localPosition).toPoint(),
-            pressure,
-          ),
-        ),
+    _shared[event.pointer] = element.copyWith(
+      points: [...element.points, PathPoint.fromPoint(place.toPoint())],
     );
-    bloc.refreshForegrounds();
-    _startTimer(bloc);
+    context.refreshForegrounds();
+  }
+
+  void _lift(int pointer, EventContext context) {
+    if (!_pointers.remove(pointer)) return;
+    _use(context)?.dim(pointer);
+    if (_shared.isEmpty) return;
+    final bloc = context.getDocumentBloc();
+    _sharedEnd?.cancel();
+    _sharedEnd = Timer(
+      Duration(
+        milliseconds: ((data.duration + data.hideDuration) * 1000).round(),
+      ),
+      () {
+        _shared.clear();
+        if (!bloc.isClosed) bloc.refreshForegrounds();
+      },
+    );
   }
 
   @override
   void onPointerDown(PointerDownEvent event, EventContext context) {
     changeStartedDrawing(context);
-    _hideCursorWhileDrawing = context.getSettings().hideCursorWhileDrawing;
-    context.refreshForegrounds();
-    final cubit = context.getEditorController();
-    if (cubit.inputCubit.moveEnabled && event.kind == .touch) {
-      _elements.clear();
+    final input = context.getEditorController().inputCubit;
+    if (input.moveEnabled && event.kind == .touch) {
+      for (final pointer in _pointers.toList()) {
+        _lift(pointer, context);
+      }
       return;
     }
-    addPoint(
-      context.buildContext,
-      event.pointer,
-      event.localPosition,
-      context.viewportSize,
-      event.pressure,
-      event.kind,
-      forceCreate: true,
-    );
+    if (input.effectivePenOnlyInput &&
+        event.kind != .stylus &&
+        event.kind != .invertedStylus) {
+      return;
+    }
+    _pointers.add(event.pointer);
+    _point(event, context, start: true);
   }
 
   @override
-  Future<void> onPointerMove(
-    PointerMoveEvent event,
-    EventContext context,
-  ) async {
-    addPoint(
-      context.buildContext,
-      event.pointer,
-      event.localPosition,
-      context.viewportSize,
-      event.pressure,
-      event.kind,
-    );
+  void onPointerMove(PointerMoveEvent event, EventContext context) {
+    if (_pointers.contains(event.pointer)) _point(event, context);
+  }
+
+  @override
+  void onPointerUp(PointerUpEvent event, EventContext context) =>
+      _lift(event.pointer, context);
+
+  @override
+  void onPointerCancel(PointerCancelEvent event, EventContext context) =>
+      _lift(event.pointer, context);
+
+  /// The dot is there before anything is pressed, as with a real one.
+  @override
+  void onPointerHover(PointerHoverEvent event, EventContext context) =>
+      _use(context)
+          ?.aim(_place(event, context), data.color.toColor(), data.strokeWidth);
+
+  @override
+  void onPointerExit(PointerExitEvent event, EventContext context) =>
+      _use(context)?.aim(null, data.color.toColor(), data.strokeWidth);
+
+  @override
+  void resetInput(DocumentBloc bloc) {
+    for (final pointer in _pointers) {
+      _effects?.dim(pointer);
+    }
+    _pointers.clear();
+    _shared.clear();
+    _sharedEnd?.cancel();
+  }
+
+  @override
+  void dispose(DocumentBloc bloc) {
+    resetInput(bloc);
+    _effects?.aim(null, data.color.toColor(), data.strokeWidth);
   }
 
   @override
@@ -221,7 +175,5 @@ class LaserHandler extends Handler<LaserTool> with ColoredHandler {
   LaserTool setStrokeWidth(double width) => data.copyWith(strokeWidth: width);
 
   @override
-  MouseCursor get cursor => (_hideCursorWhileDrawing && _elements.isNotEmpty)
-      ? SystemMouseCursors.none
-      : SystemMouseCursors.precise;
+  MouseCursor get cursor => SystemMouseCursors.none;
 }

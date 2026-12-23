@@ -22,6 +22,7 @@ class ToolSelection<T extends Tool> extends Selection<T> {
     PolygonTool e => PolygonToolSelection([e]),
     SpacerTool e => SpacerToolSelection([e]),
     TapeTool e => TapeToolSelection([e]),
+    SecretTool e => SecretToolSelection([e]),
     MindmapTool e => MindmapToolSelection([e]),
     DiagramTool e => DiagramToolSelection([e]),
     _ => ToolSelection<T>([selected]),

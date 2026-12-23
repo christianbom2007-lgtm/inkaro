@@ -101,6 +101,7 @@ part 'table.dart';
 part 'spacer.dart';
 part 'diagram.dart';
 part 'mindmap.dart';
+part 'secret.dart';
 part 'tape.dart';
 part 'stamp.dart';
 part 'texture.dart';
@@ -357,6 +358,7 @@ abstract class Handler<T> {
       BarcodeTool() => BarcodeHandler(tool),
       PolygonTool() => PolygonHandler(tool),
       TapeTool() => TapeHandler(tool),
+      SecretTool() => SecretHandler(tool),
       MindmapTool() => MindmapHandler(tool),
       DiagramTool() => DiagramHandler(tool),
     } as Handler<T>;

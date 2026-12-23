@@ -672,39 +672,41 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
 
   Widget _buildSheets() => SizedBox(
     height: 120,
-    child: ReorderableListView.builder(
-      scrollDirection: Axis.horizontal,
-      itemCount: _sheets.length,
-      onReorderItem: (from, to) =>
-          setState(() => _sheets.insert(to, _sheets.removeAt(from))),
-      itemBuilder: (context, index) => Padding(
-        key: ObjectKey(_sheets[index]),
-        padding: const EdgeInsets.all(6),
-        child: Stack(
-          children: [
-            Tooltip(
-              message: 'Ändern',
-              child: InkWell(
-                onTap: _busy ? null : () => _change(index),
-                child: Image.memory(
-                  _sheets[index].bytes,
-                  height: 108,
-                  cacheHeight: 216,
+    child: SideFade(
+      child: ReorderableListView.builder(
+        scrollDirection: Axis.horizontal,
+        itemCount: _sheets.length,
+        onReorderItem: (from, to) =>
+            setState(() => _sheets.insert(to, _sheets.removeAt(from))),
+        itemBuilder: (context, index) => Padding(
+          key: ObjectKey(_sheets[index]),
+          padding: const EdgeInsets.all(6),
+          child: Stack(
+            children: [
+              Tooltip(
+                message: 'Ändern',
+                child: InkWell(
+                  onTap: _busy ? null : () => _change(index),
+                  child: Image.memory(
+                    _sheets[index].bytes,
+                    height: 108,
+                    cacheHeight: 216,
+                  ),
                 ),
               ),
-            ),
-            Positioned(
-              right: 0,
-              top: 0,
-              child: IconButton.filledTonal(
-                iconSize: 16,
-                visualDensity: VisualDensity.compact,
-                tooltip: 'Entfernen',
-                onPressed: () => setState(() => _sheets.removeAt(index)),
-                icon: const PhosphorIcon(PhosphorIconsLight.x),
+              Positioned(
+                right: 0,
+                top: 0,
+                child: IconButton.filledTonal(
+                  iconSize: 16,
+                  visualDensity: VisualDensity.compact,
+                  tooltip: 'Entfernen',
+                  onPressed: () => setState(() => _sheets.removeAt(index)),
+                  icon: const PhosphorIcon(PhosphorIconsLight.x),
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     ),

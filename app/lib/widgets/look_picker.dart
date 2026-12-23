@@ -1,6 +1,7 @@
-import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/theme.dart';
+import 'package:butterfly/widgets/app_style.dart';
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/widgets/look.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_leap/material_leap.dart';
@@ -14,22 +15,31 @@ class SettingsLookPicker extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cubit = context.read<SettingsCubit>();
-    return LookPicker(
-      design: state.design,
-      glass: state.hasFlag(glassFlag),
-      strength: state.glassStrength,
-      onStrength: cubit.changeGlassStrength,
-      onDesign: cubit.changeDesign,
-      onGlass: (glass) =>
-          glass ? cubit.addFlag(glassFlag) : cubit.removeFlag(glassFlag),
-      pickColor: () async {
-        final response = await openDialog<ColorPickerResponse<void>>(
-          context: context,
-          builder: (_) =>
-              ColorPicker<void>(value: accentOfDesign(state.design).toSRGB()),
-        );
-        return response?.toSRGB().withValues(a: 255).toColor();
-      },
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const LookTitle('Stil'),
+        AppStylePicker(state: state),
+        const SizedBox(height: 24),
+        LookPicker(
+          design: state.design,
+          glass: state.hasFlag(glassFlag),
+          strength: state.glassStrength,
+          onStrength: cubit.changeGlassStrength,
+          onDesign: cubit.changeDesign,
+          onGlass: (glass) =>
+              glass ? cubit.addFlag(glassFlag) : cubit.removeFlag(glassFlag),
+          pickColor: () async {
+            final response = await openDialog<ColorPickerResponse<void>>(
+              context: context,
+              builder: (_) => ColorPicker<void>(
+                value: accentOfDesign(state.design).toSRGB(),
+              ),
+            );
+            return response?.toSRGB().withValues(a: 255).toColor();
+          },
+        ),
+      ],
     );
   }
 }

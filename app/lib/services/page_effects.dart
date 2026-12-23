@@ -7,6 +7,7 @@ import 'package:butterfly/cubits/transform.dart';
 import 'package:butterfly/renderers/renderer.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter/scheduler.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_leap/material_leap.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -25,6 +26,27 @@ enum PageEffect {
   depth(
     'Titelblätter mit Tiefe',
     'Auf der Startseite, beim Kippen des Tablets oder unter der Maus',
+  ),
+  sky('Lebendiger Himmel', 'Die Tagesseite folgt Uhrzeit und Wetter'),
+  shelf(
+    'Bücherregal',
+    'Notizbücher stehen mit Buchrücken im Regal, volle Hefte sind dicker',
+  ),
+  open('Buch aufschlagen', 'Der Deckel klappt auf, wenn du es öffnest'),
+  fan(
+    'Seitenfächer',
+    'Zwei Finger auf einem Notizbuch spreizen oder „Seiten auffächern“ im Menü',
+    atStart: false,
+  ),
+  wear(
+    'Gebrauchsspuren',
+    'Oft geöffnete Notizbücher bekommen Knicke und ein Lesebändchen',
+    atStart: false,
+  ),
+  secret(
+    'Geheimtinte',
+    'Ein Stift unter „Hinzufügen“, dessen Schrift erst beim Reiben erscheint',
+    atStart: false,
   );
 
   final String label, description;
@@ -36,7 +58,42 @@ enum PageEffect {
   /// Kept in the settings as soon as it differs from the start.
   String get flag => atStart ? 'ohne_$name' : 'mit_$name';
 
-  bool isOn(ButterflySettings settings) => settings.hasFlag(flag) != atStart;
+  /// One switch for all of them. What was chosen for each one stays.
+  static const allOff = 'ohne_effekte';
+
+  static bool areOn(ButterflySettings settings) => !settings.hasFlag(allOff);
+
+  bool isChosen(ButterflySettings settings) =>
+      settings.hasFlag(flag) != atStart;
+
+  bool isOn(ButterflySettings settings) =>
+      areOn(settings) && isChosen(settings);
+}
+
+/// Turns every effect off at once, or back to what was chosen for each.
+void setEffects(BuildContext context, bool on) {
+  final cubit = context.read<SettingsCubit>();
+  on ? cubit.removeFlag(PageEffect.allOff) : cubit.addFlag(PageEffect.allOff);
+}
+
+/// The trail of a laser pointer.
+class _Laser {
+  final Color color;
+  final double width, hold, fade;
+
+  /// Whether the whole trail vanishes at once instead of burning away.
+  final bool together;
+  final points = <(Offset, double)>[];
+  bool held = true;
+  _Laser(this.color, this.width, this.hold, this.fade, this.together);
+}
+
+/// A stroke of secret ink that can be read for a while.
+class _Revealed {
+  final Path path;
+  final Color color;
+  double shown = 0, until;
+  _Revealed(this.path, this.color, this.until);
 }
 
 /// A sheet that is just leaving the screen.
@@ -89,6 +146,11 @@ class PageEffects extends ChangeNotifier {
   _Leaving? _leaving;
   final _crumbs = <_Crumb>[];
   final _wet = <_Wet>[];
+  final _lasers = <int, _Laser>{};
+  final _burning = <_Laser>[];
+  final _secrets = <String, _Revealed>{};
+  ({Offset at, Color color, double width})? _aim;
+  double _time = 0, _lastShine = 0;
   Duration _now = Duration.zero;
 
   PageEffects(TickerProvider vsync, this.isOn) {
@@ -96,7 +158,12 @@ class PageEffects extends ChangeNotifier {
   }
 
   bool get isActive =>
-      _leaving != null || _crumbs.isNotEmpty || _wet.isNotEmpty;
+      _leaving != null ||
+      _crumbs.isNotEmpty ||
+      _wet.isNotEmpty ||
+      _lasers.isNotEmpty ||
+      _burning.isNotEmpty ||
+      _secrets.isNotEmpty;
 
   void _run() {
     if (_ticker.isActive) return;
@@ -154,10 +221,72 @@ class PageEffects extends ChangeNotifier {
     }
   }
 
+  /// The laser pointer is held at [at] on the page. This is a tool and no
+  /// ornament, so it works without the other effects as well.
+  void shine(
+    int pointer,
+    Offset at, {
+    required Color color,
+    required double width,
+    required double hold,
+    required double fade,
+    bool together = false,
+    bool start = false,
+  }) {
+    _aim = null;
+    if (start) dim(pointer);
+    (_lasers[pointer] ??= _Laser(
+      color,
+      width,
+      hold,
+      max(.05, fade),
+      together,
+    )).points.add((at, _time));
+    _lastShine = _time;
+    _run();
+    notifyListeners();
+  }
+
+  /// The laser pointer was lifted.
+  void dim(int pointer) {
+    final laser = _lasers.remove(pointer);
+    if (laser == null) return;
+    _burning.add(laser..held = false);
+    _lastShine = _time;
+  }
+
+  /// Shows where the laser pointer would shine.
+  void aim(Offset? at, Color color, double width) {
+    if (at == null && _aim == null) return;
+    _aim = at == null ? null : (at: at, color: color, width: width);
+    notifyListeners();
+  }
+
+  /// Lets a stroke of secret ink be read for some [seconds].
+  void reveal(PenRenderer renderer, {double seconds = 6}) {
+    final id = renderer.element.id, path = renderer.outline;
+    final paint = renderer.element.property.paint;
+    if (!PenRenderer.hidesSecrets || id == null || path == null) return;
+    if (_secrets[id] case final known?) {
+      known.until = max(known.until, _time + seconds);
+    } else {
+      _secrets[id] = _Revealed(
+        path,
+        paint.previewColor.toColor(),
+        _time + seconds,
+      )..shown = seconds < 2 ? 1 : 0;
+    }
+    _run();
+  }
+
   /// Forgets what belonged to the page that is no longer the current one.
   void changedPage() {
     _crumbs.clear();
     _wet.clear();
+    _burning.clear();
+    _lasers.clear();
+    _secrets.clear();
+    _aim = null;
   }
 
   /// A stroke was finished.
@@ -178,8 +307,23 @@ class PageEffects extends ChangeNotifier {
   }
 
   void _tick(Duration elapsed) {
-    final step = min(.07, (elapsed - _now).inMicroseconds / 1e6);
+    final passed = (elapsed - _now).inMicroseconds / 1e6;
+    final step = min(.07, passed);
     _now = elapsed;
+    _time += passed;
+    for (final laser in [..._lasers.values, ..._burning]) {
+      // The place the pen is at always shines.
+      while (laser.points.length > (laser.held ? 1 : 0) &&
+          _life(laser, laser.points.first.$2) <= 0) {
+        laser.points.removeAt(0);
+      }
+    }
+    _burning.removeWhere((e) => e.points.isEmpty);
+    for (final secret in _secrets.values) {
+      secret.shown = (secret.shown + (_time < secret.until ? 4 : -1.4) * step)
+          .clamp(0.0, 1.0);
+    }
+    _secrets.removeWhere((_, e) => e.shown <= 0 && _time >= e.until);
     if (_leaving case final sheet?) {
       sheet.shown += step;
       final time = sheet.removed ? _crumpling : _turning;
@@ -212,8 +356,91 @@ class PageEffects extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// From 1 for a fresh point to 0 for one that is burnt out.
+  double _life(_Laser laser, double born) {
+    if (laser.together) {
+      if (_lasers.isNotEmpty) return 1;
+      born = _lastShine;
+    }
+    return (1 - (_time - born - laser.hold) / laser.fade).clamp(0.0, 1.0);
+  }
+
+  void _paintLaser(Canvas canvas, _Laser laser, double zoom) {
+    final points = <(Offset, double)>[];
+    for (final (at, born) in laser.points) {
+      // Points that lie on each other have no direction.
+      if (points.isNotEmpty && (points.last.$1 - at).distance * zoom < 1) {
+        continue;
+      }
+      points.add((at, _life(laser, born)));
+    }
+    if (points.isEmpty) return;
+    final half = laser.width / 2 / zoom;
+    final hot = Color.lerp(laser.color, Colors.white, .75)!;
+    if (points.length > 1) {
+      Path ribbon(double part) {
+        final left = <Offset>[], right = <Offset>[];
+        for (final (i, (at, life)) in points.indexed) {
+          final before = points[max(0, i - 1)].$1;
+          final after = points[min(points.length - 1, i + 1)].$1;
+          final way = after - before;
+          final side = way.distance == 0
+              ? Offset.zero
+              : Offset(-way.dy, way.dx) / way.distance;
+          final width = half * part * Curves.easeOut.transform(life);
+          left.add(at + side * width);
+          right.add(at - side * width);
+        }
+        return Path()..addPolygon([...left, ...right.reversed], true);
+      }
+
+      final alpha = laser.together ? points.last.$2 : 1.0;
+      canvas
+        ..drawPath(
+          ribbon(1.9),
+          Paint()
+            ..color = laser.color.withValues(alpha: .5 * alpha)
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, half * 1.3),
+        )
+        ..drawPath(
+          ribbon(1),
+          Paint()..color = laser.color.withValues(alpha: alpha),
+        )
+        ..drawPath(ribbon(.42), Paint()..color = hot.withValues(alpha: alpha));
+    }
+    final (at, life) = points.last;
+    _paintDot(canvas, at, laser.color, half * (laser.held ? 1 : life));
+  }
+
+  void _paintDot(Canvas canvas, Offset at, Color color, double half) {
+    if (half <= 0) return;
+    final radius = half * 4.2;
+    canvas
+      ..drawCircle(
+        at,
+        radius,
+        Paint()
+          ..shader = ui.Gradient.radial(
+            at,
+            radius,
+            [
+              color.withValues(alpha: .6),
+              color.withValues(alpha: .18),
+              color.withValues(alpha: 0),
+            ],
+            const [.2, .55, 1],
+          ),
+      )
+      ..drawCircle(at, half * 1.35, Paint()..color = color)
+      ..drawCircle(
+        at,
+        half * .75,
+        Paint()..color = Color.lerp(color, Colors.white, .85)!,
+      );
+  }
+
   void _paint(Canvas canvas, Size size, CameraTransform transform) {
-    if (_wet.isNotEmpty || _crumbs.isNotEmpty) {
+    if (isActive || _aim != null) {
       canvas.save();
       canvas
         ..scale(transform.size)
@@ -224,6 +451,19 @@ class PageEffects extends ChangeNotifier {
       }
       for (final crumb in _crumbs) {
         _paintCrumb(canvas, crumb, transform.size);
+      }
+      for (final secret in _secrets.values) {
+        final alpha = Curves.easeInOut.transform(secret.shown);
+        canvas.drawPath(
+          secret.path,
+          Paint()..color = secret.color.withValues(alpha: alpha),
+        );
+      }
+      for (final laser in [..._burning, ..._lasers.values]) {
+        _paintLaser(canvas, laser, transform.size);
+      }
+      if (_aim case final aim?) {
+        _paintDot(canvas, aim.at, aim.color, aim.width / 2 / transform.size);
       }
       canvas.restore();
     }
@@ -450,6 +690,8 @@ void paintTurningSheet(
     ..drawRect(
       Offset.zero & place.size,
       Paint()
+        // Impeller breaks off long gradients in rectangles with smooth edges.
+        ..isAntiAlias = false
         ..shader = ui.Gradient.linear(
           side(edge - direction),
           side(edge + shadow),
@@ -639,12 +881,13 @@ class PageEffectsPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (!effects.isActive) return;
+    if (!effects.isActive && effects._aim == null) return;
     canvas.clipRect(Offset.zero & size);
     effects._paint(canvas, size, transform);
   }
 
   @override
   bool shouldRepaint(PageEffectsPainter old) =>
-      old.effects != effects || effects.isActive && old.transform != transform;
+      old.effects != effects ||
+      (effects.isActive || effects._aim != null) && old.transform != transform;
 }

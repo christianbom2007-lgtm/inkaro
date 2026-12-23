@@ -702,6 +702,29 @@ Map<String, dynamic> _$TapeToolToJson(TapeTool instance) => <String, dynamic>{
   'type': instance.$type,
 };
 
+SecretTool _$SecretToolFromJson(Map json) => SecretTool(
+  name: json['name'] as String? ?? '',
+  displayIcon: json['displayIcon'] as String? ?? '',
+  id: const IdJsonConverter().fromJson(json['id'] as String?),
+  color: json['color'] == null
+      ? const SRGBColor(0xFF7C5CFF)
+      : const ColorJsonConverter().fromJson((json['color'] as num).toInt()),
+  strokeWidth: (json['strokeWidth'] as num?)?.toDouble() ?? 3,
+  rub: json['rub'] as bool? ?? false,
+  $type: json['type'] as String?,
+);
+
+Map<String, dynamic> _$SecretToolToJson(SecretTool instance) =>
+    <String, dynamic>{
+      'name': instance.name,
+      'displayIcon': instance.displayIcon,
+      'id': const IdJsonConverter().toJson(instance.id),
+      'color': const ColorJsonConverter().toJson(instance.color),
+      'strokeWidth': instance.strokeWidth,
+      'rub': instance.rub,
+      'type': instance.$type,
+    };
+
 MindmapTool _$MindmapToolFromJson(Map json) => MindmapTool(
   name: json['name'] as String? ?? '',
   displayIcon: json['displayIcon'] as String? ?? '',

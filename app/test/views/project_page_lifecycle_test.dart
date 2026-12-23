@@ -662,13 +662,16 @@ void main() {
     // Tapping the eraser twice switches between its two kinds.
     EraserTool eraser() => state().info.tools.whereType<EraserTool>().single;
     final mode = eraser().mode;
-    final button = find.byTooltip('Radierer: nur die Stelle');
-    await tester.tap(button);
+    expect(mode, EraserMode.path);
+    final whole = find.byTooltip('Radierer: ganzer Strich');
+    await tester.tap(whole);
     await tester.pumpAndSettle();
     expect(eraser().mode, mode);
-    await tester.tap(button);
+    await tester.tap(whole);
     await tester.pumpAndSettle();
-    expect(eraser().mode, isNot(mode));
+    expect(eraser().mode, EraserMode.stroke);
+    expect(whole, findsNothing);
+    expect(find.byTooltip('Radierer: nur die Stelle'), findsOneWidget);
     await tester.pump(const Duration(seconds: 4));
   });
 

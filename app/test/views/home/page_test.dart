@@ -1,5 +1,23 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:archive/archive.dart';
 import 'package:butterfly/api/file_system.dart';
+import 'package:butterfly/models/cover.dart';
+import 'package:butterfly/models/paper.dart';
+import 'package:butterfly/services/page_effects.dart';
+import 'package:butterfly/views/home/fan.dart';
+import 'package:butterfly/views/home/shelf.dart';
+import 'package:butterfly/widgets/app_style.dart';
+import 'package:butterfly/widgets/look_picker.dart';
+import 'package:butterfly/widgets/motion.dart';
+import 'package:butterfly_api/butterfly_api.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:butterfly/cubits/settings.dart';
+import 'package:butterfly/dialogs/tutorial.dart';
 import 'package:butterfly/dialogs/welcome.dart';
 import 'package:butterfly/services/drive_sync.dart';
 import 'package:butterfly/services/favorites.dart';
@@ -11,22 +29,108 @@ import 'package:butterfly/services/pdf_copies.dart';
 import 'package:butterfly/services/obsidian_sync.dart';
 import 'package:butterfly/settings/home.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
+import 'package:butterfly/theme.dart';
 import 'package:butterfly/views/files/recent.dart';
 import 'package:butterfly/views/files/view.dart';
 import 'package:butterfly/views/home/day.dart';
 import 'package:butterfly/views/home/page.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:lw_file_system/lw_file_system.dart';
 import 'package:material_leap/l10n/leap_localizations.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:mocktail/mocktail.dart' show Mock;
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../helpers/file_system.dart';
 import '../../helpers/mocks.dart';
 
+/// Lists what it holds, which the usual one does not do for the root.
+class _Books extends Mock implements DocumentFileSystem {
+  final notes = <String, NoteFile>{};
+
+  @override
+  Future<FileSystemEntity<NoteFile>?> getAsset(
+    String path, {
+    int listLevel = oneListLevel,
+    bool readData = true,
+    bool forceRemote = false,
+    bool absolute = false,
+  }) async => path.isEmpty
+      ? FileSystemDirectory(
+          const AssetLocation(path: '', remote: ''),
+          assets: [
+            for (final name in notes.keys)
+              FileSystemFile(AssetLocation(path: name, remote: '')),
+          ],
+        )
+      : FileSystemFile(
+          AssetLocation(path: path, remote: ''),
+          data: notes[path],
+        );
+}
+
+class _FileSystem extends MockButterflyFileSystem {
+  final books = _Books();
+  _FileSystem({super.settingsCubit});
+
+  @override
+  DocumentFileSystem buildDocumentSystem([
+    ExternalStorage? storage,
+    bool forceRecreate = false,
+  ]) => books;
+}
+
 void main() {
+  final frame = GlobalKey();
+
+  /// Only when asked for, to look at it: BILDER=folder
+  Future<void> picture(WidgetTester tester, String name) async {
+    final folder = Platform.environment['BILDER'];
+    if (folder == null) return;
+    await tester.runAsync(() async {
+      final boundary =
+          frame.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final image = await boundary.toImage(pixelRatio: 1.5);
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      File('$folder/$name.png').writeAsBytesSync(bytes!.buffer.asUint8List());
+    });
+  }
+
+  const books = {
+    'Analysis': (Cover(CoverDesign.curve, CoverPalette.inkaro), 42),
+    'Statistik': (Cover(CoverDesign.bell, CoverPalette.inkaro), 12),
+    'Ideen': (Cover(CoverDesign.waves, CoverPalette.inkaro), 1),
+    'Datenbanken': (Cover(CoverDesign.database, CoverPalette.inkaro), 80),
+    'Physik': (Cover(CoverDesign.physics, CoverPalette.inkaro), 25),
+    'Recht': (Cover(CoverDesign.law, CoverPalette.inkaro), 5),
+    'Netzwerke': (Cover(CoverDesign.network, CoverPalette.inkaro), 18),
+  };
+
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockStreamHandler(
+          const EventChannel('inkaro/neigung'),
+          MockStreamHandler.inline(onListen: (_, _) {}),
+        );
+    // Painted here, because the clock of a test would never finish them.
+    for (final (cover, _) in books.values) {
+      await cover.toImage();
+    }
+    if (Platform.environment['BILDER'] == null) return;
+    final fonts = jsonDecode(await rootBundle.loadString('FontManifest.json'));
+    for (final family in fonts as List) {
+      final loader = FontLoader(family['family'] as String);
+      for (final font in family['fonts'] as List) {
+        loader.addFont(rootBundle.load(font['asset'] as String));
+      }
+      await loader.load();
+    }
+  });
+
   setUp(() {
     WelcomeDialog.changesWindow = false;
     PackageInfo.setMockInitialValues(
@@ -52,6 +156,9 @@ void main() {
     WidgetTester tester,
     Size size, {
     Map<String, Object> initialPreferences = const {},
+    Map<String, (Cover, int)> books = const {},
+    ColorWorld? world,
+    bool dark = true,
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -65,7 +172,26 @@ void main() {
     final prefs = await SharedPreferences.getInstance();
     final settings = SettingsCubit(prefs);
     addTearDown(settings.close);
-    final fileSystem = MockButterflyFileSystem(settingsCubit: settings);
+    final fileSystem = books.isEmpty
+        ? MockButterflyFileSystem(settingsCubit: settings)
+        : _FileSystem(settingsCubit: settings);
+
+    await tester.runAsync(() async {
+      for (final MapEntry(key: name, value: (cover, pages)) in books.entries) {
+        var note = NoteData(Archive())
+            .setMetadata(FileMetadata(type: NoteFileType.document, name: name))
+            .setThumbnail(await cover.toImage());
+        final sheet = DocumentPage(
+          backgrounds: [Paper.standardDark.toBackground()],
+          areas: [Paper.standardDark.toArea('Blatt')],
+        );
+        for (var i = 1; i < pages; i++) {
+          (note, _) = note.addPage(sheet, 'Seite $i');
+        }
+        (note, _) = note.addPage(cover.toPage(name), 'Titelblatt', index: 0);
+        (fileSystem as _FileSystem).books.notes['/$name.bfly'] = note.toFile();
+      }
+    });
 
     await tester.pumpWidget(
       provideFileSystemTestServices(
@@ -97,10 +223,22 @@ void main() {
               ),
             ),
           ],
-          child: const MaterialApp(
-            home: HomePage(),
-            locale: Locale('en'),
-            localizationsDelegates: [
+          child: MaterialApp(
+            theme: world != null
+                ? getThemeData(world.design, dark)
+                : ThemeData(
+                    colorScheme: ColorScheme.fromSeed(
+                      seedColor: const Color(0xFF2F5FD0),
+                      brightness: Brightness.dark,
+                    ),
+                    fontFamily: Platform.environment['BILDER'] == null
+                        ? null
+                        : 'Comfortaa',
+                  ),
+            builder: (_, child) => RepaintBoundary(key: frame, child: child),
+            home: const HomePage(),
+            locale: const Locale('en'),
+            localizationsDelegates: const [
               ...AppLocalizations.localizationsDelegates,
               LeapLocalizations.delegate,
             ],
@@ -210,6 +348,179 @@ void main() {
     expect(find.byType(DayView), findsNothing);
   });
 
+  testWidgets('Notizbücher stehen im Regal, dicke sind dicker', (tester) async {
+    await openHome(tester, const Size(1280, 860), books: books);
+    await settle(tester);
+    expect(find.byType(ShelfBook), findsNWidgets(books.length));
+    expect(find.byType(ShelfPlace), findsAtLeastNWidgets(books.length));
+    final pages = {
+      for (final book in tester.widgetList<ShelfBook>(find.byType(ShelfBook)))
+        book.title: book.pages,
+    };
+    expect(pages, {
+      for (final MapEntry(:key, :value) in books.entries) key: value.$2,
+    });
+    expect(tester.takeException(), isNull);
+    await picture(tester, 'regal');
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(tester.getCenter(find.byType(ShelfBook).at(1)));
+    await settle(tester);
+    await picture(tester, 'regal_maus');
+  });
+
+  testWidgets('die Auswahl des Aussehens zeigt Stile und Farbwelten', (
+    tester,
+  ) async {
+    await openHome(
+      tester,
+      const Size(1100, 1500),
+      books: books,
+      world: ColorWorld.velvet,
+    );
+    final context = tester.element(find.byType(HomePage));
+    final cubit = context.read<SettingsCubit>();
+    showDialog<void>(
+      context: context,
+      builder: (_) => BlocBuilder<SettingsCubit, ButterflySettings>(
+        bloc: cubit,
+        builder: (_, state) => Dialog(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: SettingsLookPicker(state: state),
+          ),
+        ),
+      ),
+    ).ignore();
+    await settle(tester);
+    await picture(tester, 'auswahl');
+    await tester.ensureVisible(find.text('Waldrand'));
+    await tester.tap(find.text('Waldrand'));
+    await settle(tester);
+    expect(ColorWorld.of(cubit.state.design), ColorWorld.forest);
+    await tester.ensureVisible(find.text('Bibliothek'));
+    await tester.tap(find.text('Bibliothek'));
+    await settle(tester);
+    // A style changes the shelf and leaves the colours alone.
+    expect(AppStyle.of(cubit.state), AppStyle.library);
+    expect(ColorWorld.of(cubit.state.design), ColorWorld.forest);
+    expect(tester.takeException(), isNull);
+  });
+
+  if (Platform.environment['BILDER'] != null) {
+    for (final world in ColorWorld.values) {
+      for (final dark in [true, false]) {
+        testWidgets('Bild ${world.label} $dark', (tester) async {
+          await openHome(
+            tester,
+            const Size(1100, 640),
+            books: books,
+            world: world,
+            dark: dark,
+          );
+          await settle(tester);
+          await picture(tester, 'welt_${world.name}_$dark');
+        });
+      }
+    }
+  }
+
+  testWidgets('jeder Stil baut die Startseite um', (tester) async {
+    await openHome(tester, const Size(1280, 860), books: books);
+    final settings = tester
+        .element(find.byType(HomePage))
+        .read<SettingsCubit>();
+    expect(AppStyle.of(settings.state), AppStyle.night);
+    for (final style in AppStyle.values) {
+      style.choose(settings);
+      await settle(tester);
+      expect(AppStyle.of(settings.state), style);
+      expect(BookView.of(settings.state), style.view);
+      expect(tester.takeException(), isNull, reason: style.label);
+      expect(
+        find.byType(ShelfBook),
+        style.view == BookView.shelf
+            ? findsNWidgets(books.length)
+            : findsNothing,
+      );
+      expect(find.text('Analysis'), findsWidgets);
+      await picture(tester, 'stil_${style.name}');
+    }
+    // From the plain list back to the shelf without any other effect.
+    await tester.tap(find.byTooltip('Ansicht'));
+    await settle(tester);
+    await tester.tap(find.text('Regal'));
+    await settle(tester);
+    expect(find.byType(ShelfBook), findsNWidgets(books.length));
+    expect(PageEffect.sky.isOn(settings.state), isFalse);
+  });
+
+  testWidgets('ein Schalter nimmt alle Effekte weg und bringt sie zurück', (
+    tester,
+  ) async {
+    await openHome(tester, const Size(1280, 860), books: books);
+    final settings = tester
+        .element(find.byType(HomePage))
+        .read<SettingsCubit>();
+    await settings.addFlag(PageEffect.wear.flag);
+    await settle(tester);
+    expect(find.byType(WearMarks), findsNWidgets(books.length));
+    await picture(tester, 'regal_spuren');
+    await settings.addFlag(PageEffect.allOff);
+    await settle(tester);
+    expect(find.byType(ShelfBook), findsNothing);
+    expect(find.byType(WearMarks), findsNothing);
+    expect(find.byType(DepthCover), findsNothing);
+    expect(find.text('Analysis'), findsOneWidget);
+    await picture(tester, 'ohne_effekte');
+    await settings.removeFlag(PageEffect.allOff);
+    await settle(tester);
+    expect(find.byType(ShelfBook), findsNWidgets(books.length));
+    expect(find.byType(WearMarks), findsNWidgets(books.length));
+  });
+
+  testWidgets('zwei Finger fächern die Seiten eines Notizbuchs auf', (
+    tester,
+  ) async {
+    await openHome(tester, const Size(1280, 860), books: books);
+    final settings = tester
+        .element(find.byType(HomePage))
+        .read<SettingsCubit>();
+    Future<void> spread() async {
+      final at = tester.getCenter(
+        find.byWidgetPredicate((e) => e is ShelfBook && e.title == 'Physik'),
+      );
+      final a = await tester.startGesture(at, pointer: 8);
+      final b = await tester.startGesture(at + const Offset(20, 0), pointer: 9);
+      for (var i = 0; i < 6; i++) {
+        await a.moveBy(const Offset(-9, 0));
+        await b.moveBy(const Offset(9, 0));
+      }
+      await a.up();
+      await b.up();
+      await settle(tester);
+    }
+
+    await spread();
+    expect(find.byType(PageFan), findsNothing);
+    await settings.addFlag(PageEffect.fan.flag);
+    await settle(tester);
+    await spread();
+    expect(find.byType(PageFan), findsOneWidget);
+    expect(find.text('Titelblatt (1 von 25)'), findsOneWidget);
+    await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+    await settle(tester);
+    await tester.drag(find.byType(PageFan), const Offset(-400, 0));
+    await settle(tester);
+    await picture(tester, 'faecher');
+    expect(find.textContaining('Seite 1 ('), findsNothing);
+    expect(tester.takeException(), isNull);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle(tester);
+    expect(find.byType(PageFan), findsNothing);
+  });
+
   testWidgets('die Einführung merkt sich alles', (tester) async {
     final prefs = await openHome(
       tester,
@@ -245,5 +556,72 @@ void main() {
     expect(Favorites.current.value.paper.dark, isFalse);
     expect(await Favorites.isWelcomeDone, isTrue);
     expect(find.text('Willkommen bei Inkaro'), findsNothing);
+  });
+
+  testWidgets('nach der Einführung kommt auf Wunsch das Tutorial', (
+    tester,
+  ) async {
+    await openHome(tester, const Size(1400, 900));
+    await tester.tap(find.byTooltip('Hilfe'));
+    await settle(tester);
+    await tester.tap(find.text('Einführung'));
+    await settle(tester);
+    for (var i = 0; i < 5; i++) {
+      await tester.tap(find.text('Weiter'));
+      await settle(tester);
+    }
+    await tester.tap(find.text('Tutorial ansehen'));
+    await settle(tester);
+    expect(find.byType(WelcomeDialog), findsNothing);
+    expect(find.byType(TutorialDialog), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('das Buch geht auf und ist danach wieder weg', (tester) async {
+    late BuildContext context;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (c) {
+            context = c;
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    void open() => openBook(
+      context,
+      from: const Rect.fromLTWH(20, 20, 100, 140),
+      cover: null,
+      color: Colors.indigo,
+      turned: ShelfBook.rest,
+    );
+    final cover = find.byWidgetPredicate(
+      (e) => e is ColoredBox && e.color == Colors.indigo,
+    );
+    open();
+    await tester.pump();
+    expect(cover, findsOneWidget);
+    await tester.pumpAndSettle();
+    expect(cover, findsNothing);
+    expect(tester.takeException(), isNull);
+
+    // Whoever wants no motion gets none.
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(disableAnimations: true),
+          child: Builder(
+            builder: (c) {
+              context = c;
+              return const SizedBox();
+            },
+          ),
+        ),
+      ),
+    );
+    open();
+    await tester.pump();
+    expect(cover, findsNothing);
   });
 }

@@ -267,12 +267,12 @@ class EraserToolbarView extends StatelessWidget implements PreferredSizeWidget {
           showSelectedIcon: false,
           segments: const [
             ButtonSegment(
-              value: .path,
+              value: .stroke,
               icon: PhosphorIcon(PhosphorIconsLight.eraser),
               label: Text('Nur die Stelle'),
             ),
             ButtonSegment(
-              value: .stroke,
+              value: .path,
               icon: PhosphorIcon(PhosphorIconsLight.broom),
               label: Text('Ganzer Strich'),
             ),

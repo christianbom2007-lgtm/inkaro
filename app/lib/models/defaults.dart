@@ -70,6 +70,15 @@ class DocumentDefaults {
     ),
   );
 
+  /// Its trail burns away behind the pen.
+  static LaserTool get laserPointer => LaserTool(
+    id: createUniqueId(),
+    strokeWidth: 6,
+    duration: .3,
+    hideDuration: 1.1,
+    animation: LaserAnimation.path,
+  );
+
   static List<Tool> createTools([SRGBColor? background]) =>
       [
             // What the device is used for comes first.
@@ -82,6 +91,7 @@ class DocumentDefaults {
             highlighter,
             EraserTool(id: createUniqueId(), mode: EraserMode.path),
             SelectTool(mode: SelectMode.lasso, id: createUniqueId()),
+            laserPointer,
             if (isWritingDevice) ...[
               LabelTool(id: createUniqueId()),
               HandTool(id: createUniqueId()),
@@ -102,7 +112,7 @@ class DocumentDefaults {
     'fountain': fountainPen,
     'pen': ballpointPen,
     'marker': highlighter,
-    'laser': Tool.laser(),
+    'laser': laserPointer,
     'label': Tool.label(),
     for (final mode in EraserMode.values)
       'eraser-${mode.name}': Tool.eraser(mode: mode),
@@ -138,6 +148,7 @@ class DocumentDefaults {
       ),
     ),
     'tape': Tool.tape(),
+    'secret': Tool.secret(),
     'mindmap': Tool.mindmap(),
     'er-model': Tool.diagram(),
     'ruler': Tool.ruler(),

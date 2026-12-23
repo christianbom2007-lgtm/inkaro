@@ -5,6 +5,7 @@ import 'package:butterfly/dialogs/connections.dart';
 import 'package:butterfly/dialogs/new_notebook.dart';
 import 'package:butterfly/models/cover.dart';
 import 'package:butterfly/dialogs/paper.dart';
+import 'package:butterfly/dialogs/tutorial.dart';
 import 'package:butterfly/models/paper.dart';
 import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/services/drive_sync.dart';
@@ -15,12 +16,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
 
 Future<void> showWelcome(BuildContext context) async {
-  await openDialog<void>(
+  final wantsTutorial = await openDialog<bool>(
     context: context,
     barrierDismissible: false,
     builder: (_) => const WelcomeDialog(),
   );
   await Favorites.finishWelcome();
+  if (wantsTutorial == true && context.mounted) await showTutorial(context);
 }
 
 /// The short introduction: everything can be picked by looking at it, takes
@@ -229,6 +231,11 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
       InputMapping.preset(PackAssetLocation(kCorePackFileName, 'marker')),
     ),
     (
+      'Laserpointer',
+      PhosphorIconsLight.flashlight,
+      InputMapping.preset(PackAssetLocation(kCorePackFileName, 'laser')),
+    ),
+    (
       'Auswählen',
       PhosphorIconsLight.lasso,
       InputMapping.preset(PackAssetLocation(kCorePackFileName, 'select-lasso')),
@@ -368,18 +375,30 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
                       onPressed: () => Navigator.of(context).pop(),
                       child: const Text('Überspringen'),
                     ),
-                    const Spacer(),
-                    if (_step > 0)
-                      TextButton(
-                        onPressed: () => setState(() => _step--),
-                        child: const Text('Zurück'),
+                    Expanded(
+                      child: Wrap(
+                        alignment: WrapAlignment.end,
+                        spacing: 8,
+                        runSpacing: 4,
+                        children: [
+                          if (_step > 0)
+                            TextButton(
+                              onPressed: () => setState(() => _step--),
+                              child: const Text('Zurück'),
+                            ),
+                          if (last)
+                            OutlinedButton(
+                              onPressed: () => Navigator.of(context).pop(true),
+                              child: const Text('Tutorial ansehen'),
+                            ),
+                          FilledButton(
+                            onPressed: () => last
+                                ? Navigator.of(context).pop()
+                                : setState(() => _step++),
+                            child: Text(last ? 'Los geht’s' : 'Weiter'),
+                          ),
+                        ],
                       ),
-                    const SizedBox(width: 8),
-                    FilledButton(
-                      onPressed: () => last
-                          ? Navigator.of(context).pop()
-                          : setState(() => _step++),
-                      child: Text(last ? 'Los geht’s' : 'Weiter'),
                     ),
                   ],
                 ),

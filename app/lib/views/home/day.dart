@@ -1,13 +1,17 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:butterfly/widgets/feel.dart';
+import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/services/drive_sync.dart';
 import 'package:butterfly/services/google_auth.dart';
 import 'package:butterfly/services/google_calendar.dart';
 import 'package:butterfly/services/google_tasks.dart';
 import 'package:butterfly/services/logger.dart';
+import 'package:butterfly/services/page_effects.dart';
 import 'package:butterfly/services/task_text.dart';
 import 'package:butterfly/services/weather.dart';
+import 'package:butterfly/views/home/sky.dart';
 import 'package:butterfly/views/home/tasks.dart';
 import 'package:butterfly/views/home/weather.dart';
 import 'package:butterfly/widgets/look.dart';
@@ -131,37 +135,11 @@ class _DayViewState extends State<DayView> with WidgetsBindingObserver {
     final today = dayOf(_now);
     final day = DateTime(today.year, today.month, today.day + _ahead);
     final texts = TextTheme.of(context);
-    final head = Row(
-      children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(switch (_now.hour) {
-                < 5 => 'Gute Nacht',
-                < 11 => 'Guten Morgen',
-                < 18 => 'Guten Tag',
-                _ => 'Guten Abend',
-              }, style: texts.headlineSmall),
-              const SizedBox(height: 2),
-              Text(
-                longDay(today),
-                style: texts.bodyLarge?.copyWith(
-                  color: ColorScheme.of(context).onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(width: 12),
-        Press(
-          child: FilledButton.tonalIcon(
-            onPressed: widget.onSheet,
-            icon: const Icon(PhosphorIconsLight.pencilSimpleLine),
-            label: const Text('Tagesnotiz'),
-          ),
-        ),
-      ],
+    final head = _Head(
+      now: _now,
+      today: today,
+      ahead: _ahead,
+      onSheet: widget.onSheet,
     );
     final weather = Appear(
       index: 2,
@@ -174,7 +152,7 @@ class _DayViewState extends State<DayView> with WidgetsBindingObserver {
     final tasks = Appear(
       index: 4,
       child: DayPanel(
-        padding: const EdgeInsets.fromLTRB(16, 16, 12, 8),
+        padding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
         child: TasksView.brief(onAll: widget.onTasks),
       ),
     );
@@ -190,12 +168,14 @@ class _DayViewState extends State<DayView> with WidgetsBindingObserver {
                   const SizedBox(height: 14),
                   SizedBox(
                     height: 224,
-                    child: ListView.separated(
-                      scrollDirection: Axis.horizontal,
-                      itemCount: widget.recent.length,
-                      separatorBuilder: (_, _) => const SizedBox(width: 16),
-                      itemBuilder: (_, i) =>
-                          SizedBox(width: 128, child: widget.recent[i]),
+                    child: SideFade(
+                      child: ListView.separated(
+                        scrollDirection: Axis.horizontal,
+                        itemCount: widget.recent.length,
+                        separatorBuilder: (_, _) => const SizedBox(width: 16),
+                        itemBuilder: (_, i) =>
+                            SizedBox(width: 128, child: widget.recent[i]),
+                      ),
                     ),
                   ),
                 ],
@@ -210,10 +190,7 @@ class _DayViewState extends State<DayView> with WidgetsBindingObserver {
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: EdgeInsets.fromLTRB(side, 4, side, 32),
           children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Appear(index: 0, child: head),
-            ),
+            Appear(index: 0, child: head),
             gap,
             Appear(
               index: 1,
@@ -251,6 +228,113 @@ class _DayViewState extends State<DayView> with WidgetsBindingObserver {
           ],
         );
       },
+    );
+  }
+}
+
+/// The greeting, in front of the sky as it is right now.
+class _Head extends StatelessWidget {
+  final DateTime now, today;
+  final int ahead;
+  final VoidCallback onSheet;
+  const _Head({
+    required this.now,
+    required this.today,
+    required this.ahead,
+    required this.onSheet,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final texts = TextTheme.of(context);
+    final alive = context.select<SettingsCubit, bool>(
+      (e) => PageEffect.sky.isOn(e.state),
+    );
+    final forecast = context.watch<Weather>().state.forecast;
+    // Another day is shown as it looks at noon.
+    final time = ahead == 0
+        ? now
+        : DateTime(today.year, today.month, today.day + ahead, 13);
+    final look = ahead == 0
+        ? SkyLook.at(now, forecast)
+        : SkyLook(time, forecast?.dayAt(time)?.sky ?? Sky.clear);
+    final hour = forecast?.hourAt(look.time);
+    final ink = alive ? Colors.white : null;
+    final row = Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(switch (now.hour) {
+                < 5 => 'Gute Nacht',
+                < 11 => 'Guten Morgen',
+                < 18 => 'Guten Tag',
+                _ => 'Guten Abend',
+              }, style: texts.headlineSmall?.copyWith(color: ink)),
+              const SizedBox(height: 2),
+              Text(
+                longDay(today),
+                style: texts.bodyLarge?.copyWith(
+                  color: ink ?? ColorScheme.of(context).onSurfaceVariant,
+                ),
+              ),
+              if (alive && hour != null && ahead == 0) ...[
+                const SizedBox(height: 10),
+                Text(
+                  '${hour.temperature.round()}°, ${hour.sky.label}',
+                  style: texts.titleMedium?.copyWith(color: ink),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        Press(
+          child: FilledButton.tonalIcon(
+            onPressed: onSheet,
+            icon: const Icon(PhosphorIconsLight.pencilSimpleLine),
+            label: const Text('Tagesnotiz'),
+          ),
+        ),
+      ],
+    );
+    if (!alive) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        child: row,
+      );
+    }
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(20),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: ExcludeSemantics(
+              child: AnimatedSwitcher(
+                duration: motion(context, 700),
+                layoutBuilder: (current, previous) => Stack(
+                  fit: StackFit.expand,
+                  children: [...previous, ?current],
+                ),
+                child: LivingSky(key: ValueKey((look.sky, ahead)), look: look),
+              ),
+            ),
+          ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 176),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(24, 20, 20, 20),
+              child: Align(
+                alignment: Alignment.bottomLeft,
+                heightFactor: 1,
+                child: row,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -365,10 +449,12 @@ class _DayStrip extends StatelessWidget {
         builder: (context, size) {
           const count = GoogleCalendar.days;
           final width = max(60.0, size.maxWidth / count);
-          return SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [for (var i = 0; i < count; i++) entry(i, width)],
+          return SideFade(
+            child: SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [for (var i = 0; i < count; i++) entry(i, width)],
+              ),
             ),
           );
         },
@@ -477,13 +563,7 @@ class _CalendarPanelState extends State<_CalendarPanel> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('Kalender', style: texts.titleMedium),
-                      if (line != null)
-                        Text(
-                          line,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: quiet,
-                        ),
+                      if (line != null) HangingText(line, style: quiet),
                     ],
                   ),
                 ),

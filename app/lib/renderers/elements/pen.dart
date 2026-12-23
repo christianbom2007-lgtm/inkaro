@@ -1,5 +1,8 @@
 part of '../renderer.dart';
 
+/// Marks a stroke that is only seen after rubbing over it.
+const secretInk = 'geheim';
+
 class PenRenderer extends Renderer<PenElement> {
   PenRenderer(super.element, [super.layer]);
 
@@ -36,6 +39,13 @@ class PenRenderer extends Renderer<PenElement> {
 
   /// Whether highlighters shine on a dark ground, as they do under black light.
   static bool glows = true;
+
+  /// Secret strokes are only hidden while that effect is on. Without it they
+  /// are ordinary ink, so nothing written with it is ever lost.
+  static bool hidesSecrets = false;
+
+  bool get isSecret => element.extra[secretInk] == true;
+  bool get isHidden => hidesSecrets && isSecret;
 
   bool get isGlowing => glows && onDarkGround && isHighlighter;
 
@@ -242,6 +252,8 @@ class PenRenderer extends Renderer<PenElement> {
     if (property.paint.previewColor.a > 0 && _cachedStrokePath != null) {
       final paint = _strokePaint.build(property.paint, rect, style: .fill)
         ..strokeCap = StrokeCap.round;
+      // A trace is left, or nobody would find it again.
+      if (isHidden) paint.color = paint.color.withValues(alpha: .07);
       _drawPath(canvas, _cachedStrokePath!, paint, combined: combined);
     }
   }
