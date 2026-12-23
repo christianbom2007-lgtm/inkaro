@@ -1,6 +1,18 @@
 """Aufgaben ohne Konto und das Widget auf dem Startbildschirm."""
 from geraet import *
 
+
+def tippen(text):
+    """Ist der Emulator langsam, kommt der erste Buchstabe doppelt an."""
+    for _ in range(3):
+        sh(f'input text {text}')
+        time.sleep(1.5)
+        if not visible(text[0] + text):
+            return
+        sh('input keyevent KEYCODE_MOVE_END ' + 'KEYCODE_DEL ' * (len(text) + 1))
+        time.sleep(1)
+
+
 prepare()
 out = adb('install', '-r', 'x64.apk', timeout=300)
 check('Installation', 'Success' in out, out.strip()[-200:])
@@ -25,7 +37,7 @@ check('Reiter „Aufgaben“ ist da', tap('Aufgaben'))
 shot('aufgaben-leer')
 labels()
 tap('Textfeld')
-sh('input text Milch')
+tippen('Milch')
 sh('input keyevent KEYCODE_ENTER')
 check('Aufgabe ohne Konto angelegt', wait_for('Milch', seconds=12))
 sh('cmd input_method hide 0; input keyevent KEYCODE_ESCAPE')
@@ -58,14 +70,14 @@ if tap('Mehr', exact=True) and tap('Widget auf den Startbildschirm', wait=4):
         time.sleep(2)
         check('App ist zu', not pid(), pid())
         if tap('Neue Aufgabe', wait=3):
-            sh('input text Brot')
+            tippen('Brot')
             time.sleep(1)
             shot('widget-neu')
             labels()
             tap('Morgen', exact=True, wait=1)
             tap('Hinzufügen', exact=True, wait=1)
             check('Das Mini-Fenster bleibt für die nächste offen', visible('hinzugefügt'))
-            sh('input text Eier')
+            tippen('Eier')
             tap('Hinzufügen', exact=True, wait=1)
             shot('widget-zwei')
             tap('Fertig', exact=True)

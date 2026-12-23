@@ -670,17 +670,20 @@ class _AppBarTitleState extends State<_AppBarTitle> {
                   final canSave =
                       currentIndex.saved == .unsaved ||
                       currentIndex.isSaveDelayed;
-                  return IconButton(
-                    icon: icon,
-                    tooltip: tooltip,
-                    onPressed: canSave
-                        ? () {
-                            Actions.maybeInvoke<SaveIntent>(
-                              context,
-                              SaveIntent(),
-                            );
-                          }
-                        : null,
+                  return SaysWhy(
+                    reason: canSave ? null : tooltip,
+                    child: IconButton(
+                      icon: icon,
+                      tooltip: tooltip,
+                      onPressed: canSave
+                          ? () {
+                              Actions.maybeInvoke<SaveIntent>(
+                                context,
+                                SaveIntent(),
+                              );
+                            }
+                          : null,
+                    ),
                   );
                 },
               ),

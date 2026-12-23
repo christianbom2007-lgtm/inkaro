@@ -6,6 +6,7 @@ import 'package:args/args.dart';
 import 'package:butterfly/services/page_code.dart';
 import 'package:butterfly/views/page_code.dart';
 import 'package:butterfly/widgets/look.dart';
+import 'package:butterfly/widgets/focus_ring.dart';
 import 'package:butterfly/widgets/motion.dart';
 import 'package:butterfly/services/favorites.dart';
 import 'package:butterfly/services/drive_sync.dart';
@@ -436,7 +437,9 @@ class ButterflyApp extends StatelessWidget {
                       glass: state.hasFlag(glassFlag),
                       strength: state.glassStrength,
                       child: ThemeReveal(
-                        child: TapOrigin(child: GlassTheme(child: child)),
+                        child: FocusRing(
+                          child: TapOrigin(child: GlassTheme(child: child)),
+                        ),
                       ),
                     ),
                   ),
