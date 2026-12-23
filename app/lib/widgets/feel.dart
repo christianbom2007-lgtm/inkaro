@@ -182,7 +182,15 @@ class SaysWhy extends StatefulWidget {
   /// Null while the button works.
   final String? reason;
   final Widget child;
-  const SaysWhy({super.key, required this.reason, required this.child});
+
+  /// Still works while the button does not, for example to put a tool away.
+  final VoidCallback? onLongPress;
+  const SaysWhy({
+    super.key,
+    required this.reason,
+    required this.child,
+    this.onLongPress,
+  });
 
   @override
   State<SaysWhy> createState() => _SaysWhyState();
@@ -211,7 +219,11 @@ class _SaysWhyState extends State<SaysWhy> {
                 setState(() => _asked++);
                 _tooltip.currentState?.ensureTooltipVisible();
               },
-        child: Shake(trigger: _asked == 0 ? null : _asked, child: widget.child),
+        onLongPress: reason == null ? null : widget.onLongPress,
+        child: Shake(
+          trigger: _asked == 0 ? null : _asked,
+          child: IgnorePointer(ignoring: reason != null, child: widget.child),
+        ),
       ),
     );
   }

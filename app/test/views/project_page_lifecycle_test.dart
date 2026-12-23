@@ -1,3 +1,4 @@
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/views/page_peek.dart';
 import 'package:butterfly/views/diagram.dart';
 import 'package:butterfly/views/mindmap.dart';
@@ -1377,6 +1378,24 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('a gray undo button says why', (tester) async {
+    tester.view.physicalSize = const Size(1400, 1100);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    await openEditor(tester);
+    final undo = find.byWidgetPredicate(
+      (e) => e is SaysWhy && e.reason == 'Nichts zum Rückgängigmachen',
+    );
+    await tester.ensureVisible(undo);
+    await tester.pumpAndSettle();
+    await tester.tap(undo);
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(find.text('Nichts zum Rückgängigmachen'), findsOneWidget);
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('floating header aligns without stretching the options toolbar', (
     tester,

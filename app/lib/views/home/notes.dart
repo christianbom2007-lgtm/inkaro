@@ -1,3 +1,4 @@
+import 'package:butterfly/dialogs/paper.dart';
 import 'package:butterfly/widgets/feel.dart';
 
 import 'dart:async';
@@ -1236,12 +1237,7 @@ class _PaperCard extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                FutureBuilder(
-                  future: paper.toImage(),
-                  builder: (_, snapshot) => snapshot.data == null
-                      ? const SizedBox.expand()
-                      : Image.memory(snapshot.data!, fit: BoxFit.contain),
-                ),
+                PaperImage(paper),
                 Material(
                   type: MaterialType.transparency,
                   child: InkWell(onTap: onTap),

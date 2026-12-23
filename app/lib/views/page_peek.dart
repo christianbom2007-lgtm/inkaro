@@ -362,10 +362,17 @@ class _PeekWindowState extends State<_PeekWindow> with WidgetsBindingObserver {
                               style: TextTheme.of(context).titleSmall,
                             ),
                           ),
-                          IconButton(
-                            icon: const Icon(PhosphorIconsLight.arrowSquareOut),
-                            tooltip: 'Diese Seite öffnen',
-                            onPressed: index < 0 ? null : _open,
+                          SaysWhy(
+                            reason: index < 0
+                                ? 'Diese Seite gibt es nicht mehr'
+                                : null,
+                            child: IconButton(
+                              icon: const Icon(
+                                PhosphorIconsLight.arrowSquareOut,
+                              ),
+                              tooltip: 'Diese Seite öffnen',
+                              onPressed: index < 0 ? null : _open,
+                            ),
                           ),
                           IconButton(
                             icon: const Icon(PhosphorIconsLight.x),

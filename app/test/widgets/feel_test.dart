@@ -97,6 +97,21 @@ void main() {
     await tester.pumpAndSettle();
   });
 
+  testWidgets('ein grauer Knopf lässt sich noch halten', (tester) async {
+    var held = 0;
+    await show(
+      tester,
+      SaysWhy(
+        reason: 'Nichts da',
+        onLongPress: () => held++,
+        child: IconButton(icon: const Icon(Icons.undo), onPressed: () {}),
+      ),
+    );
+    await tester.longPress(find.byIcon(Icons.undo), warnIfMissed: false);
+    await tester.pumpAndSettle();
+    expect(held, 1);
+  });
+
   testWidgets('Kopieren zeigt einen Haken und geht zurück', (tester) async {
     var copies = 0;
     await show(

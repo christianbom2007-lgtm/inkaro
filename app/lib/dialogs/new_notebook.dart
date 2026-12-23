@@ -201,12 +201,16 @@ class PreviewTile extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
   final Widget child;
+
+  /// The sheet lies on its long side.
+  final bool landscape;
   const PreviewTile({
     super.key,
     required this.label,
     required this.selected,
     required this.onTap,
     required this.child,
+    this.landscape = false,
   });
 
   @override
@@ -223,19 +227,24 @@ class PreviewTile extends StatelessWidget {
         child: Column(
           children: [
             Expanded(
-              child: Container(
-                clipBehavior: Clip.antiAlias,
-                foregroundDecoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(8),
-                  border: Border.all(
-                    color: selected ? colors.primary : colors.outlineVariant,
-                    width: selected ? 3 : 1,
+              child: Center(
+                child: Container(
+                  clipBehavior: Clip.antiAlias,
+                  foregroundDecoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(
+                      color: selected ? colors.primary : colors.outlineVariant,
+                      width: selected ? 3 : 1,
+                    ),
+                  ),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: AspectRatio(
+                    aspectRatio: landscape ? 1.414 : 1 / 1.414,
+                    child: child,
                   ),
                 ),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: AspectRatio(aspectRatio: 1 / 1.414, child: child),
               ),
             ),
             const SizedBox(height: 4),

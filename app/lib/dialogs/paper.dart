@@ -226,6 +226,7 @@ class _PaperDialogState extends State<PaperDialog> {
                           PreviewTile(
                             key: ValueKey(paper.name),
                             label: paper.shortName,
+                            landscape: paper.landscape,
                             selected: paper.name == _paper?.name,
                             onTap: () => setState(() => _paper = paper),
                             child: PaperImage(paper),
@@ -275,17 +276,23 @@ class PaperImage extends StatelessWidget {
   const PaperImage(this.paper, {super.key});
 
   @override
-  Widget build(BuildContext context) => FutureBuilder(
-    future: paper.toImage(),
-    builder: (context, snapshot) => snapshot.data == null
-        ? const SizedBox.expand()
-        // The upper corner, large enough to tell the rulings apart.
-        : Image.memory(
-            snapshot.data!,
-            fit: BoxFit.none,
-            scale: 1.6,
-            alignment: Alignment.topLeft,
-            gaplessPlayback: true,
-          ),
+  Widget build(BuildContext context) => ColoredBox(
+    // The sheet itself is there at once, its lines follow.
+    color: Color(paper.color.value),
+    child: FutureBuilder(
+      future: paper.toCorner(),
+      builder: (context, snapshot) => AnimatedOpacity(
+        opacity: snapshot.data == null ? 0 : 1,
+        duration: const Duration(milliseconds: 160),
+        child: RawImage(
+          image: snapshot.data,
+          fit: BoxFit.none,
+          scale: 1.6,
+          alignment: Alignment.topLeft,
+          width: double.infinity,
+          height: double.infinity,
+        ),
+      ),
+    ),
   );
 }

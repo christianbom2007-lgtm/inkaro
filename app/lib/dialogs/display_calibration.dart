@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/cubits/transform.dart';
 import 'package:butterfly/helpers/actual_size.dart';
 import 'package:butterfly/helpers/number.dart';
@@ -302,9 +303,12 @@ class _DisplayCalibrationDialogState extends State<DisplayCalibrationDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: Text(MaterialLocalizations.of(context).cancelButtonLabel),
         ),
-        FilledButton(
-          onPressed: _zoom == null ? null : _submit,
-          child: Text(l10n.save),
+        SaysWhy(
+          reason: _zoom == null ? 'Trage zuerst ein, was du misst' : null,
+          child: FilledButton(
+            onPressed: _zoom == null ? null : _submit,
+            child: Text(l10n.save),
+          ),
         ),
       ],
     );

@@ -14,14 +14,14 @@
 - [x] Ältere Fassungen ansehen und zurückholen
 - [x] Scannen: Foto entzerren, als neue Seite oder als Bild auf der Seite
 - [x] Bilder: Ziehen und Ablegen, Zwischenablage, Zuschneiden
-- [ ] Zwei Seiten nebeneinander, geteilter Bildschirm
+- [x] Seite daneben: ein zweites Blatt im Fenster auf der Seite, auch zum Herausziehen
 - [x] Whiteboards aus dem Notizbuch verlinken und öffnen
 - [x] Mindmaps
 - [x] Tabellen auf dem Papier: Spalten vorher wählen, Größe ändern
 - [x] Tippen genau auf den Linien, Umbruch am Rand
 - [x] Seite als JPG, PNG, PDF; ganzes Notizbuch; Komprimierung
 - [x] Obsidian unter Windows: Notizen als PDF und Markdown in den Vault, Aufgaben
-- [ ] Widgets für den Startbildschirm
+- [x] Widgets für den Startbildschirm (auf Android 14 bis 16 im Emulator geprüft)
 - [x] Fehlerprotokoll in den Einstellungen mit einem Knopf zum Kopieren
 - [x] Windows- und Android-Paket: Bauanleitung in .github/workflows/inkaro.yml
 
@@ -71,3 +71,11 @@
 - [x] Jede verbliebene Einstellung einzeln geprüft; „Im Vollbild starten“ war ohne Wirkung und geht jetzt
 - [ ] Flüssigkeit auf dem echten Tablet messen
 - [ ] Stift, Stifttaste und Kamera auf dem echten Tablet prüfen
+- [x] Aufgaben als eigener Bereich und als Widget, mit und ohne Google
+- [x] Zu jedem Notizbuch in Google Drive auf Wunsch zusätzlich ein PDF
+- [x] Tagesseite, Landkarte der Notizen, QR-Code auf dem Ausdruck
+- [x] Echte Tinte, Umblättern, Radierkrümel, Zerknüllen, Leuchtstifte, Titelblätter mit Tiefe
+- [x] ER-Modelle mit Symbolen und Verbindungen
+- [x] Papier wechseln, ohne dass etwas Geschriebenes verloren geht
+- [x] Ein grauer Knopf sagt beim Antippen, was fehlt
+- [ ] Stift, Neigung und Widget auf dem echten Tablet prüfen

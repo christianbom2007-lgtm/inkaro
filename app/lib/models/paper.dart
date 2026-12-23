@@ -1,11 +1,11 @@
 import 'dart:convert';
 import 'dart:math';
-import 'dart:typed_data';
+import 'dart:ui' as ui;
 
-import 'package:butterfly/models/cover.dart';
 import 'package:butterfly/models/writing_lines.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:dart_leap/dart_leap.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 const unitsPerMm = 96 / 25.4;
 
@@ -274,11 +274,27 @@ class Paper {
     return (buffer..write('</g></svg>')).toString();
   }
 
-  static final _images = <String, Future<Uint8List>>{};
+  static final _corners = <String, Future<ui.Image>>{};
 
-  /// A small picture for lists.
-  Future<Uint8List> toImage() =>
-      _images.putIfAbsent(name, () => renderSvg(toSvg(), 480));
+  /// The size of [toCorner].
+  static const cornerSize = ui.Size(320, 452);
+
+  /// The upper corner for lists, large enough to tell the rulings apart.
+  Future<ui.Image> toCorner() => _corners.putIfAbsent(name, () async {
+    final info = await vg.loadPicture(SvgStringLoader(toSvg()), null);
+    final recorder = ui.PictureRecorder();
+    ui.Canvas(recorder)
+      ..scale(480 / size.width)
+      ..drawPicture(info.picture);
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(
+      cornerSize.width.round(),
+      cornerSize.height.round(),
+    );
+    info.picture.dispose();
+    picture.dispose();
+    return image;
+  });
 
   /// The same sheet in dark or light.
   Paper toned(bool dark) {

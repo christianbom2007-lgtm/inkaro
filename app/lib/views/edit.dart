@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/widgets/look.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
@@ -434,104 +435,120 @@ class _EditToolbarState extends State<EditToolbar> {
                                                 ? 4.0
                                                 : 0.0,
                                           ),
-                                          child: OptionButton(
-                                            tooltip: tooltip,
-                                            filled: widget.edgeAttached,
-                                            onLongPressed:
-                                                selected || highlighted
+                                          child: SaysWhy(
+                                            reason: status != .disabled
                                                 ? null
-                                                : () => context
-                                                      .read<ToolCubit>()
+                                                : tool is UndoTool
+                                                ? 'Nichts zum Rückgängigmachen'
+                                                : tool is RedoTool
+                                                ? 'Nichts zum Wiederholen'
+                                                : null,
+                                            onLongPress: () => context
+                                                .read<ToolCubit>()
+                                                .insertSelection(tool, true),
+                                            child: OptionButton(
+                                              tooltip: tooltip,
+                                              filled: widget.edgeAttached,
+                                              onLongPressed:
+                                                  selected || highlighted
+                                                  ? null
+                                                  : () => context
+                                                        .read<ToolCubit>()
+                                                        .insertSelection(
+                                                          tool,
+                                                          true,
+                                                        ),
+                                              onSecondaryPressed: () => context
+                                                  .read<ToolCubit>()
+                                                  .changeSelection(tool),
+                                              focussed: shortcuts.contains(
+                                                InputMapping(i),
+                                              ),
+                                              selected:
+                                                  selected ||
+                                                  currentIndex
+                                                      .toggleableHandlers
+                                                      .containsKey(i),
+                                              showBottom:
+                                                  selected && !tool.isAction(),
+                                              highlighted: highlighted,
+                                              bottomIcon:
+                                                  selected && !tool.isAction()
+                                                  ? PhosphorIcon(
+                                                      tool is EraserTool
+                                                          ? PhosphorIconsLight
+                                                                .swap
+                                                          : isMobile
+                                                          ? PhosphorIconsLight
+                                                                .caretUp
+                                                          : switch (settings
+                                                                .toolbarPosition) {
+                                                              .top || .inline =>
+                                                                PhosphorIconsLight
+                                                                    .caretDown,
+                                                              .bottom =>
+                                                                PhosphorIconsLight
+                                                                    .caretUp,
+                                                              .left =>
+                                                                PhosphorIconsLight
+                                                                    .caretRight,
+                                                              .right =>
+                                                                PhosphorIconsLight
+                                                                    .caretLeft,
+                                                            },
+                                                    )
+                                                  : null,
+                                              selectedIcon: _buildIcon(
+                                                handlerIcon ??
+                                                    tool.icon(filled: true),
+                                                size,
+                                                color,
+                                              ),
+                                              icon: _buildIcon(
+                                                handlerIcon ?? tool.icon(),
+                                                size,
+                                                color,
+                                              ),
+                                              onPressed: () {
+                                                if (_mouseState ==
+                                                    _MouseState.multi) {
+                                                  cubit.toolCubit
                                                       .insertSelection(
                                                         tool,
                                                         true,
+                                                      );
+                                                } else if (!selected ||
+                                                    temp != null) {
+                                                  cubit.toolCubit
+                                                      .resetSelection();
+                                                  cubit.toolCubit.changeTool(
+                                                    cubit,
+                                                    bloc,
+                                                    index: i,
+                                                    context: context,
+                                                  );
+                                                } else if (tool is EraserTool) {
+                                                  // Tapping the eraser again switches between
+                                                  // whole strokes and the touched spot.
+                                                  bloc.add(
+                                                    ToolsChanged([
+                                                      tool.copyWith(
+                                                        mode:
+                                                            tool.mode == .stroke
+                                                            ? .path
+                                                            : .stroke,
                                                       ),
-                                            onSecondaryPressed: () => context
-                                                .read<ToolCubit>()
-                                                .changeSelection(tool),
-                                            focussed: shortcuts.contains(
-                                              InputMapping(i),
+                                                    ]),
+                                                  );
+                                                } else {
+                                                  cubit.toolCubit
+                                                      .changeSelection(
+                                                        tool,
+                                                        true,
+                                                      );
+                                                }
+                                              },
                                             ),
-                                            selected:
-                                                selected ||
-                                                currentIndex.toggleableHandlers
-                                                    .containsKey(i),
-                                            showBottom:
-                                                selected && !tool.isAction(),
-                                            highlighted: highlighted,
-                                            bottomIcon:
-                                                selected && !tool.isAction()
-                                                ? PhosphorIcon(
-                                                    tool is EraserTool
-                                                        ? PhosphorIconsLight
-                                                              .swap
-                                                        : isMobile
-                                                        ? PhosphorIconsLight
-                                                              .caretUp
-                                                        : switch (settings
-                                                              .toolbarPosition) {
-                                                            .top || .inline =>
-                                                              PhosphorIconsLight
-                                                                  .caretDown,
-                                                            .bottom =>
-                                                              PhosphorIconsLight
-                                                                  .caretUp,
-                                                            .left =>
-                                                              PhosphorIconsLight
-                                                                  .caretRight,
-                                                            .right =>
-                                                              PhosphorIconsLight
-                                                                  .caretLeft,
-                                                          },
-                                                  )
-                                                : null,
-                                            selectedIcon: _buildIcon(
-                                              handlerIcon ??
-                                                  tool.icon(filled: true),
-                                              size,
-                                              color,
-                                            ),
-                                            icon: _buildIcon(
-                                              handlerIcon ?? tool.icon(),
-                                              size,
-                                              color,
-                                            ),
-                                            onPressed: () {
-                                              if (_mouseState ==
-                                                  _MouseState.multi) {
-                                                cubit.toolCubit.insertSelection(
-                                                  tool,
-                                                  true,
-                                                );
-                                              } else if (!selected ||
-                                                  temp != null) {
-                                                cubit.toolCubit
-                                                    .resetSelection();
-                                                cubit.toolCubit.changeTool(
-                                                  cubit,
-                                                  bloc,
-                                                  index: i,
-                                                  context: context,
-                                                );
-                                              } else if (tool is EraserTool) {
-                                                // Tapping the eraser again switches between
-                                                // whole strokes and the touched spot.
-                                                bloc.add(
-                                                  ToolsChanged([
-                                                    tool.copyWith(
-                                                      mode: tool.mode == .stroke
-                                                          ? .path
-                                                          : .stroke,
-                                                    ),
-                                                  ]),
-                                                );
-                                              } else {
-                                                cubit.toolCubit.changeSelection(
-                                                  tool,
-                                                  true,
-                                                );
-                                              }
-                                            },
                                           ),
                                         );
                                       },

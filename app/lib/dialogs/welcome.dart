@@ -4,6 +4,7 @@ import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/dialogs/connections.dart';
 import 'package:butterfly/dialogs/new_notebook.dart';
 import 'package:butterfly/models/cover.dart';
+import 'package:butterfly/dialogs/paper.dart';
 import 'package:butterfly/models/paper.dart';
 import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/services/drive_sync.dart';
@@ -271,12 +272,8 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
                   label: paper.name.replaceFirst(RegExp(r' dunkel$'), ''),
                   selected: paper.name == _favorites.paper.name,
                   onTap: () => _save(_favorites.copyWith(paper: paper)),
-                  child: FutureBuilder(
-                    future: paper.toImage(),
-                    builder: (_, snapshot) => snapshot.data == null
-                        ? const SizedBox.expand()
-                        : Image.memory(snapshot.data!, fit: BoxFit.cover),
-                  ),
+                  landscape: paper.landscape,
+                  child: PaperImage(paper),
                 ),
             ],
           ),
