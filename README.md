@@ -16,9 +16,9 @@
   &nbsp;·&nbsp; <a href="DATENSCHUTZ.md">Datenschutz</a>
 </p>
 
-[![Ausschnitte aus dem Film: Startseite, Schreiben, Marker, Mindmap, Windows, Kalender](docs/bilder/film.webp)](https://github.com/christianbom2007-lgtm/inkaro/releases/tag/film)
+[![Ausschnitte aus dem Film: Startseite, Schreiben, Marker, Mindmap, Windows, Kalender](docs/bilder/film.webp)](docs/film/inkaro-deutsch.mp4)
 
-<p align="center">Der ganze Film dauert 82 Sekunden: <a href="https://github.com/christianbom2007-lgtm/inkaro/releases/download/film/Inkaro_Film_Deutsch.mp4">deutsch</a> oder <a href="https://github.com/christianbom2007-lgtm/inkaro/releases/download/film/Inkaro_Film_Englisch.mp4">englisch</a></p>
+<p align="center">Der ganze Film dauert 82 Sekunden: <a href="docs/film/inkaro-deutsch.mp4">deutsch</a> oder <a href="docs/film/inkaro-englisch.mp4">englisch</a></p>
 
 Inkaro ist für Vorlesung und Schule gemacht: das Skript öffnen, daneben mitschreiben, Wichtiges markieren und später am Computer alles wiederfinden. Geschrieben wird auf dem Tablet mit dem Stift, gelesen und getippt auch unter Windows. Am Computer reichen Maus und Tastatur: Rechtsklick, mehrere Notizbücher auswählen, Dateien ins Fenster ziehen, und F1 zeigt alle Tastenkürzel. Wer Obsidian benutzt, hat seine Notizbücher dort automatisch als PDF und Notiz.
 
