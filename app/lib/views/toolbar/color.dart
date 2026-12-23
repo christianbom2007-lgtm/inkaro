@@ -1,5 +1,6 @@
 import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/cubits/settings.dart';
+import 'package:butterfly/dialogs/art.dart';
 import 'package:butterfly/models/quick_colors.dart';
 import 'package:butterfly/views/toolbar/view.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
@@ -12,7 +13,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../bloc/document_bloc.dart';
 
-enum ColorPickerToolbarAction { delete, pin, eyeDropper }
+enum ColorPickerToolbarAction { delete, pin, eyeDropper, matching }
 
 /// A small bar for the pen in use: a few widths, a few colours, and the whole
 /// spectrum behind the plus.
@@ -88,6 +89,14 @@ class _ColorToolbarViewState extends State<ColorToolbarView> {
                   onPressed: () => close(ColorPickerToolbarAction.eyeDropper),
                   child: Text(loc.eyeDropper),
                 ),
+              if (index == null)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 8),
+                  child: OutlinedButton(
+                    onPressed: () => close(ColorPickerToolbarAction.matching),
+                    child: const Text('Passende Farben'),
+                  ),
+                ),
             ],
             primaryActions: index != null
                 ? null
@@ -103,6 +112,20 @@ class _ColorToolbarViewState extends State<ColorToolbarView> {
     switch (response.action) {
       case .eyeDropper:
         widget.onEyeDropper?.call(context);
+        return;
+      case .matching:
+        final color = await showMatchingColors(
+          context,
+          response.toColor(),
+          toBar: (colors) => _save([
+            ..._colors,
+            for (final color in colors)
+              if (!_colors.contains(color.toSRGB())) color.toSRGB(),
+          ]),
+        );
+        if (color == null || !mounted) return;
+        await settingsCubit.addRecentColors(color.toSRGB());
+        widget.onChanged(color.toSRGB());
         return;
       case .delete:
         await _save([..._colors]..removeAt(index!));

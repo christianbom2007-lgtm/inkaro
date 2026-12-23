@@ -1462,7 +1462,7 @@ List<Widget> _buildTemplateMenuChildren(
       },
     ),
     if (!isCore)
-      SubmenuButton(
+      SubMenu(
         leadingIcon: const PhosphorIcon(PhosphorIconsLight.download),
         menuChildren: [
           MenuItemButton(

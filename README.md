@@ -75,6 +75,7 @@ Wer den Stift am Ende eines Strichs kurz still hält, bekommt eine gerade Linie 
 - Getippter Text genau auf den Linien des Papiers
 - Zum Zeichnen eine eigene Gruppe, die sonst nicht im Weg steht: Bleistift, Kreide, Pinsel und andere Spitzen, eine Pinselwerkstatt, ruhige Hand, Symmetrie und Mandala, Hilfen für die Perspektive, Flächen füllen und verwischen
 - Ebenen mit Deckkraft, Sperre, Mischmodus und Umrissmaske, dazu eine blasse Ebene zum Abpausen
+- Ein Bild zum Abpausen unterlegen oder als Vorlage daneben zeigen, das Blatt im Spiegel prüfen, passende Farben finden, auch aus einem Foto, und die Entstehung als Zeitraffer ansehen oder als GIF speichern
 
 ### Lernen und Rechnen
 

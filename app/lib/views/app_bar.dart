@@ -437,8 +437,15 @@ class _AppBarTitleState extends State<_AppBarTitle> {
                     constraints: BoxConstraints(
                       maxWidth: (constraints.maxWidth - 16).clamp(
                         100.0,
-                        // Wide screens have room for longer names.
-                        constraints.maxWidth > 1000 ? 500.0 : 440.0,
+                        // Wide screens have room for longer names, and so has
+                        // a bar without tools in it.
+                        !widget.floating &&
+                                !settings.isInline &&
+                                !optionsInHeader(context, settings)
+                            ? 620.0
+                            : constraints.maxWidth > 1000
+                            ? 500.0
+                            : 440.0,
                       ),
                     ),
                     child: widget.floating
@@ -633,8 +640,14 @@ class _AppBarTitleState extends State<_AppBarTitle> {
                                 _nameFocusNode.hasFocus &&
                                 currentNameFilePath !=
                                     currentIndex.location.path;
+                            // The same name twice says nothing.
+                            final sameName =
+                                currentIndex.location.pathWithoutLeadingSlash
+                                    .replaceFirst(RegExp(r'\.t?bfly$'), '') ==
+                                _nameController.text;
                             if (!showCurrentNameFilePath &&
                                 (widget.floating ||
+                                    sameName ||
                                     currentIndex.location.isEmpty &&
                                         area == null)) {
                               return SizedBox();
@@ -1036,7 +1049,7 @@ class MainPopupMenu extends StatelessWidget {
                                 child: const Text('Importe dunkel'),
                               ),
                             ),
-                          SubmenuButton(
+                          SubMenu(
                             menuChildren: [
                               MenuItemButton(
                                 leadingIcon: const PhosphorIcon(
@@ -1185,7 +1198,7 @@ class MainPopupMenu extends StatelessWidget {
                             child: Text(AppLocalizations.of(context).export),
                           ),
                         ],
-                        SubmenuButton(
+                        SubMenu(
                           leadingIcon: const PhosphorIcon(
                             PhosphorIconsLight.eye,
                           ),
@@ -1271,7 +1284,7 @@ class MainPopupMenu extends StatelessWidget {
                           child: const Text('Ansicht'),
                         ),
                         if (saveState.embedding == null)
-                          SubmenuButton(
+                          SubMenu(
                             leadingIcon: const PhosphorIcon(
                               PhosphorIconsLight.filePlus,
                               textDirection: .ltr,
@@ -1321,7 +1334,7 @@ class MainPopupMenu extends StatelessWidget {
                                 ),
                               ),
 
-                              SubmenuButton(
+                              SubMenu(
                                 menuChildren: settings.history
                                     .map(
                                       (e) => MenuItemButton(
@@ -1429,7 +1442,7 @@ class MainPopupMenu extends StatelessWidget {
                             ),
                           if (context.read<SettingsCubit>().state.designs
                               case final designs when designs.isNotEmpty)
-                            SubmenuButton(
+                            SubMenu(
                               leadingIcon: const PhosphorIcon(
                                 PhosphorIconsLight.swatches,
                               ),

@@ -44,6 +44,43 @@ void main() {
     expect(typedText(note).first.$2, 'Test');
   }, timeout: const Timeout(Duration(seconds: 40)));
 
+  test('Ebenen sehen auch außerhalb der Notiz so aus wie darin', () async {
+    var note = await buildNotebook('Test', Paper.standard, Cover.all.first);
+    final id = note.getPages(true).last;
+    PenElement line(String id, double y) => PenElement(
+      id: id,
+      points: [PathPoint(300, y), PathPoint(500, y)],
+      property: const PenProperty(strokeWidth: 12, thinning: 0),
+    );
+    note = note
+        .setPage(
+          note
+              .getPage(id)!
+              .copyWith(
+                layers: [
+                  DocumentLayer(
+                    id: 'blass',
+                    opacity: .2,
+                    content: [line('1', 303)],
+                  ),
+                  DocumentLayer(id: 'weg', content: [line('2', 503)]),
+                ],
+              ),
+          id,
+        )
+        .$1;
+    final image = await drawPage(
+      note,
+      note.getPage(id)!,
+      scaleFor: (_) => 1,
+      invisibleLayers: {'weg'},
+    );
+    final data = (await image.toByteData())!;
+    int light(int x, int y) => data.getUint8((y * image.width + x) * 4);
+    expect(light(400, 303), inInclusiveRange(150, 235));
+    expect(light(400, 503), greaterThan(235));
+  }, timeout: const Timeout(Duration(seconds: 40)));
+
   test('unveränderte Seiten kommen aus dem alten PDF', () async {
     final folder = Directory.systemTemp.createTempSync('inkaro');
     addTearDown(() => folder.deleteSync(recursive: true));

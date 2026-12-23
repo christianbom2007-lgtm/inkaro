@@ -1305,7 +1305,7 @@
   "@lasso": {
     "description": "Lasso tool"
   },
-  "hideUI": "UI ausblenden",
+  "hideUI": "Leisten ausblenden",
   "density": "Dichte",
   "@density": {
     "description": "Choose how compact the interface should be"

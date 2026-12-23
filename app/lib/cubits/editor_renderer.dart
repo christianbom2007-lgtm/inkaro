@@ -1240,9 +1240,26 @@ class RendererCubit(
         e.buildSvg(xml, document, page, rect);
       }
     }
+    // Layers that are more than laid on top become groups of their own.
+    final layers = page.layers;
+    final styled = layers.any((e) => !e.isPlain);
+    String? open;
+    var openAt = svg.children.length;
+    final written = <String>{};
+    void close() {
+      final index = layers.indexWhere((e) => e.id == open);
+      if (!styled || index < 0 || svg.children.length == openAt) return;
+      _groupSvgLayer(svg, defs, openAt, layers, index, written);
+    }
+
     for (var e in cameraViewport?.unbakedElements ?? rendererCubit.renderers) {
       if ((invisibleLayers?.contains(e.layer) ?? false) || !e.isVisible(rect)) {
         continue;
+      }
+      if (styled && e.layer != open) {
+        close();
+        open = e.layer;
+        openAt = svg.children.length;
       }
       final firstChild = svg.children.length;
       // Visibility is handled against the transformed viewport above. Passing
@@ -1264,6 +1281,7 @@ class RendererCubit(
         _wrapSvgChildren(svg, firstChild, elementTransform.toString());
       }
     }
+    close();
     _wrapSvgChildren(svg, firstCameraChild, _svgCameraTransform(transform));
     if (defs.children.isEmpty) defs.remove();
     return xml;
@@ -1299,6 +1317,50 @@ class RendererCubit(
     final vertical = transform.globalToLocal(const Offset(0, 1)) - zero;
     return 'matrix(${horizontal.dx} ${horizontal.dy} '
         '${vertical.dx} ${vertical.dy} ${zero.dx} ${zero.dy})';
+  }
+
+  void _groupSvgLayer(
+    XmlElement svg,
+    XmlElement defs,
+    int start,
+    List<DocumentLayer> layers,
+    int index,
+    Set<String> written,
+  ) {
+    final layer = layers[index];
+    final isBase = index + 1 < layers.length && layers[index + 1].masked;
+    if (layer.isPlain && !isBase) return;
+    final group = XmlElement(XmlName.parts('g'));
+    if (layer.opacity < 1) group.setAttribute('opacity', '${layer.opacity}');
+    final blend = switch (layer.blend) {
+      .normal => null,
+      .add => 'plus-lighter',
+      final blend => blend.name,
+    };
+    if (blend != null) group.setAttribute('style', 'mix-blend-mode:$blend');
+    if (isBase && !layer.masked) {
+      group.setAttribute('id', 'layer-$index');
+      written.add('$index');
+    }
+    if (layer.masked && index > 0) {
+      var base = index - 1;
+      while (base > 0 && layers[base].masked) {
+        base--;
+      }
+      final mask = defs.createElement(
+        'mask',
+        attributes: {'id': 'mask-$index', 'style': 'mask-type:alpha'},
+      );
+      // Without anything below, nothing of it shows.
+      if (written.contains('$base')) {
+        mask.createElement('use', attributes: {'xlink:href': '#layer-$base'});
+      }
+      group.setAttribute('mask', 'url(#mask-$index)');
+    }
+    final children = svg.children.skip(start).toList(growable: false);
+    svg.children.removeRange(start, svg.children.length);
+    group.children.addAll(children);
+    svg.children.add(group);
   }
 
   void _wrapSvgChildren(XmlElement parent, int start, String transform) {

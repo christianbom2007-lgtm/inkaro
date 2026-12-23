@@ -8,6 +8,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_leap/l10n/leap_localizations.dart';
 import 'package:butterfly/widgets/symbol.dart';
 
+import '../../dialogs/art.dart';
 import '../../dialogs/delete.dart';
 import '../../dialogs/layer_look.dart';
 import '../../widgets/editable_list_tile.dart';
@@ -218,7 +219,7 @@ class _LayersViewState extends State<LayersView> {
                       actions: [
                         ...layerLookActions(context, state, layer),
                         if (layers.length > 1)
-                          SubmenuButton(
+                          SubMenu(
                             leadingIcon: const PhosphorIcon(
                               PhosphorIconsLight.stack,
                             ),
@@ -331,20 +332,31 @@ class _LayersViewState extends State<LayersView> {
                 alignment: Alignment.bottomCenter,
                 child: Padding(
                   padding: const EdgeInsets.all(createButtonMargin),
-                  child: FloatingActionButton.extended(
-                    label: Text(LeapLocalizations.of(context).create),
-                    icon: const PhosphorIcon(PhosphorIconsLight.plus),
-                    backgroundColor: ColorScheme.of(context).secondary,
-                    foregroundColor: ColorScheme.of(context).onSecondary,
-                    onPressed: () async {
-                      final bloc = context.read<DocumentBloc>();
-                      final state = bloc.state;
-                      if (state is! DocumentLoadSuccess) return;
-                      final id = createUniqueId();
-                      bloc
-                        ..add(LayerCreated(id: id, pageName: state.pageName))
-                        ..add(CurrentLayerChanged(id));
-                    },
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const DrawingAidsButton(),
+                      const SizedBox(width: 8),
+                      Flexible(
+                        child: FloatingActionButton.extended(
+                          label: Text(LeapLocalizations.of(context).create),
+                          icon: const PhosphorIcon(PhosphorIconsLight.plus),
+                          backgroundColor: ColorScheme.of(context).secondary,
+                          foregroundColor: ColorScheme.of(context).onSecondary,
+                          onPressed: () async {
+                            final bloc = context.read<DocumentBloc>();
+                            final state = bloc.state;
+                            if (state is! DocumentLoadSuccess) return;
+                            final id = createUniqueId();
+                            bloc
+                              ..add(
+                                LayerCreated(id: id, pageName: state.pageName),
+                              )
+                              ..add(CurrentLayerChanged(id));
+                          },
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),

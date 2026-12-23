@@ -5,6 +5,7 @@ import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/cubits/transform.dart';
+import 'package:butterfly/dialogs/art.dart';
 import 'package:butterfly/models/viewport.dart';
 import 'package:butterfly/renderers/renderer.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
@@ -14,6 +15,7 @@ import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:lw_file_system/lw_file_system.dart';
 import 'package:material_leap/material_leap.dart';
 import 'package:mocktail/mocktail.dart';
@@ -202,5 +204,64 @@ void main() {
     await tester.pump(kDoubleTapTimeout);
     await tester.pumpAndSettle();
     expect((bloc.state as DocumentLoadSuccess).currentLayer, 'top');
+  });
+
+  test('ein Bild zum Abpausen liegt blass und fest darunter', () async {
+    final fileSystem = MockButterflyFileSystem();
+    final settingsCubit = fileSystem.settingsCubit as MockSettingsCubit;
+    when(() => settingsCubit.state)
+        .thenReturn(const ButterflySettings(autosave: false));
+    when(() => settingsCubit.stream).thenAnswer((_) => const Stream.empty());
+    final page = DocumentPage(
+      layers: [
+        const DocumentLayer(id: 'a'),
+        const DocumentLayer(id: 'b'),
+      ],
+    );
+    final editorController = EditorController(
+      settingsCubit,
+      TransformCubit(1),
+      const CameraViewport.unbaked(width: 100, height: 100),
+    );
+    editorController.rendererCubit.enableDirectRendering();
+    final windowCubit = WindowCubit(fullScreen: false);
+    final (data, pageName) = NoteData(Archive()).setPage(page, 'Page');
+    final bloc = DocumentBloc(
+      fileSystem,
+      editorController,
+      windowCubit,
+      data,
+      const AssetLocation(path: 'abpausen.bfly'),
+      null,
+      page,
+      pageName,
+    );
+    bloc.add(const CurrentLayerChanged('b'));
+    await bloc.stream.firstWhere(
+      (e) => e is DocumentLoadSuccess && e.currentLayer == 'b',
+    );
+    final png = img.encodePng(img.Image(width: 40, height: 20));
+    await placeTracing(
+      bloc,
+      png,
+      const Size(40, 20),
+      const Rect.fromLTWH(100, 100, 400, 400),
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 300));
+    final state = bloc.state as DocumentLoadSuccess;
+    expect(state.page.layers.map((e) => e.name), ['', 'Vorlage', '']);
+    final layer = state.page.layers[1];
+    expect((layer.opacity, layer.locked), (.35, true));
+    expect(state.currentLayer, 'b');
+    final image = layer.content.single as ImageElement;
+    // As wide as there is room, and in the middle of it.
+    expect(image.position, const Point(100.0, 200.0));
+    expect(
+      image.constraints,
+      const ElementConstraints.scaled(scaleX: 10, scaleY: 10),
+    );
+    await bloc.close();
+    await editorController.close();
+    await windowCubit.close();
   });
 }

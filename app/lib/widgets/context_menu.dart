@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:animations/animations.dart';
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/cubits/settings.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -160,7 +161,7 @@ Widget buildMenuItem(
               builder: (context, controller, child) =>
                   buildItemWidget(controller.toggle),
             )
-          : SubmenuButton(
+          : SubMenu(
               menuChildren: entry.children,
               leadingIcon: entry.icon,
               trailingIcon: showCaret

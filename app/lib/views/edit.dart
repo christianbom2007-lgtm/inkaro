@@ -749,7 +749,7 @@ class _EditToolbarState extends State<EditToolbar> {
                                                   .document,
                                             ),
                                           ),
-                                          SubmenuButton(
+                                          SubMenu(
                                             leadingIcon: const PhosphorIcon(
                                               PhosphorIconsLight.lockKey,
                                             ),

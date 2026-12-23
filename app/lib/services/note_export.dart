@@ -68,6 +68,9 @@ Future<ui.Image> drawPage(
 
   /// The shape of the picture where no sheet gives one.
   double? ratio,
+
+  /// Without it everything between the strokes stays clear.
+  bool background = true,
 }) async {
   final assets = AssetService();
   final transform = TransformCubit(1);
@@ -118,6 +121,7 @@ Future<ui.Image> drawPage(
       info ?? note.getInfo() ?? const DocumentInfo(),
       currentArea: sheet,
       invisibleLayers: invisibleLayers,
+      renderBackground: background,
       cameraViewport: viewport.unbake(rendererStates: const {}),
       transform: CameraTransform(scale, bounds.topLeft, 1),
     ).paint(canvas, bounds.size);

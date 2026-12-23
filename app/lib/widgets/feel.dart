@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:butterfly/widgets/motion.dart';
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// What makes the whole app feel the same: windows that come from where they
@@ -547,4 +548,52 @@ class _DropsPainter extends CustomPainter {
   @override
   bool shouldRepaint(_DropsPainter old) =>
       old.progress != progress || old.color != color;
+}
+
+/// A menu entry with more behind it. The mouse opens it by being there, and a
+/// click on it leaves it open, as everywhere else on a computer.
+class SubMenu extends StatefulWidget {
+  final Widget? leadingIcon, trailingIcon, child;
+  final MenuStyle? menuStyle;
+  final List<Widget> menuChildren;
+  const SubMenu({
+    super.key,
+    this.leadingIcon,
+    this.trailingIcon,
+    this.menuStyle,
+    required this.menuChildren,
+    required this.child,
+  });
+
+  @override
+  State<SubMenu> createState() => _SubMenuState();
+}
+
+class _SubMenuState extends State<SubMenu> {
+  final _menu = MenuController();
+  bool _wasOpen = false;
+
+  @override
+  Widget build(BuildContext context) => Listener(
+    onPointerDown: (event) =>
+        _wasOpen = event.kind == PointerDeviceKind.mouse && _menu.isOpen,
+    onPointerUp: (_) {
+      if (!_wasOpen) return;
+      _wasOpen = false;
+      // The button closes it first.
+      WidgetsBinding.instance
+        ..addPostFrameCallback((_) {
+          if (mounted && !_menu.isOpen) _menu.open();
+        })
+        ..scheduleFrame();
+    },
+    child: SubmenuButton(
+      controller: _menu,
+      leadingIcon: widget.leadingIcon,
+      trailingIcon: widget.trailingIcon,
+      menuStyle: widget.menuStyle,
+      menuChildren: widget.menuChildren,
+      child: widget.child,
+    ),
+  );
 }

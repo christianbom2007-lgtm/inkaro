@@ -7,6 +7,7 @@ import 'dart:ui' as ui;
 import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/api/open.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
+import 'package:butterfly/dialogs/art.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/services/drive_sync.dart';
 import 'package:butterfly/services/logger.dart';
@@ -26,10 +27,22 @@ class const PeekTarget({
   /// Without a path it is a page of the note that is open.
   final String? path,
   final String? page,
+
+  /// A picture to draw from, instead of a page.
+  final ui.Image? picture,
 });
 
 /// Stays while other notes are opened, like a sheet left on the desk.
 final pagePeek = ValueNotifier<PeekTarget?>(null);
+
+/// Asks for a picture and leaves it beside the paper to draw from.
+Future<void> choosePictureBeside(BuildContext context) async {
+  final picture = await pickPicture(context, longest: 2000);
+  if (picture == null) return;
+  final old = pagePeek.value?.picture;
+  pagePeek.value = PeekTarget(picture: picture);
+  if (old != null) Future.delayed(const Duration(seconds: 1), old.dispose);
+}
 
 String _nameOf(String path) =>
     path.split('/').last.replaceFirst(RegExp(r'\.bfly$'), '');
@@ -147,11 +160,15 @@ class _PeekWindowState extends State<_PeekWindow> with WidgetsBindingObserver {
   ui.Image? _image;
   Object? _drawn;
   bool _failed = false, _drawing = false, _again = false;
+
+  /// Shows the light and dark of a picture, or whether it is balanced.
+  bool _grey = false, _mirrored = false;
   Timer? _wait;
   late final StreamSubscription<DocumentState> _edits;
   StreamSubscription<void>? _files;
 
-  bool get _isOwn => widget.target.path == null;
+  bool get _isPicture => widget.target.picture != null;
+  bool get _isOwn => widget.target.path == null && !_isPicture;
 
   @override
   void initState() {
@@ -198,6 +215,16 @@ class _PeekWindowState extends State<_PeekWindow> with WidgetsBindingObserver {
 
   Future<void> _load() async {
     final target = widget.target, path = target.path;
+    if (target.picture case final picture?) {
+      final old = _image;
+      setState(() {
+        _image = picture.clone();
+        _failed = _grey = _mirrored = false;
+        _view.value = Matrix4.identity();
+      });
+      old?.dispose();
+      return;
+    }
     try {
       if (path != null) {
         final system = context
@@ -229,6 +256,7 @@ class _PeekWindowState extends State<_PeekWindow> with WidgetsBindingObserver {
   }
 
   Future<void> _draw() async {
+    if (_isPicture) return;
     if (_drawing) {
       _again = true;
       return;
@@ -327,6 +355,7 @@ class _PeekWindowState extends State<_PeekWindow> with WidgetsBindingObserver {
     final index = _pages.indexWhere((e) => e.$2 == _page);
     final image = _image;
     final title = [
+      if (_isPicture) 'Vorlage',
       if (widget.target.path case final path?) _nameOf(path),
       if (index >= 0) _pages[index].$1,
     ].join(' · ');
@@ -362,18 +391,19 @@ class _PeekWindowState extends State<_PeekWindow> with WidgetsBindingObserver {
                               style: TextTheme.of(context).titleSmall,
                             ),
                           ),
-                          SaysWhy(
-                            reason: index < 0
-                                ? 'Diese Seite gibt es nicht mehr'
-                                : null,
-                            child: IconButton(
-                              icon: const PhosphorIcon(
-                                PhosphorIconsLight.arrowSquareOut,
+                          if (!_isPicture)
+                            SaysWhy(
+                              reason: index < 0
+                                  ? 'Diese Seite gibt es nicht mehr'
+                                  : null,
+                              child: IconButton(
+                                icon: const PhosphorIcon(
+                                  PhosphorIconsLight.arrowSquareOut,
+                                ),
+                                tooltip: 'Diese Seite öffnen',
+                                onPressed: index < 0 ? null : _open,
                               ),
-                              tooltip: 'Diese Seite öffnen',
-                              onPressed: index < 0 ? null : _open,
                             ),
-                          ),
                           IconButton(
                             icon: const PhosphorIcon(PhosphorIconsLight.x),
                             tooltip: 'Schließen',
@@ -406,10 +436,10 @@ class _PeekWindowState extends State<_PeekWindow> with WidgetsBindingObserver {
                                 child: Semantics(
                                   image: true,
                                   label: title,
-                                  child: RawImage(
-                                    image: image,
-                                    fit: BoxFit.contain,
-                                    filterQuality: FilterQuality.medium,
+                                  child: ViewedPicture(
+                                    image,
+                                    grey: _isPicture && _grey,
+                                    mirrored: _isPicture && _mirrored,
                                   ),
                                 ),
                               ),
@@ -420,32 +450,60 @@ class _PeekWindowState extends State<_PeekWindow> with WidgetsBindingObserver {
                     height: 48,
                     child: Row(
                       children: [
-                        IconButton(
-                          icon: const PhosphorIcon(
-                            PhosphorIconsLight.caretLeft,
+                        if (_isPicture) ...[
+                          IconButton(
+                            icon: const PhosphorIcon(
+                              PhosphorIconsLight.circleHalf,
+                            ),
+                            tooltip: 'Nur Hell und Dunkel',
+                            isSelected: _grey,
+                            onPressed: () => setState(() => _grey = !_grey),
                           ),
-                          tooltip: 'Vorige Seite',
-                          onPressed: index > 0 ? () => _turn(-1) : null,
-                        ),
-                        if (index >= 0)
-                          Text(
-                            '${index + 1} / ${_pages.length}',
-                            style: TextStyle(color: colors.onSurfaceVariant),
+                          IconButton(
+                            icon: const PhosphorIcon(
+                              PhosphorIconsLight.flipHorizontal,
+                            ),
+                            tooltip: 'Spiegeln',
+                            isSelected: _mirrored,
+                            onPressed: () =>
+                                setState(() => _mirrored = !_mirrored),
                           ),
-                        IconButton(
-                          icon: const PhosphorIcon(
-                            PhosphorIconsLight.caretRight,
+                        ] else ...[
+                          IconButton(
+                            icon: const PhosphorIcon(
+                              PhosphorIconsLight.caretLeft,
+                            ),
+                            tooltip: 'Vorige Seite',
+                            onPressed: index > 0 ? () => _turn(-1) : null,
                           ),
-                          tooltip: 'Nächste Seite',
-                          onPressed: index >= 0 && index < _pages.length - 1
-                              ? () => _turn(1)
-                              : null,
-                        ),
+                          if (index >= 0)
+                            Text(
+                              '${index + 1} / ${_pages.length}',
+                              style: TextStyle(color: colors.onSurfaceVariant),
+                            ),
+                          IconButton(
+                            icon: const PhosphorIcon(
+                              PhosphorIconsLight.caretRight,
+                            ),
+                            tooltip: 'Nächste Seite',
+                            onPressed: index >= 0 && index < _pages.length - 1
+                                ? () => _turn(1)
+                                : null,
+                          ),
+                        ],
                         const Spacer(),
                         IconButton(
-                          icon: const PhosphorIcon(PhosphorIconsLight.list),
-                          tooltip: 'Andere Seite wählen',
-                          onPressed: () => choosePagePeek(context),
+                          icon: PhosphorIcon(
+                            _isPicture
+                                ? PhosphorIconsLight.image
+                                : PhosphorIconsLight.list,
+                          ),
+                          tooltip: _isPicture
+                              ? 'Anderes Bild wählen'
+                              : 'Andere Seite wählen',
+                          onPressed: () => _isPicture
+                              ? choosePictureBeside(context)
+                              : choosePagePeek(context),
                         ),
                         GestureDetector(
                           behavior: HitTestBehavior.opaque,

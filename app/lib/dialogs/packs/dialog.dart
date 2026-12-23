@@ -298,7 +298,7 @@ class _PacksDialogState extends State<PacksDialog> {
             onPressed: () => context.read<DocumentBloc>().add(PackAdded(pack)),
             child: Text(loc.bundlePackInDocument),
           ),
-        SubmenuButton(
+        SubMenu(
           leadingIcon: const PhosphorIcon(PhosphorIconsLight.export),
           menuChildren: [
             MenuItemButton(

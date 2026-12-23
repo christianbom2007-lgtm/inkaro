@@ -43,13 +43,11 @@ void main() {
     PadElement element, {
     List<PadElement> others = const [],
     NoteData? data,
+    List<DocumentLayer> Function(DocumentLayer layer)? layers,
   }) async {
     final document = data ?? NoteData(Archive());
-    final page = DocumentPage(
-      layers: [
-        DocumentLayer(id: 'layer', content: [element, ...others]),
-      ],
-    );
+    final layer = DocumentLayer(id: 'layer', content: [element, ...others]);
+    final page = DocumentPage(layers: layers?.call(layer) ?? [layer]);
     final assets = AssetService();
     final transform = TransformCubit(1);
     final viewport = await CameraViewport.build(
@@ -447,5 +445,44 @@ void main() {
     final image = svg.findAllElements('image').single;
     final data = Uri.parse(image.getAttribute('xlink:href')!).data!;
     expect(data.contentAsString(), source);
+  });
+
+  test('Ebenen behalten Deckkraft, Mischmodus und Umrissmaske', () async {
+    ShapeElement shape(double x) => ShapeElement(
+      id: '$x',
+      firstPosition: Point(x, 20),
+      secondPosition: Point(x + 20, 50),
+      property: const ShapeProperty(shape: RectangleShape()),
+    );
+    final svg = await export(
+      shape(5),
+      layers: (layer) => [
+        layer,
+        DocumentLayer(id: 'm', masked: true, content: [shape(30)]),
+        DocumentLayer(
+          id: 'x',
+          opacity: .5,
+          blend: LayerBlend.multiply,
+          content: [shape(60)],
+        ),
+        DocumentLayer(id: 'plain', content: [shape(70)]),
+      ],
+    );
+    final base = svg
+        .findAllElements('g')
+        .firstWhere((e) => e.getAttribute('id') == 'layer-0');
+    expect(base.childElements, isNotEmpty);
+    final masked = svg
+        .findAllElements('g')
+        .firstWhere((e) => e.getAttribute('mask') != null);
+    expect(masked.getAttribute('mask'), 'url(#mask-1)');
+    final mask = svg.findAllElements('mask').single;
+    expect(mask.getAttribute('id'), 'mask-1');
+    expect(mask.childElements.single.getAttribute('xlink:href'), '#layer-0');
+    final mixed = svg
+        .findAllElements('g')
+        .firstWhere((e) => e.getAttribute('opacity') != null);
+    expect(mixed.getAttribute('opacity'), '0.5');
+    expect(mixed.getAttribute('style'), 'mix-blend-mode:multiply');
   });
 }

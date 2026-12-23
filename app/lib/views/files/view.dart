@@ -772,7 +772,7 @@ class FilesViewState extends State<FilesView> {
                       ),
                       FutureBuilder<List<FileSystemFile<NoteData>>>(
                         future: _templatesFuture,
-                        builder: (context, snapshot) => SubmenuButton(
+                        builder: (context, snapshot) => SubMenu(
                           leadingIcon: const PhosphorIcon(
                             PhosphorIconsLight.file,
                             textDirection: .ltr,
@@ -809,7 +809,7 @@ class FilesViewState extends State<FilesView> {
                       ),
                       FutureBuilder<List<FileSystemFile<NoteData>>>(
                         future: _templatesFuture,
-                        builder: (context, snapshot) => SubmenuButton(
+                        builder: (context, snapshot) => SubMenu(
                           leadingIcon: const PhosphorIcon(
                             PhosphorIconsLight.fileTxt,
                             textDirection: .ltr,

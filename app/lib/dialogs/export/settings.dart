@@ -70,7 +70,7 @@ class _ExportConfigurationPane extends StatelessWidget {
                         ExportFormat.pvr,
                       ],
                     }.entries)
-                      SubmenuButton(
+                      SubMenu(
                         leadingIcon: PhosphorIcon(group.value.first.icon()),
                         menuChildren: [
                           for (final format in group.value)

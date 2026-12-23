@@ -253,7 +253,11 @@ shot('zweiter-start')
 # Die Startseite nur mit Tastatur und Maus, wie am Schreibtisch üblich.
 name = os.path.basename(sorted(changed)[0])[:-5] if changed else ''
 send_keys('{F1}')
-time.sleep(1.5)
+for _ in range(6):
+    # Die Texte für Vorlesehilfen kommen etwas nach dem Bild.
+    time.sleep(1.5)
+    if seen('Im Notizbuch'):
+        break
 check('F1 zeigt die Tastenkürzel', seen('Im Notizbuch'))
 shot('tastenkuerzel')
 send_keys('{ESC}')
