@@ -99,6 +99,18 @@ void main() {
     return prefs;
   }
 
+  testWidgets('an empty start page has its first step in the middle', (
+    tester,
+  ) async {
+    await openHome(tester, const Size(1280, 800));
+    await settle(tester);
+    final button = tester.getCenter(find.text('Erstes Notizbuch'));
+    expect(button.dy, inInclusiveRange(250, 600));
+    await tester.tap(find.text('Erstes Notizbuch'));
+    await settle(tester);
+    expect(find.text('Anlegen'), findsOneWidget);
+  });
+
   testWidgets('mobile navigation opens Files and Settings and returns home', (
     tester,
   ) async {

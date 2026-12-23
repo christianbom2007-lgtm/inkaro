@@ -126,7 +126,8 @@ class _HomePageState extends State<HomePage> {
               ],
             );
             return Scaffold(
-              appBar: isMobile ? null : appBar,
+              // Even an empty bar takes the space of the Android status bar.
+              appBar: isMobile || !isWindow ? null : appBar,
               bottomNavigationBar: isMobile && !isMobileLandscape
                   ? NavigationBar(
                       destinations: [

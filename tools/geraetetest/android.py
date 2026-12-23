@@ -20,6 +20,10 @@ shot('willkommen')
 skip_introduction()
 shot('startseite')
 labels()
+# Die obere Zeile darf nicht unter die Uhr rutschen.
+dpi = int(re.findall(r'\d+', sh('wm density'))[-1])
+tops = [box[1] for label, _, box in nodes() if label.startswith('Notizbuch')]
+check('Oben bleibt Platz für die Statusleiste', tops and min(tops) >= 24 * dpi // 160, f'{tops} bei {dpi} dpi')
 errors('beim Einrichten')
 
 tap('Notizbuch', exact=True)

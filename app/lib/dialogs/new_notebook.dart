@@ -1,3 +1,4 @@
+import 'package:butterfly/helpers/device_role.dart';
 import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/api/open.dart';
@@ -60,7 +61,8 @@ class NewNotebookDialog extends StatefulWidget {
 }
 
 class _NewNotebookDialogState extends State<NewNotebookDialog> {
-  final _name = TextEditingController(text: 'Neues Notizbuch');
+  static const _suggested = 'Neues Notizbuch';
+  final _name = TextEditingController(text: _suggested);
   late CoverPalette _palette = Favorites.current.value.palette;
   late CoverDesign? _design = Favorites.current.value.design;
   late Paper _paper = widget.paper ?? Favorites.current.value.paper;
@@ -102,7 +104,15 @@ class _NewNotebookDialogState extends State<NewNotebookDialog> {
           children: [
             TextField(
               controller: _name,
-              autofocus: true,
+              // On a tablet the keyboard would cover the title pages.
+              autofocus: !isWritingDevice,
+              onTap: () {
+                if (_name.text != _suggested) return;
+                _name.selection = TextSelection(
+                  baseOffset: 0,
+                  extentOffset: _name.text.length,
+                );
+              },
               decoration: const InputDecoration(labelText: 'Name'),
               onSubmitted: (_) => _create(),
             ),

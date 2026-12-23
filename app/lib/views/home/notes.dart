@@ -745,14 +745,17 @@ class NotesHomeState extends State<NotesHome> {
     ),
   );
 
-  Widget _empty(IconData icon, String message) => Center(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(icon, size: 48, color: ColorScheme.of(context).onSurfaceVariant),
-        const SizedBox(height: 12),
-        Text(message, textAlign: TextAlign.center),
-      ],
+  Widget _empty(IconData icon, String message, [Widget? action]) => Center(
+    child: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 48, color: ColorScheme.of(context).onSurfaceVariant),
+          const SizedBox(height: 12),
+          Text(message, textAlign: TextAlign.center),
+          if (action != null) ...[const SizedBox(height: 24), action],
+        ],
+      ),
     ),
   );
 
@@ -821,7 +824,22 @@ class NotesHomeState extends State<NotesHome> {
         PhosphorIconsLight.notebook,
         _search.isNotEmpty
             ? 'Nichts gefunden.'
-            : 'Hier ist noch nichts. Lege oben ein Notizbuch an.',
+            : _section == NotesSection.favorites
+            ? 'Tippe auf das Herz eines Notizbuchs,\ndann findest du es hier wieder.'
+            : 'Hier ist Platz für deine Gedanken.',
+        _search.isNotEmpty || _section == NotesSection.favorites
+            ? null
+            : FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(240, 60),
+                  textStyle: TextTheme.of(context).titleMedium,
+                ),
+                onPressed: _newNotebook,
+                icon: const Icon(PhosphorIconsLight.plus),
+                label: Text(
+                  _files.isEmpty ? 'Erstes Notizbuch' : 'Neues Notizbuch',
+                ),
+              ),
       );
     }
     return _grid([for (final file in files) _card(file)]);
