@@ -384,7 +384,7 @@ class EraserHandler extends Handler<EraserTool> {
       for (final renderer in controller.rendererCubit.visibleRenderers(bounds))
         if (renderer.element.id != null &&
             (data.eraseElements || renderer.element.isStroke()) &&
-            !state.invisibleLayers.contains(renderer.layer) &&
+            !state.untouchableLayers.contains(renderer.layer) &&
             (!locks.lockLayer || renderer.layer == state.currentLayer) &&
             (!locks.lockCollection ||
                 renderer.element.collection == state.currentCollection) &&

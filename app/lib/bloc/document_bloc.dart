@@ -599,6 +599,7 @@ class DocumentBloc extends HistoryBloc<DocumentEvent, DocumentState> {
       );
       if (elements.isEmpty) return;
       final layer = event.layer ?? current.currentLayer;
+      if (current.page.getLayer(layer).locked) return;
       final renderers = isOffscreen
           ? <Renderer<PadElement>>[]
           : elements.map((e) => Renderer.fromInstance(e, layer)).toList();
@@ -1381,12 +1382,32 @@ class DocumentBloc extends HistoryBloc<DocumentEvent, DocumentState> {
             layers: current.page.layers
                 .map(
                   (e) => e.id == event.id
-                      ? e.copyWith(name: event.name ?? e.name)
+                      ? e.copyWith(
+                          name: event.name ?? e.name,
+                          opacity: switch (event.opacity) {
+                            final value? when value.isFinite => value.clamp(
+                              0.0,
+                              1.0,
+                            ),
+                            _ => e.opacity,
+                          },
+                          locked: event.locked ?? e.locked,
+                          blend: event.blend ?? e.blend,
+                          masked: event.masked ?? e.masked,
+                        )
                       : e,
                 )
                 .toList(),
           ),
         ),
+        reset:
+            event.opacity != null ||
+            event.blend != null ||
+            event.masked != null,
+        resetAllLayers:
+            event.opacity != null ||
+            event.blend != null ||
+            event.masked != null,
       );
     });
 
@@ -2557,7 +2578,7 @@ class DocumentBloc extends HistoryBloc<DocumentEvent, DocumentState> {
     hitElementMode ??= HitElementMode.touchAnywhere;
 
     final params = _RayCastPolygonParams(
-      state.invisibleLayers,
+      state.untouchableLayers,
       candidates.map((e) => _SmallRenderer.fromRenderer(e)).toList(),
       points,
       transform.size,

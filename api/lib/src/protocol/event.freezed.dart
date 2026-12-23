@@ -2709,12 +2709,16 @@ as String?,
 @JsonSerializable()
 
 class LayerChanged extends DocumentEvent {
-  const LayerChanged(this.id, {this.name, this.pageName,  String? $type}): $type = $type ?? 'layerChanged',super._();
+  const LayerChanged(this.id, {this.name, this.pageName, this.opacity, this.locked, this.blend, this.masked,  String? $type}): $type = $type ?? 'layerChanged',super._();
   factory LayerChanged.fromJson(Map<String, dynamic> json) => _$LayerChangedFromJson(json);
 
  final  String id;
  final  String? name;
  final  String? pageName;
+ final  double? opacity;
+ final  bool? locked;
+ final  LayerBlend? blend;
+ final  bool? masked;
 
 @JsonKey(name: 'type')
 final String $type;
@@ -2733,18 +2737,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is LayerChanged&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.pageName, pageName) || other.pageName == pageName));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is LayerChanged&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&(identical(other.pageName, pageName) || other.pageName == pageName)&&(identical(other.opacity, opacity) || other.opacity == opacity)&&(identical(other.locked, locked) || other.locked == locked)&&(identical(other.blend, blend) || other.blend == blend)&&(identical(other.masked, masked) || other.masked == masked));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,name,pageName);
+    return Object.hash(runtimeType,id,name,pageName,opacity,locked,blend,masked);
 }
 
 @override
 String toString() {
-    return 'DocumentEvent.layerChanged(id: $id, name: $name, pageName: $pageName)';
+    return 'DocumentEvent.layerChanged(id: $id, name: $name, pageName: $pageName, opacity: $opacity, locked: $locked, blend: $blend, masked: $masked)';
 }
 
 
@@ -2755,7 +2759,7 @@ abstract mixin class $LayerChangedCopyWith<$Res> implements $DocumentEventCopyWi
   factory $LayerChangedCopyWith(LayerChanged value, $Res Function(LayerChanged) _then) = _$LayerChangedCopyWithImpl;
 @useResult
 $Res call({
- String id, String? name, String? pageName
+ String id, String? name, String? pageName, double? opacity, bool? locked, LayerBlend? blend, bool? masked
 });
 
 
@@ -2772,12 +2776,16 @@ class _$LayerChangedCopyWithImpl<$Res>
 
 /// Create a copy of DocumentEvent
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = freezed,Object? pageName = freezed,}) {
+@pragma('vm:prefer-inline') $Res call({Object? id = null,Object? name = freezed,Object? pageName = freezed,Object? opacity = freezed,Object? locked = freezed,Object? blend = freezed,Object? masked = freezed,}) {
   return _then(LayerChanged(
 null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,name: freezed == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String?,pageName: freezed == pageName ? _self.pageName : pageName // ignore: cast_nullable_to_non_nullable
-as String?,
+as String?,opacity: freezed == opacity ? _self.opacity : opacity // ignore: cast_nullable_to_non_nullable
+as double?,locked: freezed == locked ? _self.locked : locked // ignore: cast_nullable_to_non_nullable
+as bool?,blend: freezed == blend ? _self.blend : blend // ignore: cast_nullable_to_non_nullable
+as LayerBlend?,masked: freezed == masked ? _self.masked : masked // ignore: cast_nullable_to_non_nullable
+as bool?,
   ));
 }
 

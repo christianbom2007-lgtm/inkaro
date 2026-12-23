@@ -377,6 +377,30 @@ sealed class Tool extends PackAsset with _$Tool {
     @Default(true) bool snap,
   }) = GuideTool;
 
+  /// Fills what lies between lines.
+  factory Tool.fill({
+    @Default('') String name,
+    @Default('') String displayIcon,
+    @IdJsonConverter() String? id,
+    @Default(ElementPaint.solid(color: SRGBColor(0xFF8FB0FF)))
+    ElementPaint paint,
+
+    /// How wide a gap between lines may be that still counts as closed.
+    @Default(4) double gap,
+
+    /// How different a colour may be and still belongs to the area.
+    @Default(.2) double tolerance,
+  }) = FillTool;
+
+  /// Spreads what was drawn like a finger does.
+  factory Tool.smudge({
+    @Default('') String name,
+    @Default('') String displayIcon,
+    @IdJsonConverter() String? id,
+    @Default(30) double strokeWidth,
+    @Default(.6) double strength,
+  }) = SmudgeTool;
+
   factory Tool.fromJson(Map<String, dynamic> json) => _$ToolFromJson(json);
 
   /// Asset sources referenced by this tool.
@@ -386,6 +410,7 @@ sealed class Tool extends PackAsset with _$Tool {
     ),
     PenTool(:final property) => property.sources,
     PolygonTool(:final property) => property.sources,
+    FillTool(:final paint) => paint.sources,
     ShapeTool(:final property) => property.sources,
     _ => const [],
   };
@@ -421,5 +446,7 @@ sealed class Tool extends PackAsset with _$Tool {
     MindmapTool() => .surface,
     DiagramTool() => .surface,
     GuideTool() => .view,
+    FillTool() => .surface,
+    SmudgeTool() => .surface,
   };
 }

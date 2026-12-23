@@ -421,6 +421,10 @@ LayerChanged _$LayerChangedFromJson(Map json) => LayerChanged(
   json['id'] as String,
   name: json['name'] as String?,
   pageName: json['pageName'] as String?,
+  opacity: (json['opacity'] as num?)?.toDouble(),
+  locked: json['locked'] as bool?,
+  blend: $enumDecodeNullable(_$LayerBlendEnumMap, json['blend']),
+  masked: json['masked'] as bool?,
   $type: json['type'] as String?,
 );
 
@@ -429,8 +433,22 @@ Map<String, dynamic> _$LayerChangedToJson(LayerChanged instance) =>
       'id': instance.id,
       'name': instance.name,
       'pageName': instance.pageName,
+      'opacity': instance.opacity,
+      'locked': instance.locked,
+      'blend': _$LayerBlendEnumMap[instance.blend],
+      'masked': instance.masked,
       'type': instance.$type,
     };
+
+const _$LayerBlendEnumMap = {
+  LayerBlend.normal: 'normal',
+  LayerBlend.multiply: 'multiply',
+  LayerBlend.screen: 'screen',
+  LayerBlend.overlay: 'overlay',
+  LayerBlend.darken: 'darken',
+  LayerBlend.lighten: 'lighten',
+  LayerBlend.add: 'add',
+};
 
 LayerRemoved _$LayerRemovedFromJson(Map json) => LayerRemoved(
   json['id'] as String,

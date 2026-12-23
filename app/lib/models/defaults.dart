@@ -159,6 +159,8 @@ class DocumentDefaults {
       'barcode-${type.name}': Tool.barcode(barcodeType: type),
     'table': Tool.table(),
     ...createBrushes(),
+    'fill': Tool.fill(),
+    'smudge': Tool.smudge(),
     'guide': Tool.guide(),
     'guide-perspective': Tool.guide(kind: GuideKind.twoPoints),
   };

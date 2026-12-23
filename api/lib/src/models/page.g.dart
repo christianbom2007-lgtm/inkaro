@@ -59,6 +59,16 @@ _DocumentLayer _$DocumentLayerFromJson(Map json) => _DocumentLayer(
           ?.map((e) => PadElement.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList() ??
       const [],
+  opacity: (json['opacity'] as num?)?.toDouble() ?? 1,
+  locked: json['locked'] as bool? ?? false,
+  blend:
+      $enumDecodeNullable(
+        _$LayerBlendEnumMap,
+        json['blend'],
+        unknownValue: LayerBlend.normal,
+      ) ??
+      LayerBlend.normal,
+  masked: json['masked'] as bool? ?? false,
 );
 
 Map<String, dynamic> _$DocumentLayerToJson(_DocumentLayer instance) =>
@@ -66,4 +76,18 @@ Map<String, dynamic> _$DocumentLayerToJson(_DocumentLayer instance) =>
       'id': instance.id,
       'name': instance.name,
       'content': instance.content.map((e) => e.toJson()).toList(),
+      'opacity': instance.opacity,
+      'locked': instance.locked,
+      'blend': _$LayerBlendEnumMap[instance.blend]!,
+      'masked': instance.masked,
     };
+
+const _$LayerBlendEnumMap = {
+  LayerBlend.normal: 'normal',
+  LayerBlend.multiply: 'multiply',
+  LayerBlend.screen: 'screen',
+  LayerBlend.overlay: 'overlay',
+  LayerBlend.darken: 'darken',
+  LayerBlend.lighten: 'lighten',
+  LayerBlend.add: 'add',
+};

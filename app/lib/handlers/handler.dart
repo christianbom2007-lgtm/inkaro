@@ -1,5 +1,6 @@
 import 'package:butterfly/widgets/feel.dart';
 
+import 'dart:ui' as ui;
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
@@ -19,6 +20,7 @@ import 'package:butterfly/dialogs/elements.dart';
 import 'package:butterfly/dialogs/export/batch.dart';
 import 'package:butterfly/helpers/brightness.dart';
 import 'package:butterfly/helpers/guide.dart';
+import 'package:butterfly/services/pixels.dart';
 import 'package:butterfly/helpers/shape_recognition.dart';
 import 'package:butterfly/helpers/scribble.dart';
 import 'package:butterfly/helpers/device_role.dart';
@@ -105,6 +107,7 @@ part 'table.dart';
 part 'spacer.dart';
 part 'diagram.dart';
 part 'guide.dart';
+part 'fill.dart';
 part 'mindmap.dart';
 part 'secret.dart';
 part 'tape.dart';
@@ -367,6 +370,8 @@ abstract class Handler<T> {
       MindmapTool() => MindmapHandler(tool),
       DiagramTool() => DiagramHandler(tool),
       GuideTool() => GuideHandler(tool),
+      FillTool() => FillHandler(tool),
+      SmudgeTool() => SmudgeHandler(tool),
     } as Handler<T>;
   }
 

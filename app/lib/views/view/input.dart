@@ -319,8 +319,40 @@ class _ViewportInputCoordinator {
     }
     if (!_isCurrentInput(generation)) return;
     if (_isHandlerGesture) {
+      if (getHandler().data case final Tool tool
+          when switch (tool.category) {
+            .surface => true,
+            _ => tool is PenTool || tool is LabelTool || tool is EraserTool,
+          }) {
+        _warnLocked(eventContext);
+      }
       await getHandler().onPointerDown(event, eventContext);
     }
+  }
+
+  /// Says why nothing happens and offers the way out.
+  void _warnLocked(EventContext context) {
+    final state = context.getState();
+    if (state == null || !state.isLayerLocked) return;
+    final bloc = context.getDocumentBloc();
+    ScaffoldMessenger.of(context.buildContext)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: const Text('Diese Ebene ist gesperrt.'),
+          persist: false,
+          action: SnackBarAction(
+            label: 'Entsperren',
+            onPressed: () => bloc.add(
+              LayerChanged(
+                state.currentLayer,
+                locked: false,
+                pageName: state.pageName,
+              ),
+            ),
+          ),
+        ),
+      );
   }
 
   Future<void> _handlePointerMove(

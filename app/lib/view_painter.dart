@@ -88,7 +88,110 @@ Rect? _groupBounds(Iterable<PenRenderer> renderers) {
   return bounds;
 }
 
+ui.BlendMode blendOf(LayerBlend blend) => switch (blend) {
+  .normal => BlendMode.srcOver,
+  .multiply => BlendMode.multiply,
+  .screen => BlendMode.screen,
+  .overlay => BlendMode.overlay,
+  .darken => BlendMode.darken,
+  .lighten => BlendMode.lighten,
+  .add => BlendMode.plus,
+};
+
+/// Paints layer by layer if one of them is more than just laid on top.
 void _paintRenderers(
+  Canvas canvas,
+  Size size,
+  NoteData document,
+  DocumentPage page,
+  DocumentInfo info,
+  CameraTransform transform,
+  ColorScheme? colorScheme,
+  Iterable<Renderer> renderers, {
+  bool foreground = false,
+  Iterable<Renderer>? ground,
+  Offset offset = Offset.zero,
+}) {
+  final list = renderers is List<Renderer> ? renderers : renderers.toList();
+  void paint(List<Renderer> part) => _paintPlain(
+    canvas,
+    size,
+    document,
+    page,
+    info,
+    transform,
+    colorScheme,
+    part,
+    foreground: foreground,
+    ground: ground ?? list,
+    offset: offset,
+  );
+  final special = {
+    for (final layer in page.layers)
+      if (!layer.isPlain) layer.id,
+  };
+  if (special.isEmpty || !list.any((e) => special.contains(e.layer))) {
+    return paint(list);
+  }
+  final parts = <String?, List<Renderer>>{};
+  for (final renderer in list) {
+    (parts[renderer.layer] ??= []).add(renderer);
+  }
+  final layers = page.layers;
+  Paint look(DocumentLayer layer, [BlendMode? mode]) => Paint()
+    ..color = Color.fromRGBO(0, 0, 0, layer.opacity.clamp(0.0, 1.0))
+    ..blendMode = mode ?? blendOf(layer.blend);
+  var plain = <Renderer>[];
+  void flush() {
+    if (plain.isNotEmpty) paint(plain);
+    plain = [];
+  }
+
+  for (var i = 0; i < layers.length; i++) {
+    final layer = layers[i];
+    final own = parts.remove(layer.id);
+    // The layers above that only show where this one has something.
+    final masked = <(DocumentLayer, List<Renderer>)>[];
+    if (!layer.masked || i == 0) {
+      for (final above in layers.skip(i + 1).takeWhile((e) => e.masked)) {
+        if (own == null) continue;
+        if (parts.remove(above.id) case final part?) masked.add((above, part));
+      }
+    }
+    if (own == null) continue;
+    if (masked.isEmpty && layer.opacity >= 1 && layer.blend == .normal) {
+      plain.addAll(own);
+      continue;
+    }
+    flush();
+    canvas.saveLayer(null, look(layer));
+    paint(own);
+    for (final (above, part) in masked) {
+      if (above.blend == .normal) {
+        canvas.saveLayer(null, look(above, BlendMode.srcATop));
+        paint(part);
+        canvas.restore();
+      } else {
+        // Blends first and is cut out afterwards.
+        canvas.saveLayer(null, look(above));
+        paint(part);
+        canvas
+          ..restore()
+          ..saveLayer(null, Paint()..blendMode = BlendMode.dstIn);
+        paint(own);
+        canvas.restore();
+      }
+    }
+    canvas.restore();
+  }
+  // Strokes that are being drawn belong to no layer yet.
+  for (final part in parts.values) {
+    plain.addAll(part);
+  }
+  flush();
+}
+
+void _paintPlain(
   Canvas canvas,
   Size size,
   NoteData document,

@@ -53,7 +53,9 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
     DocumentPage page,
     DocumentInfo info, [
     Area? currentArea,
-  ]) => [
+  ]) => _foregrounds(page, editorController.activeDocumentState?.currentLayer);
+
+  List<Renderer> _foregrounds(DocumentPage page, String? layer) => [
     // Fade out what the scribble would delete.
     for (final renderer in _scribbled)
       if (renderer.element case final PenElement e)
@@ -81,7 +83,7 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
         ]
         .map(
           (e) => e.points.length > 1
-              ? PenRenderer(e.copyWith(id: createUniqueId()))
+              ? PenRenderer(e.copyWith(id: createUniqueId()), layer)
               : null,
         )
         .whereType<Renderer>(),
@@ -189,7 +191,7 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
         if (renderer.element case final PenElement element
             when element.id != null &&
                 element.rotation == 0 &&
-                !state.invisibleLayers.contains(renderer.layer) &&
+                !state.untouchableLayers.contains(renderer.layer) &&
                 _scribble.coversIn([
                   for (final point in element.points)
                     transform.globalToLocal(point.toOffset()),
@@ -393,6 +395,7 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
       context.refreshForegrounds();
       return;
     }
+    if (context.getState()?.isLayerLocked ?? false) return;
     isDrawing = true;
     if (elements.isEmpty) {
       _copies = GuideHandler.of(cubit.toolCubit.state)?.copies ?? const [];

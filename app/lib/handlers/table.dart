@@ -169,7 +169,7 @@ class TableHandler extends PastingHandler<TableTool> with ColoredHandler {
       Rect.fromCircle(center: position, radius: 8 / transform.size),
     );
     for (final renderer in hits.reversed.whereType<TableRenderer>()) {
-      if (state?.invisibleLayers.contains(renderer.layer) ?? false) continue;
+      if (state?.untouchableLayers.contains(renderer.layer) ?? false) continue;
       if (locks.lockCollection &&
           renderer.element.collection != state?.currentCollection) {
         continue;

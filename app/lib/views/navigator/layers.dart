@@ -9,6 +9,7 @@ import 'package:material_leap/l10n/leap_localizations.dart';
 import 'package:butterfly/widgets/symbol.dart';
 
 import '../../dialogs/delete.dart';
+import '../../dialogs/layer_look.dart';
 import '../../widgets/editable_list_tile.dart';
 import '../../widgets/multi_select.dart';
 import '../../widgets/reorderable_list_item.dart';
@@ -140,8 +141,9 @@ class _LayersViewState extends State<LayersView> {
                       ),
                       title: Text(name, overflow: .ellipsis),
                       subtitle: Text(
-                        AppLocalizations.of(context)
-                            .countElements(layer.content.length),
+                        describeLayer(layer) ??
+                            AppLocalizations.of(context)
+                                .countElements(layer.content.length),
                       ),
                     ),
                     builder: (context, child) {
@@ -184,8 +186,9 @@ class _LayersViewState extends State<LayersView> {
                         }
                       },
                       subtitle: Text(
-                        AppLocalizations.of(context)
-                            .countElements(layer.content.length),
+                        describeLayer(layer) ??
+                            AppLocalizations.of(context)
+                                .countElements(layer.content.length),
                       ),
                       leading: controller.selectionMode
                           ? Checkbox(
@@ -213,6 +216,7 @@ class _LayersViewState extends State<LayersView> {
                         LayerChanged(id, name: value, pageName: state.pageName),
                       ),
                       actions: [
+                        ...layerLookActions(context, state, layer),
                         if (layers.length > 1)
                           SubmenuButton(
                             leadingIcon: const PhosphorIcon(

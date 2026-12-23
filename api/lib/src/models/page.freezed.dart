@@ -208,7 +208,9 @@ as Map<String, dynamic>,
 /// @nodoc
 mixin _$DocumentLayer {
 
- String? get id; String get name; List<PadElement> get content;
+ String? get id; String get name; List<PadElement> get content; double get opacity;/// Nothing on it can be drawn, moved or erased.
+ bool get locked;@JsonKey(unknownEnumValue: LayerBlend.normal) LayerBlend get blend;/// Only shows where the layer below it has something.
+ bool get masked;
 /// Create a copy of DocumentLayer
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -222,20 +224,20 @@ $DocumentLayerCopyWith<DocumentLayer> get copyWith => _$DocumentLayerCopyWithImp
 @override
 bool operator ==(Object other) {
   final _this = this as DocumentLayer;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is DocumentLayer&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&const DeepCollectionEquality().equals(other.content, _this.content));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is DocumentLayer&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.name, _this.name) || other.name == _this.name)&&const DeepCollectionEquality().equals(other.content, _this.content)&&(identical(other.opacity, _this.opacity) || other.opacity == _this.opacity)&&(identical(other.locked, _this.locked) || other.locked == _this.locked)&&(identical(other.blend, _this.blend) || other.blend == _this.blend)&&(identical(other.masked, _this.masked) || other.masked == _this.masked));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
   final _this = this as DocumentLayer;
-  return Object.hash(runtimeType,_this.id,_this.name,const DeepCollectionEquality().hash(_this.content));
+  return Object.hash(runtimeType,_this.id,_this.name,const DeepCollectionEquality().hash(_this.content),_this.opacity,_this.locked,_this.blend,_this.masked);
 }
 
 @override
 String toString() {
   final _this = this as DocumentLayer;
-  return 'DocumentLayer(id: ${_this.id}, name: ${_this.name}, content: ${_this.content})';
+  return 'DocumentLayer(id: ${_this.id}, name: ${_this.name}, content: ${_this.content}, opacity: ${_this.opacity}, locked: ${_this.locked}, blend: ${_this.blend}, masked: ${_this.masked})';
 }
 
 
@@ -246,7 +248,7 @@ abstract mixin class $DocumentLayerCopyWith<$Res>  {
   factory $DocumentLayerCopyWith(DocumentLayer value, $Res Function(DocumentLayer) _then) = _$DocumentLayerCopyWithImpl;
 @useResult
 $Res call({
- String? id, String name, List<PadElement> content
+ String? id, String name, List<PadElement> content, double opacity, bool locked,@JsonKey(unknownEnumValue: LayerBlend.normal) LayerBlend blend, bool masked
 });
 
 
@@ -263,12 +265,16 @@ class _$DocumentLayerCopyWithImpl<$Res>
 
 /// Create a copy of DocumentLayer
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = freezed,Object? name = null,Object? content = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = freezed,Object? name = null,Object? content = null,Object? opacity = null,Object? locked = null,Object? blend = null,Object? masked = null,}) {
   return _then(DocumentLayer(
 id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String?,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,content: null == content ? _self.content : content // ignore: cast_nullable_to_non_nullable
-as List<PadElement>,
+as List<PadElement>,opacity: null == opacity ? _self.opacity : opacity // ignore: cast_nullable_to_non_nullable
+as double,locked: null == locked ? _self.locked : locked // ignore: cast_nullable_to_non_nullable
+as bool,blend: null == blend ? _self.blend : blend // ignore: cast_nullable_to_non_nullable
+as LayerBlend,masked: null == masked ? _self.masked : masked // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 
@@ -280,7 +286,7 @@ as List<PadElement>,
 @JsonSerializable()
 
 class _DocumentLayer extends DocumentLayer {
-  const _DocumentLayer({this.id, this.name = '',  List<PadElement> content = const []}): _content = content,super._();
+  const _DocumentLayer({this.id, this.name = '',  List<PadElement> content = const [], this.opacity = 1, this.locked = false, @JsonKey(unknownEnumValue: LayerBlend.normal) this.blend = LayerBlend.normal, this.masked = false}): _content = content,super._();
   factory _DocumentLayer.fromJson(Map<String, dynamic> json) => _$DocumentLayerFromJson(json);
 
 @override final  String? id;
@@ -292,6 +298,12 @@ class _DocumentLayer extends DocumentLayer {
   return EqualUnmodifiableListView(_content);
 }
 
+@override@JsonKey() final  double opacity;
+/// Nothing on it can be drawn, moved or erased.
+@override@JsonKey() final  bool locked;
+@override@JsonKey(unknownEnumValue: LayerBlend.normal) final  LayerBlend blend;
+/// Only shows where the layer below it has something.
+@override@JsonKey() final  bool masked;
 
 /// Create a copy of DocumentLayer
 /// with the given fields replaced by the non-null parameter values.
@@ -306,18 +318,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _DocumentLayer&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&const DeepCollectionEquality().equals(other.content, _content));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _DocumentLayer&&(identical(other.id, id) || other.id == id)&&(identical(other.name, name) || other.name == name)&&const DeepCollectionEquality().equals(other.content, _content)&&(identical(other.opacity, opacity) || other.opacity == opacity)&&(identical(other.locked, locked) || other.locked == locked)&&(identical(other.blend, blend) || other.blend == blend)&&(identical(other.masked, masked) || other.masked == masked));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,name,const DeepCollectionEquality().hash(_content));
+    return Object.hash(runtimeType,id,name,const DeepCollectionEquality().hash(_content),opacity,locked,blend,masked);
 }
 
 @override
 String toString() {
-    return 'DocumentLayer(id: $id, name: $name, content: $content)';
+    return 'DocumentLayer(id: $id, name: $name, content: $content, opacity: $opacity, locked: $locked, blend: $blend, masked: $masked)';
 }
 
 
@@ -328,7 +340,7 @@ abstract mixin class _$DocumentLayerCopyWith<$Res> implements $DocumentLayerCopy
   factory _$DocumentLayerCopyWith(_DocumentLayer value, $Res Function(_DocumentLayer) _then) = __$DocumentLayerCopyWithImpl;
 @override @useResult
 $Res call({
- String? id, String name, List<PadElement> content
+ String? id, String name, List<PadElement> content, double opacity, bool locked,@JsonKey(unknownEnumValue: LayerBlend.normal) LayerBlend blend, bool masked
 });
 
 
@@ -345,12 +357,16 @@ class __$DocumentLayerCopyWithImpl<$Res>
 
 /// Create a copy of DocumentLayer
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = freezed,Object? name = null,Object? content = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = freezed,Object? name = null,Object? content = null,Object? opacity = null,Object? locked = null,Object? blend = null,Object? masked = null,}) {
   return _then(_DocumentLayer(
 id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String?,name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,content: null == content ? _self._content : content // ignore: cast_nullable_to_non_nullable
-as List<PadElement>,
+as List<PadElement>,opacity: null == opacity ? _self.opacity : opacity // ignore: cast_nullable_to_non_nullable
+as double,locked: null == locked ? _self.locked : locked // ignore: cast_nullable_to_non_nullable
+as bool,blend: null == blend ? _self.blend : blend // ignore: cast_nullable_to_non_nullable
+as LayerBlend,masked: null == masked ? _self.masked : masked // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

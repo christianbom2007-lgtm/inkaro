@@ -93,6 +93,9 @@ sealed class DocumentPage with _$DocumentPage {
   }
 }
 
+/// How the colours of a layer meet those below it.
+enum LayerBlend { normal, multiply, screen, overlay, darken, lighten, add }
+
 @freezed
 sealed class DocumentLayer with _$DocumentLayer {
   const DocumentLayer._();
@@ -101,7 +104,20 @@ sealed class DocumentLayer with _$DocumentLayer {
     String? id,
     @Default('') String name,
     @Default([]) List<PadElement> content,
+    @Default(1) double opacity,
+
+    /// Nothing on it can be drawn, moved or erased.
+    @Default(false) bool locked,
+    @JsonKey(unknownEnumValue: LayerBlend.normal)
+    @Default(LayerBlend.normal)
+    LayerBlend blend,
+
+    /// Only shows where the layer below it has something.
+    @Default(false) bool masked,
   }) = _DocumentLayer;
+
+  /// Whether it is just laid on top of the others.
+  bool get isPlain => opacity >= 1 && blend == LayerBlend.normal && !masked;
 
   factory DocumentLayer.fromJson(Map<String, dynamic> json) =>
       _$DocumentLayerFromJson(json);

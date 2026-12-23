@@ -69,6 +69,7 @@ part 'tools/shape.dart';
 part 'tools/table.dart';
 part 'tools/page_tools.dart';
 part 'tools/guide.dart';
+part 'tools/fill.dart';
 part 'tools/stamp.dart';
 part 'tools/texture.dart';
 part 'tools/spacer.dart';

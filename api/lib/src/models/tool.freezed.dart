@@ -136,6 +136,14 @@ Tool _$ToolFromJson(
           return GuideTool.fromJson(
             json
           );
+                case 'fill':
+          return FillTool.fromJson(
+            json
+          );
+                case 'smudge':
+          return SmudgeTool.fromJson(
+            json
+          );
         
           default:
             throw CheckedFromJsonException(
@@ -2548,6 +2556,167 @@ as String?,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_no
 as GuideKind,parts: null == parts ? _self.parts : parts // ignore: cast_nullable_to_non_nullable
 as int,snap: null == snap ? _self.snap : snap // ignore: cast_nullable_to_non_nullable
 as bool,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class FillTool extends Tool {
+   FillTool({this.name = '', this.displayIcon = '', @IdJsonConverter() this.id, this.paint = const ElementPaint.solid(color: SRGBColor(0xFF8FB0FF)), this.gap = 4, this.tolerance = .2,  String? $type}): $type = $type ?? 'fill',super._();
+  factory FillTool.fromJson(Map<String, dynamic> json) => _$FillToolFromJson(json);
+
+@override@JsonKey() final  String name;
+@override@JsonKey() final  String displayIcon;
+@override@IdJsonConverter() final  String? id;
+@JsonKey() final  ElementPaint paint;
+/// How wide a gap between lines may be that still counts as closed.
+@JsonKey() final  double gap;
+/// How different a colour may be and still belongs to the area.
+@JsonKey() final  double tolerance;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of Tool
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$FillToolCopyWith<FillTool> get copyWith => _$FillToolCopyWithImpl<FillTool>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$FillToolToJson(this, );
+}
+
+
+
+@override
+String toString() {
+    return 'Tool.fill(name: $name, displayIcon: $displayIcon, id: $id, paint: $paint, gap: $gap, tolerance: $tolerance)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $FillToolCopyWith<$Res> implements $ToolCopyWith<$Res> {
+  factory $FillToolCopyWith(FillTool value, $Res Function(FillTool) _then) = _$FillToolCopyWithImpl;
+@override @useResult
+$Res call({
+ String name, String displayIcon,@IdJsonConverter() String? id, ElementPaint paint, double gap, double tolerance
+});
+
+
+$ElementPaintCopyWith<$Res> get paint;
+
+}
+/// @nodoc
+class _$FillToolCopyWithImpl<$Res>
+    implements $FillToolCopyWith<$Res> {
+  _$FillToolCopyWithImpl(this._self, this._then);
+
+  final FillTool _self;
+  final $Res Function(FillTool) _then;
+
+/// Create a copy of Tool
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? displayIcon = null,Object? id = freezed,Object? paint = null,Object? gap = null,Object? tolerance = null,}) {
+  return _then(FillTool(
+name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,displayIcon: null == displayIcon ? _self.displayIcon : displayIcon // ignore: cast_nullable_to_non_nullable
+as String,id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String?,paint: null == paint ? _self.paint : paint // ignore: cast_nullable_to_non_nullable
+as ElementPaint,gap: null == gap ? _self.gap : gap // ignore: cast_nullable_to_non_nullable
+as double,tolerance: null == tolerance ? _self.tolerance : tolerance // ignore: cast_nullable_to_non_nullable
+as double,
+  ));
+}
+
+/// Create a copy of Tool
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$ElementPaintCopyWith<$Res> get paint {
+  
+  return $ElementPaintCopyWith<$Res>(_self.paint, (value) {
+    return _then(_self.copyWith(paint: value));
+  });
+}
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class SmudgeTool extends Tool {
+   SmudgeTool({this.name = '', this.displayIcon = '', @IdJsonConverter() this.id, this.strokeWidth = 30, this.strength = .6,  String? $type}): $type = $type ?? 'smudge',super._();
+  factory SmudgeTool.fromJson(Map<String, dynamic> json) => _$SmudgeToolFromJson(json);
+
+@override@JsonKey() final  String name;
+@override@JsonKey() final  String displayIcon;
+@override@IdJsonConverter() final  String? id;
+@JsonKey() final  double strokeWidth;
+@JsonKey() final  double strength;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of Tool
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$SmudgeToolCopyWith<SmudgeTool> get copyWith => _$SmudgeToolCopyWithImpl<SmudgeTool>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$SmudgeToolToJson(this, );
+}
+
+
+
+@override
+String toString() {
+    return 'Tool.smudge(name: $name, displayIcon: $displayIcon, id: $id, strokeWidth: $strokeWidth, strength: $strength)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $SmudgeToolCopyWith<$Res> implements $ToolCopyWith<$Res> {
+  factory $SmudgeToolCopyWith(SmudgeTool value, $Res Function(SmudgeTool) _then) = _$SmudgeToolCopyWithImpl;
+@override @useResult
+$Res call({
+ String name, String displayIcon,@IdJsonConverter() String? id, double strokeWidth, double strength
+});
+
+
+
+
+}
+/// @nodoc
+class _$SmudgeToolCopyWithImpl<$Res>
+    implements $SmudgeToolCopyWith<$Res> {
+  _$SmudgeToolCopyWithImpl(this._self, this._then);
+
+  final SmudgeTool _self;
+  final $Res Function(SmudgeTool) _then;
+
+/// Create a copy of Tool
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? displayIcon = null,Object? id = freezed,Object? strokeWidth = null,Object? strength = null,}) {
+  return _then(SmudgeTool(
+name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,displayIcon: null == displayIcon ? _self.displayIcon : displayIcon // ignore: cast_nullable_to_non_nullable
+as String,id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String?,strokeWidth: null == strokeWidth ? _self.strokeWidth : strokeWidth // ignore: cast_nullable_to_non_nullable
+as double,strength: null == strength ? _self.strength : strength // ignore: cast_nullable_to_non_nullable
+as double,
   ));
 }
 

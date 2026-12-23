@@ -1741,6 +1741,102 @@ void main() {
     expect(state.page.areas, isEmpty);
   });
 
+  test('layers are pale, blend, are cut out and hold still', () async {
+    const base = 'second-page-layer';
+    ShapeElement block(String id, double left, int color) => ShapeElement(
+      id: id,
+      firstPosition: Point(left, 10),
+      secondPosition: Point(left + 40, 50),
+      property: ShapeProperty(
+        strokeWidth: 0,
+        paint: ElementPaint.solid(color: SRGBColor(color)),
+        shape: RectangleShape(
+          fillPaint: ElementPaint.solid(color: SRGBColor(color)),
+        ),
+      ),
+    );
+    bloc
+      ..add(ElementsCreated([block('red', 10, 0xFFFF0000)]))
+      ..add(const LayerCreated(id: 'top'))
+      ..add(const CurrentLayerChanged('top'));
+    await _settleBlocEvents();
+    bloc.add(ElementsCreated([block('blue', 30, 0xFF0000FF)]));
+    await _settleBlocEvents();
+
+    Future<List<int>> at(double x) async {
+      final state = bloc.state as DocumentLoadSuccess;
+      const size = Size(100, 100);
+      await editorController.rendererCubit.bake(
+        editorController,
+        state,
+        viewportSize: size,
+        pixelRatio: 1,
+        reset: true,
+        resetAllLayers: true,
+      );
+      final pixels = await _renderViewportPixels(state, editorController, size);
+      final index = (30 * 100 + x.toInt()) * 4;
+      return pixels.sublist(index, index + 3);
+    }
+
+    // Red alone, both, blue alone.
+    expect(await at(20), [255, 0, 0]);
+    expect(await at(40), [0, 0, 255]);
+    final paper = await at(90);
+
+    bloc.add(const LayerChanged('top', blend: LayerBlend.multiply));
+    await _settleBlocEvents();
+    expect(await at(40), [0, 0, 0]);
+    expect(await at(20), [255, 0, 0]);
+
+    bloc.add(const LayerChanged('top', blend: LayerBlend.normal, masked: true));
+    await _settleBlocEvents();
+    expect(await at(40), [0, 0, 255]);
+    expect(await at(60), paper);
+
+    bloc.add(const LayerChanged('top', blend: LayerBlend.multiply));
+    await _settleBlocEvents();
+    expect(await at(40), [0, 0, 0]);
+    expect(await at(60), paper);
+
+    bloc.add(
+      const LayerChanged(
+        'top',
+        blend: LayerBlend.normal,
+        masked: false,
+        opacity: .5,
+      ),
+    );
+    await _settleBlocEvents();
+    final both = await at(40);
+    expect(both[0], closeTo(128, 2));
+    expect(both[2], closeTo(128, 2));
+
+    // Nonsense from another device stays out.
+    bloc.add(const LayerChanged('top', opacity: double.nan, locked: true));
+    await _settleBlocEvents();
+    var state = bloc.state as DocumentLoadSuccess;
+    expect(state.page.getLayer('top').opacity, .5);
+    expect(state.isLayerLocked, isTrue);
+    expect(state.untouchableLayers, {'top'});
+    expect(
+      await bloc.rayCast(const Offset(60, 30), 2, transform: const .new(1)),
+      isEmpty,
+    );
+    bloc.add(ElementsCreated([block('late', 50, 0xFF00FF00)]));
+    await _settleBlocEvents();
+    state = bloc.state as DocumentLoadSuccess;
+    expect(state.page.getLayer('top').content, hasLength(1));
+    expect(state.page.getLayer(base).content, hasLength(1));
+
+    final json = state.page.getLayer('top').toJson();
+    expect(DocumentLayer.fromJson(json), state.page.getLayer('top'));
+    expect(
+      DocumentLayer.fromJson({...json, 'blend': 'x'}).blend.name,
+      'normal',
+    );
+  });
+
   test('duplicating layers creates new layers with new element ids', () async {
     final firstElement = ShapeElement(
       id: 'first-element',

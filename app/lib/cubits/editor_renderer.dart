@@ -709,14 +709,18 @@ class RendererCubit(
     // A highlighter mixes with what lies below it. On a picture of its own it
     // would find nothing there and cover the writing of a PDF, which usually
     // lies in another layer. So everything goes into one picture then.
+    // Layers that blend with those below need them in the same picture, too.
+    final blends = page.layers.any((e) => !e.isPlain);
     bool marks(Iterable<Renderer<PadElement>> elements) => elements.any(
       (e) =>
+          blends ||
           e is PenRenderer &&
-          e.isHighlighter &&
-          !(invisibleLayers.contains(e.layer)),
+              e.isHighlighter &&
+              !(invisibleLayers.contains(e.layer)),
     );
 
     if (cameraViewport.unbakedElements.isEmpty && !reset) return;
+    if (blends) reset = true;
     if (!reset &&
         cameraViewport.unbakedElements.any(
           (e) => e is PenRenderer && e.isHighlighter,

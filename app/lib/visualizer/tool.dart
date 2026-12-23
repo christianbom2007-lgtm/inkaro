@@ -160,6 +160,8 @@ extension ToolVisualizer on Tool {
       PolygonTool() => loc.polygon,
       TapeTool() => 'Klebeband',
       GuideTool() => 'Zeichenhilfe',
+      FillTool() => 'Füllen',
+      SmudgeTool() => 'Verwischen',
       SecretTool() => 'Geheimtinte',
       MindmapTool() => 'Mindmap',
       DiagramTool() => 'ER-Modell',
@@ -254,6 +256,10 @@ extension ToolVisualizer on Tool {
           ? PhosphorIconsFill.treeStructure
           : PhosphorIconsLight.treeStructure,
     GuideTool tool => tool.kind.icon(filled: filled),
+    FillTool() =>
+      filled ? PhosphorIconsFill.paintBucket : PhosphorIconsLight.paintBucket,
+    SmudgeTool() =>
+      filled ? PhosphorIconsFill.handPointing : PhosphorIconsLight.handPointing,
     DiagramTool() =>
       filled ? PhosphorIconsFill.database : PhosphorIconsLight.database,
   };

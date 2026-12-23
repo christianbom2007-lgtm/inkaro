@@ -194,6 +194,10 @@ sealed class DocumentEvent extends ReplayEvent with _$DocumentEvent {
     String id, {
     String? name,
     String? pageName,
+    double? opacity,
+    bool? locked,
+    LayerBlend? blend,
+    bool? masked,
   }) = LayerChanged;
 
   const factory DocumentEvent.layerRemoved(String id, {String? pageName}) =

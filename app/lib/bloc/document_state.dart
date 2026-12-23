@@ -180,6 +180,14 @@ class DocumentLoadSuccess extends DocumentLoaded {
     absolute: absolute,
   );
 
+  /// The layers on which nothing can be touched.
+  Set<String> get untouchableLayers {
+    final locked = page.layers.where((e) => e.locked).map((e) => e.id).nonNulls;
+    return locked.isEmpty ? invisibleLayers : {...invisibleLayers, ...locked};
+  }
+
+  bool get isLayerLocked => page.getLayer(currentLayer).locked;
+
   bool isLayerVisible(String? layer) => !invisibleLayers.contains(layer);
 
   AreaPreset areaPreset(CameraViewport cameraViewport) =>

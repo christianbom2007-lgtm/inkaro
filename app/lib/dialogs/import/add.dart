@@ -39,7 +39,7 @@ enum _Group {
 
   static _Group of(Tool tool) => switch (tool) {
     PenTool() when isBrush(tool) => drawing,
-    GuideTool() => drawing,
+    GuideTool() || FillTool() || SmudgeTool() => drawing,
     PenTool() || EraserTool() || TapeTool() || SecretTool() => pens,
     ShapeTool() || PolygonTool() => shapes,
     ImportTool() ||

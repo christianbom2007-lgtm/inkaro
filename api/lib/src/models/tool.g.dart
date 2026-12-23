@@ -820,3 +820,44 @@ const _$GuideKindEnumMap = {
   GuideKind.isometric: 'isometric',
   GuideKind.ellipse: 'ellipse',
 };
+
+FillTool _$FillToolFromJson(Map json) => FillTool(
+  name: json['name'] as String? ?? '',
+  displayIcon: json['displayIcon'] as String? ?? '',
+  id: const IdJsonConverter().fromJson(json['id'] as String?),
+  paint: json['paint'] == null
+      ? const ElementPaint.solid(color: SRGBColor(0xFF8FB0FF))
+      : ElementPaint.fromJson(Map<String, dynamic>.from(json['paint'] as Map)),
+  gap: (json['gap'] as num?)?.toDouble() ?? 4,
+  tolerance: (json['tolerance'] as num?)?.toDouble() ?? .2,
+  $type: json['type'] as String?,
+);
+
+Map<String, dynamic> _$FillToolToJson(FillTool instance) => <String, dynamic>{
+  'name': instance.name,
+  'displayIcon': instance.displayIcon,
+  'id': const IdJsonConverter().toJson(instance.id),
+  'paint': instance.paint.toJson(),
+  'gap': instance.gap,
+  'tolerance': instance.tolerance,
+  'type': instance.$type,
+};
+
+SmudgeTool _$SmudgeToolFromJson(Map json) => SmudgeTool(
+  name: json['name'] as String? ?? '',
+  displayIcon: json['displayIcon'] as String? ?? '',
+  id: const IdJsonConverter().fromJson(json['id'] as String?),
+  strokeWidth: (json['strokeWidth'] as num?)?.toDouble() ?? 30,
+  strength: (json['strength'] as num?)?.toDouble() ?? .6,
+  $type: json['type'] as String?,
+);
+
+Map<String, dynamic> _$SmudgeToolToJson(SmudgeTool instance) =>
+    <String, dynamic>{
+      'name': instance.name,
+      'displayIcon': instance.displayIcon,
+      'id': const IdJsonConverter().toJson(instance.id),
+      'strokeWidth': instance.strokeWidth,
+      'strength': instance.strength,
+      'type': instance.$type,
+    };
