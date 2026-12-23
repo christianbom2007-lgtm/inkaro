@@ -61,13 +61,17 @@ Future<Map<String, dynamic>> askGoogle(
       );
     }
     if (response.statusCode >= 300) {
-      throw RemoteUnavailableException(
-        '$service meldet ${response.statusCode}',
-      );
+      throw GoogleRefusal(service, response.statusCode);
     }
     if (response.body.isEmpty) return const {};
     return jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
   }
+}
+
+/// Google was there, but did not do it.
+class GoogleRefusal extends RemoteUnavailableException {
+  final int status;
+  GoogleRefusal(String service, this.status) : super('$service meldet $status');
 }
 
 /// All entries of an answer that comes in parts.

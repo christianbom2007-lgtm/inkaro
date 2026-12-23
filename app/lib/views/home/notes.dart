@@ -35,7 +35,9 @@ import 'package:butterfly/services/favorites.dart';
 import 'package:butterfly/services/import.dart';
 import 'package:butterfly/services/logger.dart';
 import 'package:butterfly/services/google_tasks.dart';
+import 'package:butterfly/services/own_events.dart';
 import 'package:butterfly/services/own_tasks.dart';
+import 'package:butterfly/views/home/calendar.dart';
 import 'package:butterfly/services/page_effects.dart';
 import 'package:butterfly/services/obsidian_sync.dart';
 import 'package:butterfly/views/home/day.dart';
@@ -62,6 +64,7 @@ enum NotesSection {
   unsorted('Ungeordnet', PhosphorIconsLight.tray),
   highlighted('Hervorgehoben', PhosphorIconsLight.highlighterCircle),
   tasks('Aufgaben', PhosphorIconsLight.checkSquare),
+  calendar('Kalender', PhosphorIconsLight.calendarBlank),
   map('Landkarte', PhosphorIconsLight.planet),
   folder('Ordner', PhosphorIconsLight.folder),
   stationery('Schreibwaren', PhosphorIconsLight.gridFour),
@@ -72,7 +75,7 @@ enum NotesSection {
   const NotesSection(this.label, this.icon);
 
   /// Where the app can begin.
-  static const starts = [all, day, recent, favorites, tasks];
+  static const starts = [all, day, recent, favorites, tasks, calendar];
 
   static NotesSection atStart(ButterflySettings settings) =>
       starts.firstWhere((e) => settings.hasFlag(e._flag), orElse: () => all);
@@ -216,7 +219,8 @@ class NotesHomeState extends State<NotesHome> {
           if (asset is FileSystemDirectory<NoteFile>) {
             folders.add(asset);
             collect(asset);
-          } else if (asset is FileSystemFile<NoteFile>) {
+          } else if (asset is FileSystemFile<NoteFile> &&
+              !OwnEvents.isOurFile(asset.path)) {
             files.add(asset);
           }
         }
@@ -714,6 +718,7 @@ class NotesHomeState extends State<NotesHome> {
                                 context.watch<GoogleTasks>().state.tasks.length,
                           ),
                         ),
+                        section(NotesSection.calendar),
                         if (widget.remote == null) section(NotesSection.map),
                         Padding(
                           padding: const EdgeInsets.fromLTRB(26, 10, 12, 0),
@@ -1073,6 +1078,7 @@ class NotesHomeState extends State<NotesHome> {
       // Where no books are shown there is nothing to choose.
       if (!const {
         NotesSection.tasks,
+        NotesSection.calendar,
         NotesSection.map,
         NotesSection.stationery,
         NotesSection.trash,
@@ -1217,8 +1223,10 @@ class NotesHomeState extends State<NotesHome> {
                           : switch (_section) {
                               NotesSection.trash => _trashList(),
                               NotesSection.tasks => const TasksView(),
+                              NotesSection.calendar => const CalendarView(),
                               NotesSection.day => DayView(
                                 onTasks: () => _show(NotesSection.tasks),
+                                onCalendar: () => _show(NotesSection.calendar),
                                 onSheet: _openDayPage,
                                 recent: [
                                   for (final file in _latest(6)) _card(file),

@@ -124,7 +124,7 @@ class WritingLines {
       PaperRuling.millimetre => ((h % 10) / 2, 5.0, h),
       PaperRuling.cornell => (30.0, paper.spacing, h - 55),
       PaperRuling.week => (33.0, 8.0, h - 14),
-      PaperRuling.music || PaperRuling.blank => null,
+      PaperRuling.music || PaperRuling.month || PaperRuling.blank => null,
     };
     if (rows == null) return null;
     final (start, spacing, end) = rows;

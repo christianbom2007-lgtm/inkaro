@@ -81,6 +81,10 @@ class GoogleAuth {
   static const calendarScope =
       'https://www.googleapis.com/auth/calendar.readonly';
 
+  /// Only calendars that this app itself made, and no others.
+  static const ownCalendarScope =
+      'https://www.googleapis.com/auth/calendar.app.created';
+
   /// What the person is asked to allow, several separated by spaces. Each
   /// feature asks for itself, so that nobody has to open more than they use.
   final String access;

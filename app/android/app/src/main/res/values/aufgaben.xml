@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="tages_widget">Termine von heute und den nächsten Tagen</string>
     <string name="aufgaben_widget">Offene Aufgaben ansehen, abhaken, ändern und anlegen</string>
 
     <style name="AufgabeFenster" parent="@android:style/Theme.Material.Dialog.NoActionBar">

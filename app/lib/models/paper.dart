@@ -17,6 +17,7 @@ enum PaperRuling {
   cornell('Cornell'),
   music('Notenlinien'),
   week('Wochenplan'),
+  month('Monatsplan'),
   blank('blanko');
 
   final String label;
@@ -71,6 +72,7 @@ class Paper {
       Paper(dark: dark, ruling: PaperRuling.dotted),
       Paper(dark: dark, ruling: PaperRuling.millimetre, spacing: 1),
       Paper(dark: dark, ruling: PaperRuling.week, landscape: true),
+      Paper(dark: dark, ruling: PaperRuling.month, landscape: true),
       Paper(dark: dark, ruling: PaperRuling.blank),
       for (final size in [AreaSizePreset.a4, AreaSizePreset.a5]) ...[
         Paper(dark: dark, size: size, marginLeft: 20, marginRight: 20),
@@ -97,6 +99,12 @@ class Paper {
         dark: dark,
         size: AreaSizePreset.a4,
         ruling: PaperRuling.week,
+        landscape: true,
+      ),
+      Paper(
+        dark: dark,
+        size: AreaSizePreset.a4,
+        ruling: PaperRuling.month,
         landscape: true,
       ),
     ],
@@ -136,6 +144,27 @@ class Paper {
     );
     final line = dark ? '#454a54' : '#c7ccd6';
     final strong = dark ? '#6b7280' : '#8d96a6';
+    // Drawn as lines, because the size of text in a picture gets lost when it
+    // is scaled.
+    void weekdays(double column) {
+      const names = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+      for (final (i, name) in names.indexed) {
+        final first = _letters[name[0]]!, second = _letters[name[1]]!;
+        final wide = first.$1 + .7 + second.$1;
+        final x = 10 + (i + .5) * column - wide / 2;
+        for (final (at, shape) in [
+          (x, first.$2),
+          (x + first.$1 + .7, second.$2),
+        ]) {
+          buffer.write(
+            '<path transform="translate(${_n(at)} 22)" d="$shape" '
+            'fill="none" stroke="$strong" stroke-width=".42" '
+            'stroke-linecap="round" stroke-linejoin="round"/>',
+          );
+        }
+      }
+    }
+
     final red = dark ? '#c75c5c' : '#d97373';
     // One path for all lines of a kind is much faster to draw than many lines.
     void lines(
@@ -250,14 +279,21 @@ class Paper {
           line,
           .12,
         );
-        final names = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
-        for (final (i, name) in names.indexed) {
-          buffer.write(
-            '<text x="${_n(10 + (i + .5) * column)}" y="21.8" '
-            'font-family="sans-serif" font-size="5" text-anchor="middle" '
-            'fill="$strong">$name</text>',
-          );
-        }
+        weekdays(column);
+      case PaperRuling.month:
+        final column = (w - 20) / 7, row = (h - 35) / 6;
+        lines(
+          [
+            for (var i = 0; i <= 7; i++)
+              (10 + i * column, 15, 10 + i * column, h - 10),
+            (10, 15, w - 10, 15),
+            for (var i = 0; i <= 6; i++)
+              (10, 25 + i * row, w - 10, 25 + i * row),
+          ],
+          strong,
+          .3,
+        );
+        weekdays(column);
       case PaperRuling.blank:
         break;
     }
@@ -338,3 +374,19 @@ String _n(double value) {
   final text = value.toStringAsFixed(3);
   return text.contains('.') ? text.replaceFirst(RegExp(r'\.?0+$'), '') : text;
 }
+
+/// The letters of the weekdays with their width, standing on the line at 0.
+const _letters = {
+  'M': (3.2, 'M0 0V-4L1.6 -1.4L3.2 -4V0'),
+  'D': (2.8, 'M0 0V-4H.9C3.4 -4 3.4 0 .9 0Z'),
+  'F': (2.1, 'M2.1 -4H0V0M0 -2.1H1.8'),
+  'S': (
+    2.5,
+    'M2.4 -3.4Q2 -4 1.2 -4Q.1 -4 .1 -3.05Q.1 -2.3 1.25 -2.05'
+        'Q2.5 -1.8 2.5 -1Q2.5 0 1.25 0Q.3 0 0 -.7',
+  ),
+  'o': (2.2, 'M1.1 0C-.35 0 -.35 -2.5 1.1 -2.5C2.55 -2.5 2.55 0 1.1 0Z'),
+  'i': (.1, 'M0 0V-2.5M0 -3.7V-3.6'),
+  'r': (1.3, 'M0 0V-2.5M0 -1.4Q.3 -2.5 1.3 -2.4'),
+  'a': (2.0, 'M2 0V-2.5M2 -1.25C2 -2.9 0 -2.9 0 -1.25C0 .4 2 .4 2 -1.25'),
+};

@@ -11,7 +11,8 @@ Stand: 23. Dezember 2026. Diese Seite beschreibt die Inkaro-App für Android und
 - Die Kamera läuft nur, solange der Scanner offen ist. Ton nimmt die App nicht auf.
 - Der QR-Code auf einem Ausdruck enthält den Namen des Notizbuchs und der Seite. Wer das Blatt scannt, kann beides lesen, den Inhalt des Notizbuchs aber nicht. Ohne das Häkchen beim Export gibt es keinen Code.
 - Den Ort für das Wetter wählst du selbst, eine Stadt oder einen Stadtteil. Nach dem Standort des Geräts fragt die App nicht. Ort und letzte Vorhersage liegen auf dem Gerät.
-- Aufgaben ohne Konto und das Widget liegen nur auf dem Gerät. Was im Widget steht, ist auf dem Startbildschirm sichtbar.
+- Eigene Termine liegen als Datei bei deinen Notizen und werden mit ihnen abgeglichen. Links zu anderen Kalendern liegen im geschützten Speicher des Betriebssystems.
+- Aufgaben ohne Konto und die Widgets liegen nur auf dem Gerät. Was in einem Widget steht, ist dort sichtbar, wo du es hinlegst, also auf dem Startbildschirm oder dem Sperrbildschirm.
 - Für die Titelblätter liest die Startseite den Lagesensor des Tablets. Die Werte werden nicht gespeichert, und der Effekt lässt sich abschalten.
 - Damit oft benutzte Notizbücher auf Wunsch Gebrauchsspuren zeigen, zählt die App auf dem Gerät mit, wie oft du jedes öffnest. Die Zahl verlässt das Gerät nicht.
 - Zugänge zu Google und zu eigenen Servern liegen im geschützten Speicher des Betriebssystems.
@@ -26,7 +27,9 @@ Nur in diesen Fällen, und immer erst, nachdem du es eingeschaltet oder angetipp
 | Google Drive verbinden | Google | Anmeldung, danach deine Notizbücher und ihre Dateinamen, auf Wunsch zusätzlich als PDF |
 | Nextcloud oder WebDAV-Server verbinden | der Server, den du einträgst | Anmeldung, danach deine Notizbücher und ihre Dateinamen |
 | Google Tasks verbinden | Google | Anmeldung, danach deine Aufgaben |
-| Google Kalender verbinden | Google | Anmeldung, danach Anfragen nach den Terminen von heute und den sechs folgenden Tagen |
+| Google Kalender verbinden | Google | Anmeldung, danach Anfragen nach den Terminen des Zeitraums, den du ansiehst |
+| „Auch in Google Kalender zeigen“ einschalten | Google | Anmeldung, danach deine in Inkaro angelegten Termine mit Ort und Bemerkung |
+| Anderen Kalender als Link hinzufügen | der Server hinter dem Link | eine Anfrage nach dem Kalender, deine Termine nicht |
 | Ort für das Wetter suchen | Open-Meteo | was du in das Suchfeld tippst |
 | Tagesseite mit eingestelltem Wetter ansehen | Open-Meteo, das die Vorhersagen mehrerer Wetterdienste bündelt | ungefähre Lage des gewählten Ortes, auf zwei Nachkommastellen gerundet |
 | Eigenen Server als Ort für Sicherungen eintragen | der Server, den du einträgst | Zugangsdaten und Notizen |
@@ -44,7 +47,8 @@ Schreibst du Notizen in einen Obsidian-Ordner, liegen dort gewöhnliche Dateien.
 
 - **Drive:** Inkaro bittet nur um das Recht `drive.file`. Damit sieht die App ausschließlich Dateien, die sie selbst angelegt hat oder die du mit ihr öffnest, nicht den Rest deines Drive.
 - **Tasks:** Das Recht `tasks` erlaubt, Aufgaben zu lesen und zu ändern. Es wird gebraucht, um sie anzuzeigen, anzulegen, zu ändern und abzuhaken.
-- **Kalender:** Das Recht `calendar.readonly` erlaubt, Kalender und Termine zu lesen, aber nicht, sie zu ändern. Termine bleiben im Arbeitsspeicher und werden nicht auf dem Gerät abgelegt.
+- **Kalender:** Das Recht `calendar.readonly` erlaubt, Kalender und Termine zu lesen, aber nicht, sie zu ändern. Termine bleiben im Arbeitsspeicher. Unter Android liegen die nächsten Termine zusätzlich im Speicher der App, damit das Widget sie zeigen kann.
+- **Kalender „Inkaro“:** Nur wenn du ihn einschaltest, bittet die App um das Recht `calendar.app.created`. Damit legt sie einen eigenen Kalender an und schreibt ausschließlich in diesen. Schaltest du ihn aus, bleibt er bei Google stehen, bis du ihn dort löschst.
 - **E-Mail-Adresse:** Sie wird auf dem Gerät gespeichert, damit die App anzeigen kann, welches Konto verbunden ist.
 
 Die Daten wandern direkt zwischen deinem Gerät und Google. Sie werden für nichts anderes verwendet, nicht verkauft, nicht für Werbung oder das Training von KI benutzt und von niemandem aus dem Projekt gelesen. Die Nutzung von Daten aus Google-Schnittstellen hält sich an die [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy) einschließlich der Anforderungen zur eingeschränkten Nutzung (Limited Use).

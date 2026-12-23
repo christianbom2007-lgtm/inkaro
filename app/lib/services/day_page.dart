@@ -36,6 +36,38 @@ List<DayTask> tasksFor(DateTime day, Iterable<DayTask> tasks) {
   return [...due, ...tasks.where((e) => e.due == null)];
 }
 
+/// A line of text at [x] and [y] in millimetres.
+PadElement writeOnPage(
+  String value,
+  double x,
+  double y,
+  double size,
+  SRGBColor color, {
+  required double width,
+}) => PadElement.text(
+  id: createUniqueId(),
+  position: Point(x * unitsPerMm, y * unitsPerMm),
+  constraint: ElementConstraint(size: width * unitsPerMm),
+  foreground: color,
+  area: text.TextArea(
+    paragraph: text.TextParagraph(
+      textSpans: [
+        text.InlineSpan.text(
+          text: value,
+          property: text.SpanProperty.defined(size: size, color: color),
+        ),
+      ],
+    ),
+  ),
+);
+
+/// The colours for text on [paper]: strong, quiet and coloured.
+({SRGBColor ink, SRGBColor soft, SRGBColor accent}) inksFor(Paper paper) => (
+  ink: SRGBColor(paper.dark ? 0xFFE8EAF0 : 0xFF1F2126),
+  soft: SRGBColor(paper.dark ? 0xFF9BA3B4 : 0xFF6B7280),
+  accent: const SRGBColor(0xFF4C7DFF),
+);
+
 /// A sheet with the date and the open tasks, each with a box to tick by hand.
 DocumentPage buildDayPage(DateTime day, List<DayTask> tasks, Paper paper) {
   const mm = unitsPerMm;
@@ -43,9 +75,7 @@ DocumentPage buildDayPage(DateTime day, List<DayTask> tasks, Paper paper) {
   final left = (paper.marginLeft ?? 10) + 5;
   final right = paper.widthMm - (paper.marginRight ?? 10) - 5;
   final top = framed ? 17.5 : 15.0;
-  final ink = SRGBColor(paper.dark ? 0xFFE8EAF0 : 0xFF1F2126);
-  final soft = SRGBColor(paper.dark ? 0xFF9BA3B4 : 0xFF6B7280);
-  const accent = SRGBColor(0xFF4C7DFF);
+  final (:ink, :soft, :accent) = inksFor(paper);
   const late = SRGBColor(0xFFE0605A);
 
   PadElement write(
@@ -53,24 +83,8 @@ DocumentPage buildDayPage(DateTime day, List<DayTask> tasks, Paper paper) {
     double x,
     double y,
     double size,
-    SRGBColor color, {
-    double? width,
-  }) => PadElement.text(
-    id: createUniqueId(),
-    position: Point(x * mm, y * mm),
-    constraint: ElementConstraint(size: (width ?? right - x) * mm),
-    foreground: color,
-    area: text.TextArea(
-      paragraph: text.TextParagraph(
-        textSpans: [
-          text.InlineSpan.text(
-            text: value,
-            property: text.SpanProperty.defined(size: size, color: color),
-          ),
-        ],
-      ),
-    ),
-  );
+    SRGBColor color,
+  ) => writeOnPage(value, x, y, size, color, width: right - x);
 
   final today = dayOf(day);
   final [weekday, date] = longDay(day).split(', ');
@@ -138,35 +152,50 @@ Future<({String path, String page})> prepareDayPage(
   DateTime day,
   List<DayTask> tasks, {
   required Paper paper,
+}) => preparePage(
+  system,
+  note: dayNote,
+  name: dayName(day),
+  paper: paper,
+  build: () => buildDayPage(day, tasksFor(day, tasks), paper),
+);
+
+/// Finds or adds the page [name] in a notebook. That is the one at [path], or
+/// the one called [note], which is created if there is none.
+Future<({String path, String page})> preparePage(
+  TypedDirectoryFileSystem<NoteFile> system, {
+  required String note,
+  String? path,
+  required String name,
+  required Paper paper,
+  required DocumentPage Function() build,
 }) async {
-  final name = dayName(day);
-  final known = resolveNoteLink('$dayNote.bfly', await noteFiles(system));
-  final page = buildDayPage(day, tasksFor(day, tasks), paper);
+  final known = resolveNoteLink(path ?? '$note.bfly', await noteFiles(system));
   if (known == null) {
     final template = await DocumentDefaults.createPaperTemplate(paper);
-    var note = template.createDocument(
-      name: dayNote,
+    var created = template.createDocument(
+      name: note,
       createdAt: DateTime.now(),
     );
-    final first = note.getPages(true).first;
-    note = note.addPage(page, name, addNumber: false).$1;
+    final first = created.getPages(true).first;
+    created = created.addPage(build(), name, addNumber: false).$1;
     final file = await system.createFileWithName(
-      name: dayNote,
+      name: note,
       suffix: '.bfly',
-      note.removePage(first).toFile(),
+      created.removePage(first).toFile(),
     );
     return (path: file.pathWithoutLeadingSlash, page: name);
   }
   final asset = await system.getAsset(known);
   final file = asset is FileSystemFile<NoteFile> ? asset.data : null;
-  final note = file == null || file.isEncrypted() ? null : file.load();
-  if (note == null) {
-    throw StateError('Das Notizbuch „$dayNote“ ist nicht lesbar.');
+  final data = file == null || file.isEncrypted() ? null : file.load();
+  if (data == null) {
+    throw StateError('Das Notizbuch „$known“ ist nicht lesbar.');
   }
-  if (note.resolvePageId(name) == null) {
+  if (data.resolvePageId(name) == null) {
     await system.updateFile(
       known,
-      note.addPage(page, name, addNumber: false).$1.toFile(),
+      data.addPage(build(), name, addNumber: false).$1.toFile(),
     );
   }
   return (path: known, page: name);

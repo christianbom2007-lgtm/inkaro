@@ -24,6 +24,9 @@ import 'package:butterfly/services/favorites.dart';
 import 'package:butterfly/services/google_calendar.dart';
 import 'package:butterfly/services/google_tasks.dart';
 import 'package:butterfly/services/weather.dart';
+import 'package:butterfly/services/google_mirror.dart';
+import 'package:butterfly/services/other_calendars.dart';
+import 'package:butterfly/services/own_events.dart';
 import 'package:butterfly/services/own_tasks.dart';
 import 'package:butterfly/services/pdf_copies.dart';
 import 'package:butterfly/services/obsidian_sync.dart';
@@ -32,6 +35,7 @@ import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:butterfly/theme.dart';
 import 'package:butterfly/views/files/recent.dart';
 import 'package:butterfly/views/files/view.dart';
+import 'package:butterfly/views/home/calendar.dart';
 import 'package:butterfly/views/home/day.dart';
 import 'package:butterfly/views/home/page.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -84,6 +88,8 @@ class _FileSystem extends MockButterflyFileSystem {
 }
 
 void main() {
+  final calendars = Directory.systemTemp.createTempSync('kalender');
+  tearDownAll(() => calendars.deleteSync(recursive: true));
   final frame = GlobalKey();
 
   /// Only when asked for, to look at it: BILDER=folder
@@ -201,6 +207,24 @@ void main() {
             BlocProvider(create: (_) => DriveSync()),
             BlocProvider(create: (_) => ObsidianSync()),
             BlocProvider(create: (_) => OwnTasks()),
+            BlocProvider(
+              create: (_) => OwnEvents(folder: () async => calendars),
+            ),
+            BlocProvider(
+              create: (context) => OtherCalendars(
+                secrets: context.read<DriveSync>().secrets,
+                client: context.read<DriveSync>().client,
+                folder: () async => calendars,
+              ),
+            ),
+            BlocProvider(
+              create: (context) => GoogleMirror(
+                own: context.read<OwnEvents>(),
+                secrets: context.read<DriveSync>().secrets,
+                client: context.read<DriveSync>().client,
+                googleClient: () => context.read<DriveSync>().googleClient,
+              ),
+            ),
             BlocProvider(
               create: (context) =>
                   Weather(client: context.read<DriveSync>().client),
@@ -331,6 +355,7 @@ void main() {
       'Ungeordnet',
       'Hervorgehoben',
       'Tagesseite',
+      'Kalender',
       'Landkarte',
       'Schreibwaren',
       'Papierkorb',
@@ -338,6 +363,9 @@ void main() {
     ]) {
       expect(find.text(name), findsOneWidget, reason: name);
     }
+    await tester.tap(find.text('Kalender'));
+    await settle(tester);
+    expect(find.byType(CalendarView), findsOneWidget);
     await tester.tap(find.text('Tagesseite'));
     await settle(tester);
     expect(find.byType(DayView), findsOneWidget);

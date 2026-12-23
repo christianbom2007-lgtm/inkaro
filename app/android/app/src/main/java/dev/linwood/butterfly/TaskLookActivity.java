@@ -41,6 +41,7 @@ public class TaskLookActivity extends Activity {
             public void onStopTrackingTouch(SeekBar view) {
                 TaskStore.ground(getApplicationContext(), 100 - view.getProgress());
                 TaskWidget.refresh(getApplicationContext());
+                DayWidget.refresh(getApplicationContext());
             }
         });
         findViewById(R.id.schliessen).setOnClickListener(view -> finish());
@@ -52,6 +53,7 @@ public class TaskLookActivity extends Activity {
         SeekBar bar = findViewById(R.id.regler);
         TaskStore.ground(getApplicationContext(), 100 - bar.getProgress());
         TaskWidget.refresh(getApplicationContext());
+        DayWidget.refresh(getApplicationContext());
         super.onStop();
     }
 }

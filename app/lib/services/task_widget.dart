@@ -3,7 +3,12 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui';
 
+import 'package:butterfly/models/own_event.dart';
+import 'package:butterfly/services/all_events.dart';
 import 'package:butterfly/services/drive_sync.dart';
+import 'package:butterfly/services/google_calendar.dart';
+import 'package:butterfly/services/other_calendars.dart';
+import 'package:butterfly/services/own_events.dart';
 import 'package:butterfly/services/google_tasks.dart';
 import 'package:butterfly/services/logger.dart';
 import 'package:butterfly/services/own_tasks.dart';
@@ -88,12 +93,21 @@ class TaskWidget {
     }
   }
 
+  /// Hands the next events over to the other widget.
+  static Future<void> showDay(List<CalendarEvent> events) async {
+    try {
+      await _channel.invokeMethod('day', jsonEncode(widgetEvents(events)));
+    } catch (error, stackTrace) {
+      talker.warning('Kalender-Widget', error, stackTrace);
+    }
+  }
+
   /// Opens the settings of the widget, such as how much shines through.
   static Future<void> settings() => _channel.invokeMethod('settings');
 
   /// Asks Android to put the widget on the home screen.
-  static Future<bool> pin() async =>
-      await _channel.invokeMethod<bool>('pin') ?? false;
+  static Future<bool> pin({bool day = false}) async =>
+      await _channel.invokeMethod<bool>('pin', day ? 'day' : null) ?? false;
 }
 
 String googleKey(GoogleTask task) =>
@@ -134,6 +148,31 @@ List<Map<String, String>> widgetTasks(
         'list': e.list,
         'notes': e.notes,
         if (e.due != null) 'due': _day(e.due!),
+      },
+  ];
+}
+
+/// How far ahead the widget knows. It lasts that long without the app.
+const widgetDays = 60;
+
+/// The events as the widget shows them. It leaves out by itself what is over.
+List<Map<String, Object>> widgetEvents(List<CalendarEvent> events) {
+  String clock(DateTime time) =>
+      '${'${time.hour}'.padLeft(2, '0')}:${'${time.minute}'.padLeft(2, '0')}';
+  final sorted = [...events]..sort((a, b) => a.start.compareTo(b.start));
+  return [
+    // More does not fit through the way to the home screen.
+    for (final e in sorted.take(200))
+      {
+        'title': e.title,
+        'place': e.place,
+        'day': _day(e.start),
+        'start': e.start.millisecondsSinceEpoch,
+        'end': e.end.millisecondsSinceEpoch,
+        if (!e.allDay) 'from': clock(e.start),
+        if (!e.allDay && e.end.isAfter(e.start)) 'to': clock(e.end),
+        'color': (e.color ?? const Color(0xFF9DBAFF)).toARGB32().toSigned(32),
+        if (e.own?.kind == EventKind.deadline) 'deadline': true,
       },
   ];
 }
@@ -250,11 +289,47 @@ class _TaskWidgetLinkState extends State<TaskWidgetLink> {
     await own.load();
     if (!mounted) return;
     _widget = widget;
+    final events = context.read<OwnEvents>();
+    final google = context.read<GoogleCalendar>();
+    final others = context.read<OtherCalendars>();
+    void show() {
+      _soon?.cancel();
+      _soon = Timer(const Duration(seconds: 1), () {
+        // An empty list would only mean that nothing is read yet.
+        if (!events.state.loaded) return;
+        final today = dayOf(DateTime.now());
+        unawaited(
+          TaskWidget.showDay(
+            gatherEvents(
+              today,
+              today.add(const Duration(days: widgetDays)),
+              own: events.state,
+              google: google.state,
+              others: others.state,
+            ),
+          ),
+        );
+      });
+    }
+
+    _calendars = [
+      events.stream.listen((_) => show()),
+      google.stream.listen((_) => show()),
+      others.stream.listen((_) => show()),
+    ];
+    show();
     await widget.start();
   }
 
+  List<StreamSubscription<void>> _calendars = const [];
+  Timer? _soon;
+
   @override
   void dispose() {
+    _soon?.cancel();
+    for (final e in _calendars) {
+      unawaited(e.cancel());
+    }
     _widget?.dispose();
     super.dispose();
   }

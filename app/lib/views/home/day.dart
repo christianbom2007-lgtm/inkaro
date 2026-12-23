@@ -1,13 +1,14 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:butterfly/dialogs/calendars.dart';
+import 'package:butterfly/services/all_events.dart';
+import 'package:butterfly/services/own_events.dart';
+import 'package:butterfly/views/home/calendar.dart';
+import 'package:butterfly/widgets/google_connect.dart';
 import 'package:butterfly/widgets/feel.dart';
-import 'package:butterfly/widgets/google_hint.dart';
 import 'package:butterfly/cubits/settings.dart';
-import 'package:butterfly/services/drive_sync.dart';
-import 'package:butterfly/services/google_auth.dart';
 import 'package:butterfly/services/google_calendar.dart';
-import 'package:butterfly/services/google_tasks.dart';
 import 'package:butterfly/services/logger.dart';
 import 'package:butterfly/services/page_effects.dart';
 import 'package:butterfly/services/task_text.dart';
@@ -20,7 +21,6 @@ import 'package:butterfly/widgets/motion.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:notiz_sync/notiz_sync.dart';
 import 'package:butterfly/widgets/symbol.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -64,12 +64,14 @@ class DayPanel extends StatelessWidget {
 /// The day at a glance: weather, calendar, tasks and the last notebooks.
 class DayView extends StatefulWidget {
   final VoidCallback onTasks, onSheet;
+  final VoidCallback? onCalendar;
   final List<Widget> recent;
   final DateTime Function() now;
   const DayView({
     super.key,
     required this.onTasks,
     required this.onSheet,
+    this.onCalendar,
     this.recent = const [],
     this.now = DateTime.now,
   });
@@ -148,7 +150,7 @@ class _DayViewState extends State<DayView> with WidgetsBindingObserver {
     );
     final calendar = Appear(
       index: 3,
-      child: _CalendarPanel(day: day, now: _now),
+      child: _CalendarPanel(day: day, now: _now, onAll: widget.onCalendar),
     );
     final tasks = Appear(
       index: 4,
@@ -468,89 +470,40 @@ class _DayStrip extends StatelessWidget {
   }
 }
 
-class _CalendarPanel extends StatefulWidget {
+class _CalendarPanel extends StatelessWidget {
   final DateTime day, now;
-  const _CalendarPanel({required this.day, required this.now});
-
-  @override
-  State<_CalendarPanel> createState() => _CalendarPanelState();
-}
-
-class _CalendarPanelState extends State<_CalendarPanel> {
-  /// Stops waiting for the page that is open in the browser.
-  Completer<void>? _stop;
-
-  void _stopWaiting() {
-    if (_stop?.isCompleted == false) _stop?.complete();
-  }
-
-  @override
-  void dispose() {
-    _stopWaiting();
-    super.dispose();
-  }
-
-  void _say(String text) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(content: Text(text)));
-  }
-
-  Future<void> _connect() async {
-    final calendar = context.read<GoogleCalendar>();
-    if (!context.read<DriveSync>().googleClient.isValid) {
-      return _say('Diese Testversion kennt Google noch nicht.');
-    }
-    final stop = _stop = Completer();
-    setState(() {});
-    try {
-      final missing = await connectGoogle(
-        tasks: context.read<GoogleTasks>(),
-        calendar: calendar,
-        open: (url) => launchUrl(url, mode: LaunchMode.externalApplication),
-        cancelled: stop.future,
-      );
-      if (missing != null) _say(missing);
-    } on SignInCancelled catch (error) {
-      _say('$error');
-    } catch (error, stackTrace) {
-      talker.warning('Google Kalender', error, stackTrace);
-      _say(
-        error is RemoteUnavailableException
-            ? error.message
-            : 'Die Anmeldung hat nicht geklappt.',
-      );
-    }
-    _stop = null;
-    if (mounted) setState(() {});
-  }
+  final VoidCallback? onAll;
+  const _CalendarPanel({required this.day, required this.now, this.onAll});
 
   @override
   Widget build(BuildContext context) {
     final state = context.watch<GoogleCalendar>().state;
-    final tasks = context.watch<GoogleTasks>().state.connected;
     final colors = ColorScheme.of(context);
     final texts = TextTheme.of(context);
     final quiet = TextStyle(color: colors.onSurfaceVariant);
-    final isToday = dayOf(widget.now) == widget.day;
-    final events = state.on(widget.day);
+    final isToday = dayOf(now) == day;
+    final events = watchEvents(
+      context,
+      day,
+      DateTime(day.year, day.month, day.day + 1),
+    );
     final timed = events.where((e) => !e.allDay).toList();
-    final next = timed.where((e) => e.start.isAfter(widget.now)).firstOrNull;
-    final running = timed.where((e) => e.isRunning(widget.now)).firstOrNull;
-    final line = !state.connected || state.events == null
+    final next = timed.where((e) => e.start.isAfter(now)).firstOrNull;
+    final running = timed.where((e) => e.isRunning(now)).firstOrNull;
+    final coming = isToday
+        ? deadlines(context.watch<OwnEvents>().state, now).take(3).toList()
+        : const <CalendarEvent>[];
+    final line = events.isEmpty
         ? null
         : !isToday
-        ? longDay(widget.day)
+        ? longDay(day)
         : running != null
         ? '„${running.title}“ noch bis ${clockTime(running.end)}'
         : next != null
-        ? '„${next.title}“ ${untilText(next.start.difference(widget.now))}'
-        : events.isEmpty
-        ? null
+        ? '„${next.title}“ ${untilText(next.start.difference(now))}'
         : 'Für heute war es das.';
     // Where the line for the present belongs, after everything that began.
-    final past = timed.where((e) => !e.start.isAfter(widget.now)).length;
+    final past = timed.where((e) => !e.start.isAfter(now)).length;
 
     return DayPanel(
       padding: const EdgeInsets.fromLTRB(20, 16, 12, 16),
@@ -572,78 +525,55 @@ class _CalendarPanelState extends State<_CalendarPanel> {
                     ],
                   ),
                 ),
-                if (state.connected)
-                  OriginMenu(
-                    icon: PhosphorIconsLight.dotsThree,
-                    tooltip: 'Mehr zum Kalender',
-                    entries: [
-                      (
-                        'Neuer Termin',
-                        PhosphorIconsLight.calendarPlus,
-                        () => unawaited(
-                          _openPage(
-                            Uri.https(
-                              'calendar.google.com',
-                              '/calendar/r/eventedit',
-                            ),
-                          ),
-                        ),
+                IconButton(
+                  tooltip: 'Neuer Termin',
+                  icon: const PhosphorIcon(PhosphorIconsLight.plus),
+                  onPressed: () => unawaited(
+                    createEvent(
+                      context,
+                      DateTime(
+                        day.year,
+                        day.month,
+                        day.day,
+                        isToday ? min(23, now.hour + 1) : 9,
                       ),
+                    ),
+                  ),
+                ),
+                OriginMenu(
+                  icon: PhosphorIconsLight.dotsThree,
+                  tooltip: 'Mehr zum Kalender',
+                  entries: [
+                    if (onAll != null)
+                      (
+                        'Kalender öffnen',
+                        PhosphorIconsLight.calendarBlank,
+                        onAll!,
+                      ),
+                    if (state.connected)
                       (
                         'Jetzt abgleichen',
                         PhosphorIconsLight.arrowsClockwise,
                         () =>
                             unawaited(context.read<GoogleCalendar>().refresh()),
                       ),
-                      (
-                        'Google Kalender trennen',
-                        PhosphorIconsLight.plugs,
-                        () =>
-                            unawaited(context.read<GoogleCalendar>().signOut()),
-                      ),
-                    ],
-                  ),
+                    (
+                      'Kalender verwalten',
+                      PhosphorIconsLight.stack,
+                      () => unawaited(manageCalendars(context)),
+                    ),
+                  ],
+                ),
               ],
             ),
             const SizedBox(height: 10),
-            if (_stop != null) ...[
-              Row(
-                children: [
-                  const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Text('Warte auf die Anmeldung im Browser'),
-                  ),
-                  TextButton(
-                    onPressed: _stopWaiting,
-                    child: const Text('Abbrechen'),
-                  ),
-                ],
+            for (final event in coming)
+              _Coming(
+                event: event,
+                now: now,
+                onTap: () => unawaited(openEvent(context, event)),
               ),
-              const SizedBox(height: 8),
-              const GoogleWarningHint(),
-            ] else if (!state.connected) ...[
-              Text(
-                tasks
-                    ? 'Zeigt deine Termine aus Google Kalender. Inkaro liest '
-                          'sie nur und ändert nichts.'
-                    : 'Eine Anmeldung genügt für Termine und Aufgaben. Den '
-                          'Kalender liest Inkaro nur.',
-                style: quiet,
-              ),
-              const SizedBox(height: 14),
-              Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: FilledButton.icon(
-                  onPressed: _connect,
-                  icon: const PhosphorIcon(PhosphorIconsLight.plugsConnected),
-                  label: const Text('Mit Google verbinden'),
-                ),
-              ),
-            ] else ...[
+            if (state.connected) ...[
               if (state.message case final message?)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 8),
@@ -655,14 +585,10 @@ class _CalendarPanelState extends State<_CalendarPanel> {
                       ),
                       const SizedBox(width: 12),
                       Expanded(child: Text(message)),
-                      if (state.expired)
-                        TextButton(
-                          onPressed: _connect,
-                          child: const Text('Anmelden'),
-                        ),
                     ],
                   ),
                 ),
+              if (state.expired) const GoogleConnect(label: 'Neu anmelden'),
               if (state.switchOn case final page?)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
@@ -682,7 +608,8 @@ class _CalendarPanelState extends State<_CalendarPanel> {
                         runSpacing: 8,
                         children: [
                           FilledButton.icon(
-                            onPressed: () => unawaited(_openPage(page)),
+                            onPressed: () =>
+                                unawaited(_openPage(context, page)),
                             icon: const PhosphorIcon(PhosphorIconsLight.power),
                             label: const Text('Bei Google einschalten'),
                           ),
@@ -702,47 +629,49 @@ class _CalendarPanelState extends State<_CalendarPanel> {
                   const Padding(
                     padding: EdgeInsets.only(bottom: 10),
                     child: SizedBox(height: 44, child: Skeleton(radius: 10)),
-                  )
-              else if (state.events != null && events.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 6),
-                  child: Text('Keine Termine.', style: quiet),
-                ),
-              if (events.any((e) => e.allDay))
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final event in events.where((e) => e.allDay))
-                        ActionChip(
-                          avatar: _dot(event),
-                          label: Text(event.title),
-                          onPressed: () => unawaited(_openPage(event.link)),
-                        ),
-                    ],
                   ),
-                ),
-              for (final (i, event) in timed.indexed) ...[
-                if (isToday && i == past) _NowLine(widget.now),
-                _EventRow(
-                  event: event,
-                  day: widget.day,
-                  now: widget.now,
-                  onTap: () => unawaited(_openPage(event.link)),
-                ),
-              ],
-              if (isToday && timed.isNotEmpty && past == timed.length)
-                _NowLine(widget.now),
             ],
+            if (events.isEmpty && (!state.connected || state.events != null))
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 6),
+                child: Text('Keine Termine.', style: quiet),
+              ),
+            if (events.isEmpty && !state.connected)
+              const GoogleConnect(quiet: true),
+            if (events.any((e) => e.allDay))
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final event in events.where((e) => e.allDay))
+                      ActionChip(
+                        avatar: _dot(context, event),
+                        label: Text(event.title),
+                        onPressed: () => unawaited(openEvent(context, event)),
+                      ),
+                  ],
+                ),
+              ),
+            for (final (i, event) in timed.indexed) ...[
+              if (isToday && i == past) _NowLine(now),
+              EventRow(
+                event: event,
+                day: day,
+                now: now,
+                onTap: () => unawaited(openEvent(context, event)),
+              ),
+            ],
+            if (isToday && timed.isNotEmpty && past == timed.length)
+              _NowLine(now),
           ],
         ),
       ),
     );
   }
 
-  Widget _dot(CalendarEvent event) => DecoratedBox(
+  Widget _dot(BuildContext context, CalendarEvent event) => DecoratedBox(
     decoration: BoxDecoration(
       shape: BoxShape.circle,
       color: event.color ?? ColorScheme.of(context).primary,
@@ -750,16 +679,18 @@ class _CalendarPanelState extends State<_CalendarPanel> {
     child: const SizedBox.square(dimension: 10),
   );
 
-  Future<void> _openPage(Uri? link) async {
+  Future<void> _openPage(BuildContext context, Uri link) async {
     try {
-      if (link == null ||
-          !await launchUrl(link, mode: LaunchMode.externalApplication)) {
-        _say('Die Seite ließ sich nicht öffnen.');
-      }
+      if (await launchUrl(link, mode: LaunchMode.externalApplication)) return;
     } catch (error, stackTrace) {
       talker.warning('Google Kalender', error, stackTrace);
-      _say('Die Seite ließ sich nicht öffnen.');
     }
+    if (!context.mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(content: Text('Die Seite ließ sich nicht öffnen.')),
+      );
   }
 }
 
@@ -767,11 +698,57 @@ class _CalendarPanelState extends State<_CalendarPanel> {
 double _timeWidth(BuildContext context) =>
     MediaQuery.textScalerOf(context).scale(52);
 
-class _EventRow extends StatelessWidget {
+/// A deadline with the days that are left.
+class _Coming extends StatelessWidget {
+  final CalendarEvent event;
+  final DateTime now;
+  final VoidCallback onTap;
+  const _Coming({required this.event, required this.now, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = ColorScheme.of(context);
+    final soon = daysUntil(event.start, dayOf(now)) < 7;
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(4, 9, 12, 9),
+        child: Row(
+          children: [
+            PhosphorIcon(
+              PhosphorIconsLight.flag,
+              size: 20,
+              color: event.color ?? colors.error,
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                event.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            const SizedBox(width: 8),
+            Text(
+              countdown(event.start, now),
+              style: TextStyle(
+                color: soon ? colors.error : colors.onSurfaceVariant,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class EventRow extends StatelessWidget {
   final CalendarEvent event;
   final DateTime day, now;
   final VoidCallback onTap;
-  const _EventRow({
+  const EventRow({
+    super.key,
     required this.event,
     required this.day,
     required this.now,

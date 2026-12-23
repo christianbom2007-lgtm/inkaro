@@ -19,8 +19,11 @@ import 'package:butterfly/widgets/motion.dart';
 import 'package:butterfly/services/favorites.dart';
 import 'package:butterfly/services/drive_sync.dart';
 import 'package:butterfly/services/google_calendar.dart';
+import 'package:butterfly/services/google_mirror.dart';
 import 'package:butterfly/services/google_tasks.dart';
 import 'package:butterfly/services/weather.dart';
+import 'package:butterfly/services/other_calendars.dart';
+import 'package:butterfly/services/own_events.dart';
 import 'package:butterfly/services/own_tasks.dart';
 import 'package:butterfly/services/pdf_copies.dart';
 import 'package:butterfly/services/task_widget.dart';
@@ -444,6 +447,25 @@ class ButterflyApp extends StatelessWidget {
                     Weather(client: context.read<DriveSync>().client)..start(),
               ),
               BlocProvider(lazy: false, create: (_) => OwnTasks()..load()),
+              BlocProvider(
+                create: (context) =>
+                    OwnEvents()..start(context.read<DriveSync>().filesChanged),
+              ),
+              BlocProvider(
+                lazy: false,
+                create: (context) => GoogleMirror(
+                  own: context.read<OwnEvents>(),
+                  secrets: context.read<DriveSync>().secrets,
+                  client: context.read<DriveSync>().client,
+                  googleClient: () => context.read<DriveSync>().googleClient,
+                )..start(),
+              ),
+              BlocProvider(
+                create: (context) => OtherCalendars(
+                  secrets: context.read<DriveSync>().secrets,
+                  client: context.read<DriveSync>().client,
+                )..start(),
+              ),
               BlocProvider(
                 lazy: false,
                 create: (context) =>

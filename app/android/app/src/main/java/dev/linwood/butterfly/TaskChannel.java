@@ -34,6 +34,11 @@ final class TaskChannel {
                         TaskWidget.refresh(context);
                         result.success(null);
                         break;
+                    case "day":
+                        TaskStore.day(context, call.arguments());
+                        DayWidget.refresh(context);
+                        result.success(null);
+                        break;
                     case "take":
                         result.success(TaskStore.take(context));
                         break;
@@ -43,7 +48,8 @@ final class TaskChannel {
                         result.success(null);
                         break;
                     case "pin":
-                        result.success(pin(context));
+                        result.success(pin(context, "day".equals(call.arguments())
+                                ? DayWidget.class : TaskWidget.class));
                         break;
                     case "settings":
                         context.startActivity(new Intent(context, TaskLookActivity.class)
@@ -102,12 +108,12 @@ final class TaskChannel {
         return true;
     }
 
-    private static boolean pin(Context context) {
+    private static boolean pin(Context context, Class<?> widget) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) {
             return false;
         }
         AppWidgetManager manager = AppWidgetManager.getInstance(context);
         return manager.isRequestPinAppWidgetSupported()
-                && manager.requestPinAppWidget(new ComponentName(context, TaskWidget.class), null, null);
+                && manager.requestPinAppWidget(new ComponentName(context, widget), null, null);
     }
 }

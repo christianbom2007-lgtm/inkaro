@@ -5,7 +5,7 @@
     android:initialLayout="@layout/aufgaben_widget"
     android:minWidth="180dp"
     android:minHeight="110dp"
-    android:minResizeWidth="110dp"
+    android:minResizeWidth="100dp"
     android:minResizeHeight="40dp"
     android:previewLayout="@layout/aufgaben_vorschau"
     android:previewImage="@mipmap/ic_launcher"
@@ -13,5 +13,5 @@
     android:targetCellWidth="3"
     android:targetCellHeight="3"
     android:updatePeriodMillis="3600000"
-    android:widgetCategory="home_screen"
+    android:widgetCategory="home_screen|keyguard"
     android:widgetFeatures="reconfigurable|configuration_optional" />

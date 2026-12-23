@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io' show HttpException;
 
+import 'package:butterfly/models/own_event.dart';
 import 'package:butterfly/services/drive_sync.dart';
 import 'package:butterfly/services/google_api.dart';
 import 'package:butterfly/services/google_auth.dart';
@@ -20,6 +21,12 @@ class CalendarEvent {
   final bool allDay;
   final Color? color;
   final Uri? link;
+
+  /// The same for all days of a repeated event and on every device.
+  final String key;
+
+  /// Set if it belongs to this app and can be changed here.
+  final OwnEvent? own;
   const CalendarEvent({
     required this.id,
     required this.title,
@@ -30,6 +37,8 @@ class CalendarEvent {
     this.allDay = false,
     this.color,
     this.link,
+    this.key = '',
+    this.own,
   });
 
   bool isOn(DateTime day) {
@@ -133,6 +142,7 @@ class GoogleCalendarApi {
       calendar: calendar.name,
       color: calendar.color,
       // Nothing but a web page is ever opened from an answer.
+      key: 'google:${json['recurringEventId'] ?? json['id']}',
       link: switch (Uri.tryParse(json['htmlLink'] as String? ?? '')) {
         final link? when link.isScheme('https') => link,
         _ => null,
@@ -153,6 +163,9 @@ class CalendarState {
 
   /// Where the owner of the Google project can switch the calendar on.
   final Uri? switchOn;
+
+  /// The time that [events] stands for.
+  final DateTime? from, to;
   const CalendarState({
     this.connected = false,
     this.loading = false,
@@ -160,7 +173,12 @@ class CalendarState {
     this.message,
     this.expired = false,
     this.switchOn,
+    this.from,
+    this.to,
   });
+
+  bool covers(DateTime first, DateTime last) =>
+      from != null && !from!.isAfter(first) && !to!.isBefore(last);
 
   /// What is on [day], whole days first.
   List<CalendarEvent> on(DateTime day) =>
@@ -213,6 +231,7 @@ class GoogleCalendar extends Cubit<CalendarState> {
 
   Future<void> signOut() async {
     _api = null;
+    _wanted = null;
     _asked = null;
     await secrets.write(_token, null);
     if (!isClosed) emit(const CalendarState());
@@ -232,6 +251,36 @@ class GoogleCalendar extends Cubit<CalendarState> {
     emit(const CalendarState(connected: true));
   }
 
+  (DateTime, DateTime)? _wanted;
+
+  /// Somebody looks at other days than the next ones. Asks for them unless
+  /// they are there already.
+  Future<void> show(DateTime from, DateTime to) async {
+    _wanted = (from, to);
+    if (_api == null || state.covers(from, to)) {
+      return refresh(const Duration(minutes: 5));
+    }
+    // An answer that is on its way does not know these days.
+    await _loading;
+    if (_wanted != (from, to) || isClosed) return;
+    if (!state.covers(from, to)) await refresh();
+  }
+
+  /// Today and the next days, and what somebody looks at beside them. Something
+  /// far away is asked for alone, together with the days around it.
+  (DateTime, DateTime) _span() {
+    final today = dayOf(now());
+    final end = DateTime(today.year, today.month, today.day + days);
+    final wanted = _wanted;
+    if (wanted == null) return (today, end);
+    var (from, to) = wanted;
+    from = DateTime(from.year, from.month, from.day - 7);
+    to = DateTime(to.year, to.month, to.day + 7);
+    if (from.isAfter(today)) from = today;
+    if (to.isBefore(end)) to = end;
+    return (from, to);
+  }
+
   /// Asks Google again unless the last answer is younger than [age].
   Future<void> refresh([Duration age = Duration.zero]) async {
     final asked = _asked, time = now();
@@ -249,22 +298,29 @@ class GoogleCalendar extends Cubit<CalendarState> {
     final api = _api!;
     _asked = now();
     final before = state.events;
-    emit(CalendarState(connected: true, loading: true, events: before));
+    final (from, to) = _span();
+    emit(
+      CalendarState(
+        connected: true,
+        loading: true,
+        events: before,
+        from: state.from,
+        to: state.to,
+      ),
+    );
     var events = before;
     String? message;
-    var expired = false;
+    var expired = false, failed = false;
     Uri? switchOn;
     try {
-      final from = dayOf(now());
-      final to = DateTime(from.year, from.month, from.day + days);
       final found = <CalendarEvent>[];
       final calendars = await api.calendars();
-      var failed = 0;
+      var broken = 0;
       for (final calendar in calendars) {
         try {
           found.addAll(await api.events(calendar, from, to));
         } on RemoteUnavailableException {
-          if (++failed == calendars.length) rethrow;
+          if (++broken == calendars.length) rethrow;
           message = 'Nicht alle Kalender ließen sich lesen.';
         }
       }
@@ -276,9 +332,11 @@ class GoogleCalendar extends Cubit<CalendarState> {
       ];
     } on RemoteAuthException {
       expired = true;
+      failed = true;
       message = 'Bitte melde dich für den Kalender neu an.';
     } catch (error, stackTrace) {
       talker.warning('Google Kalender', error, stackTrace);
+      failed = true;
       if (error is GoogleApiOff) switchOn = error.page;
       message = error is HttpException
           ? error.message
@@ -292,6 +350,9 @@ class GoogleCalendar extends Cubit<CalendarState> {
         message: message,
         expired: expired,
         switchOn: switchOn,
+        // Without an answer the old events stand for the old time.
+        from: failed ? state.from : from,
+        to: failed ? state.to : to,
       ),
     );
   }

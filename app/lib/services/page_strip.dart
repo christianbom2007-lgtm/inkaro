@@ -10,6 +10,7 @@ import 'package:butterfly/cubits/transform.dart';
 import 'package:butterfly/models/cover.dart';
 import 'package:butterfly/models/notes_column.dart';
 import 'package:butterfly/models/paper.dart';
+import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/services/logger.dart';
 import 'package:butterfly/services/note_export.dart';
 import 'package:butterfly/services/page_effects.dart';
@@ -264,29 +265,11 @@ class PageStrip extends ChangeNotifier {
     );
   }
 
-  EdgeInsets get insets {
-    final view = controller.viewCubit.state;
-    final settings = controller.settingsCubit.state;
-    final wide = viewport.width >= LeapBreakpoints.expanded;
-    final panel =
-        (wide && (settings.navigationRail || view.navigatorEnabled)
-            ? kNavigationRailWidth
-            : 0.0) +
-        (wide && view.navigatorEnabled ? kNavigatorDrawerWidth : 0.0);
-    final tools = viewport.width >= LeapBreakpoints.compact
-        ? (settings.toolbarSize.size + 4) * settings.toolbarRows + 8
-        : 0.0;
-    return EdgeInsets.fromLTRB(
-      16 +
-          (settings.navigatorPosition == .left ? panel : 0) +
-          (settings.dock == .left ? tools : 0),
-      72,
-      16 +
-          (settings.navigatorPosition == .right ? panel : 0) +
-          (settings.dock == .right ? tools : 0),
-      72,
-    );
-  }
+  EdgeInsets get insets => roomForBars(
+    controller.settingsCubit.state,
+    viewport.width,
+    navigator: controller.viewCubit.state.navigatorEnabled,
+  );
 
   double fitWidth(Rect sheet) =>
       ((viewport.width - insets.horizontal) / sheet.width).clamp(.2, 3.0);
@@ -640,4 +623,31 @@ DocumentPage? _decode(Uint8List raw) {
   } catch (_) {
     return null;
   }
+}
+
+/// What the bars around the page cover in a window that is [width] wide.
+EdgeInsets roomForBars(
+  ButterflySettings settings,
+  double width, {
+  bool navigator = false,
+}) {
+  final wide = width >= LeapBreakpoints.expanded;
+  final panel =
+      (wide && (settings.navigationRail || navigator)
+          ? kNavigationRailWidth
+          : 0.0) +
+      (wide && navigator ? kNavigatorDrawerWidth : 0.0);
+  final tools = width >= LeapBreakpoints.compact
+      ? (settings.toolbarSize.size + 4) * settings.toolbarRows + 8
+      : 0.0;
+  return EdgeInsets.fromLTRB(
+    16 +
+        (settings.navigatorPosition == .left ? panel : 0) +
+        (settings.dock == .left ? tools : 0),
+    72,
+    16 +
+        (settings.navigatorPosition == .right ? panel : 0) +
+        (settings.dock == .right ? tools : 0),
+    72,
+  );
 }

@@ -2,6 +2,7 @@ import 'dart:math' show min;
 import 'dart:async';
 import 'dart:ui';
 
+import 'package:butterfly/services/page_strip.dart';
 import 'package:butterfly/services/pen_button.dart';
 import 'package:butterfly/widgets/bars.dart';
 import 'package:butterfly/widgets/look.dart';
@@ -649,22 +650,21 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
       if (restoredSession == null) {
         final sheet = page.areas.firstOrNull;
         if (sheet != null && isPaper(page.backgrounds) && mounted) {
-          // Fill the width that the side bar leaves, starting at the top.
-          const side = 80.0, gap = 16.0;
-          final left = settingsCubit.state.navigatorPosition == .left
-              ? side
-              : 0.0;
-          final room = MediaQuery.sizeOf(context).width - side - 2 * gap;
-          final height =
-              MediaQuery.sizeOf(context).height - kToolbarHeight - 3 * gap;
+          // Fill the width that the bars leave, starting at the top.
+          final window = MediaQuery.sizeOf(context);
+          final bars = roomForBars(settingsCubit.state, window.width);
+          final room = window.width - bars.horizontal;
           final zoom =
               (isCoverPage(page)
-                      ? min(room / sheet.width, height / sheet.height)
+                      ? min(
+                          room / sheet.width,
+                          (window.height - bars.vertical) / sheet.height,
+                        )
                       : room / sheet.width)
                   .clamp(.3, 1.6);
           final spare = (room - sheet.width * zoom) / 2;
           transformCubit.teleport(
-            sheet.rect.topLeft - Offset(left + gap + spare, gap) / zoom,
+            sheet.rect.topLeft - Offset(bars.left + spare, bars.top) / zoom,
             zoom,
           );
         } else {

@@ -93,7 +93,10 @@ Mindmaps, ER-Modelle und Tabellen lassen sich mit der Schrift zusammen verschieb
 
 ![Die Tagesseite mit Wetter, Terminen und Aufgaben](docs/bilder/tagesseite.png)
 
-- Tagesseite mit Aufgaben, Terminen aus Google Kalender und dem Wetter Stunde für Stunde
+- Tagesseite mit Aufgaben, Terminen und dem Wetter Stunde für Stunde
+- Kalender mit Tag, Woche, Monat und Liste: Stundenplan, Klausuren mit Countdown, Termine durch Ziehen verschieben, Aufgaben in freie Zeit legen
+- Zu jedem Termin eine Notiz, dazu Wochen- und Monatsblätter zum Beschreiben
+- Andere Kalender als Link oder `.ics`-Datei, Google Kalender zum Mitlesen; eigene Termine auf Wunsch auch dort sichtbar
 - Das Wetter ist der Durchschnitt aus vier Wetterdiensten. Sind sie sich uneins, steht es dabei
 - Eigene Aufgabenliste mit Widget für den Android-Startbildschirm, auch mit Google Tasks und Aufgaben aus Obsidian
 - Landkarte aller Notizen und ihrer Verknüpfungen

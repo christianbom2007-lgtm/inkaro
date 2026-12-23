@@ -405,6 +405,22 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/aufgaben_widget" />
         </receiver>
+        <!-- The events on the home screen -->
+        <receiver
+            android:name=".DayWidget"
+            android:exported="false"
+            android:label="Kalender">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/tages_widget" />
+        </receiver>
+        <service
+            android:name=".DayRows"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
         <service
             android:name=".TaskRows"
             android:exported="false"

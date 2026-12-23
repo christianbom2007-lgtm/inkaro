@@ -9,6 +9,8 @@ import 'package:butterfly/services/google_auth.dart';
 import 'package:butterfly/services/google_calendar.dart';
 import 'package:butterfly/services/google_tasks.dart';
 import 'package:butterfly/services/obsidian_sync.dart';
+import 'package:butterfly/services/other_calendars.dart';
+import 'package:butterfly/services/own_events.dart';
 import 'package:butterfly/services/own_tasks.dart';
 import 'package:butterfly/services/weather.dart';
 import 'package:butterfly/views/home/day.dart';
@@ -38,6 +40,8 @@ void main() {
   DateTime at(int hour, [int minute = 0, int ahead = 0]) =>
       DateTime(today.year, today.month, today.day + ahead, hour, minute);
   final frame = GlobalKey();
+  final folder = Directory.systemTemp.createTempSync('tag');
+  tearDownAll(() => folder.deleteSync(recursive: true));
   var sheets = 0, lists = 0;
 
   Future<http.Response> answer(http.Request request) async {
@@ -125,6 +129,14 @@ void main() {
           BlocProvider(create: (_) => DriveSync()),
           BlocProvider(create: (_) => ObsidianSync()),
           BlocProvider(create: (_) => OwnTasks()..load()),
+          BlocProvider(create: (_) => OwnEvents(folder: () async => folder)),
+          BlocProvider(
+            create: (_) => OtherCalendars(
+              secrets: const _Secrets(null),
+              client: client,
+              folder: () async => folder,
+            ),
+          ),
           BlocProvider(create: (_) => Weather(client: client)..start()),
           BlocProvider(
             create: (_) => GoogleCalendar(

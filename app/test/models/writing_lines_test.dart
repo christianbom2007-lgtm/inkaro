@@ -20,6 +20,7 @@ void main() {
     for (final paper in Paper.all) {
       final lines = WritingLines.of(page(paper));
       if (paper.ruling == PaperRuling.blank ||
+          paper.ruling == PaperRuling.month ||
           paper.ruling == PaperRuling.music) {
         expect(lines, isNull);
         continue;

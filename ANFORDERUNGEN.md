@@ -97,7 +97,12 @@
 - [x] Baukasten: Favoritenleiste, eigene Aktionen mit mehreren Schritten, Reiter, eigenes Logo, Hintergründe, Hell und Dunkel nach Uhrzeit
 - [ ] Stiftknopf auf Tablets, die ihn als Taste melden, samt Anlernen (eingebaut, noch mit keinem Lenovo-Stift geprüft)
 - [ ] Zoomen und Schieben ohne ständiges Neuberechnen des Seitenbilds, zwei Finger werden früher erkannt (am Rechner gemessen, noch nicht am Tablet)
-- [ ] Termine im Kalender anlegen und ändern
+- [x] Kalenderseite mit Tag, Woche, Monat und Liste, Termine anlegen, ziehen und wiederholen
+- [x] Stundenplan, Klausuren und Fristen mit Countdown, Zeitblöcke aus Aufgaben
+- [x] Notiz zum Termin, Wochen- und Monatsblatt zum Beschreiben
+- [x] Andere Kalender als Link oder Datei, eigene Termine als Kalenderdatei
+- [ ] Eigene Termine im Google-Kalender „Inkaro“ zeigen (eingebaut, noch nie mit einem echten Konto geprüft)
+- [ ] Kalender-Widget für Android (eingebaut, noch nie auf einem echten Tablet geprüft)
 - [x] Alle Effekte mit einem Schalter abschaltbar
 - [x] Tutorial mit gezeichneten Vorführungen
 - [x] ER-Modelle mit Symbolen und Verbindungen

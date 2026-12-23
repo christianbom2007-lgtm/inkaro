@@ -56,6 +56,15 @@ final class TaskStore {
         store(context).edit().putString("tasks", tasks).putBoolean("google", google).commit();
     }
 
+    /** The events of the next days, for the other widget. */
+    static void day(Context context, String events) {
+        store(context).edit().putString("day", events).apply();
+    }
+
+    static String day(Context context) {
+        return store(context).getString("day", "[]");
+    }
+
     static boolean usesGoogle(Context context) {
         return store(context).getBoolean("google", false);
     }

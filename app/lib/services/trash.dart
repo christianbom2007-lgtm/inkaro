@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:butterfly/api/file_system.dart';
@@ -32,11 +33,18 @@ Future<void> keepOlderVersion(String path) async {
   }
 }
 
+final _moved = StreamController<({String from, String to})>.broadcast();
+
+/// Tells about every note and folder that got another name or place, so that
+/// whatever points to it can follow.
+Stream<({String from, String to})> get movedNotes => _moved.stream;
+
 Future<void> moveOlderVersions(
   String from,
   String to, {
   bool folder = false,
 }) async {
+  _moved.add((from: _relative(from), to: _relative(to)));
   if (kIsWeb || !trashOnDisk) return;
   try {
     final store = await openNoteStore();

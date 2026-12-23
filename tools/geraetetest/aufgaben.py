@@ -104,6 +104,40 @@ if tap('Mehr', exact=True) and tap('Widget auf den Startbildschirm', wait=4):
         shot('aufgaben-danach')
 errors('bei den Aufgaben')
 
+# Ein Termin landet im Kalender und auf dem Startbildschirm.
+sh(f'am force-stop {APP}')
+start(10)
+check('Reiter „Kalender“ ist da', tap('Kalender', wait=4))
+shot('kalender')
+if check('Neuer Termin', tap('Termin', exact=True, wait=3)):
+    tippen('Probe')
+    sh('cmd input_method hide 0')
+    time.sleep(1)
+    shot('termin-neu')
+    tap('Speichern', exact=True, wait=3)
+    check('Der Termin steht im Kalender', wait_for('Probe', seconds=12))
+    shot('kalender-termin')
+    if tap('Mehr zum Kalender') and tap('Auf den Startbildschirm', wait=4):
+        for label in ('Add to home screen', 'Add automatically', 'Add widget', 'Add'):
+            if tap(label, tries=1, quiet=True):
+                break
+        sh('input keyevent KEYCODE_HOME')
+        time.sleep(4)
+        placed = 'DayWidget' in sh("dumpsys appwidget | sed -n '/^Widgets:/,/^Hosts:/p'")
+        if check('Kalender-Widget liegt auf dem Startbildschirm', placed):
+            found = visible('Probe')
+            for _ in range(3):
+                if found:
+                    break
+                W, H = capture().size
+                sh(f'input swipe {W * 4 // 5} {H // 2} {W // 5} {H // 2} 200')
+                time.sleep(2)
+                found = visible('Probe')
+            check('Es zeigt den Termin', found)
+            shot('kalender-widget')
+            labels()
+errors('beim Kalender')
+
 # Tagesseite, Landkarte und der QR-Code vom Papier.
 sh(f'am force-stop {APP}')
 start(10)
