@@ -40,6 +40,7 @@ import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:butterfly/views/app_bar.dart';
 import 'package:butterfly/views/edit.dart';
 import 'package:butterfly/views/main.dart';
+import 'package:butterfly/views/page_bar.dart';
 import 'package:butterfly/views/navigator/view.dart';
 import 'package:butterfly/views/toolbar/color.dart';
 import 'package:butterfly/views/toolbar/view.dart';
@@ -1353,6 +1354,50 @@ void main() {
     await tester.pump(const Duration(seconds: 5));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('the page numbers stand above the tools at the lower edge', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1440, 810);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    for (final options in [
+      OptionsPanelPosition.top,
+      OptionsPanelPosition.bottom,
+    ]) {
+      final settings = ButterflySettings(
+        toolbarPosition: ToolbarPosition.bottom,
+        optionsPanelPosition: options,
+        defaultTemplate: 'default',
+        flags: const ['floatingEditor'],
+      );
+      when(() => settingsCubit.state).thenReturn(settings);
+      await openEditor(tester);
+      final below = PageBar.heightBelow(settings, 1440);
+      final tools = tester.getRect(
+        find
+            .descendant(
+              of: find.byType(EditToolbar),
+              matching: find.byType(IconButton),
+            )
+            .first,
+      );
+      expect(810 - 8 - below, lessThan(tools.top), reason: '$options');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpAndSettle();
+    }
+    expect(
+      PageBar.heightBelow(
+        const ButterflySettings(
+          toolbarPosition: ToolbarPosition.left,
+          flags: ['floatingEditor'],
+        ),
+        1440,
+      ),
+      0,
+    );
   });
 
   testWidgets('floating logo ripple matches the rounded card', (tester) async {

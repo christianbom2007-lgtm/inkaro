@@ -18,21 +18,26 @@ class PageBar extends StatelessWidget {
   final DocumentLoaded state;
   const PageBar({super.key, required this.state});
 
-  /// The height of a joined bar that takes the whole lower edge.
-  double _below(BuildContext context) {
-    final settings = context.select<SettingsCubit, ButterflySettings>(
-      (e) => e.state,
-    );
-    return settings.kit.merged &&
-            settings.dock == ToolbarPosition.bottom &&
-            settings.optionsPanelPosition == OptionsPanelPosition.bottom &&
-            settings.hasFlag('floatingEditor') &&
-            MediaQuery.sizeOf(context).width >= LeapBreakpoints.expanded
-        ? (settings.toolbarSize.size + 4) * settings.toolbarRows +
-              2 * settings.kit.inset +
-              76
-        : 0;
+  /// The height of the bars that lie on the lower edge.
+  static double heightBelow(ButterflySettings settings, double width) {
+    if (settings.dock != ToolbarPosition.bottom ||
+        !settings.hasFlag('floatingEditor') ||
+        width < LeapBreakpoints.expanded) {
+      return 0;
+    }
+    final tools =
+        (settings.toolbarSize.size + 4) * settings.toolbarRows +
+        2 * settings.kit.inset +
+        8;
+    return settings.optionsPanelPosition == OptionsPanelPosition.bottom
+        ? tools + 68
+        : tools;
   }
+
+  double _below(BuildContext context) => heightBelow(
+    context.select<SettingsCubit, ButterflySettings>((e) => e.state),
+    MediaQuery.sizeOf(context).width,
+  );
 
   @override
   Widget build(BuildContext context) {
