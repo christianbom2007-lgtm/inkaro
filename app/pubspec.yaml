@@ -195,6 +195,12 @@ flutter:
     - defaults/
     - fonts/Comfortaa-LICENSE.txt
     - fonts/Roboto-LICENSE.txt
+    - fonts/RobotoMono-LICENSE.txt
+    - fonts/RobotoMono-Variable.ttf
+    - fonts/RobotoMono-Bold.ttf
+    - fonts/Roboto-Bold.ttf
+    - fonts/Roboto-Variable.ttf
+    - fonts/Roboto-Italic-Variable.ttf
     - fonts/NotoSansArabic-LICENSE.txt
     - fonts/PDFium-LICENSES.txt
     - fonts/Rust-LICENSES.txt

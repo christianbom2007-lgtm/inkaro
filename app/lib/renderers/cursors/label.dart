@@ -36,7 +36,10 @@ class LabelCursor extends Renderer<LabelCursorData> {
       TextContext e => e.getDefinedProperty(document),
       _ => const text.DefinedParagraphProperty(),
     };
-    final lines = element.tool.onLines ? WritingLines.of(page) : null;
+    final position = transform.localToGlobal(element.position);
+    final lines = element.tool.onLines
+        ? WritingLines.of(page, x: position.dx)
+        : null;
     final iconSize =
         property.span.getSize() *
         (element.context?.labelElement?.scale ??
@@ -63,7 +66,6 @@ class LabelCursor extends Renderer<LabelCursorData> {
       textAlign: .center,
     );
     iconPainter.layout();
-    final position = transform.localToGlobal(element.position);
     canvas.save();
     canvas.translate(position.dx, position.dy);
     canvas.rotate(-transform.rotation);

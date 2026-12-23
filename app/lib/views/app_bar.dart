@@ -3,6 +3,7 @@ import 'package:butterfly/widgets/feel.dart';
 import 'dart:math';
 
 import 'package:butterfly/widgets/look.dart';
+import 'package:butterfly/handlers/handler.dart';
 import 'package:butterfly/helpers/device_role.dart';
 import 'package:butterfly/models/paper.dart';
 import 'package:butterfly/views/note_links.dart';
@@ -203,8 +204,8 @@ class PadAppBar extends StatelessWidget implements PreferredSizeWidget {
     textDirection: direction,
     child: LayoutBuilder(
       builder: (context, constraints) {
-        final isMobile =
-            MediaQuery.sizeOf(context).width < LeapBreakpoints.compact;
+        // Below this the buttons would leave no room for the name.
+        final isMobile = MediaQuery.sizeOf(context).width < 760;
         return _AppBarTitle(
           isMobile: isMobile,
           searchController: searchController,
@@ -695,6 +696,11 @@ class _AppBarTitleState extends State<_AppBarTitle> {
               onPressed: () => insertNoteLink(context),
             ),
             IconButton(
+              icon: const PhosphorIcon(PhosphorIconsLight.downloadSimple),
+              tooltip: 'PDF, Bild oder Datei importieren',
+              onPressed: () => importIntoNote(context),
+            ),
+            IconButton(
               icon: const PhosphorIcon(PhosphorIconsLight.scan),
               tooltip: 'Scannen',
               onPressed: () => scanIntoNote(context),
@@ -868,6 +874,11 @@ class MainPopupMenu extends StatelessWidget {
                           // chosen, so these use the one of the menu.
                           if (compact && loaded) ...[
                             for (final (icon, label, action) in [
+                              (
+                                PhosphorIconsLight.downloadSimple,
+                                'PDF, Bild oder Datei importieren',
+                                () => importIntoNote(page),
+                              ),
                               (
                                 PhosphorIconsLight.scan,
                                 'Scannen',

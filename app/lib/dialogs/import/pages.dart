@@ -2,12 +2,12 @@ import 'package:butterfly/widgets/feel.dart';
 
 import 'dart:ui' as ui;
 
-import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/helpers/brightness.dart';
+import 'package:butterfly/models/notes_column.dart';
 import 'package:butterfly/widgets/color_field.dart';
+import 'package:butterfly/widgets/notes_column.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:material_leap/material_leap.dart';
 import 'package:phosphor_flutter/phosphor_flutter.dart';
@@ -23,6 +23,7 @@ class PageDialogCallback {
   final SRGBColor background;
   final String name;
   final double scale;
+  final NotesColumn column;
 
   const PageDialogCallback(
     this.pages,
@@ -33,14 +34,35 @@ class PageDialogCallback {
     this.invert,
     this.name, {
     required this.scale,
+    required this.column,
   });
 }
 
 class ImportPagesDialog extends StatefulWidget {
   final List<ui.Image> pages;
   final String? name;
+  final bool spreadToPages;
 
-  const ImportPagesDialog({super.key, required this.pages, this.name});
+  /// Whether the open page is a sheet, that cuts off what lies below it.
+  final bool onSheet;
+
+  /// The PDF becomes a notebook, there is no open page.
+  final bool ownNotebook;
+  final NotesColumn column;
+
+  /// What could not be taken over from the original document.
+  final Set<String> missing;
+
+  const ImportPagesDialog({
+    super.key,
+    required this.pages,
+    this.name,
+    this.spreadToPages = false,
+    this.onSheet = false,
+    this.ownNotebook = false,
+    this.column = const NotesColumn(),
+    this.missing = const {},
+  });
 
   @override
   State<ImportPagesDialog> createState() => _ImportPagesDialogState();
@@ -49,10 +71,9 @@ class ImportPagesDialog extends StatefulWidget {
 class _ImportPagesDialogState extends State<ImportPagesDialog> {
   final Set<int> _selected = {};
   final _thumbnailScroll = ScrollController();
-  bool _spreadToPages = false,
-      _createAreas = true,
-      _createExportPreset = true,
-      _invert = false;
+  late NotesColumn _column = widget.column;
+  late bool _spreadToPages = widget.spreadToPages;
+  bool _createAreas = true, _createExportPreset = true, _invert = false;
   SRGBColor _background = BasicColors.whiteTransparent;
   String _name = '';
   double _scalePercent = _defaultScalePercent;
@@ -64,7 +85,6 @@ class _ImportPagesDialogState extends State<ImportPagesDialog> {
     super.initState();
     _selected.addAll(_pageIndexes);
     _name = widget.name ?? '';
-    _spreadToPages = context.read<SettingsCubit>().state.spreadPages;
   }
 
   @override
@@ -104,6 +124,7 @@ class _ImportPagesDialogState extends State<ImportPagesDialog> {
       _invert,
       _name,
       scale: _scalePercent / 100,
+      column: _column,
     ),
   );
 
@@ -126,6 +147,15 @@ class _ImportPagesDialogState extends State<ImportPagesDialog> {
               leading: const PhosphorIcon(PhosphorIconsLight.filePdf),
               title: Text(loc.importPdf),
             ),
+            if (widget.missing.isNotEmpty)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: Text(
+                  'Nicht übernommen: ${widget.missing.join(', ')}. Als PDF '
+                  'gespeichert bleibt alles, wie es ist.',
+                  style: TextTheme.of(context).bodySmall,
+                ),
+              ),
             const Divider(height: 1),
             Expanded(
               child: constraints.maxWidth < 680
@@ -367,19 +397,56 @@ class _ImportPagesDialogState extends State<ImportPagesDialog> {
       child: Column(
         crossAxisAlignment: .stretch,
         children: [
-          ExactSlider(
-            header: Text(loc.pdfScale, style: TextTheme.of(context).titleSmall),
-            label: '%',
-            value: _scalePercent,
-            defaultValue: _defaultScalePercent,
-            min: 10,
-            max: 1000,
-            sliderStep: 1,
-            fractionDigits: 0,
-            clampValue: true,
-            inline: false,
-            onChanged: (value) => setState(() => _scalePercent = value),
-          ),
+          if (!widget.ownNotebook) ...[
+            Text('Einfügen', style: TextTheme.of(context).titleSmall),
+            const SizedBox(height: 8),
+            SegmentedButton<bool>(
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(value: true, label: Text('Eigene Blätter')),
+                ButtonSegment(value: false, label: Text('Auf diese Seite')),
+              ],
+              selected: {_spreadToPages},
+              onSelectionChanged: (value) =>
+                  setState(() => _spreadToPages = value.single),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _spreadToPages
+                  ? 'Jede PDF-Seite wird ein Blatt hinter der offenen Seite.'
+                  : widget.onSheet
+                  ? 'Alle gewählten Seiten als Bilder, so verkleinert, dass '
+                        'sie ganz auf das Blatt passen.'
+                  : 'Alle gewählten Seiten als Bilder untereinander.',
+              style: TextTheme.of(context).bodySmall,
+            ),
+            const SizedBox(height: 20),
+          ],
+          if (_spreadToPages) ...[
+            NotesColumnPicker(
+              value: _column,
+              dark: _invert,
+              onChanged: (value) => setState(() => _column = value),
+            ),
+            const SizedBox(height: 20),
+          ],
+          if (_spreadToPages || !widget.onSheet)
+            ExactSlider(
+              header: Text(
+                loc.pdfScale,
+                style: TextTheme.of(context).titleSmall,
+              ),
+              label: '%',
+              value: _scalePercent,
+              defaultValue: _defaultScalePercent,
+              min: 10,
+              max: 1000,
+              sliderStep: 1,
+              fractionDigits: 0,
+              clampValue: true,
+              inline: false,
+              onChanged: (value) => setState(() => _scalePercent = value),
+            ),
           const SizedBox(height: 12),
           TextFormField(
             decoration: InputDecoration(
@@ -390,13 +457,6 @@ class _ImportPagesDialogState extends State<ImportPagesDialog> {
             onChanged: (value) => _name = value,
           ),
           const SizedBox(height: 8),
-          SwitchListTile(
-            contentPadding: .zero,
-            secondary: const PhosphorIcon(PhosphorIconsLight.files),
-            value: _spreadToPages,
-            onChanged: (value) => setState(() => _spreadToPages = value),
-            title: Text(loc.spreadToPages),
-          ),
           SwitchListTile(
             contentPadding: .zero,
             secondary: const PhosphorIcon(PhosphorIconsLight.moon),
@@ -411,19 +471,21 @@ class _ImportPagesDialogState extends State<ImportPagesDialog> {
             leading: const PhosphorIcon(PhosphorIconsLight.slidersHorizontal),
             title: Text(loc.moreOptions),
             children: [
-              CheckboxListTile(
-                contentPadding: .zero,
-                value: _createAreas,
-                onChanged: (value) => setState(() => _createAreas = value!),
-                title: Text(loc.createAreas),
-              ),
-              CheckboxListTile(
-                contentPadding: .zero,
-                value: _createExportPreset,
-                onChanged: (value) =>
-                    setState(() => _createExportPreset = value!),
-                title: Text(loc.pdfImportCreateExportPreset),
-              ),
+              if (!_spreadToPages && !widget.onSheet)
+                CheckboxListTile(
+                  contentPadding: .zero,
+                  value: _createAreas,
+                  onChanged: (value) => setState(() => _createAreas = value!),
+                  title: Text(loc.createAreas),
+                ),
+              if (_spreadToPages || !widget.onSheet)
+                CheckboxListTile(
+                  contentPadding: .zero,
+                  value: _createExportPreset,
+                  onChanged: (value) =>
+                      setState(() => _createExportPreset = value!),
+                  title: Text(loc.pdfImportCreateExportPreset),
+                ),
               const Divider(height: 1),
               ColorField(
                 value: _background.withValues(a: 255),

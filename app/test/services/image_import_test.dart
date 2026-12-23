@@ -168,6 +168,31 @@ void main() {
     expect(placedArea.height, closeTo(20, 1e-7));
   });
 
+  testWidgets('a chosen file is placed without a further tap', (tester) async {
+    final state = _State();
+    when(() => state.pageName).thenReturn('page');
+    when(() => state.currentLayer).thenReturn('');
+    for (final rotation in [0.0, pi / 2]) {
+      final bloc = _RecordingBloc();
+      when(() => bloc.state).thenReturn(state);
+      when(() => bloc.isClosed).thenReturn(false);
+      const place = Offset(300, 200);
+      await ImportResult(
+        service: ImportService(await mount(tester), bloc: bloc),
+        document: document,
+        // It would hang on the pointer otherwise.
+        choosePosition: true,
+        elements: [ImageElement(source: '', width: 20, height: 30)],
+      ).submit(position: place, viewportRotation: rotation, place: true);
+      final created = bloc.events.whereType<ElementsCreated>().single;
+      final renderer = ImageRenderer(created.elements.single as ImageElement);
+      expect(
+        renderer.transformPoint(renderer.rect.topLeft),
+        offsetMoreOrLessEquals(place),
+      );
+    }
+  });
+
   testWidgets('image group spacing uses the scaled height', (tester) async {
     final bloc = _Bloc();
     final state = _State();

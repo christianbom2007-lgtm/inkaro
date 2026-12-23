@@ -71,7 +71,11 @@ class UnknownImportConfirmationDialog extends StatelessWidget {
   final String message;
   final StackTrace? stackTrace;
 
+  /// Whether it can be a fault of the app.
+  final bool report;
+
   const UnknownImportConfirmationDialog({
+    this.report = true,
     super.key,
     required this.message,
     this.stackTrace,
@@ -90,7 +94,7 @@ class UnknownImportConfirmationDialog extends StatelessWidget {
         ],
       ),
       actions: [
-        ReportBugButton(message: message, stackTrace: stackTrace),
+        if (report) ReportBugButton(message: message, stackTrace: stackTrace),
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
           child: Text(MaterialLocalizations.of(context).closeButtonLabel),

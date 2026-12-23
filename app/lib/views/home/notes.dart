@@ -454,6 +454,7 @@ class NotesHomeState extends State<NotesHome> {
             type: extension == 'bin' ? '' : extension,
             document: template.createDocument(name: name),
             preserveEncrypted: true,
+            ask: true,
           );
       if (result == null) continue;
       final note = result.file ?? (await result.export()).toFile();

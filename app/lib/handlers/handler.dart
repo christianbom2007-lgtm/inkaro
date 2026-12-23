@@ -68,6 +68,7 @@ import '../renderers/renderer.dart';
 import '../selections/selection.dart';
 import '../services/asset.dart';
 import '../services/import.dart';
+import '../services/page_strip.dart' show sheetOf;
 import '../theme.dart';
 import '../views/toolbar/color.dart';
 import '../views/toolbar/components.dart';

@@ -132,7 +132,11 @@ class GoogleCalendarApi {
       place: (json['location'] as String? ?? '').trim(),
       calendar: calendar.name,
       color: calendar.color,
-      link: Uri.tryParse(json['htmlLink'] as String? ?? ''),
+      // Nothing but a web page is ever opened from an answer.
+      link: switch (Uri.tryParse(json['htmlLink'] as String? ?? '')) {
+        final link? when link.isScheme('https') => link,
+        _ => null,
+      },
     );
   }
 }

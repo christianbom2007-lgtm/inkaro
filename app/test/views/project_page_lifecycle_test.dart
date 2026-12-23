@@ -1,4 +1,7 @@
+import 'dart:convert';
+
 import 'package:butterfly/widgets/feel.dart';
+import 'package:butterfly/models/notes_column.dart';
 import 'package:butterfly/views/page_peek.dart';
 import 'package:butterfly/views/diagram.dart';
 import 'package:butterfly/views/mindmap.dart';
@@ -656,6 +659,74 @@ void main() {
     expect(state().pageName, four[1]);
     bloc.add(PagesAdded([PageAddedDetails(page: state().page, name: 'x')]));
     await settle();
+    bloc.add(PageChanged(state().data.getPages(true).last));
+    await settle();
+
+    // A PDF lies behind the open sheet and opens at its first page.
+    const column = NotesColumn(), pdfSize = Size(794, 1123);
+    DocumentPage pdfPage(int i) => DocumentPage(
+      layers: [
+        DocumentLayer(
+          id: 'pdf$i',
+          content: [
+            PdfElement(
+              id: 'pdf$i',
+              source: '',
+              page: i,
+              width: pdfSize.width,
+              height: pdfSize.height,
+            ),
+          ],
+        ),
+      ],
+      backgrounds: [column.backgroundFor(pdfSize, dark: false)],
+      areas: [column.areaFor(pdfSize, 'Skript $i')],
+    );
+    final sheets = state().data.getPages(true);
+    bloc.add(PageChanged(sheets.first));
+    await settle();
+    bloc.add(
+      PagesAdded([
+        for (final i in [0, 1, 2])
+          PageAddedDetails(page: pdfPage(i), name: 'Skript $i', index: 1 + i),
+      ]),
+    );
+    await settle();
+    final withPdf = state().data.getPages(true);
+    expect(withPdf, hasLength(sheets.length + 3));
+    expect(state().pageName, withPdf[1]);
+    expect((state().page.content.single as PdfElement).page, 0);
+
+    // Another column for all of its pages, and only for them.
+    String firstPaper() => jsonEncode([
+      for (final e in state().data.getPage(sheets.first)!.backgrounds)
+        e.toJson(),
+    ]);
+    final paperThen = firstPaper();
+    for (final name in withPdf) {
+      changeNotesColumn(
+        bloc,
+        const NotesColumn(width: ColumnWidth.narrow),
+        name,
+        dark: true,
+      );
+    }
+    await settle();
+    for (final name in withPdf.sublist(1, 4)) {
+      final sheet = name == state().pageName
+          ? state().page
+          : state().data.getPage(name)!;
+      expect(NotesColumn.of(sheet)!.$1.width, ColumnWidth.narrow);
+      expect(isDarkPaper(sheet.backgrounds), isTrue);
+      expect((sheet.content.single as PdfElement).invert, isTrue);
+      expect(sheet.areas, hasLength(1));
+    }
+    expect(firstPaper(), paperThen);
+    for (final name in withPdf.sublist(1, 4)) {
+      bloc.add(PageRemoved(name));
+    }
+    await settle();
+    expect(state().data.getPages(true), hasLength(sheets.length));
     bloc.add(PageChanged(state().data.getPages(true).last));
     await settle();
 
@@ -4348,7 +4419,7 @@ void main() {
     'Add dialog places a PDF on the first click with properties open',
     (tester) async {
       const filesChannel = MethodChannel('linwood.dev/lw_sysapi');
-      final bytes = Uint8List.fromList([1, 2, 3]);
+      final bytes = utf8.encode('%PDF-1.7');
       final directory = Directory.systemTemp.createTempSync(
         'butterfly-pdf-test',
       );

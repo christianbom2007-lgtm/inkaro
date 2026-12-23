@@ -54,6 +54,14 @@ typedef ImportAssetSyncOptions = (
   ));
 }
 
+/// Whether files of an element still have to be put into the document. What
+/// lies in there already stays where it is. Sending the whole document to
+/// another isolate for that takes long, and whatever else is changed while
+/// waiting for it would be lost.
+bool _bringsFiles(PadElement element) => element.sources.any(
+  (e) => e.startsWith('data:') || e.startsWith('$kAssetScheme:'),
+);
+
 Future<(NoteData, List<PadElement>)> importAssetsAsync(
   NoteData data,
   List<PadElement> elements, {
@@ -64,9 +72,7 @@ Future<(NoteData, List<PadElement>)> importAssetsAsync(
   ReceivePort? port;
   StreamSubscription? subscription;
   try {
-    final hasHeavyElements = elements.any(
-      (e) => e is SourcedElement || e.sources.any((s) => s.startsWith('data:')),
-    );
+    final hasHeavyElements = elements.any(_bringsFiles);
     if (kIsWeb || !hasHeavyElements) {
       return importAssets((
         data,
@@ -308,20 +314,32 @@ class DocumentBloc extends HistoryBloc<DocumentEvent, DocumentState> {
       Map<String, String> imported = {};
       String? pageName;
       DocumentPage? page;
+      // Of several pages the first one opens.
+      (DocumentPage, String)? first;
       for (final details in event.pages) {
         page = details.resolvePage(current.page.backgrounds);
-        final layers = await Future.wait(
-          page.layers.map((layer) async {
-            List<PadElement> elements;
-            (data, elements) = await importAssetsAsync(
-              data,
-              layer.content,
-              alreadyImported: imported,
-              onInvalidate: current.assetService.invalidate,
-            );
-            return layer.copyWith(content: elements);
-          }),
-        );
+        final layers = !page.content.any(_bringsFiles)
+            ? [
+                for (final layer in page.layers)
+                  layer.copyWith(
+                    content: [
+                      for (final element in layer.content)
+                        element.copyWith(id: element.id ?? createUniqueId()),
+                    ],
+                  ),
+              ]
+            : await Future.wait(
+                page.layers.map((layer) async {
+                  List<PadElement> elements;
+                  (data, elements) = await importAssetsAsync(
+                    data,
+                    layer.content,
+                    alreadyImported: imported,
+                    onInvalidate: current.assetService.invalidate,
+                  );
+                  return layer.copyWith(content: elements);
+                }),
+              );
         page = page.copyWith(layers: layers);
         (data, pageName) = data.addPage(
           page,
@@ -329,7 +347,9 @@ class DocumentBloc extends HistoryBloc<DocumentEvent, DocumentState> {
           index: details.index,
           addNumber: details.addNumber,
         );
+        first ??= (page, pageName);
       }
+      if (first != null) (page, pageName) = first;
       final camera = page == null
           ? null
           : (transformCubit.strip
@@ -587,9 +607,7 @@ class DocumentBloc extends HistoryBloc<DocumentEvent, DocumentState> {
         final sourceElements = entry.value
             .map((e) => e.copyWith(id: e.id ?? createUniqueId()))
             .toList();
-        if (sourceElements.every(
-          (element) => element.sources.isEmpty && element is! SourcedElement,
-        )) {
+        if (!sourceElements.any(_bringsFiles)) {
           elements[entry.key] = sourceElements;
         } else {
           final (importedData, importedElements) = await importAssetsAsync(

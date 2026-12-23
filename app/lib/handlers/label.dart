@@ -307,7 +307,7 @@ class LabelHandler extends Handler<LabelTool>
       if (element != null && (element as PadElement).id == null) return;
       final bounds = labelRenderer?.rect;
       final lines = element == null && data.onLines
-          ? WritingLines.of(state.page)
+          ? WritingLines.of(state.page, x: globalPos.dx)
           : null;
       final start = lines == null
           ? globalPos
@@ -449,7 +449,7 @@ class LabelHandler extends Handler<LabelTool>
       return value;
     }
     final lines = value.tool.onLines && value.rotation == 0
-        ? WritingLines.of(state.page)
+        ? WritingLines.of(state.page, x: anchor.dx)
         : null;
     final extra = {...element.extra}..remove(kLineSpacingKey);
     if (lines != null) {

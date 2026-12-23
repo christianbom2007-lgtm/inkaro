@@ -14,6 +14,12 @@ enum AssetFileType {
   oneNote,
   oneNotePackage,
   archive,
+
+  /// Documents of office programs. They are turned into a PDF.
+  office,
+
+  /// Source code. It is set as a PDF as well.
+  code,
 }
 
 extension AssetLocationFileTypeExtension on AssetLocation {

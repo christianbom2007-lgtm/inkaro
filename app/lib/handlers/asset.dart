@@ -19,6 +19,66 @@ class AssetHandler extends Handler<AssetTool> {
   }
 }
 
+(AssetFileType, Uint8List, String) _picked((Uint8List, String, String) file) {
+  final (bytes, extension, name) = file;
+  final type =
+      AssetFileTypeHelper.fromFileExtension(extension) ?? AssetFileType.note;
+  // The language of source code is only told by its ending.
+  return (type, bytes, type == AssetFileType.code ? '$name.$extension' : name);
+}
+
+/// Picks files and puts them right into the open note: pages of a PDF as they
+/// are chosen, everything else where one is looking.
+Future<void> importIntoNote(BuildContext context) async {
+  final bloc = context.read<DocumentBloc>();
+  final service = context.read<ImportService>();
+  final screen = MediaQuery.sizeOf(context);
+  final files = await importFiles(context, types: AssetFileType.values);
+  final state = bloc.state;
+  if (files.isEmpty || state is! DocumentLoadSuccess) return;
+  final result = await service.importBatch(
+    files.map(_picked),
+    document: state.data,
+  );
+  if (result == null || bloc.isClosed) return;
+  final camera = bloc.transformCubit.state;
+  // A picture comes into the middle of what one sees of the sheet, and never
+  // hangs over its edge.
+  final view = camera.localToGlobalRect(Offset.zero & screen);
+  final page = bloc.state.page;
+  final sheet = page == null ? null : sheetOf(page);
+  final room = sheet != null && sheet.overlaps(view)
+      ? sheet.intersect(view)
+      : view;
+  var corner = camera.localToGlobal(
+    Offset(screen.width * .12, screen.height * .2),
+  );
+  if (result.elements case [final ImageElement image]) {
+    final (x, y) = switch (image.constraints) {
+      ScaledElementConstraints(:final scaleX, :final scaleY) => (
+        scaleX,
+        scaleY,
+      ),
+      _ => (1.0, 1.0),
+    };
+    final size = Size(image.width * x, image.height * y);
+    final fit = [
+      1.0,
+      room.width * .8 / size.width,
+      room.height * .8 / size.height,
+    ].reduce(min);
+    result.elements[0] = image.copyWith(
+      constraints: ElementConstraints.scaled(scaleX: x * fit, scaleY: y * fit),
+    );
+    corner = room.center - (size * fit).center(Offset.zero);
+  }
+  await result.submit(
+    position: corner,
+    viewportRotation: camera.rotation,
+    place: true,
+  );
+}
+
 Future<void> showImportAssetWizard(
   ImportType type,
   BuildContext context,
@@ -61,13 +121,7 @@ Future<void> showImportAssetWizard(
     final state = bloc.state;
     if (state is! DocumentLoaded || files.isEmpty) return;
     final result = await service.importBatch(
-      files.map(
-        (file) => (
-          AssetFileTypeHelper.fromFileExtension(file.$2) ?? AssetFileType.note,
-          file.$1,
-          file.$3,
-        ),
-      ),
+      files.map(_picked),
       document: state.data,
       position: position,
       advanced: advanced,

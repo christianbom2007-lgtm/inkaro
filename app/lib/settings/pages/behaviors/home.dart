@@ -215,7 +215,8 @@ final _behaviorsSettingsPage = SettingsLeapPage<ButterflySettings>(
         SettingsLeapBoolSetting(
           displayName: (context) => AppLocalizations.of(context).spreadToPages,
           hintBuilder: (context) =>
-              AppLocalizations.of(context).spreadPagesDescription,
+              'Gilt für Whiteboards. In Notizbüchern bekommt jede Seite '
+              'ohnehin ihr eigenes Blatt.',
           icon: PhosphorIconsLight.arrowsOutSimple,
           read: (state) => state.spreadPages,
           write: (context, value) =>

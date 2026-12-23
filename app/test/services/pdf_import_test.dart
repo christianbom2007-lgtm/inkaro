@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 
@@ -7,7 +8,12 @@ import 'package:butterfly/dialogs/import/confirmation.dart';
 import 'package:butterfly/dialogs/import/pages.dart';
 import 'package:butterfly/dialogs/load.dart';
 import 'package:butterfly/helpers/pdf.dart';
+import 'package:butterfly/helpers/point.dart';
 import 'package:butterfly/models/defaults.dart';
+import 'package:butterfly/models/notes_column.dart';
+import 'package:butterfly/models/paper.dart';
+import 'package:butterfly/models/writing_lines.dart';
+import 'package:butterfly/services/page_strip.dart' show sheetOf;
 import 'package:butterfly/services/import.dart';
 import 'package:butterfly/services/logger.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
@@ -38,7 +44,7 @@ void main() {
   late _Document pdf;
   late _Page page;
   late ImportService service;
-  final bytes = Uint8List.fromList([1, 2, 3]);
+  final bytes = utf8.encode('%PDF-1.7 a');
 
   setUp(() {
     originalEngine = PdfrxEntryFunctions.instance;
@@ -60,6 +66,7 @@ void main() {
     when(() => settings.state)
         .thenReturn(ButterflySettings(spreadPages: spreadPages));
     when(() => settings.stream).thenAnswer((_) => const Stream.empty());
+    when(() => settings.setFlags(any())).thenAnswer((_) async {});
     await tester.pumpWidget(
       BlocProvider<SettingsCubit>.value(
         value: settings,
@@ -186,7 +193,7 @@ void main() {
 
   testWidgets('PDF batch keeps each file asset and its areas', (tester) async {
     await mount(tester);
-    final otherBytes = Uint8List.fromList([4, 5, 6]);
+    final otherBytes = utf8.encode('%PDF-1.7 b');
     when(() => engine.openData(otherBytes)).thenAnswer((_) async => pdf);
     final importing = service.importBatch(
       [
@@ -298,6 +305,8 @@ void main() {
         );
         await tester.pump();
         if (!spreadPages) {
+          await tester.ensureVisible(find.text('More options'));
+          await tester.pumpAndSettle();
           await tester.tap(find.text('More options'));
           await tester.pumpAndSettle();
           await tester.ensureVisible(find.text('Create export preset'));
@@ -332,14 +341,22 @@ void main() {
           final area = areas[index];
           expect(element.width, closeTo(192 * percent / 100, 1e-9));
           expect(element.height, closeTo(96 * percent / 100, 1e-9));
-          expect(area.width, element.width);
+          // The room for notes comes on top.
+          expect(
+            area.width,
+            spreadPages ? greaterThan(element.width) : element.width,
+          );
           expect(area.height, element.height);
           expect(area.position, element.position);
           expect(element.invert, !spreadPages);
           expect(result.assets[element.source], bytes);
         }
         expect(result.exportPresets.length, spreadPages ? 1 : 0);
-        expect(elements.first.position, const Point(12.0, 34.0));
+        // A sheet begins at its own corner.
+        expect(
+          elements.first.position,
+          spreadPages ? const Point(0.0, 0.0) : const Point(12.0, 34.0),
+        );
         if (!spreadPages) {
           expect(elements.last.position.y, 34 + elements.first.height);
         }
@@ -378,9 +395,15 @@ void main() {
           canvasUnitsToPdfPoints(element.height),
           closeTo(page.height, 1e-9),
         );
-        expect(area.width, closeTo(element.width, 1e-9));
+        expect(
+          area.width,
+          closeTo(element.width + (spreadPages ? 32 * 5 * 96 / 25.4 : 0), 1e-6),
+        );
         expect(area.height, closeTo(element.height, 1e-9));
-        expect(element.position, const Point(12.0, 34.0));
+        expect(
+          element.position,
+          spreadPages ? const Point(0.0, 0.0) : const Point(12.0, 34.0),
+        );
         expect(area.position, element.position);
         expect(result.assets[element.source], bytes);
 
@@ -390,7 +413,7 @@ void main() {
             supportedLocales: AppLocalizations.supportedLocales,
             home: Scaffold(
               body: AreaSizePicker(
-                width: area.width,
+                width: element.width,
                 height: area.height,
                 onChanged: (_) {},
               ),
@@ -408,6 +431,109 @@ void main() {
       },
     );
   }
+
+  testWidgets('a long PDF becomes one sheet per page with room for notes', (
+    tester,
+  ) async {
+    await mount(tester);
+    when(() => page.width).thenReturn(595.28);
+    when(() => page.height).thenReturn(841.89);
+    when(() => pdf.pages).thenReturn(List.filled(30, page));
+    final template = await tester.runAsync(
+      () => DocumentDefaults.createPaperTemplate(Paper.standardDark),
+    );
+    // A sheet cuts off what lies below it, also without the setting.
+    final inNotebook = service.importPdf(
+      bytes,
+      template!.createDocument(name: 'Heft'),
+      advanced: false,
+    );
+    await tester.pumpAndSettle();
+    final added = (await inNotebook)!;
+    expect(added.elements, isEmpty);
+    expect(added.pages, hasLength(30));
+    expect(added.document!.getPages(), hasLength(1));
+
+    // Opened on its own it has no empty sheet in front.
+    final alone = service.importPdf(
+      bytes,
+      template.createDocument(name: 'Skript'),
+      advanced: false,
+      ownNotebook: true,
+    );
+    await tester.pumpAndSettle();
+    final note = (await tester.runAsync(() async => (await alone)!.export()))!;
+    final names = note.getPages(true);
+    // White pens of the dark sheet would not be seen on the white PDF.
+    expect(
+      jsonEncode([for (final tool in note.getInfo()!.tools) tool.toJson()]),
+      isNot(contains('4294967295')),
+    );
+    expect(names, hasLength(30));
+    for (final (i, name) in names.indexed) {
+      final sheet = note.getPage(name)!;
+      final element = sheet.content.single as PdfElement;
+      expect(element.page, i);
+      expect(note.getAsset(element.source), bytes);
+      expect(sheetOf(sheet)!.height, closeTo(element.height, 1e-6));
+      expect(sheetOf(sheet)!.width, greaterThan(element.width * 1.7));
+      expect(isPaper(sheet.backgrounds), isTrue);
+    }
+
+    // Typed text stands on the lines beside the PDF, not on the PDF.
+    final sheet = note.getPage(names.first)!;
+    expect(WritingLines.of(sheet, x: 100), isNull);
+    expect(WritingLines.of(sheet, x: 900)!.left, closeTo(793.7, .1));
+  });
+
+  test('pages put onto a sheet are all there and never cut', () {
+    const sheet = Rect.fromLTWH(0, 0, 1123, 1587);
+    for (final count in [1, 2, 3, 7, 40, 400, 3000]) {
+      for (final size in const [Size(794, 1123), Size(960, 540)]) {
+        final placed = fitOntoSheet([
+          for (var i = 0; i < count; i++)
+            PdfElement(
+              source: 'x',
+              page: i,
+              width: size.width,
+              height: size.height,
+            ),
+        ], sheet).map((e) => e.position.toOffset() & Size(e.width, e.height));
+        expect(placed, hasLength(count));
+        final rects = placed.toList();
+        for (final (i, rect) in rects.indexed) {
+          expect(rect.width, greaterThan(0));
+          expect(rect.width / rect.height, closeTo(size.aspectRatio, 1e-6));
+          expect(sheet.inflate(.01).expandToInclude(rect), sheet.inflate(.01));
+          if (i > 0) expect(rect.deflate(.01).overlaps(rects[i - 1]), isFalse);
+        }
+      }
+    }
+  });
+
+  test('the column fits pages of every shape and can be read again', () {
+    for (final size in const [Size(794, 1123), Size(960, 540), Size(50, 80)]) {
+      for (final width in ColumnWidth.values) {
+        for (final ruling in NotesColumn.rulings) {
+          final column = NotesColumn(width: width, ruling: ruling);
+          final sheet = DocumentPage(
+            backgrounds: [column.backgroundFor(size, dark: true)],
+            areas: [column.areaFor(size, 'x')],
+          );
+          final again = DocumentPage.fromJson(
+            jsonDecode(jsonEncode(sheet.toJson())) as Map<String, dynamic>,
+          );
+          final (read, pdf) = NotesColumn.of(again)!;
+          expect((read.width, read.ruling, pdf), (width, ruling, size.width));
+          expect(
+            sheetOf(again)!.width == size.width,
+            width == ColumnWidth.none,
+          );
+          expect(isDarkPaper(again.backgrounds), isTrue);
+        }
+      }
+    }
+  });
 
   testWidgets('PDF import preserves existing document content and tools', (
     tester,

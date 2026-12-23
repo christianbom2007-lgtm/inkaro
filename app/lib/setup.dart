@@ -34,6 +34,9 @@ void setupLicenses() {
       'Roboto',
     ], await rootBundle.loadString('fonts/Roboto-LICENSE.txt'));
     yield LicenseEntryWithLineBreaks([
+      'Roboto Mono',
+    ], await rootBundle.loadString('fonts/RobotoMono-LICENSE.txt'));
+    yield LicenseEntryWithLineBreaks([
       'Noto Sans Arabic',
     ], await rootBundle.loadString('fonts/NotoSansArabic-LICENSE.txt'));
     yield LicenseEntryWithLineBreaks([

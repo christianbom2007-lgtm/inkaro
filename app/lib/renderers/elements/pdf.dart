@@ -88,7 +88,9 @@ class PdfRenderer extends Renderer<PdfElement> {
       final paint = Paint()
         ..color = element.background.a > 0
             ? element.background.toColor()
-            : Colors.grey
+            : element.invert || isDarkened(element, info)
+            ? const Color(0xFF26292F)
+            : const Color(0xFFF1F2F4)
         ..style = PaintingStyle.fill;
       canvas.drawRect(rect, paint);
     } else {

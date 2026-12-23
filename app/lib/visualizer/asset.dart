@@ -15,6 +15,8 @@ extension AssetFileTypeVisualizer on AssetFileType? {
     .page => AppLocalizations.of(context).page,
     .archive => AppLocalizations.of(context).data,
     .rawText => AppLocalizations.of(context).text,
+    .office => 'Office-Dokument',
+    .code => 'Quelltext',
     null => AppLocalizations.of(context).unknownImportType,
   };
 
@@ -31,6 +33,8 @@ extension AssetFileTypeVisualizer on AssetFileType? {
       filled ? PhosphorIconsFill.notebook : PhosphorIconsLight.notebook,
     .page => filled ? PhosphorIconsFill.book : PhosphorIconsLight.book,
     .archive => filled ? PhosphorIconsFill.archive : PhosphorIconsLight.archive,
+    .office => filled ? PhosphorIconsFill.fileDoc : PhosphorIconsLight.fileDoc,
+    .code => filled ? PhosphorIconsFill.fileCode : PhosphorIconsLight.fileCode,
     _ => filled ? PhosphorIconsFill.file : PhosphorIconsLight.file,
   };
 }

@@ -16,12 +16,26 @@ extension AssetFileTypeHelper on AssetFileType {
     .oneNotePackage => ['com.microsoft.onenote.onepkg'],
     .rawText => ['public.plain-text'],
     .archive => ['public.archive'],
+    .office => ['public.composite-content'],
+    .code => ['public.source-code'],
   };
 
   List<String> getFileExtensions() => switch (this) {
     .note => ['bfly'],
     .textNote => ['tbfly'],
-    .image => ['png', 'jpg', 'jpeg', 'gif', 'bmp', 'ico', 'webp'],
+    .image => [
+      'png',
+      'jpg',
+      'jpeg',
+      'gif',
+      'bmp',
+      'ico',
+      'webp',
+      'heic',
+      'heif',
+      'tif',
+      'tiff',
+    ],
     .pdf => ['pdf'],
     .svg => ['svg'],
     .markdown => ['md', 'markdown'],
@@ -31,6 +45,17 @@ extension AssetFileTypeHelper on AssetFileType {
     .oneNotePackage => ['onepkg'],
     .rawText => ['txt'],
     .archive => ['zip'],
+    .office => [
+      'docx', 'docm', 'dotx', 'pptx', 'pptm', 'ppsx', 'xlsx', 'xlsm', //
+      'odt', 'odp', 'ods', 'rtf', 'csv', 'tsv', 'doc', 'ppt', 'xls',
+    ],
+    .code => [
+      'py', 'ipynb', 'java', 'js', 'mjs', 'ts', 'jsx', 'tsx', 'html', 'htm', //
+      'css', 'scss', 'sql', 'json', 'xml', 'yaml', 'yml', 'toml', 'ini', 'c',
+      'h', 'cpp', 'cc', 'hpp', 'cs', 'dart', 'go', 'rs', 'kt', 'kts', 'swift',
+      'php', 'rb', 'r', 'jl', 'm', 'sh', 'bash', 'ps1', 'bat', 'lua', 'pl',
+      'scala', 'hs', 'vue', 'tex', 'bib', 'log', 'gradle', 'asm', 'vhd', 'v',
+    ],
   };
 
   List<String> getMimeTypes() => switch (this) {
@@ -48,6 +73,9 @@ extension AssetFileTypeHelper on AssetFileType {
       'image/gif',
       'image/x-icon',
       'image/webp',
+      'image/heic',
+      'image/heif',
+      'image/tiff',
     ],
     .markdown => ['text/markdown'],
     .pdf => ['application/pdf'],
@@ -72,6 +100,30 @@ extension AssetFileTypeHelper on AssetFileType {
       'application/x-7z-compressed',
     ],
     .rawText => ['text/plain'],
+    .office => [
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      'application/vnd.oasis.opendocument.text',
+      'application/vnd.oasis.opendocument.presentation',
+      'application/vnd.oasis.opendocument.spreadsheet',
+      'application/msword',
+      'application/vnd.ms-powerpoint',
+      'application/vnd.ms-excel',
+      'application/rtf',
+      'text/rtf',
+      'text/csv',
+    ],
+    .code => [
+      'text/x-python',
+      'text/x-java-source',
+      'text/javascript',
+      'text/css',
+      'text/x-c',
+      'text/x-c++src',
+      'application/sql',
+      'application/x-ipynb+json',
+    ],
   };
 
   bool isMimeType(String mimeType) => getMimeTypes().contains(mimeType);

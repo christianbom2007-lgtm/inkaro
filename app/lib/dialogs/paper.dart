@@ -1,8 +1,10 @@
 import 'package:butterfly/widgets/feel.dart';
+import 'package:butterfly/widgets/notes_column.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/dialogs/background/dialog.dart';
 import 'package:butterfly/dialogs/new_notebook.dart';
 import 'package:butterfly/models/cover.dart';
+import 'package:butterfly/models/notes_column.dart';
 import 'package:butterfly/models/paper.dart';
 import 'package:butterfly/services/page_strip.dart';
 import 'package:butterfly_api/butterfly_api.dart';
@@ -20,9 +22,12 @@ Future<void> showPaperDialog(BuildContext context, DocumentBloc bloc) =>
       context: context,
       builder: (_) => BlocProvider.value(
         value: bloc,
-        child: canChangePaper(bloc.state)
-            ? const PaperDialog()
-            : const BackgroundDialog(),
+        child: switch (bloc.state) {
+          DocumentLoadSuccess(:final page) when NotesColumn.of(page) != null =>
+            const NotesColumnDialog(),
+          final state when canChangePaper(state) => const PaperDialog(),
+          _ => const BackgroundDialog(),
+        },
       ),
     );
 
@@ -36,11 +41,57 @@ void changePaper(DocumentBloc bloc, Paper paper, String pageName) {
       : state.data.getPage(pageName);
   if (page == null) return;
   final old = sheetAreaOf(page);
-  final sheet = paper.toArea(old?.name ?? 'Blatt');
+  _putUnder(
+    bloc,
+    page,
+    pageName,
+    paper.toBackground(),
+    paper.toArea(old?.name ?? 'Blatt'),
+    dark: paper.dark,
+  );
+}
+
+/// Gives a PDF page another column for notes.
+void changeNotesColumn(
+  DocumentBloc bloc,
+  NotesColumn column,
+  String pageName, {
+  required bool dark,
+}) {
+  final state = bloc.state;
+  if (state is! DocumentLoadSuccess) return;
+  final page = pageName == state.pageName
+      ? state.page
+      : state.data.getPage(pageName);
+  final sheet = page == null ? null : sheetAreaOf(page);
+  if (page == null || sheet == null) return;
+  final pdf = NotesColumn.of(page)?.$2;
+  if (pdf == null) return;
+  final size = Size(pdf, sheet.height);
+  _putUnder(
+    bloc,
+    page,
+    pageName,
+    column.backgroundFor(size, dark: dark),
+    column.areaFor(size, sheet.name),
+    dark: dark,
+  );
+}
+
+void _putUnder(
+  DocumentBloc bloc,
+  DocumentPage page,
+  String pageName,
+  Background background,
+  Area sheet, {
+  required bool dark,
+}) {
+  final old = sheetAreaOf(page);
   final wasDark = isDarkPaper(page.backgrounds);
+  final besidePdf = NotesColumn.of(page) != null;
   bloc.add(
     DocumentBackgroundsChanged(
-      [paper.toBackground()],
+      [background],
       pageName: pageName,
       areas: [
         if (old == null) sheet,
@@ -51,14 +102,16 @@ void changePaper(DocumentBloc bloc, Paper paper, String pageName) {
       ],
     ),
   );
-  if (wasDark == paper.dark) return;
+  if (wasDark == dark) return;
   final elements = <String, List<PadElement>>{};
   for (final layer in page.layers) {
     for (final element in layer.content) {
       final id = element.id;
       if (id == null) continue;
       final json = element.toJson();
-      final swapped = _swapInk(json) as Map;
+      final swapped = {..._swapInk(json) as Map};
+      // The page of the PDF has the tone of the paper beside it.
+      if (besidePdf && element is PdfElement) swapped['invert'] = dark;
       if (swapped.toString() == json.toString()) continue;
       elements[id] = [PadElement.fromJson(Map<String, dynamic>.from(swapped))];
     }
@@ -90,15 +143,23 @@ void fitPens(DocumentBloc bloc) {
 void _changePens(DocumentBloc bloc, {required bool dark}) {
   final state = bloc.state;
   if (state is! DocumentLoadSuccess) return;
-  final tools = <Tool>[];
-  for (final tool in state.info.tools) {
-    if (tool.id == null) continue;
-    final json = tool.toJson();
-    final swapped = _swapInk(json, only: dark ? _black : _white) as Map;
-    if (swapped.toString() == json.toString()) continue;
-    tools.add(Tool.fromJson(Map<String, dynamic>.from(swapped)));
-  }
+  final tools = [
+    for (final tool in state.info.tools)
+      if (tool.id != null)
+        if (inkedFor(tool, dark: dark) case final changed
+            when !identical(changed, tool))
+          changed,
+  ];
   if (tools.isNotEmpty) bloc.add(ToolsChanged(tools));
+}
+
+/// The tool with ink that can be seen, or the same one if it already can.
+Tool inkedFor(Tool tool, {required bool dark}) {
+  final json = tool.toJson();
+  final swapped = _swapInk(json, only: dark ? _black : _white) as Map;
+  return swapped.toString() == json.toString()
+      ? tool
+      : Tool.fromJson(Map<String, dynamic>.from(swapped));
 }
 
 const _black = 0xFF000000, _white = 0xFFFFFFFF;
@@ -152,7 +213,9 @@ class _PaperDialogState extends State<PaperDialog> {
       if (_everywhere)
         for (final name in state.data.getPages(true))
           if (state.data.getPage(name) case final page?
-              when isPaper(page.backgrounds) && !isCoverPage(page))
+              when isPaper(page.backgrounds) &&
+                  !isCoverPage(page) &&
+                  NotesColumn.of(page) == null)
             name,
       if (!_everywhere) state.pageName,
     ];
@@ -269,6 +332,98 @@ class _PaperDialogState extends State<PaperDialog> {
       ],
     );
   }
+}
+
+/// The same for a page of a PDF: its size stays, the room beside it changes.
+class NotesColumnDialog extends StatefulWidget {
+  const NotesColumnDialog({super.key});
+
+  @override
+  State<NotesColumnDialog> createState() => _NotesColumnDialogState();
+}
+
+class _NotesColumnDialogState extends State<NotesColumnDialog> {
+  late final DocumentBloc _bloc = context.read<DocumentBloc>();
+  late NotesColumn _column;
+  late bool _dark;
+  bool _everywhere = true;
+
+  @override
+  void initState() {
+    super.initState();
+    final page = (_bloc.state as DocumentLoadSuccess).page;
+    _column = NotesColumn.of(page)!.$1;
+    _dark = isDarkPaper(page.backgrounds);
+  }
+
+  void _apply() {
+    final state = _bloc.state;
+    if (state is! DocumentLoadSuccess) return;
+    final wasDark = isDarkPaper(state.page.backgrounds);
+    for (final name
+        in _everywhere ? state.data.getPages(true) : [state.pageName]) {
+      changeNotesColumn(_bloc, _column, name, dark: _dark);
+    }
+    if (wasDark != _dark) _changePens(_bloc, dark: _dark);
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Platz für Notizen'),
+    scrollable: true,
+    content: SizedBox(
+      width: 420,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Was du geschrieben hast, bleibt an seiner Stelle. Ist die Spalte '
+            'schmaler, kommt der Rest beim Verbreitern zurück.',
+          ),
+          const SizedBox(height: 20),
+          NotesColumnPicker(
+            value: _column,
+            dark: _dark,
+            onChanged: (value) => setState(() => _column = value),
+          ),
+          const SizedBox(height: 20),
+          // A segmented button in a wrap cannot be measured by a dialog.
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            spacing: 12,
+            children: [
+              SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: true, label: Text('Dunkel')),
+                  ButtonSegment(value: false, label: Text('Hell')),
+                ],
+                selected: {_dark},
+                onSelectionChanged: (value) =>
+                    setState(() => _dark = value.single),
+              ),
+              SegmentedButton<bool>(
+                segments: const [
+                  ButtonSegment(value: false, label: Text('Diese Seite')),
+                  ButtonSegment(value: true, label: Text('Alle PDF-Seiten')),
+                ],
+                selected: {_everywhere},
+                onSelectionChanged: (value) =>
+                    setState(() => _everywhere = value.single),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Abbrechen'),
+      ),
+      FilledButton(onPressed: _apply, child: const Text('Übernehmen')),
+    ],
+  );
 }
 
 class PaperImage extends StatelessWidget {

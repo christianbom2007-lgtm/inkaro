@@ -65,6 +65,9 @@ Das Wichtigste in Kürze:
 
 - Die Kamera findet den Blattrand, löst bei ruhigem Bild aus, zieht das Blatt gerade und gleicht Schatten aus
 - PDFs beschreiben, Ausschnitte und Text daraus kopieren, auf Wunsch dunkel lesen
+- Jede PDF-Seite wird ein eigenes Blatt, auf Wunsch mit karierter, linierter oder leerer Notizspalte rechts daneben; die Spalte lässt sich später ändern
+- Word, PowerPoint, Excel, OpenDocument, RTF und CSV werden beim Import auf dem Gerät in PDF umgewandelt
+- Quelltext mit Zeilennummern und Farben, Jupyter-Notizbücher mit ihren gespeicherten Ergebnissen
 - Bilder zuschneiden und entzerren
 - Seiten oder ganze Notizbücher als PDF oder Bild ausgeben, mit wählbarer Dateigröße
 - QR-Code auf dem Ausdruck, der beim Scannen zur Seite zurückführt

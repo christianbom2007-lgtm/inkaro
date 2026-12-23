@@ -8,11 +8,13 @@ import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/cubits/transform.dart';
 import 'package:butterfly/models/cover.dart';
+import 'package:butterfly/models/notes_column.dart';
 import 'package:butterfly/models/paper.dart';
 import 'package:butterfly/services/logger.dart';
 import 'package:butterfly/services/note_export.dart';
 import 'package:butterfly/services/page_effects.dart';
 import 'package:butterfly/helpers/rect.dart';
+import 'package:butterfly/renderers/renderer.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:butterfly/view_painter.dart';
 import 'package:butterfly/views/navigator/constants.dart';
@@ -64,6 +66,12 @@ void addSheet(BuildContext context, {int? index}) {
         source;
   }
   final area = state.currentArea ?? sheetAreaOf(source);
+  var backgrounds = source.backgrounds;
+  if (NotesColumn.of(source) case (final column, _) when area != null) {
+    backgrounds = [
+      column.emptySheet(area.rect.size, dark: isDarkPaper(backgrounds)),
+    ];
+  }
   final loc = AppLocalizations.of(context);
   final details = PageAddedDetails(
     index: index,
@@ -77,9 +85,7 @@ void addSheet(BuildContext context, {int? index}) {
           ),
   );
   bloc.add(
-    PagesAdded([
-      details.copyWith(page: details.resolvePage(source.backgrounds)),
-    ]),
+    PagesAdded([details.copyWith(page: details.resolvePage(backgrounds))]),
   );
 }
 
@@ -93,9 +99,42 @@ class _Sheet {
   bool endless = false;
   ui.Image? image;
 
+  /// Half as large each time. A large picture drawn very small would lose
+  /// every other line of its paper.
+  final _smaller = <ui.Image>[];
+
+  /// The picture for a place that is [width] pixels wide.
+  ui.Image? imageFor(double width) {
+    var image = this.image;
+    if (image == null) return null;
+    for (var i = 0; image!.width > 2 * width && image.width > 200; i++) {
+      if (i == _smaller.length) {
+        final size = Size(image.width / 2, image.height / 2);
+        final recorder = ui.PictureRecorder();
+        ui.Canvas(recorder).drawImageRect(
+          image,
+          Offset.zero & (size * 2),
+          Offset.zero & size,
+          Paint()..filterQuality = FilterQuality.low,
+        );
+        final picture = recorder.endRecording();
+        _smaller.add(
+          picture.toImageSync(size.width.ceil(), size.height.ceil()),
+        );
+        picture.dispose();
+      }
+      image = _smaller[i];
+    }
+    return image;
+  }
+
   void dispose() {
     image?.dispose();
     image = null;
+    for (final image in _smaller) {
+      image.dispose();
+    }
+    _smaller.clear();
   }
 }
 
@@ -353,6 +392,16 @@ class PageStrip extends ChangeNotifier {
     final rect = _current;
     if (state is! DocumentLoadSuccess || rect == null) return;
     if (controller.rendererCubit.renderedPage != state.pageName) return;
+    // Pages of a PDF are only loaded while they can be seen. A picture without
+    // them is not kept, the sheet is drawn again on its own.
+    final complete = controller.rendererCubit.renderers.every(
+      (e) => switch (e) {
+        PdfRenderer(:final image) ||
+        ImageRenderer(:final image) => image != null,
+        _ => true,
+      },
+    );
+    if (!complete && _sheets[state.pageName]?.image != null) return;
     final scale = _scaleOf(rect);
     try {
       final recorder = ui.PictureRecorder();
@@ -373,7 +422,7 @@ class PageStrip extends ChangeNotifier {
         ..dispose()
         ..rect = rect
         // The stored page is written during the change. Take it as it is then.
-        ..raw = null
+        ..raw = complete ? null : Uint8List(0)
         ..image = picture.toImageSync(
           (rect.width * scale).ceil(),
           (rect.height * scale).ceil(),
@@ -518,7 +567,9 @@ class PageStrip extends ChangeNotifier {
       );
       canvas.drawRect(rect, Paint()..color = colors.surface);
       final picture = _sheets[_ids[index]];
-      final image = picture?.image;
+      final image = picture?.imageFor(
+        rect.width * controller.transformCubit.state.size * pixelRatio,
+      );
       if (image == null) return;
       final size = Size(image.width.toDouble(), image.height.toDouble());
       final fitted = applyBoxFit(BoxFit.contain, size, rect.size);

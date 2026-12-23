@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:butterfly/models/notes_column.dart';
 import 'package:butterfly/models/paper.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:butterfly_api/butterfly_text.dart' as txt;
@@ -60,7 +61,13 @@ class WritingLines {
 
   static final _bySource = <String, WritingLines?>{};
 
-  static WritingLines? of(DocumentPage page) {
+  /// With [x] only if there are lines at this place. A PDF beside a column for
+  /// notes has none, there text stands exactly where it was put.
+  static WritingLines? of(DocumentPage page, {double? x}) {
+    if (x != null) {
+      final pdf = NotesColumn.of(page)?.$2;
+      if (pdf != null && x < pdf) return null;
+    }
     for (final background in page.backgrounds.reversed) {
       switch (background) {
         case SvgBackground(:final source, :final extra)

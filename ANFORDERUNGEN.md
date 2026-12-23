@@ -40,6 +40,11 @@
 - [x] Schwebende Leisten, als Standard eingeschaltet
 - [x] Zoom nur anzeigen, während gezoomt wird
 - [x] PDFs und Importe dunkel schalten
+- [x] Lange PDFs: jede Seite ein Blatt, Notizspalte in vier Breiten, oder alle Seiten auf ein Blatt
+- [x] Import-Knopf direkt im offenen Notizbuch
+- [x] Word, PowerPoint, Excel, OpenDocument, RTF, CSV, Quelltext, Jupyter und TIFF importieren
+- [x] Jede fremde Datei vor dem Öffnen prüfen: Inhalt, Größe, Entpackung, Pfade
+- [ ] Code in einer abgeschotteten Umgebung ausführen (Idee)
 - [x] Voreingestellte Stiftdicken
 - [x] Strichstile: gestrichelt, gepunktet
 - [x] Radierer: ganzer Strich oder nur Teile

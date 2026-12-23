@@ -887,6 +887,7 @@ class FilesViewState extends State<FilesView> {
                                     name: nameWithoutExtension,
                                   ),
                               preserveEncrypted: true,
+                              ask: true,
                             );
                             if (importResult == null) {
                               continue;

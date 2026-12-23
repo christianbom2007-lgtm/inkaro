@@ -9,6 +9,9 @@ import 'package:archive/archive.dart';
 import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/cubits/transform.dart';
+import 'package:butterfly/services/convert/convert.dart';
+import 'package:butterfly/services/convert/file_check.dart';
+import 'package:butterfly/services/convert/picture.dart';
 import 'package:butterfly/services/asset.dart';
 import 'package:butterfly/helpers/svg.dart';
 import 'package:butterfly/helpers/pdf.dart';
@@ -19,7 +22,11 @@ import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/dialogs/import/confirmation.dart';
 import 'package:butterfly/dialogs/import/note.dart';
 import 'package:butterfly/dialogs/load.dart';
+import 'package:butterfly/dialogs/paper.dart' show inkedFor;
 import 'package:butterfly/models/defaults.dart';
+import 'package:butterfly/models/notes_column.dart';
+import 'package:butterfly/models/paper.dart';
+import 'package:butterfly/services/page_strip.dart' show sheetOf;
 import 'package:butterfly/renderers/renderer.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:collection/collection.dart';
@@ -84,6 +91,49 @@ Area placeImportedArea(Area area, CameraTransform placement) {
   );
 }
 
+/// Lays all pages of a PDF out on a sheet, as large as they fit but never
+/// larger than they are. Nothing hangs over the edge.
+List<PdfElement> fitOntoSheet(List<PdfElement> pages, Rect sheet) {
+  if (pages.isEmpty) return pages;
+  const gap = 5 * unitsPerMm;
+  final room = sheet.deflate(min(15 * unitsPerMm, sheet.shortestSide * .06));
+  final width = pages.map((e) => e.width).reduce(max);
+  final height = pages.map((e) => e.height).reduce(max);
+  var columns = 1, scale = 0.0;
+  for (var i = 1; i <= pages.length; i++) {
+    final rows = (pages.length / i).ceil();
+    final fitting = min(
+      (room.width - (i - 1) * gap) / i / width,
+      (room.height - (rows - 1) * gap) / rows / height,
+    );
+    if (fitting > scale) (columns, scale) = (i, fitting);
+  }
+  // Hundreds of pages leave no room for gaps.
+  final tight = scale <= 0;
+  if (tight) {
+    columns = sqrt(pages.length * room.width * height / room.height / width)
+        .ceil()
+        .clamp(1, pages.length);
+    scale = min(
+      room.width / columns / width,
+      room.height / (pages.length / columns).ceil() / height,
+    );
+  }
+  scale = min(1, scale);
+  final space = tight ? 0.0 : gap;
+  return [
+    for (final (i, page) in pages.indexed)
+      page.copyWith(
+        width: page.width * scale,
+        height: page.height * scale,
+        position: Point(
+          room.left + i % columns * (width * scale + space),
+          room.top + i ~/ columns * (height * scale + space),
+        ),
+      ),
+  ];
+}
+
 Future<void> prepareImportedRenderers(
   Iterable<Renderer<PadElement>> renderers,
   DocumentLoadSuccess state,
@@ -105,6 +155,9 @@ class ImportResult {
   final List<Area> areas;
   final List<NoteData>? _packs;
   final bool choosePosition;
+
+  /// The sheet that the elements were laid out on. They stay in their place.
+  final Rect? sheet;
   final bool documentReady;
   final List<ExportPreset> exportPresets;
 
@@ -139,6 +192,7 @@ class ImportResult {
     List<NoteData> this._packs = const [],
     this.exportPresets = const [],
     this.choosePosition = false,
+    this.sheet,
   }) : documentReady = false;
   ImportResult.ready({required this.service, required NoteData this.document})
     : file = null,
@@ -149,6 +203,7 @@ class ImportResult {
       areas = const [],
       exportPresets = const [],
       choosePosition = false,
+      sheet = null,
       documentReady = true;
   ImportResult.file({required ImportService service, required NoteFile file})
     : this(service: service, document: null, file: file);
@@ -226,7 +281,10 @@ class ImportResult {
     String? layer,
     Offset? position,
     double viewportRotation = 0,
+    // Puts everything at [position] at once, instead of asking for a place.
+    bool place = false,
   }) async {
+    if (place) choosePosition = false;
     choosePosition ??= this.choosePosition;
     final state = service._getState();
     final context = service.context;
@@ -262,14 +320,14 @@ class ImportResult {
       var placedElements = elements;
       var placedAreas = areas;
       if (position != null &&
-          viewportRotation != 0 &&
+          sheet == null &&
+          (place || viewportRotation != 0) &&
           state != null &&
           bloc != null) {
         // Explicit-position imports already have their origin at the pointer.
-        final placement = const CameraTransform().withRotation(
-          viewportRotation,
-          position,
-        );
+        final placement = place
+            ? CameraTransform(1, position, 1, viewportRotation)
+            : const CameraTransform().withRotation(viewportRotation, position);
         final renderers = elements
             .map(Renderer<PadElement>.fromInstance)
             .toList();
@@ -317,12 +375,19 @@ class ImportResult {
         );
     }
     if (pages.isNotEmpty) {
+      // Sheets go behind the open one, like a scan or a new sheet.
+      final current = state == null || !isPaper(pages.first.$2.backgrounds)
+          ? null
+          : state.data.getPageIndex(state.pageName);
       bloc?.add(
-        PagesAdded(
-          pages
-              .map((e) => PageAddedDetails(page: e.$2, name: e.$1 ?? ''))
-              .toList(),
-        ),
+        PagesAdded([
+          for (final (i, (name, page)) in pages.indexed)
+            PageAddedDetails(
+              page: page,
+              name: name ?? '',
+              index: current == null ? null : current + 1 + i,
+            ),
+        ]),
       );
     }
     for (final pack in packs) {
@@ -344,14 +409,50 @@ class ImportService(
   final VoidCallback? onImportHandled,
   final bool rethrowImportErrors = false,
 }) {
+  /// Looks at a file from outside before it is opened, and turns documents and
+  /// source code into a PDF. Null if the file is not let in.
+  Future<(AssetFileType, Uint8List, Set<String>)?> _letIn(
+    AssetFileType type,
+    Uint8List bytes,
+    String? name,
+  ) async {
+    // Pages are only passed on inside of the app.
+    if (type == AssetFileType.page) return (type, bytes, const <String>{});
+    LoadingDialogHandler? dialog;
+    try {
+      final real = await checkFile(bytes, type);
+      if (real != AssetFileType.office && real != AssetFileType.code) {
+        return (real, bytes, const <String>{});
+      }
+      if (!context.mounted) return null;
+      dialog = showLoadingDialog(context);
+      final (pdf, missing) = await convertToPdf(
+        bytes,
+        real,
+        name ?? '',
+        onProgress: (progress) => dialog?.setProgress(progress),
+      );
+      return (AssetFileType.pdf, pdf, missing);
+    } catch (error, stackTrace) {
+      dialog?.close();
+      dialog = null;
+      await _showImportError(error, stackTrace);
+      return null;
+    } finally {
+      dialog?.close();
+    }
+  }
+
   Future<void> _showImportError(Object error, StackTrace stackTrace) {
     if (rethrowImportErrors) Error.throwWithStackTrace(error, stackTrace);
     if (!context.mounted) return Future.value();
     return openDialog<void>(
       context: context,
+      // Nothing went wrong in the app, so there is nothing to report either.
       builder: (context) => UnknownImportConfirmationDialog(
         message: error.toString(),
-        stackTrace: stackTrace,
+        stackTrace: error is ImportRefused ? null : stackTrace,
+        report: error is! ImportRefused,
       ),
     );
   }
@@ -394,6 +495,8 @@ class ImportService(
     Object? data,
     NoteData? document,
     bool preserveEncrypted = false,
+    // Whether to ask how the pages of a PDF should become sheets.
+    bool ask = false,
   }) async {
     final location = bloc?.editorController.saveCubit.state.location;
     Uint8List? bytes;
@@ -420,7 +523,7 @@ class ImportService(
     }
     if (type.isEmpty) type = 'note';
     final normalizedType = type.toLowerCase();
-    final fileType = AssetFileType.values.firstWhereOrNull(
+    var fileType = AssetFileType.values.firstWhereOrNull(
       (element) =>
           element.isMimeType(normalizedType) ||
           element.getFileExtensions().contains(normalizedType) ||
@@ -436,6 +539,18 @@ class ImportService(
       return null;
     }
     if (bytes == null) return null;
+    var missing = const <String>{};
+    // Own notebooks were let in long ago.
+    if (data is Uint8List || data is String || data is List) {
+      final name = (document ?? bloc?.state.data)?.name ?? '';
+      final checked = await _letIn(
+        fileType,
+        bytes,
+        fileType == AssetFileType.code ? '$name.$normalizedType' : name,
+      );
+      if (checked == null) return null;
+      (fileType, bytes, missing) = checked;
+    }
     // Standalone packs belong in the library, even when a template is supplied.
     if (fileType == AssetFileType.note || fileType == AssetFileType.textNote) {
       return importBfly(
@@ -444,7 +559,20 @@ class ImportService(
         preserveEncrypted: preserveEncrypted,
       );
     }
-    return import(
+    if (fileType == AssetFileType.pdf) {
+      final target =
+          document ?? bloc?.state.data ?? DocumentDefaults.createDocument();
+      final name = target.name;
+      return importPdf(
+        bytes,
+        target,
+        advanced: ask,
+        name: (name?.isEmpty ?? true) ? null : name,
+        ownNotebook: true,
+        missing: missing,
+      );
+    }
+    return _import(
       fileType,
       bytes,
       document: document,
@@ -465,6 +593,37 @@ class ImportService(
     PackFileSystem? packSystem,
     String? name,
     bool preserveEncrypted = false,
+  }) async {
+    final checked = await _letIn(type, bytes, name);
+    if (checked == null) return null;
+    final (real, content, missing) = checked;
+    return _import(
+      real,
+      content,
+      document: document,
+      position: position,
+      advanced: advanced,
+      fileSystem: fileSystem,
+      templateSystem: templateSystem,
+      packSystem: packSystem,
+      name: name,
+      preserveEncrypted: preserveEncrypted,
+      missing: missing,
+    );
+  }
+
+  Future<ImportResult?> _import(
+    AssetFileType type,
+    Uint8List bytes, {
+    NoteData? document,
+    Offset? position,
+    bool advanced = true,
+    DocumentFileSystem? fileSystem,
+    TemplateFileSystem? templateSystem,
+    PackFileSystem? packSystem,
+    String? name,
+    bool preserveEncrypted = false,
+    Set<String> missing = const {},
   }) async {
     final realDocument =
         document ?? bloc?.state.data ?? DocumentDefaults.createDocument();
@@ -487,12 +646,14 @@ class ImportService(
         position: position,
         isMarkdown: true,
       ),
+      .office || .code => throw StateError('Not converted'),
       .pdf => importPdf(
         bytes,
         realDocument,
         position: position,
         advanced: advanced,
         name: name,
+        missing: missing,
       ),
       .page => importPage(bytes, realDocument, position: position),
       .xopp => importXopp(bytes, realDocument, position: position),
@@ -550,7 +711,11 @@ class ImportService(
         files.add((
           type,
           item.content.data,
-          item.name == null ? null : p.basenameWithoutExtension(item.name!),
+          switch (item.name) {
+            null => null,
+            final name when type == AssetFileType.code => p.basename(name),
+            final name => p.basenameWithoutExtension(name),
+          },
         ));
       }
     }
@@ -806,7 +971,18 @@ class ImportService(
     final elements = <PadElement>[];
     final areas = <Area>[];
     var y = 0.0;
+    // Several PDFs for the same sheet share its room.
+    final sheet = results.map((e) => e.sheet).nonNulls.firstOrNull;
+    if (sheet != null) {
+      elements.addAll(
+        fitOntoSheet([
+          for (final result in results)
+            if (result.sheet != null) ...result.elements.cast<PdfElement>(),
+        ], sheet),
+      );
+    }
     for (final result in results) {
+      if (result.sheet != null) continue;
       final renderers = result.elements.map(Renderer.fromInstance).toList();
       final bounds = [
         ...renderers.map((e) => e.rect).nonNulls,
@@ -834,7 +1010,8 @@ class ImportService(
       pages: results.expand((e) => e.pages).toList(),
       packs: results.expand((e) => e.packs).toList(),
       exportPresets: results.expand((e) => e.exportPresets).toList(),
-      choosePosition: results.any((e) => e.choosePosition),
+      choosePosition: sheet == null && results.any((e) => e.choosePosition),
+      sheet: sheet,
     );
   }
 
@@ -847,13 +1024,7 @@ class ImportService(
     try {
       final screen = MediaQuery.sizeOf(context);
       final firstPos = position ?? Offset.zero;
-      final codec = await ui.instantiateImageCodec(bytes);
-      final ui.Image image;
-      try {
-        image = (await codec.getNextFrame()).image;
-      } finally {
-        codec.dispose();
-      }
+      final image = await readPicture(bytes);
 
       final double height, width;
       final ByteData? newBytes;
@@ -1266,6 +1437,10 @@ class ImportService(
     Offset? position,
     String? name,
     bool advanced = true,
+    // The PDF becomes a notebook of its own.
+    bool ownNotebook = false,
+    // What a converted document lost on its way.
+    Set<String> missing = const {},
   }) async {
     LoadingDialogHandler? dialog;
     PdfDocument? pdfDocument;
@@ -1275,11 +1450,26 @@ class ImportService(
       dialog = showLoadingDialog(context);
       final firstPos = position ?? Offset.zero;
       final localizations = AppLocalizations.of(context);
-      pdfDocument = await PdfDocument.openData(bytes);
+      try {
+        pdfDocument = await PdfDocument.openData(bytes);
+      } on PdfPasswordException {
+        throw const ImportRefused(
+          'Das PDF ist mit einem Kennwort geschützt. Speichere es einmal ohne '
+          'Kennwort, dann klappt der Import.',
+        );
+      } on PdfException {
+        throw const ImportRefused('Das PDF ist beschädigt oder unvollständig.');
+      }
       final elements = pdfDocument.pages;
       if (!context.mounted) return null;
       List<int> pages = .generate(elements.length, (index) => index);
-      bool spreadToPages = getSettingsCubit().state.spreadPages,
+      final settings = getSettingsCubit();
+      // A sheet ends at its edge. Everything below it would be cut off, so
+      // every page of the PDF gets a sheet of its own.
+      final target = _getState()?.page ?? document.getPage();
+      final onSheet = ownNotebook || target != null && sheetOf(target) != null;
+      var column = NotesColumn.last(settings.state);
+      bool spreadToPages = onSheet || settings.state.spreadPages,
           createAreas = true,
           createExportPreset = true,
           invert = false;
@@ -1290,7 +1480,9 @@ class ImportService(
           final raster = elements[i];
           dialog?.setProgress(i / elements.length);
           // Selection only needs thumbnails, not full-resolution page images.
-          final scale = min(1.0, 512 / max(raster.width, raster.height));
+          // The pictures of a long script would fill the memory.
+          final side = elements.length > 40 ? 256 : 512;
+          final scale = min(1.0, side / max(raster.width, raster.height));
           final width = max(1, (raster.width * scale).round());
           final height = max(1, (raster.height * scale).round());
           final pdfImage = await raster.render(
@@ -1313,7 +1505,15 @@ class ImportService(
         dialog = null;
         final callback = await openDialog<PageDialogCallback>(
           context: context,
-          builder: (context) => ImportPagesDialog(pages: images, name: name),
+          builder: (context) => ImportPagesDialog(
+            pages: images,
+            name: name,
+            spreadToPages: spreadToPages,
+            onSheet: onSheet,
+            ownNotebook: ownNotebook,
+            column: column,
+            missing: missing,
+          ),
         );
         if (callback == null || !context.mounted) return null;
         pages = callback.pages;
@@ -1324,6 +1524,10 @@ class ImportService(
         background = callback.background;
         name = callback.name;
         importScale = callback.scale;
+        if (spreadToPages) {
+          column = callback.column;
+          unawaited(settings.setFlags(column.flags));
+        }
       }
       String getPageName(int index) {
         if (name?.isEmpty ?? true) return localizations.pageIndex(index + 1);
@@ -1338,9 +1542,6 @@ class ImportService(
       var y = firstPos.dy;
       var current = 0;
       final state = bloc?.state;
-      final backgrounds = state is DocumentLoadSuccess
-          ? state.page.backgrounds
-          : (document.getPage()?.backgrounds ?? const <Background>[]);
       final pdfSource = spreadToPages
           ? document.importPdf(bytes).$2
           : '$kAssetScheme://${createUniqueId()}';
@@ -1359,7 +1560,7 @@ class ImportService(
             width: width,
             source: pdfSource,
             page: pages[i],
-            position: Point(firstPos.dx, y),
+            position: spreadToPages ? const Point(0, 0) : Point(firstPos.dx, y),
             invert: invert,
             background: background,
           );
@@ -1376,13 +1577,13 @@ class ImportService(
                 layers: [
                   DocumentLayer(content: [element], id: createUniqueId()),
                 ],
-                areas: [if (createAreas) area],
-                backgrounds: backgrounds,
+                areas: [column.areaFor(Size(width, height), pageName)],
+                backgrounds: [
+                  column.backgroundFor(Size(width, height), dark: invert),
+                ],
               ),
             ));
-            exportPresetAreas.add(
-              AreaPreset(name: createAreas ? pageName : '', page: pageName),
-            );
+            exportPresetAreas.add(AreaPreset(name: pageName, page: pageName));
           } else {
             selectedElements.add(element);
             areas.add(area);
@@ -1408,16 +1609,45 @@ class ImportService(
         }
       }
       dialog?.close();
+      final sheet = spreadToPages || ownNotebook || target == null
+          ? null
+          : sheetOf(target);
+      final onOnePage = sheet == null
+          ? selectedElements
+          : fitOntoSheet(selectedElements, sheet);
+      if (sheet != null) createAreas = false;
+      var notebook = document;
+      if (ownNotebook && documentPages.isNotEmpty) {
+        // The notebook begins with the PDF, not with an empty sheet.
+        for (final page in document.getPages(true)) {
+          if (document.getPage(page)?.content.isEmpty ?? false) {
+            notebook = notebook.removePage(page);
+          }
+        }
+        // It may come from a dark sheet with white pens.
+        if (notebook.getInfo() case final info?) {
+          notebook = notebook.setInfo(
+            info.copyWith(
+              tools: [
+                for (final tool in info.tools) inkedFor(tool, dark: invert),
+              ],
+            ),
+          );
+        }
+      }
       return ImportResult(
         service: this,
-        document: document,
-        elements: selectedElements,
+        document: notebook,
+        elements: onOnePage,
+        sheet: sheet,
         pages: documentPages,
-        areas: spreadToPages ? [] : areas,
-        choosePosition: position == null,
+        areas: spreadToPages || !createAreas ? [] : areas,
+        choosePosition: position == null && sheet == null,
         assets: {pdfSource: bytes},
         exportPresets: [
-          if (exportPresetAreas.isNotEmpty && createExportPreset)
+          if (exportPresetAreas.isNotEmpty &&
+              createExportPreset &&
+              (spreadToPages || createAreas))
             ExportPreset(
               name: (name?.isEmpty ?? true) ? localizations.pdf : name!,
               areas: exportPresetAreas,
