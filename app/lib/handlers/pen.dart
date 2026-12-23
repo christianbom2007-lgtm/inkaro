@@ -288,6 +288,7 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
       localPos,
       viewportSize,
       transform,
+      !shouldCreate,
     );
     final globalPos = transform.localToGlobal(localPos);
     if (!bloc.isInBounds(globalPos)) return;

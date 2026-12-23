@@ -87,6 +87,25 @@ void main() {
     });
   });
 
+  for (final shape in RulerShape.values) {
+    test('a shaky hand stays on the edge of the ${shape.name}', () {
+      final handler = RulerHandler(RulerTool(shape: shape));
+      const size = Size(800, 600);
+      final edge = handler.getRect(size).bottom;
+      Offset at(double y, bool goesOn) {
+        handler.follow(goesOn);
+        return handler.getPointerPosition(Offset(420, y), size);
+      }
+
+      expect(at(edge + 20, false).dy, edge + 20);
+      expect(at(edge + 5, false).dy, closeTo(edge, 1e-6));
+      expect(at(edge + 30, true).dy, closeTo(edge, 1e-6));
+      // Who wants to leave can leave, and the ruler does not pull back.
+      expect(at(edge + 60, true).dy, edge + 60);
+      expect(at(edge + 30, true).dy, edge + 30);
+    });
+  }
+
   group('tape', () {
     test('nearly level strips become level', () {
       final tape = createTape(

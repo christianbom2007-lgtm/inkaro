@@ -645,6 +645,8 @@ class _CalculatorState extends State<Calculator> {
                 child: TextField(
                   controller: _controller,
                   focusNode: _focus,
+                  // On a computer the next key would replace everything.
+                  selectAllOnFocus: false,
                   // Its own keys are enough; a real keyboard works as well.
                   keyboardType: TextInputType.none,
                   autocorrect: false,

@@ -351,14 +351,14 @@ mixin PointerManipulationHandler<T> on Handler<T> {
     Offset position,
     Size viewportSize, [
     CameraTransform transform = const .new(),
+    bool? strokeGoesOn,
   ]) {
     return index.toggleableHandlers.values
         .whereType<PointerManipulationHandler>()
-        .fold(
-          position,
-          (pos, handler) =>
-              handler.getPointerPosition(pos, viewportSize, transform),
-        );
+        .fold(position, (pos, handler) {
+          if (handler is RulerHandler) handler.follow(strokeGoesOn);
+          return handler.getPointerPosition(pos, viewportSize, transform);
+        });
   }
 }
 

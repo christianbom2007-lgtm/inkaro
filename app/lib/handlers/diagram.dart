@@ -50,16 +50,15 @@ class DiagramHandler extends Handler<DiagramTool> {
     if (near != null) {
       id = near.element.id!;
       final place = diagramPoint(near, position);
-      context.addDocumentEvent(
-        ElementsChanged({
-          id: [
-            near.element.copyWith(
-              content: near.element.content.add(
-                node.copyWith(center: place.toPoint()),
-              ),
+      unawaited(
+        ElementQueue.of(context.getDocumentBloc()).change<DiagramElement>(
+          id,
+          (diagram) => diagram.copyWith(
+            content: diagram.content.add(
+              node.copyWith(center: place.toPoint()),
             ),
-          ],
-        }, pageName: state.pageName),
+          ),
+        ),
       );
     } else {
       id = createUniqueId();

@@ -279,7 +279,12 @@ class _EditToolbarState extends State<EditToolbar> {
                   final overflows = notification.metrics.maxScrollExtent > 0;
                   if (overflows != _overflows) {
                     WidgetsBinding.instance.addPostFrameCallback((_) {
-                      if (mounted) setState(() => _overflows = overflows);
+                      if (!mounted) return;
+                      setState(() {
+                        _overflows = overflows;
+                        // There was nothing to scroll before.
+                        _shown = null;
+                      });
                     });
                   }
                   return false;

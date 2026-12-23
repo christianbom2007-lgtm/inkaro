@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:butterfly/bloc/document_bloc.dart';
+import 'package:butterfly/bloc/element_queue.dart';
 import 'package:butterfly/cubits/transform.dart';
 import 'package:butterfly/handlers/handler.dart';
 import 'package:butterfly/models/viewport.dart';
@@ -126,7 +127,6 @@ class _MindmapLayerState extends State<MindmapLayer> {
   /// Keys for a thought that is still being made.
   final List<_Key> _ahead = [];
   Timer? _saving;
-  Future<void> _queue = Future.value();
 
   ({String map, String node, Offset start, Offset now})? _drag;
 
@@ -278,14 +278,26 @@ class _MindmapLayerState extends State<MindmapLayer> {
       _text = draft.text;
       return;
     }
-    _text = TextEditingController(
-      text: _find(focus.map)?.root.find(focus.node)?.text,
+    String now() => _find(focus.map)?.root.find(focus.node)?.text ?? '';
+    final before = now(), text = _text = TextEditingController();
+    void fill(String value) => text.value = TextEditingValue(
+      text: value,
+      selection: TextSelection(baseOffset: 0, extentOffset: value.length),
     );
-    _text.selection = TextSelection(
-      baseOffset: 0,
-      extentOffset: _text.text.length,
+    fill(before);
+    mindmapFocus.draft = (node: focus.node, text: text);
+    // What was typed there a moment ago may still be on its way.
+    unawaited(
+      _queue.settled.then((_) {
+        if (!mounted ||
+            mindmapFocus.draft?.text != text ||
+            text.text != before) {
+          return;
+        }
+        final value = now();
+        if (value != before) fill(value);
+      }),
     );
-    mindmapFocus.draft = (node: focus.node, text: _text);
   }
 
   /// Keeps the text during a pause already, in case the app is closed.
@@ -304,14 +316,9 @@ class _MindmapLayerState extends State<MindmapLayer> {
     });
   }
 
-  MindmapElement? _find(String id) {
-    final state = context.read<DocumentBloc>().state;
-    if (state is! DocumentLoadSuccess) return null;
-    for (final element in state.page.content) {
-      if (element.id == id && element is MindmapElement) return element;
-    }
-    return null;
-  }
+  ElementQueue get _queue => ElementQueue.of(context.read<DocumentBloc>());
+
+  MindmapElement? _find(String id) => _queue.find(id);
 
   /// Takes over what was typed. A new thought without text goes again.
   MindmapNode _withText(MindmapNode root, String id, String typed) {
@@ -334,32 +341,10 @@ class _MindmapLayerState extends State<MindmapLayer> {
     String id,
     MindmapNode Function(MindmapNode root) change, {
     MindmapElement Function(MindmapElement element)? also,
-  }) {
-    final bloc = context.read<DocumentBloc>();
-    return _queue = _queue.then((_) async {
-      if (!mounted || bloc.isClosed) return;
-      final element = _find(id);
-      if (element == null) return;
-      var changed = element.copyWith(root: change(element.root));
-      if (also != null) changed = also(changed);
-      if (changed == element) return;
-      final done = bloc.stream.first.timeout(
-        const Duration(milliseconds: 500),
-        onTimeout: () => bloc.state,
-      );
-      bloc.add(
-        ElementsChanged({
-          id: [changed],
-        }, pageName: bloc.state.pageName),
-      );
-      try {
-        await done;
-      } on StateError {
-        return;
-      }
-      if (!bloc.isClosed) unawaited(bloc.delayedBake());
-    });
-  }
+  }) => _queue.change<MindmapElement>(id, (element) {
+    final changed = element.copyWith(root: change(element.root));
+    return also == null ? changed : also(changed);
+  });
 
   Future<void> _add(MindmapFocus at, {required bool sibling}) async {
     if (_adding) return;
@@ -665,7 +650,10 @@ class _MindmapLayerState extends State<MindmapLayer> {
                 ),
               ),
         if (focus != null && focused != null && box != null && drag == null)
-          _buildBar(context, focus, focused, box, place(focused, box), size),
+          _buildBar(context, focus, focused, box, place(focused, box), [
+            for (final other in focused.plan.boxes.values)
+              if (other != box) place(focused, other),
+          ], size),
       ],
     );
   }
@@ -833,31 +821,75 @@ class _MindmapLayerState extends State<MindmapLayer> {
     );
   }
 
+  /// Where the text field is, which grows with what is typed.
+  Rect _fieldRect(
+    BuildContext context,
+    MindmapRenderer map,
+    MindmapBox box,
+    Rect rect,
+  ) {
+    final zoom = rect.width / box.size.width;
+    final size = mindmapFontSize(box.depth);
+    final scale = max(zoom, 14 / size);
+    final text = TextPainter(
+      text: TextSpan(
+        text: _text.text,
+        style: DefaultTextStyle.of(context).style
+            .merge(TextStyle(fontSize: size * scale)),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final typed = text.width + mindmapPadding(box.depth).horizontal * scale;
+    text.dispose();
+    // In steps, so that the bar does not move with every letter.
+    final width = max(
+      max(rect.width, 140.0),
+      (min(typed, max(360 * scale, 220)) / 40).ceil() * 40.0,
+    );
+    return Rect.fromCenter(
+      center: rect.center,
+      width: width,
+      height: rect.height,
+    );
+  }
+
   Widget _buildBar(
     BuildContext context,
     MindmapFocus focus,
     MindmapRenderer map,
     MindmapBox box,
     Rect rect,
+    List<Rect> others,
     Size size,
   ) {
     const height = 48.0;
     final root = box.depth == 0;
     final buttons = (root ? 3 : 6) + (box.node.children.isEmpty ? 0 : 1);
     final width = min(size.width - 16, buttons * 40.0 + 12);
-    final above = rect.top - height - 14;
-    final top = above >= 72 ? above : rect.bottom + 14;
-    final left = (rect.center.dx - width / 2).clamp(
-      8.0,
-      max(8.0, size.width - width - 8),
+    Offset position() => placeMindmapBar(
+      own: _editing == null ? rect : _fieldRect(context, map, box, rect),
+      others: others,
+      bar: Size(width, height),
+      screen: size,
+      side: root || box.node.children.isNotEmpty ? 0 : box.side,
     );
     Widget button(IconData icon, String tooltip, VoidCallback onPressed) =>
         IconButton(icon: Icon(icon), tooltip: tooltip, onPressed: onPressed);
-    return Positioned(
-      left: left.toDouble(),
-      top: top.clamp(8.0, max(8.0, size.height - height - 8)).toDouble(),
-      width: width,
-      height: height,
+    return ValueListenableBuilder(
+      valueListenable: _text,
+      builder: (context, _, child) {
+        final at = position();
+        return AnimatedPositioned(
+          key: ValueKey((focus.map, focus.node)),
+          duration: const Duration(milliseconds: 160),
+          curve: Curves.easeOutCubic,
+          left: at.dx,
+          top: at.dy,
+          width: width,
+          height: height,
+          child: child!,
+        );
+      },
       // Taps between the buttons must not reach the page.
       child: Listener(
         behavior: HitTestBehavior.opaque,
@@ -1002,6 +1034,61 @@ class _MindmapLayerState extends State<MindmapLayer> {
       ),
     );
   }
+}
+
+/// Finds the place for the bar of a thought where it covers the fewest others.
+///
+/// Beside a thought without children there is room, on the [side] where the
+/// map grows to. With 0 only above and below are possible.
+@visibleForTesting
+Offset placeMindmapBar({
+  required Rect own,
+  required List<Rect> others,
+  required Size bar,
+  required Size screen,
+  required int side,
+}) {
+  const gap = 14.0, edge = 8.0, topBar = 72.0;
+  final middle = (own.center.dx - bar.width / 2)
+      .clamp(edge, max(edge, screen.width - bar.width - edge))
+      .toDouble();
+  final places = [
+    if (side != 0)
+      Offset(
+        side > 0 ? own.right + gap : own.left - gap - bar.width,
+        own.center.dy - bar.height / 2,
+      ),
+    Offset(middle, own.top - gap - bar.height),
+    Offset(middle, own.bottom + gap),
+  ];
+  Offset? best;
+  var least = double.infinity;
+  for (final place in places) {
+    if (place.dx < edge ||
+        place.dx + bar.width > screen.width - edge ||
+        place.dy < topBar ||
+        place.dy + bar.height > screen.height - edge) {
+      continue;
+    }
+    final rect = place & bar;
+    var covered = 0.0;
+    for (final other in others) {
+      if (!rect.overlaps(other)) continue;
+      final both = rect.intersect(other);
+      covered += both.width * both.height;
+    }
+    if (covered < least) {
+      least = covered;
+      best = place;
+    }
+  }
+  return best ??
+      Offset(
+        middle,
+        (own.bottom + gap)
+            .clamp(edge, max(edge, screen.height - bar.height - edge))
+            .toDouble(),
+      );
 }
 
 /// Every thought gets a field of its own. If fields shared their focus, the

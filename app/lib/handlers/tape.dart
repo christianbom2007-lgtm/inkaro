@@ -108,6 +108,7 @@ class TapeHandler extends Handler<TapeTool> with ColoredHandler {
           event.localPosition,
           context.viewportSize,
           context.getCameraTransform(),
+          event is! PointerDownEvent,
         ),
       );
 

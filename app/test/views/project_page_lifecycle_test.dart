@@ -531,6 +531,23 @@ void main() {
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await settle();
     expect(content().nodes.single.text, 'heft');
+    // Symbols and words faster than the document takes them over.
+    for (final (x, word) in [
+      (-150.0, 'name'),
+      (0.0, 'titel'),
+      (150.0, 'ort'),
+    ]) {
+      await tester.tapAt(center + Offset(x, 60));
+      await type(word);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    }
+    await settle();
+    expect(content().nodes.map((e) => e.text), [
+      'heft',
+      'name',
+      'titel',
+      'ort',
+    ]);
     diagramFocus.value = null;
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 15));

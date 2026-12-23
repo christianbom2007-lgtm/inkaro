@@ -1,3 +1,5 @@
+import 'dart:ui' show PointerDeviceKind;
+
 import 'package:butterfly/views/calculator_tools.dart';
 import 'package:butterfly/views/calculator.dart';
 import 'package:flutter/services.dart';
@@ -53,6 +55,29 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(Calculator), findsNothing);
   });
+
+  testWidgets('jede Taste schreibt weiter statt zu ersetzen', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    calculatorOpen.value = true;
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: CalculatorLayer())),
+    );
+    await tester.pumpAndSettle();
+    for (final key in ['AC', 'sin', '3', '0', ')']) {
+      await tester.tap(
+        find.widgetWithText(InkWell, key),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pumpAndSettle();
+    }
+    final field = tester.widget<TextField>(find.byType(TextField));
+    expect(field.controller!.text, 'sin(30)');
+    calculatorOpen.value = false;
+    await tester.pumpAndSettle();
+  }, variant: TargetPlatformVariant.all());
 
   for (final width in const [380.0, 1200.0]) {
     testWidgets('alle Funktionen bei $width', (tester) async {

@@ -227,34 +227,39 @@ class RulerHandler extends Handler<RulerTool> with PointerManipulationHandler {
     Size viewportSize, [
     CameraTransform transform = const .new(),
   ]) {
-    // A pen that is led along an edge touches the paper just beside it.
-    if (!isPointerInside(position, viewportSize, tolerance: 10)) {
-      return position;
-    }
-    final rulerRect = getRect(viewportSize);
-    final pivot = rulerRect.center;
+    final rect = getRect(viewportSize);
+    final pivot = rect.center;
     final angle = rotation * pi / 180;
-
-    final rotatedPosition = position.rotate(pivot, -angle);
+    final point = position.rotate(pivot, -angle);
+    final Offset edge;
+    var alongside = true;
     if (data.shape == .setSquare) {
-      return snapToSetSquare(rotatedPosition, rulerRect).rotate(pivot, angle);
+      edge = snapToSetSquare(point, rect);
+      alongside = setSquareCorners(rect)
+          .every((corner) => (corner - edge).distanceSquared > 1);
+    } else {
+      edge = Offset(point.dx, point.dy <= pivot.dy ? rect.top : rect.bottom);
     }
-    final firstHalf =
-        rulerRect.topLeft & Size(rulerRect.width, rulerRect.height / 2);
-    final secondHalf = firstHalf.translate(0, rulerRect.height / 2);
-    final firstHalfHit =
-        firstHalf.inflate(10).contains(rotatedPosition) &&
-        rotatedPosition.dy <= pivot.dy;
-    final secondHalfHit = secondHalf.inflate(10).contains(rotatedPosition);
-    // If the pointer is in the first half of the ruler, set the y to the top
-    // If the pointer is in the second half of the ruler, set the y to the bottom
+    // A pen that is led along an edge touches the paper just beside it. Once
+    // it follows the edge, a shaky hand does not make it leave.
+    final reach = _leads && alongside ? _leadReach : 10.0;
+    final leads =
+        isPointerInside(position, viewportSize, tolerance: 10) ||
+        (_leads && (point - edge).distance <= reach);
+    if (_goesOn != null) _leads = leads;
+    return leads ? edge.rotate(pivot, angle) : position;
+  }
 
-    if (firstHalfHit) {
-      return Offset(rotatedPosition.dx, rulerRect.top).rotate(pivot, angle);
-    } else if (secondHalfHit) {
-      return Offset(rotatedPosition.dx, rulerRect.bottom).rotate(pivot, angle);
-    }
-    return position;
+  /// How far the pen may stray from the edge it follows.
+  static const _leadReach = 40.0;
+  bool _leads = false;
+  bool? _goesOn;
+
+  /// Tells whether the next position begins a stroke or goes on with one.
+  /// Null if it belongs to none.
+  void follow(bool? goesOn) {
+    _goesOn = goesOn;
+    if (goesOn != true) _leads = false;
   }
 
   static RulerHandler? getFirstRuler(

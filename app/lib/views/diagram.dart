@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:butterfly/bloc/document_bloc.dart';
+import 'package:butterfly/bloc/element_queue.dart';
 import 'package:butterfly/cubits/transform.dart';
 import 'package:butterfly/handlers/handler.dart';
 import 'package:butterfly/helpers/point.dart';
@@ -174,7 +175,6 @@ class DiagramLayer extends StatefulWidget {
 
 class _DiagramLayerState extends State<DiagramLayer> {
   final _keys = FocusNode(debugLabel: 'ER-Modell');
-  Future<void> _queue = Future.value();
   ({String diagram, String node, Offset moved})? _drag;
   Timer? _saving;
 
@@ -280,61 +280,50 @@ class _DiagramLayerState extends State<DiagramLayer> {
   void _openText(DiagramFocus focus) {
     if (diagramFocus.draft?.focus == focus) return;
     _opening = true;
-    final content = _find(focus.diagram)?.content;
     final other = focus.other;
-    final text = TextEditingController(
-      text: other == null
-          ? content?.find(focus.node)?.text
-          : content?.edge(focus.node, other)?.text,
+    String now() {
+      final content = _find(focus.diagram)?.content;
+      return (other == null
+              ? content?.find(focus.node)?.text
+              : content?.edge(focus.node, other)?.text) ??
+          '';
+    }
+
+    final before = now();
+    final text = TextEditingController();
+    void fill(String value) => text.value = TextEditingValue(
+      text: value,
+      selection: TextSelection(baseOffset: 0, extentOffset: value.length),
     );
-    text.selection = TextSelection(
-      baseOffset: 0,
-      extentOffset: text.text.length,
-    );
+    fill(before);
     diagramFocus.draft = (focus: focus, text: text);
+    // What was typed there a moment ago may still be on its way.
+    unawaited(
+      _queue.settled.then((_) {
+        if (!mounted ||
+            diagramFocus.draft?.text != text ||
+            text.text != before) {
+          return;
+        }
+        final value = now();
+        if (value != before) fill(value);
+      }),
+    );
   }
 
-  DiagramElement? _find(String id) {
-    final state = context.read<DocumentBloc>().state;
-    if (state is! DocumentLoadSuccess) return null;
-    for (final element in state.page.content) {
-      if (element.id == id && element is DiagramElement) return element;
-    }
-    return null;
-  }
+  ElementQueue get _queue => ElementQueue.of(context.read<DocumentBloc>());
+
+  DiagramElement? _find(String id) => _queue.find(id);
 
   /// Changes a diagram. One after the other, so that quick work never starts
   /// from an old version.
   Future<void> _apply(
     String id,
     DiagramContent Function(DiagramContent content) change,
-  ) {
-    final bloc = context.read<DocumentBloc>();
-    return _queue = _queue.then((_) async {
-      if (!mounted || bloc.isClosed) return;
-      final element = _find(id);
-      if (element == null) return;
-      final content = change(element.content);
-      if (content == element.content) return;
-      final done = bloc.stream.first.timeout(
-        const Duration(milliseconds: 500),
-        onTimeout: () => bloc.state,
-      );
-      bloc.add(
-        content.nodes.isEmpty
-            ? ElementsRemoved([id], pageName: bloc.state.pageName)
-            : ElementsChanged({
-                id: [element.copyWith(content: content)],
-              }, pageName: bloc.state.pageName),
-      );
-      try {
-        await done;
-      } on StateError {
-        return;
-      }
-      if (!bloc.isClosed) unawaited(bloc.delayedBake());
-    });
-  }
+  ) => _queue.change<DiagramElement>(id, (element) {
+    final content = change(element.content);
+    return content.nodes.isEmpty ? null : element.copyWith(content: content);
+  });
 
   void _attach(DiagramRenderer diagram, DiagramFocus at, DiagramShape shape) {
     final id = createUniqueId();
