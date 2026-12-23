@@ -91,9 +91,9 @@ jobs:
           GOOGLE_CLIENT_ID: ${{ secrets.GOOGLE_CLIENT_ID }}
         run: |
           flutter pub get
-          # Ein zweiter Versuch, falls beim Laden der Bausteine das Netz hakt.
+          # Weitere Versuche, falls beim Laden der Bausteine das Netz hakt.
           bauen() { flutter build apk --release --flavor production --target-platform android-x64 --build-number 1 --dart-define=GOOGLE_CLIENT_ID="$GOOGLE_CLIENT_ID"; }
-          bauen || { sleep 30; bauen; }
+          bauen || { sleep 30; bauen; } || { sleep 120; bauen; }
           cp build/app/outputs/flutter-apk/app-production-release.apk ../x64.apk
       - if: steps.paket.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5

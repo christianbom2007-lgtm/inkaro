@@ -480,8 +480,9 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
         Offset firstPositionInView = creationTransform.localToGlobal(
           firstPosition.toOffset(),
         );
-        Offset secondPositionInView = creationTransform.localToGlobal(
-          secondPosition.toOffset(),
+        Offset secondPositionInView = levelEnd(
+          firstPositionInView,
+          creationTransform.localToGlobal(secondPosition.toOffset()),
         );
 
         // Create new shape element

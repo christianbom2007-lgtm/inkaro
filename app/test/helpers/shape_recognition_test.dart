@@ -51,6 +51,20 @@ void main() {
     });
   }
 
+  test('almost level and upright lines become exact, slopes stay', () {
+    const start = Offset(10, 10);
+    for (final (end, wanted) in const [
+      (Offset(210, 20), Offset(210, 10)),
+      (Offset(-190, 2), Offset(-190, 10)),
+      (Offset(4, 210), Offset(10, 210)),
+      (Offset(210, 40), Offset(210, 40)),
+      (Offset(40, -190), Offset(40, -190)),
+      (Offset(10, 10), Offset(10, 10)),
+    ]) {
+      expect(levelEnd(start, end), wanted);
+    }
+  });
+
   test('writing does not turn into shapes', () {
     final random = Random(1);
     for (final path in [

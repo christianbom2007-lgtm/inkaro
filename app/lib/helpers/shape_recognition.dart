@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'dart:ui';
 
 import 'package:one_dollar_unistroke_recognizer/one_dollar_unistroke_recognizer.dart';
@@ -23,6 +24,16 @@ RecognizedUnistroke? recognizeShape(List<Offset> points) {
     _ => .7,
   };
   return found != null && found.score >= least ? found : null;
+}
+
+/// The end of a line from [start] to [end]. Almost level and almost upright
+/// lines are meant to be so, a clear slope stays as it was drawn.
+Offset levelEnd(Offset start, Offset end) {
+  final way = end - start;
+  final limit = tan(4 * pi / 180);
+  if (way.dy.abs() <= way.dx.abs() * limit) return Offset(end.dx, start.dy);
+  if (way.dx.abs() <= way.dy.abs() * limit) return Offset(start.dx, end.dy);
+  return end;
 }
 
 /// The same way with [count] points at equal distances, no matter how many
