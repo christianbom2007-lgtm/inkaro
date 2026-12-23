@@ -425,32 +425,30 @@ Pixels clean(Pixels s, ScanLook look) {
       }
     }
   }
-  // Pictures and thick writing darken single cells. The paper around counts.
-  for (var pass = 0; pass < 2; pass++) {
-    paper = [
-      for (final channel in paper)
-        Float32List.fromList([
-          for (var r = 0; r < rows; r++)
-            for (var c = 0; c < cols; c++) _around(channel, cols, rows, c, r),
-        ]),
-    ];
+  // Pictures and thick writing darken single cells, there the paper around
+  // counts. First growing and then shrinking the light fills such holes, but
+  // leaves the edge of a shadow where it is.
+  paper = [for (final m in paper) _beyond(m, cols, rows)];
+  final wide = cols + 2 * _rim, high = rows + 2 * _rim;
+  for (final pick in <double Function(double, double)>[max, max, min, min]) {
+    paper = [for (final m in paper) _around(m, wide, high, pick)];
   }
 
   final out = Uint8List(from.length);
   final levels = List.filled(3, 0.0);
   for (var y = 0; y < h; y++) {
-    final gy = (y / cell - .5).clamp(0.0, rows - 1.0);
-    final r0 = gy.toInt(), r1 = min(rows - 1, r0 + 1), fy = gy - r0;
+    final gy = y / cell - .5 + _rim;
+    final r0 = gy.toInt(), r1 = r0 + 1, fy = gy - r0;
     for (var x = 0; x < w; x++) {
-      final gx = (x / cell - .5).clamp(0.0, cols - 1.0);
-      final c0 = gx.toInt(), c1 = min(cols - 1, c0 + 1), fx = gx - c0;
+      final gx = x / cell - .5 + _rim;
+      final c0 = gx.toInt(), c1 = c0 + 1, fx = gx - c0;
       final i = (y * w + x) * 4;
       for (var ch = 0; ch < 3; ch++) {
         final m = paper[ch];
         final top =
-            m[r0 * cols + c0] + (m[r0 * cols + c1] - m[r0 * cols + c0]) * fx;
+            m[r0 * wide + c0] + (m[r0 * wide + c1] - m[r0 * wide + c0]) * fx;
         final low =
-            m[r1 * cols + c0] + (m[r1 * cols + c1] - m[r1 * cols + c0]) * fx;
+            m[r1 * wide + c0] + (m[r1 * wide + c1] - m[r1 * wide + c0]) * fx;
         final ground = max(24.0, top + (low - top) * fy);
         levels[ch] = from[i + ch] / ground;
       }
@@ -486,15 +484,47 @@ Pixels clean(Pixels s, ScanLook look) {
   return Pixels(w, h, out);
 }
 
-double _around(Float32List m, int cols, int rows, int c, int r) {
-  final values = <double>[];
-  for (var y = max(0, r - 1); y <= min(rows - 1, r + 1); y++) {
-    for (var x = max(0, c - 1); x <= min(cols - 1, c + 1); x++) {
-      values.add(m[y * cols + x]);
+const _rim = 2;
+
+/// Continues the light beyond the edges of the sheet, as if it went on there.
+Float32List _beyond(Float32List m, int cols, int rows) {
+  final wide = cols + 2 * _rim, high = rows + 2 * _rim;
+  final out = Float32List(wide * high);
+  (int, int) mirror(int i, int n) {
+    final edge = i.clamp(0, n - 1);
+    return (edge, (2 * edge - i).clamp(0, n - 1));
+  }
+
+  for (var r = 0; r < high; r++) {
+    final (er, mr) = mirror(r - _rim, rows);
+    for (var c = 0; c < wide; c++) {
+      final (ec, mc) = mirror(c - _rim, cols);
+      final edge = m[er * cols + ec];
+      out[r * wide + c] = max(0, 2 * edge - m[mr * cols + mc]);
     }
   }
-  values.sort();
-  return values[(values.length * .7).floor()];
+  return out;
+}
+
+Float32List _around(
+  Float32List m,
+  int cols,
+  int rows,
+  double Function(double, double) pick,
+) {
+  final out = Float32List(m.length);
+  for (var r = 0; r < rows; r++) {
+    for (var c = 0; c < cols; c++) {
+      var value = m[r * cols + c];
+      for (var y = max(0, r - 1); y <= min(rows - 1, r + 1); y++) {
+        for (var x = max(0, c - 1); x <= min(cols - 1, c + 1); x++) {
+          value = pick(value, m[y * cols + x]);
+        }
+      }
+      out[r * cols + c] = value;
+    }
+  }
+  return out;
 }
 
 Float32List _blur(Float32List s, int w, int h) {

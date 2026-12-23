@@ -1,5 +1,6 @@
 import 'package:butterfly/views/page_peek.dart';
 import 'package:butterfly/views/diagram.dart';
+import 'package:butterfly/views/mindmap.dart';
 import 'package:butterfly/models/paper.dart';
 import 'package:butterfly/services/page_strip.dart';
 import 'package:butterfly/models/label.dart';
@@ -463,6 +464,77 @@ void main() {
     diagramFocus.value = null;
     await tester.pumpAndSettle();
     await tester.pump(const Duration(seconds: 4));
+  });
+
+  testWidgets('fast typing never loses a letter in maps and models', (
+    tester,
+  ) async {
+    final editor = await openEditor(tester);
+    final bloc = observer.lastDocumentBloc!;
+    DocumentLoadSuccess state() => bloc.state as DocumentLoadSuccess;
+    Future<void> settle() =>
+        tester.pumpAndSettle(const Duration(milliseconds: 100));
+    // Not a single frame is drawn between the letters.
+    Future<void> type(String word) async {
+      for (final letter in word.split('')) {
+        await tester.sendKeyEvent(
+          LogicalKeyboardKey(letter.codeUnitAt(0)),
+          character: letter,
+        );
+      }
+    }
+
+    Future<void> choose(Tool tool, bool Function(Tool) wanted) async {
+      bloc.add(ToolCreated(tool));
+      await tester.pumpAndSettle();
+      await editor.toolCubit.changeTool(
+        editor,
+        bloc,
+        index: state().info.tools.indexWhere(wanted),
+        allowBake: false,
+      );
+      await tester.pumpAndSettle();
+    }
+
+    final center = tester.getCenter(find.byType(MainViewViewport));
+    await choose(Tool.mindmap(id: 'map'), (tool) => tool is MindmapTool);
+    MindmapNode root() =>
+        state().page.content.whereType<MindmapElement>().single.root;
+    await tester.tapAt(center);
+    await type('klausurx');
+    await tester.sendKeyEvent(LogicalKeyboardKey.backspace);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await type('eins');
+    await settle();
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await type('zwei');
+    await settle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await settle();
+    expect(root().text, 'klausur');
+    expect(root().children.map((e) => e.text), ['eins', 'zwei']);
+    mindmapFocus.value = null;
+    await settle();
+
+    await choose(Tool.diagram(id: 'er'), (tool) => tool is DiagramTool);
+    await tester.tapAt(center - const Offset(0, 130));
+    await type('buch');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await settle();
+    DiagramContent content() =>
+        state().page.content.whereType<DiagramElement>().single.content;
+    expect(content().nodes.single.text, 'buch');
+    // A letter on a chosen symbol starts over.
+    await type('heft');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await settle();
+    expect(content().nodes.single.text, 'heft');
+    diagramFocus.value = null;
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 15));
+    await tester.pumpAndSettle();
   });
 
   testWidgets('a notebook scrolls from sheet to sheet', (tester) async {

@@ -400,7 +400,8 @@ class _AppBarTitleState extends State<_AppBarTitle> {
                         constraints: BoxConstraints(
                           maxWidth: (constraints.maxWidth - 16).clamp(
                             100.0,
-                            440.0,
+                            // Wide screens have room for longer names.
+                            constraints.maxWidth > 1000 ? 500.0 : 440.0,
                           ),
                         ),
                         child: widget.floating

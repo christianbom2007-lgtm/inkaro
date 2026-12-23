@@ -9,6 +9,7 @@ import 'package:butterfly/models/viewport.dart';
 import 'package:butterfly/renderers/diagram_layout.dart';
 import 'package:butterfly/renderers/renderer.dart';
 import 'package:butterfly/widgets/look.dart';
+import 'package:butterfly/widgets/early_keys.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
@@ -177,18 +178,23 @@ class _DiagramLayerState extends State<DiagramLayer> {
   ({String diagram, String node, Offset moved})? _drag;
   Timer? _saving;
 
+  /// The field was asked for, but does not take the keys itself yet.
+  bool _opening = false;
+
   DiagramFocus? get _focus => diagramFocus.value;
 
   @override
   void initState() {
     super.initState();
     diagramFocus.addListener(_onFocus);
+    FocusManager.instance.addEarlyKeyEventHandler(_onEarlyKey);
     if (_focus case final focus? when focus.edit) _openText(focus);
   }
 
   @override
   void dispose() {
     diagramFocus.removeListener(_onFocus);
+    FocusManager.instance.removeEarlyKeyEventHandler(_onEarlyKey);
     _saving?.cancel();
     _keys.dispose();
     super.dispose();
@@ -209,6 +215,7 @@ class _DiagramLayerState extends State<DiagramLayer> {
   void _onFocus() {
     if (!mounted) return;
     final focus = _focus, draft = diagramFocus.draft;
+    if (focus == null || !focus.edit) _opening = false;
     if (draft != null && draft.focus != focus) {
       diagramFocus.draft = null;
       _saving?.cancel();
@@ -221,6 +228,31 @@ class _DiagramLayerState extends State<DiagramLayer> {
         if (mounted && _focus == focus) _keys.requestFocus();
       });
     }
+  }
+
+  /// Fast typing must not wait for the screen: until the field is open, its
+  /// letters are taken care of here.
+  KeyEventResult _onEarlyKey(KeyEvent event) {
+    final focus = _focus, text = diagramFocus.draft?.text;
+    if (!mounted ||
+        !_opening ||
+        event is KeyUpEvent ||
+        focus == null ||
+        text == null) {
+      return .ignored;
+    }
+    final key = event.logicalKey;
+    if (typedLetter(event) case final letter?) {
+      typeInto(text, letter);
+      _onTyped();
+    } else if (key == .backspace) {
+      deleteFrom(text);
+    } else if (key == .enter || key == .numpadEnter || key == .escape) {
+      diagramFocus.value = focus.change(edit: false);
+    } else {
+      return .ignored;
+    }
+    return .handled;
   }
 
   void _save(DiagramFocus at, String text) => unawaited(
@@ -247,6 +279,7 @@ class _DiagramLayerState extends State<DiagramLayer> {
 
   void _openText(DiagramFocus focus) {
     if (diagramFocus.draft?.focus == focus) return;
+    _opening = true;
     final content = _find(focus.diagram)?.content;
     final other = focus.other;
     final text = TextEditingController(
@@ -372,6 +405,10 @@ class _DiagramLayerState extends State<DiagramLayer> {
       diagramFocus.value = null;
     } else if (key == .f2 || key == .enter) {
       diagramFocus.value = focus.change(edit: true);
+    } else if (typedLetter(event) case final letter?) {
+      // The whole text is chosen, so the first letter replaces it.
+      diagramFocus.value = focus.change(edit: true);
+      if (diagramFocus.draft?.text case final text?) typeInto(text, letter);
     } else {
       return .ignored;
     }
@@ -668,6 +705,7 @@ class _DiagramLayerState extends State<DiagramLayer> {
             key: ValueKey((focus.node, focus.other)),
             controller: diagramFocus.draft!.text,
             hint: focus.other == null ? 'Name' : 'z. B. 1, n oder (0,n)',
+            onFocus: () => _opening = false,
             onChanged: _onTyped,
             onDone: finish,
           ),
@@ -853,12 +891,13 @@ class _DiagramLayerState extends State<DiagramLayer> {
 class _DiagramField extends StatefulWidget {
   final TextEditingController controller;
   final String hint;
-  final VoidCallback onChanged, onDone;
+  final VoidCallback onFocus, onChanged, onDone;
 
   const _DiagramField({
     super.key,
     required this.controller,
     required this.hint,
+    required this.onFocus,
     required this.onChanged,
     required this.onDone,
   });
@@ -873,6 +912,9 @@ class _DiagramFieldState extends State<_DiagramField> {
   @override
   void initState() {
     super.initState();
+    _focus.addListener(() {
+      if (_focus.hasFocus) widget.onFocus();
+    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _focus.requestFocus();
     });

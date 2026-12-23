@@ -7,6 +7,7 @@ import 'package:butterfly/handlers/handler.dart';
 import 'package:butterfly/models/viewport.dart';
 import 'package:butterfly/renderers/mindmap_layout.dart';
 import 'package:butterfly/renderers/renderer.dart';
+import 'package:butterfly/widgets/early_keys.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart';
@@ -83,6 +84,9 @@ final mindmapFocus = MindmapFocusNotifier();
   return (parent: parent.node.id, index: index, left: left);
 }
 
+/// A key that was pressed, and the letter it types.
+typedef _Key = ({LogicalKeyboardKey key, String? letter});
+
 /// Everything that can be done with a map directly on the page: choosing,
 /// typing, dragging and the small bar next to a thought.
 class MindmapLayer extends StatefulWidget {
@@ -110,9 +114,17 @@ class _MindmapLayerState extends State<MindmapLayer> {
   /// The thought whose text is open.
   MindmapFocus? _editing;
 
-  /// Whether the open field takes the keys itself.
-  bool _typing = false;
+  /// The field was asked for, but does not take the keys itself yet.
+  bool _opening = false;
+
+  /// The field has closed, but the thought does not take the keys yet.
+  bool _closing = false;
   bool _adding = false;
+
+  bool _finishing = false;
+
+  /// Keys for a thought that is still being made.
+  final List<_Key> _ahead = [];
   Timer? _saving;
   Future<void> _queue = Future.value();
 
@@ -124,12 +136,14 @@ class _MindmapLayerState extends State<MindmapLayer> {
   void initState() {
     super.initState();
     mindmapFocus.addListener(_onFocus);
+    FocusManager.instance.addEarlyKeyEventHandler(_onEarlyKey);
     if (_focus case final focus? when focus.edit) _openText(focus);
   }
 
   @override
   void dispose() {
     mindmapFocus.removeListener(_onFocus);
+    FocusManager.instance.removeEarlyKeyEventHandler(_onEarlyKey);
     _saving?.cancel();
     _nodeFocus.dispose();
     super.dispose();
@@ -139,6 +153,8 @@ class _MindmapLayerState extends State<MindmapLayer> {
     if (!mounted) return;
     final focus = _focus;
     final editing = _editing;
+    if (focus == null || !focus.edit) _opening = false;
+    _closing = editing != null && focus != null && !focus.edit;
     if (editing != null &&
         (focus == null || !focus.edit || focus.node != editing.node)) {
       _editing = null;
@@ -167,13 +183,96 @@ class _MindmapLayerState extends State<MindmapLayer> {
     setState(() {});
     if (focus != null && !focus.edit) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _focus == focus) _nodeFocus.requestFocus();
+        if (mounted && _focus == focus) {
+          _nodeFocus.requestFocus();
+          _closing = false;
+        }
       });
     }
   }
 
+  /// Fast typing must not wait for the screen: until the right field has the
+  /// keys, they are taken care of here.
+  KeyEventResult _onEarlyKey(KeyEvent event) {
+    if (event is KeyUpEvent || !mounted || _focus == null) return .ignored;
+    if (!_waits && !_opening && !_closing) return .ignored;
+    final key = (key: event.logicalKey, letter: typedLetter(event));
+    if (_waits) {
+      if (!_isOwn(key)) return .ignored;
+      _ahead.add(key);
+      return .handled;
+    }
+    return _take(key);
+  }
+
+  /// A thought is being finished or made. The next keys belong to what comes
+  /// after it.
+  bool get _waits => _finishing || _adding;
+
+  bool _isOwn(_Key key) =>
+      key.letter != null ||
+      key.key == .backspace ||
+      key.key == .enter ||
+      key.key == .numpadEnter ||
+      key.key == .escape ||
+      key.key == .tab;
+
+  void _takeAhead() {
+    while (mounted && !_waits && _ahead.isNotEmpty) {
+      _take(_ahead.removeAt(0));
+    }
+  }
+
+  KeyEventResult _take(_Key key) {
+    final focus = _focus;
+    if (focus == null) return .ignored;
+    if (_editing == null) {
+      return _command(
+        key,
+        focus,
+        widget.viewport.visibleElements
+            .whereType<MindmapRenderer>()
+            .where((map) => map.element.id == focus.map)
+            .firstOrNull,
+      );
+    }
+    if (key.letter case final letter?) {
+      typeInto(_text, letter);
+      _onTyped();
+    } else if (key.key == .backspace) {
+      deleteFrom(_text);
+    } else if (key.key == .tab) {
+      unawaited(_add(focus, sibling: false));
+    } else if (_isOwn(key)) {
+      mindmapFocus.value = MindmapFocus(focus.map, focus.node);
+    } else {
+      return .ignored;
+    }
+    return .handled;
+  }
+
+  /// Keys arrive before the letters that the system still works on.
+  Future<bool> _letters(MindmapFocus editing) async {
+    String before;
+    do {
+      before = _text.text;
+      await Future<void>.delayed(const Duration(milliseconds: 40));
+    } while (mounted && _editing == editing && before != _text.text);
+    return mounted && _editing == editing;
+  }
+
+  Future<void> _finish(MindmapFocus editing) async {
+    if (_waits) return;
+    _finishing = true;
+    final open = await _letters(editing);
+    _finishing = false;
+    if (open) mindmapFocus.value = MindmapFocus(editing.map, editing.node);
+    _takeAhead();
+  }
+
   void _openText(MindmapFocus focus) {
     _editing = focus;
+    _opening = true;
     final draft = mindmapFocus.draft;
     if (draft != null && draft.node == focus.node) {
       _text = draft.text;
@@ -268,17 +367,13 @@ class _MindmapLayerState extends State<MindmapLayer> {
     final id = createUniqueId();
     final editing = _editing;
     if (editing != null) {
-      // Keys arrive before the letters that the system still works on.
-      String before;
-      do {
-        before = _text.text;
-        await Future<void>.delayed(const Duration(milliseconds: 40));
-      } while (mounted && _editing == editing && before != _text.text);
-      if (!mounted || _editing != editing) {
+      if (!await _letters(editing)) {
         _adding = false;
+        _takeAhead();
         return;
       }
       _editing = null;
+      _opening = false;
       mindmapFocus.draft = null;
     }
     final text = _text.text;
@@ -317,9 +412,11 @@ class _MindmapLayerState extends State<MindmapLayer> {
         );
       }).whenComplete(() {
         _adding = false;
+        if (stay != null) _ahead.clear();
         mindmapFocus.value = stay != null
             ? MindmapFocus(at.map, stay!)
             : MindmapFocus(at.map, id, edit: true);
+        _takeAhead();
       }),
     );
   }
@@ -371,7 +468,21 @@ class _MindmapLayerState extends State<MindmapLayer> {
         keyboard.isAltPressed) {
       return .ignored;
     }
-    final key = event.logicalKey;
+    return _command(
+      (key: event.logicalKey, letter: typedLetter(event)),
+      focus,
+      map,
+    );
+  }
+
+  KeyEventResult _command(
+    _Key pressed,
+    MindmapFocus focus,
+
+    /// Missing for a moment while a new map is being drawn.
+    MindmapRenderer? map,
+  ) {
+    final key = pressed.key;
     if (key == .tab || key == .insert) {
       unawaited(_add(focus, sibling: false));
     } else if (key == .enter || key == .numpadEnter) {
@@ -394,8 +505,8 @@ class _MindmapLayerState extends State<MindmapLayer> {
         LogicalKeyboardKey.arrowUp => const Offset(0, -1),
         _ => const Offset(0, 1),
       };
-      final from = map.plan.boxes[focus.node]?.center;
-      if (from == null) return .ignored;
+      final from = map?.plan.boxes[focus.node]?.center;
+      if (map == null || from == null) return .ignored;
       MindmapBox? best;
       var bestScore = double.infinity;
       for (final box in map.plan.boxes.values) {
@@ -412,13 +523,10 @@ class _MindmapLayerState extends State<MindmapLayer> {
       if (best != null) {
         mindmapFocus.value = MindmapFocus(focus.map, best.node.id);
       }
-    } else if (event.character case final character?
-        when character.trim().isNotEmpty) {
+    } else if (pressed.letter case final letter?) {
+      // The whole text is chosen, so the first letter replaces it.
       mindmapFocus.value = MindmapFocus(focus.map, focus.node, edit: true);
-      _text.value = TextEditingValue(
-        text: character,
-        selection: TextSelection.collapsed(offset: character.length),
-      );
+      typeInto(_text, letter);
     } else {
       return .ignored;
     }
@@ -575,22 +683,6 @@ class _MindmapLayerState extends State<MindmapLayer> {
     if (selected && _editing?.node == node) {
       return Focus(
         focusNode: _nodeFocus,
-        // Letters that come before the field has opened are not lost.
-        onKeyEvent: (_, event) {
-          final character = event.character;
-          if (_typing ||
-              event is KeyUpEvent ||
-              character == null ||
-              character.trim().isEmpty && character != ' ') {
-            return .ignored;
-          }
-          final typed = _text.selection.textBefore(_text.text) + character;
-          _text.value = TextEditingValue(
-            text: typed,
-            selection: TextSelection.collapsed(offset: typed.length),
-          );
-          return .handled;
-        },
         child: OverflowBox(
           minWidth: 0,
           minHeight: 0,
@@ -687,6 +779,8 @@ class _MindmapLayerState extends State<MindmapLayer> {
         const SingleActivator(.tab): () =>
             unawaited(_add(focus, sibling: false)),
         const SingleActivator(.escape): finish,
+        const SingleActivator(.enter): () => unawaited(_finish(focus)),
+        const SingleActivator(.numpadEnter): () => unawaited(_finish(focus)),
       },
       child: IntrinsicWidth(
         child: ConstrainedBox(
@@ -704,7 +798,9 @@ class _MindmapLayerState extends State<MindmapLayer> {
             ),
             child: _MindmapField(
               key: ValueKey(focus.node),
-              onFocus: (value) => _typing = value,
+              onFocus: (value) {
+                if (value) _opening = false;
+              },
               builder: (focusNode) => TextField(
                 controller: _text,
                 focusNode: focusNode,

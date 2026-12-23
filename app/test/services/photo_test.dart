@@ -288,4 +288,32 @@ void main() {
     rgba[(15 * 40 + 20) * 4 + 3] = 0;
     expect((await straighten(source, part)).encode().extension, 'png');
   });
+
+  test('the shadow of a hand leaves no grey behind', () {
+    const w = 400, h = 560;
+    final rgba = Uint8List(w * h * 4);
+    for (var y = 0; y < h; y++) {
+      for (var x = 0; x < w; x++) {
+        // Light falls to less than half within a fifth of the width.
+        final shade = 1 - .6 * ((x - 240) / 80).clamp(0.0, 1.0);
+        final ink = y % 80 > 74 && x > 30 && x < 370;
+        final i = (y * w + x) * 4;
+        rgba[i] = ((ink ? 40 : 240) * shade).round();
+        rgba[i + 1] = ((ink ? 50 : 225) * shade).round();
+        rgba[i + 2] = ((ink ? 120 : 190) * shade).round();
+        rgba[i + 3] = 255;
+      }
+    }
+    final out = clean(Pixels(w, h, rgba), ScanLook.document);
+    var darkest = 255;
+    for (var y = 0; y < h; y++) {
+      if (y % 80 > 71 || y % 80 < 3) continue;
+      for (var x = 0; x < w; x++) {
+        darkest = min(darkest, out.rgba[(y * w + x) * 4]);
+      }
+    }
+    expect(darkest, greaterThan(245));
+    // The ink is still there, also in the middle of the shadow.
+    expect(out.rgba[(77 * w + 350) * 4], lessThan(90));
+  });
 }

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
@@ -45,6 +47,22 @@ enum _Group {
     SpacerTool() => helpers,
     _ => more,
   };
+}
+
+/// Where the bar has this tool already, or -1. The same tool twice would only
+/// fill it, while pens may differ in colour and width.
+int indexOfSameTool(List<Tool> tools, Tool added) {
+  // Tools have no equality of their own.
+  String plain(Tool tool) =>
+      jsonEncode(tool.copyWith(id: null, name: '').toJson());
+  final wanted = plain(added);
+  return tools.indexWhere(
+    (tool) =>
+        tool is MindmapTool && added is MindmapTool ||
+        tool is DiagramTool && added is DiagramTool ||
+        tool is TableTool && added is TableTool ||
+        plain(tool) == wanted,
+  );
 }
 
 class AddDialog extends StatefulWidget {
@@ -310,15 +328,22 @@ class _AddDialogState extends State<AddDialog> {
           ? updateToolDefaultColor(copyTool, background)
           : copyTool;
 
-      bloc.add(ToolCreated(defaultTool));
+      final tools = state.info.tools;
+      final existing = indexOfSameTool(tools, defaultTool);
+      final toolCubit = editorController.toolCubit;
+      if (existing < 0) bloc.add(ToolCreated(defaultTool));
 
-      if (!defaultTool.isAction()) {
-        editorController.toolCubit.changeTool(
+      // A ruler that lies on the page already would be put away again.
+      final isOut = toolCubit.state.toggleableHandlers.containsKey(existing);
+      if (!defaultTool.isAction() && !isOut) {
+        toolCubit.changeTool(
           editorController,
           bloc,
-          index: state.info.tools.length,
+          index: existing < 0 ? tools.length : existing,
           context: context,
-          handler: Handler.fromTool(defaultTool),
+          handler: Handler.fromTool(
+            existing < 0 ? defaultTool : tools[existing],
+          ),
         );
       }
 

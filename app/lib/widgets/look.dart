@@ -175,7 +175,7 @@ class GlassTheme extends StatelessWidget {
       look.accent.withValues(alpha: .06),
       colors.surfaceContainerHigh,
     );
-    final menu = ground.withValues(alpha: .97 - .15 * look.strength);
+    final menu = ground.withValues(alpha: .98 - .06 * look.strength);
     return Theme(
       data: theme.copyWith(
         dialogTheme: theme.dialogTheme.copyWith(
