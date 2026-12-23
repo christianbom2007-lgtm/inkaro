@@ -104,4 +104,130 @@ void main() {
       DateTime(2027, 3, 2, 5),
     );
   });
+
+  /// One answer for all services, each with its own shift in temperature.
+  Map<String, dynamic> several(Map<WeatherSource, double> shifts) {
+    final one = jsonDecode(jsonEncode(forecastJson(now))) as Map;
+    Map<String, dynamic> spread(String part) => {
+      'time': one[part]['time'],
+      for (final MapEntry(key: source, value: shift) in shifts.entries)
+        for (final MapEntry(:key, :value) in (one[part] as Map).entries)
+          if (key != 'time')
+            '${key}_${source.model}': key.toString().startsWith('temperature')
+                ? [for (final e in value) e + shift]
+                : key == 'precipitation_probability' && source == .france
+                ? [for (final _ in value) null]
+                : value,
+    };
+    return {
+      'utc_offset_seconds': one['utc_offset_seconds'],
+      'hourly': spread('hourly'),
+      'daily': spread('daily'),
+    };
+  }
+
+  test('bildet den Durchschnitt aus mehreren Diensten', () {
+    final forecast = Forecast.fromJson(
+      several({.dwd: 0, .ecmwf: 1, .france: 2}),
+    );
+    final alone = Forecast.fromJson(forecastJson(now));
+    expect(forecast.parts.keys, [
+      WeatherSource.dwd,
+      WeatherSource.ecmwf,
+      WeatherSource.france,
+    ]);
+    final hour = forecast.hourAt(now)!, own = alone.hourAt(now)!;
+    expect(hour.temperature, closeTo(own.temperature + 1, .001));
+    expect(hour.range!.$1, closeTo(own.temperature, .001));
+    expect(hour.range!.$2, closeTo(own.temperature + 2, .001));
+    // Who gives no number for the rain does not pull it down.
+    expect(hour.chance, own.chance);
+    expect(forecast.dayAt(now)!.high, closeTo(15, .001));
+    expect(forecast.days, hasLength(7));
+    expect(forecast.doubt(now), isNull);
+  });
+
+  test('sagt es, wenn die Dienste auseinanderliegen', () {
+    final json = several({.dwd: 0, .ecmwf: 1, .noaa: 6});
+    (json['hourly'] as Map)['weather_code_gfs_seamless'] = List.filled(168, 0);
+    final forecast = Forecast.fromJson(json);
+    expect(
+      forecast.doubt(now),
+      'Tagsüber sind 14° bis 20° möglich. '
+      '2 von 3 Diensten erwarten Regen oder Schnee.',
+    );
+    // Two of three say rain, so it is rain.
+    expect(forecast.hourAt(DateTime(2027, 3, 1, 16))!.sky, Sky.rain);
+  });
+
+  test('ein Dienst, der nur ein paar Tage weit sieht, stört nicht', () {
+    final json = several({.dwd: 0, .france: 4});
+    final hourly = json['hourly'] as Map, daily = json['daily'] as Map;
+    (hourly['temperature_2m_meteofrance_seamless'] as List).fillRange(
+      48,
+      168,
+      null,
+    );
+    for (final name in ['min', 'max']) {
+      (daily['temperature_2m_${name}_meteofrance_seamless'] as List).fillRange(
+        2,
+        7,
+        null,
+      );
+    }
+    final forecast = Forecast.fromJson(json);
+    expect(forecast.hours, hasLength(168));
+    expect(forecast.days.first.high, 16);
+    expect(forecast.days.last.high, 13);
+  });
+
+  test('die gewählte Quelle bleibt', () async {
+    SharedPreferences.setMockInitialValues({
+      'weather_place': jsonEncode(place.toJson()),
+      'weather_answer': jsonEncode(several({.dwd: 0, .ecmwf: 2})),
+    });
+    offline = true;
+    final cubit = weather();
+    await cubit.start();
+    expect(cubit.state.forecast!.dayAt(now)!.high, 15);
+    await cubit.prefer(.ecmwf);
+    expect(cubit.state.forecast!.dayAt(now)!.high, 16);
+    final again = weather();
+    await again.start();
+    expect(again.state.source, WeatherSource.ecmwf);
+    expect(again.state.forecast!.dayAt(now)!.high, 16);
+  });
+
+  test('findet Stadtteile und die richtige Postleitzahl', () async {
+    final cubit = Weather(
+      client: MockClient((request) async {
+        final body = switch (request.url.queryParameters['name']) {
+          'Altona' => [
+            for (final (land, lat) in [('Hamburg', 53.5), ('New York', 44.8)])
+              {
+                'name': 'Altona',
+                'admin1': land,
+                'country': 'X',
+                'latitude': lat,
+                'longitude': 1,
+              },
+          ],
+          '10115' => [
+            {
+              'name': 'New York City',
+              'postcodes': ['10001'],
+              'latitude': 1,
+              'longitude': 1,
+            },
+          ],
+          _ => null,
+        };
+        return http.Response(jsonEncode({'results': ?body}), 200);
+      }),
+    );
+    addTearDown(cubit.close);
+    final found = await cubit.search('Hamburg Altona');
+    expect(found.single.latitude, 53.5);
+    expect(await cubit.search('10115'), isEmpty);
+  });
 }

@@ -100,6 +100,24 @@ final _behaviorsSettingsPage = SettingsLeapPage<ButterflySettings>(
             ).onStartupNewNoteDescription,
           },
         ),
+        SettingsLeapListSetting<ButterflySettings, NotesSection>(
+          id: 'startSection',
+          displayName: (context) => 'Startseite beginnt mit',
+          hintBuilder: (context) => 'Was du siehst, wenn du die App öffnest',
+          icon: PhosphorIconsLight.house,
+          keywordsBuilder: (context) => ['Tagesseite', 'Alle Notizen'],
+          options: [
+            for (final section in NotesSection.starts)
+              SettingsLeapOption(
+                id: section.name,
+                value: section,
+                displayName: (context) => section.label,
+              ),
+          ],
+          read: NotesSection.atStart,
+          write: (context, value) =>
+              context.read<SettingsCubit>().setFlags(value.choose()),
+        ),
         SettingsLeapActionSetting(
           displayName: (context) =>
               AppLocalizations.of(context).persistenceDocumentStates,

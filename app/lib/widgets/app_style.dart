@@ -29,11 +29,11 @@ enum BookView {
   /// other ones are not touched by that and stay off.
   Map<String, bool> flagsFor(ButterflySettings settings) => {
     _list: this == list,
-    if (this != list) PageEffect.shelf.flag: this == covers,
+    if (this != list) ...PageEffect.shelf.choose(this == shelf),
     if (this == shelf && !PageEffect.areOn(settings)) ...{
       PageEffect.allOff: false,
       for (final effect in PageEffect.values)
-        if (effect != PageEffect.shelf) effect.flag: effect.atStart,
+        if (effect != PageEffect.shelf) ...effect.choose(false),
     },
   };
 
@@ -43,6 +43,7 @@ enum BookView {
 /// The look of the whole app in one tap. Colour and brightness stay as they
 /// are, and every part of it can still be changed on its own.
 enum AppStyle {
+  covers('Flach', 'Schlichte Titelblätter', BookView.covers),
   night('Nachtregal', 'Bücher auf Schiefer', BookView.shelf),
   library(
     'Bibliothek',
@@ -63,7 +64,6 @@ enum AppStyle {
     material: ShelfMaterial.glass,
     glassy: true,
   ),
-  covers('Titelblätter', 'Flache Karten mit Tiefe', BookView.covers),
   plain('Schlicht', 'Liste, ohne Effekte', BookView.list, effects: false);
 
   final String label, hint;
@@ -94,7 +94,8 @@ enum AppStyle {
   void choose(SettingsCubit cubit) => cubit.setFlags({
     PageEffect.allOff: !effects,
     BookView._list: view == BookView.list,
-    PageEffect.shelf.flag: view == BookView.covers,
+    if (view != BookView.list)
+      ...PageEffect.shelf.choose(view == BookView.shelf),
     for (final e in ShelfMaterial.values)
       if (e != ShelfMaterial.slate) e.flag: e == material,
     glassFlag: glassy,

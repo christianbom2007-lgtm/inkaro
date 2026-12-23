@@ -26,11 +26,13 @@ enum PageEffect {
   depth(
     'Titelblätter mit Tiefe',
     'Auf der Startseite, beim Kippen des Tablets oder unter der Maus',
+    atStart: false,
   ),
   sky('Lebendiger Himmel', 'Die Tagesseite folgt Uhrzeit und Wetter'),
   shelf(
     'Bücherregal',
     'Notizbücher stehen mit Buchrücken im Regal, volle Hefte sind dicker',
+    atStart: false,
   ),
   open('Buch aufschlagen', 'Der Deckel klappt auf, wenn du es öffnest'),
   fan(
@@ -62,6 +64,9 @@ enum PageEffect {
   static const allOff = 'ohne_effekte';
 
   static bool areOn(ButterflySettings settings) => !settings.hasFlag(allOff);
+
+  /// What has to be kept so that it is on or off.
+  Map<String, bool> choose(bool on) => {flag: on != atStart};
 
   bool isChosen(ButterflySettings settings) =>
       settings.hasFlag(flag) != atStart;

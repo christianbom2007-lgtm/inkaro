@@ -74,7 +74,6 @@ class _UtilitiesViewState extends State<_UtilitiesView>
     final bloc = context.read<DocumentBloc>();
     final state = bloc.state;
     if (state is! DocumentLoadSuccess) return const SizedBox.shrink();
-    final session = bloc.editorController.editorSessionCubit;
     final metadata = state.metadata;
     if (!_descriptionFocusNode.hasFocus &&
         _descriptionController.text != metadata.description) {
@@ -140,36 +139,19 @@ class _UtilitiesViewState extends State<_UtilitiesView>
                 ),
                 const SizedBox(height: 8),
                 ListTile(
-                  leading: const PhosphorIcon(PhosphorIconsLight.camera),
+                  leading: const PhosphorIcon(PhosphorIconsLight.image),
+                  title: const Text('Titelblatt'),
+                  subtitle: const Text('Bild auf der Startseite'),
                   onTap: () async {
-                    final bytes = await bloc.renderCurrentViewThumbnail();
-                    if (bytes == null || bloc.isClosed) return;
-                    bloc.add(ThumbnailCaptured(bytes));
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          behavior: SnackBarBehavior.floating,
-                          content: Row(
-                            mainAxisSize: .min,
-                            spacing: 8,
-                            children: [
-                              Image.memory(bytes, height: 42),
-                              Flexible(
-                                child: Text(
-                                  AppLocalizations.of(context)
-                                      .capturedThumbnail,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    }
+                    final data = bloc.state.data;
+                    if (data == null) return;
+                    final chosen = await showCoverDialog(context, data);
+                    if (chosen == null || bloc.isClosed) return;
+                    await bloc.chooseCover(chosen.$1, chosen.$2);
                   },
-                  title: Text(AppLocalizations.of(context).captureThumbnail),
                   trailing: IconButton(
                     icon: const PhosphorIcon(PhosphorIconsLight.crop),
-                    tooltip: AppLocalizations.of(context).captureThumbnail,
+                    tooltip: 'Ausschnitt der Seite nehmen',
                     onPressed: () {
                       openDialog<void>(
                         context: context,
@@ -181,33 +163,6 @@ class _UtilitiesViewState extends State<_UtilitiesView>
                     },
                   ),
                 ),
-                if (session != null)
-                  BlocSelector<SettingsCubit, ButterflySettings, bool>(
-                    bloc: bloc.editorController.settingsCubit,
-                    selector: (settings) =>
-                        settings.documentStatePersistence.enabled &&
-                        settings.documentStatePersistence.autoThumbnail,
-                    builder: (context, enabled) => enabled
-                        ? BlocBuilder<
-                            EditorSessionCubit,
-                            PersistedDocumentState
-                          >(
-                            bloc: session,
-                            builder: (context, persistedState) =>
-                                SwitchListTile(
-                                  title: Text(
-                                    AppLocalizations.of(context).autoThumbnail,
-                                  ),
-                                  subtitle: Text(
-                                    AppLocalizations.of(context)
-                                        .autoThumbnailDescription,
-                                  ),
-                                  value: persistedState.autoThumbnail,
-                                  onChanged: session.updateAutoThumbnail,
-                                ),
-                          )
-                        : const SizedBox.shrink(),
-                  ),
                 BlocSelector<DocumentBloc, DocumentState, bool>(
                   selector: (state) =>
                       state is DocumentLoadSuccess && state.data.isEncrypted,

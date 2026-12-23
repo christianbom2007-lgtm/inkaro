@@ -38,6 +38,14 @@ class _WeatherPanelState extends State<WeatherPanel> {
     ),
   );
 
+  void _compare() => unawaited(
+    openDialog<void>(
+      context: context,
+      builder: (_) =>
+          SourceDialog(weather: context.read<Weather>(), day: widget.day),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final state = context.watch<Weather>().state;
@@ -160,6 +168,24 @@ class _WeatherPanelState extends State<WeatherPanel> {
                 ),
               ],
             ),
+            if (state.source == null)
+              if (forecast?.doubt(widget.day) case final doubt?)
+                Padding(
+                  padding: const EdgeInsets.only(top: 10),
+                  child: Row(
+                    children: [
+                      Icon(
+                        PhosphorIconsLight.scales,
+                        size: 18,
+                        color: colors.tertiary,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text('Die Vorhersagen sind uneins. $doubt'),
+                      ),
+                    ],
+                  ),
+                ),
             const SizedBox(height: 12),
             _HourChart(
               hours: hours,
@@ -198,21 +224,34 @@ class _WeatherPanelState extends State<WeatherPanel> {
                 ),
               ),
           ],
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: TextButton(
-              style: TextButton.styleFrom(
-                foregroundColor: colors.onSurfaceVariant,
-                textStyle: texts.labelSmall,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              TextButton.icon(
+                onPressed: state.average == null ? null : _compare,
+                icon: const Icon(PhosphorIconsLight.scales, size: 18),
+                label: Text(switch (state) {
+                  WeatherState(:final source?) => source.label,
+                  WeatherState(:final average?) when average.parts.isNotEmpty =>
+                    'Durchschnitt aus ${average.parts.length} Diensten',
+                  _ => 'Wetterquelle',
+                }),
               ),
-              onPressed: () => unawaited(
-                launchUrl(
-                  Uri.https('open-meteo.com', '/'),
-                  mode: LaunchMode.externalApplication,
+              TextButton(
+                style: TextButton.styleFrom(
+                  foregroundColor: colors.onSurfaceVariant,
+                  textStyle: texts.labelSmall,
                 ),
+                onPressed: () => unawaited(
+                  launchUrl(
+                    Uri.https('open-meteo.com', '/'),
+                    mode: LaunchMode.externalApplication,
+                  ),
+                ),
+                child: const Text('Wetterdaten von Open-Meteo.com, CC BY 4.0'),
               ),
-              child: const Text('Wetterdaten von Open-Meteo.com, CC BY 4.0'),
-            ),
+            ],
           ),
         ],
       ),
@@ -446,6 +485,26 @@ class _HourPainter extends CustomPainter {
         b.dy,
       );
     }
+    // Where the services do not agree, the line stands in a wide band.
+    final ranges = [
+      for (final e in hours)
+        if (e.range case final range?) (x(e.time.hour), range),
+    ];
+    if (ranges.length > 1) {
+      double inside(double degrees) => y(degrees).clamp(0, curveEnd + 24);
+      canvas
+        ..save()
+        ..clipRect(Rect.fromLTRB(0, 0, size.width * progress, size.height))
+        ..drawPath(
+          Path()..addPolygon([
+            for (final (at, (_, high)) in ranges) Offset(at, inside(high)),
+            for (final (at, (low, _)) in ranges.reversed)
+              Offset(at, inside(low)),
+          ], true),
+          Paint()..color = colors.primary.withValues(alpha: .16),
+        )
+        ..restore();
+    }
     final area = Path.from(line)
       ..lineTo(points.last.dx, curveEnd + 12)
       ..lineTo(points.first.dx, curveEnd + 12)
@@ -541,9 +600,16 @@ class _HourPainter extends CustomPainter {
     if (chosen == null) {
       final warm = hours.firstWhere((e) => e.temperature == high);
       final cold = hours.firstWhere((e) => e.temperature == low);
+      // Beside the line of the current time, never under it.
+      double beside(double at) {
+        final line = mark == null ? null : x(mark);
+        if (line == null || (at - line).abs() > 20) return at;
+        return line > size.width - 48 ? line - 20 : line + 20;
+      }
+
       write(
         '${high.round()}°',
-        Offset(x(warm.time.hour), y(high) - 6),
+        Offset(beside(x(warm.time.hour)), y(high) - 6),
         above: true,
         strong: true,
         color: colors.onSurface,
@@ -551,7 +617,7 @@ class _HourPainter extends CustomPainter {
       if (high - low >= 2) {
         write(
           '${low.round()}°',
-          Offset(x(cold.time.hour), y(low) - 6),
+          Offset(beside(x(cold.time.hour)), y(low) - 6),
           above: true,
           strong: true,
           color: colors.onSurface,
@@ -568,6 +634,72 @@ class _HourPainter extends CustomPainter {
       old.progress != progress ||
       old.every != every ||
       old.colors != colors;
+}
+
+/// Shows what each weather service expects, and lets one of them be chosen.
+class SourceDialog extends StatelessWidget {
+  final Weather weather;
+  final DateTime day;
+  const SourceDialog({super.key, required this.weather, required this.day});
+
+  @override
+  Widget build(BuildContext context) => BlocBuilder<Weather, WeatherState>(
+    bloc: weather,
+    builder: (context, state) {
+      final all = state.average;
+      Widget row(WeatherSource? source, String label, Forecast? forecast) {
+        final expected = forecast?.dayAt(day);
+        return RadioListTile<WeatherSource?>(
+          value: source,
+          enabled: source == null || expected != null,
+          contentPadding: EdgeInsets.zero,
+          title: Text(label),
+          subtitle: Text(
+            expected == null
+                ? 'Für diesen Tag und Ort nichts bekannt'
+                : '${expected.low.round()}° bis ${expected.high.round()}°, '
+                      '${expected.sky.label}',
+          ),
+          secondary: expected == null ? null : Icon(expected.sky.icon()),
+        );
+      }
+
+      return AlertDialog(
+        title: const Text('Wetterquelle'),
+        scrollable: true,
+        content: SizedBox(
+          width: 420,
+          child: RadioGroup<WeatherSource?>(
+            groupValue: state.source,
+            onChanged: (source) => unawaited(weather.prefer(source)),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                row(null, 'Durchschnitt aus allen', all),
+                for (final source in WeatherSource.values)
+                  row(source, source.label, all?.parts[source]),
+                const SizedBox(height: 12),
+                Text(
+                  'Der Durchschnitt liegt meist näher am echten Wetter als ein '
+                  'einzelner Dienst. Sind sich die Dienste uneins, steht es '
+                  'auf der Tagesseite.',
+                  style: TextTheme.of(context).bodySmall?.copyWith(
+                    color: ColorScheme.of(context).onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Fertig'),
+          ),
+        ],
+      );
+    },
+  );
 }
 
 /// Finds the place by its name.
@@ -652,7 +784,8 @@ class _PlaceDialogState extends State<PlaceDialog> {
             onChanged: _typed,
             onSubmitted: (_) => _search(),
             decoration: InputDecoration(
-              labelText: 'Stadt oder Postleitzahl',
+              labelText: 'Stadt oder Stadtteil',
+              hintText: 'z. B. Hamburg Altona',
               suffixIcon: _busy
                   ? const Padding(
                       padding: EdgeInsets.all(14),

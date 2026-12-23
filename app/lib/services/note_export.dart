@@ -36,16 +36,20 @@ Future<PageImage?> renderPage(
     scaleFor: (bounds) => scale = min(quality, 6000 / bounds.longestSide),
   );
   final width = image.width, height = image.height;
+  final jpeg = await imageToJpeg(image);
+  image.dispose();
+  return (jpeg: jpeg, width: width / scale, height: height / scale);
+}
+
+Future<Uint8List> imageToJpeg(ui.Image image) async {
   final bytes = await image.toByteData(
     format: ui.ImageByteFormat.rawStraightRgba,
   );
-  image.dispose();
-  final jpeg = await compute(_encodeJpeg, (
+  return compute(_encodeJpeg, (
     bytes!.buffer.asUint8List(),
-    width,
-    height,
+    image.width,
+    image.height,
   ));
-  return (jpeg: jpeg, width: width / scale, height: height / scale);
 }
 
 /// Sheets are drawn whole, whiteboards as far as something is on them.
@@ -215,7 +219,7 @@ class const NotebookPictures(final int size, final List<String> looks) {
 /// the check sum of their content in their name.
 String _lookOf(NoteData note, String id, double quality) {
   // Raise this number when pages are drawn differently.
-  const drawing = 1;
+  const drawing = 2;
   final dark = hasDarkImports(note.getInfo() ?? const DocumentInfo());
   return '$drawing-$quality-$dark-'
       '${md5.convert(note.getRawPage(id) ?? const [])}';

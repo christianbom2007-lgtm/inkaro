@@ -1,14 +1,16 @@
 part of 'handler.dart';
 
 /// Returns the surviving stroke fragments, or null when nothing was erased.
-/// Only circle intersections add points; untouched segments retain their input
+/// With [from] the eraser was moved in a straight line from there to [center],
+/// and everything on the way is gone. Only intersections add points; untouched segments retain their input
 /// points and pressure instead of being densely resampled on every pointer move.
 @visibleForTesting
 List<List<PathPoint>>? cutPenPointsForEraser(
   List<PathPoint> points,
   Offset center,
-  double radius,
-) {
+  double radius, {
+  Offset? from,
+}) {
   if (points.isEmpty ||
       radius <= 0 ||
       !radius.isFinite ||
@@ -16,12 +18,11 @@ List<List<PathPoint>>? cutPenPointsForEraser(
       !center.dy.isFinite) {
     return null;
   }
+  if (from != null && (!from.isFinite || from == center)) from = null;
   final radiusSquared = radius * radius;
-  bool outside(PathPoint point) {
-    final dx = point.x - center.dx;
-    final dy = point.y - center.dy;
-    return dx * dx + dy * dy >= radiusSquared;
-  }
+  bool outside(PathPoint point) =>
+      _distanceSquared(point.toOffset(), from ?? center, center) >=
+      radiusSquared;
 
   PathPoint interpolate(PathPoint start, PathPoint end, double t) {
     if (t <= 0) return start;
@@ -48,22 +49,14 @@ List<List<PathPoint>>? cutPenPointsForEraser(
       continue;
     }
 
-    // Project onto the segment's unit direction to avoid subtracting the two
-    // large, nearly equal terms of the quadratic discriminant on long strokes.
-    final ux = dx / length;
-    final uy = dy / length;
-    final cx = center.dx - start.x;
-    final cy = center.dy - start.y;
-    final along = cx * ux + cy * uy;
-    final perpendicular = cx * uy - cy * ux;
-    final halfChordSquared = radiusSquared - perpendicular * perpendicular;
-    if (halfChordSquared <= 0) {
-      path.add(end);
-      continue;
-    }
-    final halfChord = sqrt(halfChordSquared);
-    final enter = max(0.0, (along - halfChord) / length);
-    final exit = min(1.0, (along + halfChord) / length);
+    final (enter, exit) = _covered(
+      start.toOffset(),
+      Offset(dx / length, dy / length),
+      length,
+      from,
+      center,
+      radius,
+    );
     if (enter >= exit) {
       path.add(end);
       continue;
@@ -81,19 +74,81 @@ List<List<PathPoint>>? cutPenPointsForEraser(
   return paths;
 }
 
-// Each gesture owns its queue so cancelled work cannot clear a new gesture's
-// pending moves when it finishes.
-class _EraserGesture {
-  bool cancelled = false;
-  Future<void>? running;
-  ({Offset position, EventContext context, bool force})? queued;
-  Offset? lastErased;
-
-  void cancel() {
-    cancelled = true;
-    queued = null;
-  }
+double _distanceSquared(Offset point, Offset a, Offset b) {
+  final line = b - a;
+  final length = line.distanceSquared;
+  if (length == 0) return (point - a).distanceSquared;
+  final t =
+      ((point.dx - a.dx) * line.dx + (point.dy - a.dy) * line.dy) / length;
+  return (point - a - line * t.clamp(0.0, 1.0)).distanceSquared;
 }
+
+/// The part of a line that lies under the eraser, as a share of its [length].
+/// The way of the eraser is convex, so there is never more than one part.
+(double, double) _covered(
+  Offset start,
+  Offset direction,
+  double length,
+  Offset? from,
+  Offset to,
+  double radius,
+) {
+  var enter = double.infinity, exit = double.negativeInfinity;
+  void add(double a, double b) {
+    if (a >= b) return;
+    enter = min(enter, a);
+    exit = max(exit, b);
+  }
+
+  // Project onto the segment's unit direction to avoid subtracting the two
+  // large, nearly equal terms of the quadratic discriminant on long strokes.
+  void circle(Offset center) {
+    final c = center - start;
+    final along = c.dx * direction.dx + c.dy * direction.dy;
+    final perpendicular = c.dx * direction.dy - c.dy * direction.dx;
+    final chord = radius * radius - perpendicular * perpendicular;
+    if (chord > 0) add(along - sqrt(chord), along + sqrt(chord));
+  }
+
+  circle(to);
+  if (from != null) {
+    circle(from);
+    final way = to - from;
+    final wayLength = way.distance;
+    final axis = way / wayLength;
+    final offset = start - from;
+    // Between the two circles: along the way and across it.
+    var low = double.negativeInfinity, high = double.infinity;
+    for (final (position, speed, from, to) in [
+      (
+        offset.dx * axis.dx + offset.dy * axis.dy,
+        direction.dx * axis.dx + direction.dy * axis.dy,
+        0.0,
+        wayLength,
+      ),
+      (
+        offset.dx * axis.dy - offset.dy * axis.dx,
+        direction.dx * axis.dy - direction.dy * axis.dx,
+        -radius,
+        radius,
+      ),
+    ]) {
+      if (speed.abs() < 1e-12) {
+        if (position <= from || position >= to) high = double.negativeInfinity;
+        continue;
+      }
+      final a = (from - position) / speed, b = (to - position) / speed;
+      low = max(low, min(a, b));
+      high = min(high, max(a, b));
+    }
+    add(low, high);
+  }
+  return (max(0.0, enter / length), min(1.0, exit / length));
+}
+
+/// A place the eraser has passed. Every one of them counts, however fast they
+/// come, because the ink between two of them has to go as well.
+typedef _Rub = ({Offset at, bool starts, bool ends, EventContext context});
 
 class EraserHandler extends Handler<EraserTool> {
   @override
@@ -102,12 +157,20 @@ class EraserHandler extends Handler<EraserTool> {
     onChanged: (value) => changeTool(bloc, value),
   );
 
-  bool _submittedPathErase = false;
-  _EraserGesture _gesture = _EraserGesture();
+  final Queue<_Rub> _rubs = Queue();
+  Future<void> _running = Future.value();
+  bool _working = false;
+  Offset? _last;
+  final Set<String> _submittedErase = {};
   bool _disposed = false;
   Offset? _currentPos;
+
+  /// What the strokes touched in this gesture have become.
   final Map<String, List<PadElement>> _pendingChanges = {};
   final Set<String> _erased = {};
+
+  /// Handed over, but the page still has the strokes from before.
+  final Map<String, List<PadElement>> _submitted = {};
   DocumentBloc? _bloc;
 
   EraserHandler(super.data);
@@ -123,10 +186,9 @@ class EraserHandler extends Handler<EraserTool> {
         context.getEditorController().inputCubit.moveEnabled) {
       return;
     }
-    resetInput(context.getDocumentBloc());
     _currentPos = event.localPosition;
     context.refreshForegrounds();
-    await _erase(event.localPosition, context);
+    await _rub(event.localPosition, context, starts: true);
   }
 
   @override
@@ -140,19 +202,17 @@ class EraserHandler extends Handler<EraserTool> {
     if (_currentPos != null)
       EraserCursor(ToolCursorData(EraserInfo.fromEraser(data), _currentPos!)),
     if (data.mode == .stroke)
-      ..._pendingChanges.values.expand(
-        (elements) => elements.map((e) => Renderer.fromInstance(e)),
-      ),
+      for (final elements in [..._submitted.values, ..._pendingChanges.values])
+        for (final element in elements) Renderer.fromInstance(element),
   ];
 
   @override
-  Map<String, RendererState> get rendererStates => switch (data.mode) {
-    .stroke => Map.fromEntries(
-      _pendingChanges.keys.map((e) => MapEntry(e, RendererState.hidden)),
-    ),
-    .path => Map.fromEntries(
-      _erased.map((e) => MapEntry(e, RendererState.hidden)),
-    ),
+  Map<String, RendererState> get rendererStates => {
+    for (final id in switch (data.mode) {
+      .stroke => _submitted.keys.followedBy(_pendingChanges.keys),
+      .path => _erased,
+    })
+      id: RendererState.hidden,
   };
 
   @override
@@ -163,7 +223,7 @@ class EraserHandler extends Handler<EraserTool> {
     if (_disposed) return;
     _currentPos = event.localPosition;
     context.refreshForegrounds();
-    await _erase(event.localPosition, context);
+    await _rub(event.localPosition, context);
   }
 
   @override
@@ -186,141 +246,201 @@ class EraserHandler extends Handler<EraserTool> {
 
   @override
   void resetInput(DocumentBloc bloc) {
-    _gesture.cancel();
-    _gesture = _EraserGesture();
+    _rubs.clear();
+    _last = null;
     _currentPos = null;
-    _submittedPathErase = false;
+    _submittedErase.clear();
     _bloc = null;
     _pendingChanges.clear();
+    _submitted.clear();
     _erased.clear();
   }
 
-  Future<void> _erase(
+  Future<void> _rub(
     Offset position,
     EventContext context, {
-    bool force = false,
+    bool starts = false,
+    bool ends = false,
   }) {
     if (_disposed) return Future.value();
-    final gesture = _gesture;
-    gesture.queued = (position: position, context: context, force: force);
-    // All callers wait for the entire drain, including the latest queued move.
-    // Schedule after assigning the future so even synchronous work is tracked.
-    return gesture.running ??= Future<void>.microtask(() async {
-      try {
-        while (!gesture.cancelled && gesture.queued != null) {
-          final next = gesture.queued!;
-          gesture.queued = null;
-          await _eraseAt(
-            next.position,
-            next.context,
-            gesture,
-            force: next.force,
-          );
-        }
-      } finally {
-        gesture.running = null;
-        gesture.queued = null;
-      }
-    });
+    final transform = context.getEditorController().transformCubit.state;
+    return _add((
+      at: transform.localToGlobal(position),
+      starts: starts,
+      ends: ends,
+      context: context,
+    ));
   }
 
-  Future<void> _eraseAt(
-    Offset position,
-    EventContext context,
-    _EraserGesture gesture, {
-    bool force = false,
-  }) async {
-    final cubit = context.getEditorController();
-    final transform = cubit.transformCubit.state;
-    final locks = cubit.viewCubit.state.locks;
-    final globalPos = transform.localToGlobal(position);
-    final size = data.strokeWidth;
-    final sizeSquared = size * size;
-    final shouldErase =
-        gesture.lastErased == null ||
-        (globalPos - gesture.lastErased!).distanceSquared >
-            (force ? 0 : sizeSquared);
-    final page = context.getPage();
-    if (page == null || !shouldErase) return;
-    final ray = await context.getDocumentBloc().rayCast(
-      globalPos,
-      size,
-      useCollection: locks.lockCollection,
-      useLayer: locks.lockLayer,
-      hitElementMode: data.hitElementMode,
-    );
-    // Resetting input or switching tools invalidates an in-flight ray cast.
-    if (gesture.cancelled) return;
-    var elements = ray.map((e) => e.element);
-    if (!data.eraseElements) elements = elements.where((e) => e.isStroke());
+  Future<void> _add(_Rub rub) {
+    _rubs.add(rub);
+    // The work may be done before its future is there.
+    if (!_working) _running = _work();
+    return _running;
+  }
 
+  Future<void> _work() async {
+    _working = true;
+    try {
+      while (_rubs.isNotEmpty) {
+        // Until the page has the pieces of the last gesture, they can neither be
+        // found nor cut.
+        if (_submitted.isNotEmpty) await _settled(_rubs.first.context);
+        if (_disposed || _rubs.isEmpty) return;
+        final rub = _rubs.removeFirst();
+        if (rub.starts) {
+          // A gesture that never ended must not lose what it has erased.
+          if (_last != null) {
+            _submit(rub.context);
+            _rubs.addFirst(rub);
+            continue;
+          }
+        }
+        final from = _last ?? rub.at;
+        final near = (rub.at - from).distance < data.strokeWidth * .15;
+        if (_last == null || rub.ends || !near) {
+          _last = rub.at;
+          _eraseAlong(from, rub.at, rub.context);
+        }
+        if (rub.ends) _submit(rub.context);
+      }
+    } finally {
+      _working = false;
+    }
+  }
+
+  Future<void> _settled(EventContext context) async {
+    final renderers = context.getEditorController().rendererCubit;
+    bool ready() {
+      _forgetSubmitted(renderers);
+      return _disposed || _submitted.isEmpty;
+    }
+
+    if (ready()) return;
+    try {
+      await renderers.stream
+          .firstWhere((_) => ready())
+          .timeout(const Duration(seconds: 1));
+    } catch (_) {
+      _submitted.clear();
+    }
+  }
+
+  void _forgetSubmitted(RendererCubit renderers) {
+    if (_submitted.isEmpty) return;
+    final there = {for (final e in renderers.renderers) e.element.id};
+    _submitted.removeWhere((id, _) => !there.contains(id));
+  }
+
+  void _eraseAlong(Offset from, Offset to, EventContext context) {
+    final elements = _elementsAlong(from, to, context);
+    if (elements.isEmpty) return;
     switch (data.mode) {
       case .stroke:
-        _changeStrokeElements(elements, globalPos, sizeSquared, context);
+        _changeStrokeElements(elements, from, to, context);
       case .path:
-        if (elements.any((e) => !_erased.contains(e.id))) {
-          _crumble(elements.first, globalPos, context);
-        }
-        await _erasePathElements(elements, context);
+        final fresh = elements.where((e) => _erased.add(e.id!)).toList();
+        if (fresh.isEmpty) return;
+        _crumble(fresh.first, to, context);
+        unawaited(context.refresh());
     }
-    if (!gesture.cancelled) gesture.lastErased = globalPos;
+  }
+
+  List<PadElement> _elementsAlong(
+    Offset from,
+    Offset to,
+    EventContext context,
+  ) {
+    final state = context.getState();
+    final radius = data.strokeWidth;
+    if (state == null || radius <= 0) return const [];
+    final controller = context.getEditorController();
+    final locks = controller.viewCubit.state.locks;
+    // Thick strokes reach further than the line they were drawn along.
+    final bounds = Rect.fromPoints(from, to).inflate(radius);
+    List<Offset>? way;
+    bool hit(Renderer<PadElement> renderer) {
+      final element = renderer.element;
+      if (element is PenElement && data.hitElementMode == .touchAnywhere) {
+        if (cutPenPointsForEraser(
+              element.points,
+              to,
+              radius + _halfWidth(element),
+              from: from,
+            ) !=
+            null) {
+          return true;
+        }
+        if (element.property.fillPaint.previewColor.a == 0) return false;
+      }
+      return renderer.getHitCalculator().hitPolygon(
+        way ??= _wayOfEraser(from, to, radius),
+        hitElementMode: data.hitElementMode,
+      );
+    }
+
+    return [
+      for (final renderer in controller.rendererCubit.visibleRenderers(bounds))
+        if (renderer.element.id != null &&
+            (data.eraseElements || renderer.element.isStroke()) &&
+            !state.invisibleLayers.contains(renderer.layer) &&
+            (!locks.lockLayer || renderer.layer == state.currentLayer) &&
+            (!locks.lockCollection ||
+                renderer.element.collection == state.currentCollection) &&
+            (_pendingChanges.containsKey(renderer.element.id) || hit(renderer)))
+          renderer.element,
+    ];
+  }
+
+  static double _halfWidth(PenElement element) =>
+      max(0, element.property.strokeWidth) / 2;
+
+  static List<Offset> _wayOfEraser(Offset from, Offset to, double radius) {
+    final way = to - from;
+    final along = way == Offset.zero
+        ? Offset(radius, 0)
+        : way / way.distance * radius;
+    final across = Offset(-along.dy, along.dx);
+    return [
+      from - along - across,
+      to + along - across,
+      to + along + across,
+      from - along + across,
+    ];
   }
 
   void _changeStrokeElements(
     Iterable<PadElement> elements,
-    Offset globalPos,
-    double limitSquared,
+    Offset from,
+    Offset to,
     EventContext context,
   ) {
-    var anyChanged = false;
-
+    PadElement? changed;
     for (final element in elements) {
-      final id = element.id;
-      if (id == null) continue;
+      final id = element.id!;
+      final pieces = _pendingChanges[id];
       if (element is! PenElement) {
-        if (!_pendingChanges.containsKey(id)) {
-          _pendingChanges[id] = [];
-          anyChanged = true;
-        }
+        if (pieces != null) continue;
+        _pendingChanges[id] = [];
+        changed ??= element;
         continue;
       }
-
-      if (_pendingChanges.containsKey(id)) {
-        final currentFragments = _pendingChanges[id]!;
-        final newFragments = <PadElement>[];
-        bool fragmentsChanged = false;
-
-        for (final fragment in currentFragments) {
-          if (fragment is! PenElement) {
-            newFragments.add(fragment);
-            continue;
-          }
-          final result = _cutPenElement(fragment, globalPos, limitSquared);
-          if (result != null) {
-            newFragments.addAll(result);
-            fragmentsChanged = true;
-          } else {
-            newFragments.add(fragment);
-          }
-        }
-
-        if (fragmentsChanged) {
-          _pendingChanges[id] = newFragments;
-          anyChanged = true;
-        }
-      } else {
-        final result = _cutPenElement(element, globalPos, limitSquared);
-        if (result != null) {
-          _pendingChanges[id] = result;
-          anyChanged = true;
-        }
+      var cut = false;
+      final left = <PadElement>[];
+      for (final piece in pieces ?? [element]) {
+        final result = piece is PenElement
+            ? _cutPenElement(piece, from, to)
+            : null;
+        if (result != null) cut = true;
+        left.addAll(result ?? [piece]);
       }
+      if (!cut) continue;
+      _pendingChanges[id] = left;
+      changed ??= element;
     }
-
-    if (anyChanged) {
-      _crumble(elements.first, globalPos, context);
-      context.refreshForegrounds();
-    }
+    if (changed == null) return;
+    _crumble(changed, to, context);
+    context.refreshForegrounds();
   }
 
   /// Only where something was rubbed off, there are crumbs.
@@ -333,66 +453,78 @@ class EraserHandler extends Handler<EraserTool> {
             : const Color(0xFF808080),
       );
 
-  Future<void> _erasePathElements(
-    Iterable<PadElement> elements,
-    EventContext context,
-  ) async {
-    var changed = false;
-    for (final id in elements.map((e) => e.id).nonNulls) {
-      if (_erased.add(id)) changed = true;
-    }
-    if (!changed) return;
-    await context.refresh();
-  }
-
-  List<PadElement>? _cutPenElement(
-    PenElement element,
-    Offset globalPos,
-    double limitSquared,
-  ) {
+  List<PadElement>? _cutPenElement(PenElement element, Offset from, Offset to) {
+    // The ends of a stroke are round. Without the additional distance they
+    // would close the gap again.
+    final half = _halfWidth(element);
     final paths = cutPenPointsForEraser(
       element.points,
-      globalPos,
-      sqrt(limitSquared),
+      to,
+      data.strokeWidth + half,
+      from: from,
     );
     return paths
-        ?.map(
-          (points) => element.copyWith(points: points, id: createUniqueId()),
-        )
+        // What is left of a stroke is not a dot.
+        ?.where((points) => _isLongerThan(points, half))
+        .map((points) => element.copyWith(points: points, id: createUniqueId()))
         .toList();
   }
 
+  static bool _isLongerThan(List<PathPoint> points, double length) {
+    var sum = 0.0;
+    for (var i = 1; i < points.length; i++) {
+      sum += (points[i].toOffset() - points[i - 1].toOffset()).distance;
+      if (sum > length) return true;
+    }
+    return false;
+  }
+
   @override
-  Future<void> onPointerUp(PointerUpEvent event, EventContext context) async {
-    final gesture = _gesture;
+  Future<void> onPointerUp(PointerUpEvent event, EventContext context) =>
+      _end(event.localPosition, event.kind, context);
+
+  /// Taken away by the system, for example because of the palm. What is erased
+  /// on the screen stays erased.
+  @override
+  void onPointerCancel(PointerCancelEvent event, EventContext context) =>
+      unawaited(_end(null, event.kind, context));
+
+  Future<void> _end(
+    Offset? position,
+    PointerDeviceKind kind,
+    EventContext context,
+  ) async {
+    if (_disposed) return;
     context.getEditorController().transformCubit.strip?.effects?.blow();
-    if (event.kind != .mouse && _currentPos != null) {
+    if (kind != .mouse && _currentPos != null) {
       _currentPos = null;
       context.refreshForegrounds();
     }
-    await _erase(event.localPosition, context, force: true);
-    if (_disposed || gesture.cancelled) return;
+    // A finger that only moved the page has erased nothing.
+    final last = _rubs.lastOrNull?.at ?? _last;
+    if (last == null) return;
+    await (position == null
+        ? _add((at: last, starts: false, ends: true, context: context))
+        : _rub(position, context, ends: true));
+  }
+
+  void _submit(EventContext context) {
+    _last = null;
+    final bloc = context.getDocumentBloc();
+    final pageName = context.getState()?.pageName;
     switch (data.mode) {
       case .stroke:
-        if (_pendingChanges.isNotEmpty) {
-          context.getDocumentBloc().add(
-            ElementsChanged(
-              Map.from(_pendingChanges),
-              pageName: context.getState()?.pageName,
-            ),
-          );
-          _pendingChanges.clear();
-        }
+        if (_pendingChanges.isEmpty) return;
+        final changes = Map.of(_pendingChanges);
+        _pendingChanges.clear();
+        _submitted.addAll(changes);
+        bloc.add(ElementsChanged(changes, pageName: pageName));
       case .path:
-        if (_erased.isEmpty) return;
-        final bloc = _bloc = context.getDocumentBloc();
-        bloc.add(
-          ElementsRemoved(
-            _erased.toList(),
-            pageName: context.getState()?.pageName,
-          ),
-        );
-        _submittedPathErase = true;
+        final erased = _erased.difference(_submittedErase);
+        if (erased.isEmpty) return;
+        _bloc = bloc;
+        _submittedErase.addAll(erased);
+        bloc.add(ElementsRemoved(erased.toList(), pageName: pageName));
     }
   }
 
@@ -401,20 +533,25 @@ class EraserHandler extends Handler<EraserTool> {
     CameraViewport currentViewport,
     CameraViewport newViewport,
   ) async {
-    if (!_submittedPathErase || _erased.isEmpty) return;
-    final gesture = _gesture;
+    if (_submitted.isEmpty && _submittedErase.isEmpty) return;
+    final there = {
+      for (final e in newViewport.bakedElements) e.element.id,
+      for (final e in newViewport.unbakedElements) e.element.id,
+    };
+    _submitted.removeWhere((id, _) => !there.contains(id));
+    if (_submittedErase.isEmpty || _submittedErase.any(there.contains)) return;
+    // A new gesture may have begun in the meantime. Its strokes stay hidden.
+    _erased.removeAll(_submittedErase);
+    _submittedErase.clear();
     final bloc = _bloc;
-    _submittedPathErase = false;
-    _erased.clear();
     await bloc?.refresh(allowBake: true);
-    if (!gesture.cancelled) await bloc?.delayedBake();
+    if (!_disposed) await bloc?.delayedBake();
   }
 
   @override
   void dispose(DocumentBloc bloc) {
-    _disposed = true;
     resetInput(bloc);
-    _bloc = null;
+    _disposed = true;
   }
 
   @override

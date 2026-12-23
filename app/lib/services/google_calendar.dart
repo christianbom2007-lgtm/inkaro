@@ -150,12 +150,16 @@ class CalendarState {
 
   /// Only signing in again helps.
   final bool expired;
+
+  /// Where the owner of the Google project can switch the calendar on.
+  final Uri? switchOn;
   const CalendarState({
     this.connected = false,
     this.loading = false,
     this.events,
     this.message,
     this.expired = false,
+    this.switchOn,
   });
 
   /// What is on [day], whole days first.
@@ -249,6 +253,7 @@ class GoogleCalendar extends Cubit<CalendarState> {
     var events = before;
     String? message;
     var expired = false;
+    Uri? switchOn;
     try {
       final from = dayOf(now());
       final to = DateTime(from.year, from.month, from.day + days);
@@ -274,6 +279,7 @@ class GoogleCalendar extends Cubit<CalendarState> {
       message = 'Bitte melde dich für den Kalender neu an.';
     } catch (error, stackTrace) {
       talker.warning('Google Kalender', error, stackTrace);
+      if (error is GoogleApiOff) switchOn = error.page;
       message = error is HttpException
           ? error.message
           : 'Google Kalender ist gerade nicht erreichbar.';
@@ -285,6 +291,7 @@ class GoogleCalendar extends Cubit<CalendarState> {
         events: events,
         message: message,
         expired: expired,
+        switchOn: switchOn,
       ),
     );
   }

@@ -1,4 +1,5 @@
 import 'package:butterfly/widgets/feel.dart';
+import 'package:butterfly/widgets/google_hint.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -597,6 +598,11 @@ class _TasksViewState extends State<TasksView> {
               ),
             ],
           ),
+        ),
+      if (_stop != null)
+        const Padding(
+          padding: EdgeInsets.only(top: 8),
+          child: GoogleWarningHint(),
         ),
       if (google.message != null)
         Padding(

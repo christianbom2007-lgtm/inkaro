@@ -6,7 +6,7 @@ import 'dart:math';
 import 'package:bloc_concurrency/bloc_concurrency.dart';
 import 'package:butterfly/bloc/history.dart';
 import 'package:butterfly/helpers/brightness.dart';
-import 'package:butterfly/models/cover.dart';
+import 'package:butterfly/services/note_cover.dart';
 import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/handlers/handler.dart';
@@ -531,7 +531,7 @@ class DocumentBloc extends HistoryBloc<DocumentEvent, DocumentState> {
       final current = state;
       if (current is! DocumentLoadSuccess) return;
       editorController.editorSessionCubit?.updateAutoThumbnail(false);
-      final newData = current.data.setThumbnail(event.data);
+      final newData = setCover(current.data, event.data, CoverChoice.own);
       _saveState(emit, state: current.copyWith(data: newData));
     });
     Future<void> createElements(
@@ -2244,73 +2244,40 @@ class DocumentBloc extends HistoryBloc<DocumentEvent, DocumentState> {
     return thumbnail?.buffer.asUint8List();
   }
 
-  Future<Uint8List?> renderAutomaticThumbnail() async {
-    final controller = editorController;
-    final framing = controller
-        .settingsCubit
-        .state
-        .documentStatePersistence
-        .thumbnailFraming;
-    if (framing == ThumbnailFraming.viewport) {
-      return renderCurrentViewThumbnail();
-    }
-    final current = state;
-    if (current is! DocumentLoadSuccess) return null;
-    final contentBounds = controller.rendererCubit.renderers
-        .where((renderer) => current.isLayerVisible(renderer.layer))
-        .map((renderer) => renderer.expandedRect)
-        .whereType<Rect>()
-        .where((rect) => rect.isFinite && !rect.isEmpty)
-        .expandRects();
-    final bounds = contentBounds == null
-        ? Rect.fromLTWH(
-            0,
-            0,
-            kThumbnailWidth.toDouble(),
-            kThumbnailHeight.toDouble(),
-          )
-        : contentBounds.inflate(
-            max(contentBounds.width, contentBounds.height) * 0.04,
-          );
-    final scale = min(
-      kThumbnailWidth / bounds.width,
-      kThumbnailHeight / bounds.height,
-    );
-    final thumbnail = await controller.rendererCubit.render(
-      controller,
-      current.data,
-      current.page,
-      current.info,
-      ImageExportOptions(
-        width: kThumbnailWidth.toDouble(),
-        height: kThumbnailHeight.toDouble(),
-        scale: scale,
-        x: bounds.center.dx - kThumbnailWidth / scale / 2,
-        y: bounds.center.dy - kThumbnailHeight / scale / 2,
-      ),
-      invisibleLayers: current.invisibleLayers,
-      docState: current,
-    );
-    return thumbnail?.buffer.asUint8List();
-  }
-
+  /// Shows the notebook on the start page as it looks now. Writes only if the
+  /// page on the cover has changed.
   Future<void> captureAutomaticThumbnail() async {
     final persistence =
         editorController.settingsCubit.state.documentStatePersistence;
-    if (!persistence.enabled ||
-        !persistence.autoThumbnail ||
-        editorController.editorSessionCubit?.state.autoThumbnail != true ||
+    final data = state.data;
+    if (!persistence.autoThumbnail ||
+        data == null ||
         embedding != null ||
-        (state.data != null && hasCover(state.data!)) ||
+        data.type != NoteFileType.document ||
         editorController.saveCubit.state.saved != SaveState.saved) {
       return;
     }
-    final bytes = await renderAutomaticThumbnail();
+    final changed = await refreshCover(data);
+    if (changed != null) await _saveCover(data, changed);
+  }
+
+  Future<void> _saveCover(NoteData before, NoteData changed) async {
     final current = state;
-    if (bytes == null || current is! DocumentLoadSuccess || isClosed) return;
-    emit(current.copyWith(data: current.data.setThumbnail(bytes)));
+    // Whatever was written meanwhile is worth more than a picture.
+    if (current is! DocumentLoadSuccess ||
+        isClosed ||
+        !identical(current.data, before)) {
+      return;
+    }
+    emit(current.copyWith(data: changed));
     editorController.saveCubit.setSaveState(saved: SaveState.unsaved);
     await save(force: true);
+  }
+
+  /// Puts [picture] on the cover.
+  Future<void> chooseCover(Uint8List picture, CoverChoice choice) async {
+    final data = state.data;
+    if (data != null) await _saveCover(data, setCover(data, picture, choice));
   }
 
   void _scheduleHistoryReload() =>

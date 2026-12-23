@@ -54,6 +54,7 @@ class _TapHandler extends SelectHandler {
 }
 
 void main() {
+  setUpAll(() => registerFallbackValue(Rect.zero));
   late _Settings settings;
   late _Controller controller;
   late _Bloc bloc;
@@ -471,15 +472,7 @@ void main() {
   testWidgets(
     'inverted stylus uses the default eraser without a toolbar eraser',
     (tester) async {
-      when(
-        () => bloc.rayCast(
-          any(),
-          any(),
-          useCollection: false,
-          useLayer: false,
-          hitElementMode: HitElementMode.touchAnywhere,
-        ),
-      ).thenAnswer((_) async => <Renderer<PadElement>>{});
+      when(() => renderer.visibleRenderers(any())).thenReturn([]);
       usePen();
       final active = tools.state.handler;
       await pumpViewport(tester);

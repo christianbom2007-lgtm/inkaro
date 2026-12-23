@@ -338,7 +338,8 @@ class _ConnectionsDialogState extends State<ConnectionsDialog> {
             'die du damit öffnest.\n\n'
             'Wichtig: Google fragt mit einem leeren Kästchen nach dem Zugriff '
             'auf Drive. Setze dort das Häkchen und geh danach zurück zu '
-            'Inkaro.',
+            'Inkaro. Warnt Google, dass die App nicht überprüft ist: '
+            '„Erweitert“, dann „Weiter zu Inkaro“.',
       ),
       SyncTarget.nextcloud => (
         [_field(_server, 'Adresse', hint: 'cloud.beispiel.de')],

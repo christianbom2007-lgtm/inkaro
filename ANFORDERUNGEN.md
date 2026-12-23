@@ -47,17 +47,17 @@
 - [ ] Code in einer abgeschotteten Umgebung ausführen (Idee)
 - [x] Voreingestellte Stiftdicken
 - [x] Strichstile: gestrichelt, gepunktet
-- [x] Radierer: ganzer Strich oder nur Teile
+- [x] Radierer: ganzer Strich oder nur Teile, lückenlos auch bei schneller Bewegung
 - [x] Lineal und Geodreieck, passend zum Papier
 - [x] Klebeband zum Abdecken und Aufdecken
 - [x] Wissenschaftlicher Taschenrechner, Bedienung wie bei Schulrechnern (Brüche, Wurzeln, Ans, Grad und Bogenmaß)
 - [x] Animationen, abschaltbar über „Animationen reduzieren“ des Geräts: Farbwechsel vom Schalter aus, Halten zum Löschen, gleitende Markierung, Platzhalter beim Laden, Knopf mit Fortschritt, Menü aus dem Knopf, aufklappende Suche, geneigte Karten, Herz für Favoriten
 - [x] Hauptfarbe frei wählbar, Logo in der App färbt sich mit; Glas-Look zum Einschalten
 - [ ] Symbol auf dem Startbildschirm in der gewählten Farbe (eingebaut, noch nicht auf echten Geräten gesehen)
-- [x] Titelblätter mit Motiven für Studienfächer, ohne Beschriftung
+- [x] 82 Titelblätter für Schulfächer und Studiengänge, nach Fachrichtung sortiert, jedes in fünf Stilen
 - [ ] Einstellungen: mehr zum Anpassen, aber übersichtlich geordnet
 - [ ] Weitere Dienste für den Abgleich: Nextcloud, WebDAV, unter Windows ein eigener Ordner, der auch in OneDrive oder Dropbox liegen kann (eingebaut, Server noch nie mit einem echten Konto geprüft)
-- [ ] Android: fester Schlüssel, damit Updates ohne Neuinstallation gehen (vorbereitet, der Schlüssel muss einmal hinterlegt werden)
+- [x] Android: fester Schlüssel, damit Updates ohne Neuinstallation gehen
 
 ## Nach dem ersten Ausprobieren
 
@@ -87,7 +87,13 @@
 - [x] Bücherregal mit Buchrücken, Buch klappt beim Öffnen auf; Seitenfächer, Gebrauchsspuren und Geheimtinte zum Einschalten
 - [x] Achtzehn Farbwelten aus je drei Farben, hell und dunkel, Lesbarkeit jeder Kombination geprüft
 - [x] Design-Details: sichtbarer Fokus mit der Tabulatortaste, ausblendende Ränder bei seitlichem Scrollen, hängende Anführungszeichen, farbige Schatten, eine gemeinsame linke Kante
-- [x] Sechs Stile für die ganze App, Notizbücher als Regal, Titelblätter oder Liste
+- [x] Sechs Stile für die ganze App; ab Werk flache Titelblätter, dazu Liste und Regal
+- [x] Titelblatt frei wählbar: erste Seite, andere Seite, eigenes Bild oder Vorlage
+- [x] Startseite beginnt auf Wunsch mit der Tagesseite
+- [x] Wetter als Durchschnitt aus vier Diensten, mit Hinweis bei Uneinigkeit
+- [x] Marker liegt auch auf dunklen PDFs hinter der Schrift, unabhängig von der Ebene
+- [ ] Oberfläche weitgehend selbst zusammenstellen: Leisten, Farben, Symbole
+- [ ] Termine im Kalender anlegen und ändern
 - [x] Alle Effekte mit einem Schalter abschaltbar
 - [x] Tutorial mit gezeichneten Vorführungen
 - [x] ER-Modelle mit Symbolen und Verbindungen

@@ -237,6 +237,8 @@ void main() {
       PageEffect.fan,
       PageEffect.wear,
       PageEffect.secret,
+      PageEffect.depth,
+      PageEffect.shelf,
     };
     for (final effect in PageEffect.values) {
       final atStart = !off.contains(effect);

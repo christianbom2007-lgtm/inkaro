@@ -73,10 +73,21 @@ static void create_window_channel(MyApplication* self,
       self->window_channel, window_method_call_cb, window, nullptr);
 }
 
+// GTK merges the pointer moves of one frame. Handwriting needs all of them.
+static void keep_all_moves(GtkWidget* widget, gpointer data) {
+  if (GdkWindow* window = gtk_widget_get_window(widget)) {
+    gdk_window_set_event_compression(window, FALSE);
+  }
+  if (GTK_IS_CONTAINER(widget)) {
+    gtk_container_forall(GTK_CONTAINER(widget), keep_all_moves, data);
+  }
+}
+
 // Called when first Flutter frame received.
 static void first_frame_cb(MyApplication* self, FlView *view)
 {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
+  keep_all_moves(gtk_widget_get_toplevel(GTK_WIDGET(view)), nullptr);
 }
 
 // Implements GApplication::activate.

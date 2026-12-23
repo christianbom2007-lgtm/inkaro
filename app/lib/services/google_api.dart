@@ -7,6 +7,13 @@ import 'package:notiz_sync/notiz_sync.dart';
 
 typedef GoogleToken = Future<String> Function({bool refresh});
 
+/// A service that nobody has switched on in the Google project of the app.
+class GoogleApiOff extends HttpException {
+  /// The page where the owner of the project does that.
+  final Uri page;
+  const GoogleApiOff(super.message, this.page);
+}
+
 /// One question to a Google service. A token that ran out is renewed once.
 /// [service] is the name under which the API is found in the Google project.
 Future<Map<String, dynamic>> askGoogle(
@@ -41,8 +48,16 @@ Future<Map<String, dynamic>> askGoogle(
     if (response.statusCode == 403 &&
         (response.body.contains('accessNotConfigured') ||
             response.body.contains('SERVICE_DISABLED'))) {
-      throw HttpException(
+      final host = uri.host == 'www.googleapis.com'
+          ? '${uri.pathSegments.first}-json.googleapis.com'
+          : uri.host;
+      // Google names the project in its answer. Only the number is taken.
+      final project = RegExp(r'project[ =]+(\d+)').firstMatch(response.body);
+      throw GoogleApiOff(
         'Im Google-Projekt ist die „$service API“ noch nicht eingeschaltet.',
+        Uri.https('console.cloud.google.com', '/apis/library/$host', {
+          'project': ?project?.group(1),
+        }),
       );
     }
     if (response.statusCode >= 300) {

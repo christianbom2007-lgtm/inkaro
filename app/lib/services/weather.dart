@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:butterfly/services/logger.dart';
 import 'package:butterfly/services/task_text.dart';
+import 'package:collection/collection.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:http/http.dart' as http;
@@ -46,6 +47,18 @@ enum Sky {
   };
 }
 
+/// The weather services whose forecasts are compared. Open-Meteo hands them out
+/// under the names in [model].
+enum WeatherSource {
+  dwd('Deutscher Wetterdienst', 'icon_seamless'),
+  ecmwf('Europäisches Zentrum (ECMWF)', 'ecmwf_ifs025'),
+  france('Météo-France', 'meteofrance_seamless'),
+  noaa('NOAA, USA', 'gfs_seamless');
+
+  final String label, model;
+  const WeatherSource(this.label, this.model);
+}
+
 class WeatherPlace {
   final String name, region;
   final double latitude, longitude;
@@ -55,7 +68,12 @@ class WeatherPlace {
     : name = json['name'] as String,
       region =
           json['region'] as String? ??
-          [json['admin1'], json['country']].whereType<String>().join(', '),
+          [
+            // A part of a town says little without the town.
+            if (json['feature_code'] == 'PPLX') json['admin3'],
+            json['admin1'],
+            json['country'],
+          ].whereType<String>().join(', '),
       latitude = (json['latitude'] as num).toDouble(),
       longitude = (json['longitude'] as num).toDouble();
 
@@ -74,8 +92,14 @@ class WeatherHour {
 
   /// How likely it gets wet, in percent.
   final int chance;
+
+  /// Null if the service gives no number for it.
+  final int? known;
   final Sky sky;
   final bool day;
+
+  /// What the coolest and the warmest of several services expect.
+  final (double, double)? range;
   const WeatherHour({
     required this.time,
     required this.temperature,
@@ -83,6 +107,8 @@ class WeatherHour {
     required this.sky,
     this.wind = 0,
     this.day = true,
+    this.range,
+    this.known,
   });
 }
 
@@ -107,7 +133,10 @@ class Forecast {
 
   /// How far the clocks at the place are ahead of the world time.
   final Duration? offset;
-  const Forecast(this.hours, this.days, {this.offset});
+
+  /// The forecasts of the single services this one was made from.
+  final Map<WeatherSource, Forecast> parts;
+  const Forecast(this.hours, this.days, {this.offset, this.parts = const {}});
 
   /// What the clocks at the place show.
   DateTime clock(DateTime now) {
@@ -124,8 +153,81 @@ class Forecast {
   }
 
   factory Forecast.fromJson(Map<String, dynamic> json) {
-    List<T?> column<T>(String part, String name) =>
-        ((json[part] as Map)[name] as List).cast<T?>();
+    final parts = <WeatherSource, Forecast>{};
+    for (final source in WeatherSource.values) {
+      if ((json['hourly'] as Map)['temperature_2m_${source.model}'] == null) {
+        continue;
+      }
+      final part = Forecast._of(json, '_${source.model}');
+      if (part.hours.isNotEmpty && part.days.isNotEmpty) parts[source] = part;
+    }
+    return parts.isEmpty ? Forecast._of(json, '') : Forecast.average(parts);
+  }
+
+  /// Temperature, rain and wind in the middle of all, and the sky that most of
+  /// them expect. When they are split, the first one decides, because the
+  /// services are sorted by how closely they look at this part of the world.
+  factory Forecast.average(Map<WeatherSource, Forecast> parts) {
+    double mean(Iterable<double> values) => values.sum / values.length;
+    Sky most(List<Sky> skies) {
+      final wet = skies.where((e) => e.isWet).length * 2 > skies.length;
+      final left = skies.where((e) => e.isWet == wet).toList();
+      final count = groupBy(left, (e) => e).values;
+      final top = count.map((e) => e.length).max;
+      return count.firstWhere((e) => e.length == top).first;
+    }
+
+    final hours = groupBy(parts.values.expand((e) => e.hours), (e) => e.time);
+    final days = groupBy(parts.values.expand((e) => e.days), (e) => e.day);
+    return Forecast(
+      [
+        for (final time in hours.keys.sorted((a, b) => a.compareTo(b)))
+          if (hours[time] case final all?)
+            WeatherHour(
+              time: time,
+              temperature: mean(all.map((e) => e.temperature)),
+              // Not every service says how likely the rain is.
+              chance: switch (all.map((e) => e.known).nonNulls.toList()) {
+                [] =>
+                  (100 * all.where((e) => e.sky.isWet).length / all.length)
+                      .round(),
+                final known => known.average.round(),
+              },
+              sky: most([for (final e in all) e.sky]),
+              wind: mean(all.map((e) => e.wind)),
+              day: all.first.day,
+              range: (
+                all.map((e) => e.temperature).min,
+                all.map((e) => e.temperature).max,
+              ),
+            ),
+      ],
+      [
+        for (final day in days.keys.sorted((a, b) => a.compareTo(b)))
+          if (days[day] case final all?)
+            WeatherDay(
+              day: day,
+              low: mean(all.map((e) => e.low)),
+              high: mean(all.map((e) => e.high)),
+              sky: most([for (final e in all) e.sky]),
+              sunrise: all.map((e) => e.sunrise).nonNulls.firstOrNull,
+              sunset: all.map((e) => e.sunset).nonNulls.firstOrNull,
+            ),
+      ],
+      offset: parts.values.first.offset,
+      parts: parts,
+    );
+  }
+
+  factory Forecast._of(Map<String, dynamic> json, String ending) {
+    List<T?> column<T>(String part, String name) {
+      final columns = json[part] as Map;
+      final values = columns['$name$ending'] ?? columns[name];
+      return values is List
+          ? values.cast<T?>()
+          : List.filled((columns['time'] as List).length, null);
+    }
+
     final times = column<String>('hourly', 'time');
     final degrees = column<num>('hourly', 'temperature_2m');
     final chances = column<num>('hourly', 'precipitation_probability');
@@ -147,6 +249,7 @@ class Forecast {
               time: DateTime.parse(time!),
               temperature: degree.toDouble(),
               chance: chances[i]?.round() ?? 0,
+              known: chances[i]?.round(),
               sky: Sky.of(codes[i]?.toInt() ?? 3),
               wind: winds[i]?.toDouble() ?? 0,
               day: light[i] != 0,
@@ -181,6 +284,28 @@ class Forecast {
       .where((e) => dayOf(e.time) == dayOf(time) && e.time.hour == time.hour)
       .firstOrNull;
 
+  /// Says when the services expect different things for [day].
+  String? doubt(DateTime day) {
+    final all = [
+      for (final part in parts.values)
+        if (part.dayAt(day) case final e?) (e, part.hoursOf(day)),
+    ];
+    if (all.length < 2) return null;
+    final highs = [for (final (e, _) in all) e.high];
+    final low = highs.min.round(), high = highs.max.round();
+    // A single wet hour is a shower that anybody can miss.
+    final wet = all
+        .where((e) => e.$2.where((hour) => hour.sky.isWet).length >= 2)
+        .length;
+    final dry = all.where((e) => e.$2.every((hour) => !hour.sky.isWet)).length;
+    final hints = [
+      if (high - low >= 4) 'Tagsüber sind $low° bis $high° möglich.',
+      if (wet > 0 && dry > 0 && wet < all.length)
+        '$wet von ${all.length} Diensten erwarten Regen oder Schnee.',
+    ];
+    return hints.isEmpty ? null : hints.join(' ');
+  }
+
   /// The next change that decides about the umbrella, for the rest of today.
   String? hint(DateTime now) {
     final rest = hoursOf(now).where((e) => e.time.hour >= now.hour).toList();
@@ -201,21 +326,32 @@ class Forecast {
 
 class WeatherState {
   final WeatherPlace? place;
-  final Forecast? forecast;
   final bool loading;
   final String? message;
+
+  /// Null for the average of all services.
+  final WeatherSource? source;
+  final Forecast? _all;
   const WeatherState({
     this.place,
-    this.forecast,
+    this._all,
     this.loading = false,
     this.message,
+    this.source,
   });
+
+  /// The forecast of the chosen service, or the average as long as it has none
+  /// for this place.
+  Forecast? get forecast => _all?.parts[source] ?? _all;
+  Forecast? get average => _all;
 }
 
 /// The weather at a place that was chosen by hand. The app never asks where
 /// the device is, and asks for the weather only while somebody looks at it.
 class Weather extends Cubit<WeatherState> {
-  static const _place = 'weather_place', _answer = 'weather_answer';
+  static const _place = 'weather_place',
+      _answer = 'weather_answer',
+      _source = 'weather_source';
   static const days = 7;
 
   final http.Client client;
@@ -245,7 +381,8 @@ class Weather extends Cubit<WeatherState> {
           place: WeatherPlace.fromJson(
             jsonDecode(place) as Map<String, dynamic>,
           ),
-          forecast: forecast,
+          all: forecast,
+          source: WeatherSource.values.asNameMap()[prefs.getString(_source)],
         ),
       );
       await refresh();
@@ -263,18 +400,61 @@ class Weather extends Cubit<WeatherState> {
   }
 
   Future<List<WeatherPlace>> search(String name) async {
-    final json = await _ask(
-      Uri.https('geocoding-api.open-meteo.com', '/v1/search', {
-        'name': name,
-        'count': '6',
-        'language': 'de',
-        'format': 'json',
-      }),
+    Future<List<Map<String, dynamic>>> ask(String word, int count) async {
+      final json = await _ask(
+        Uri.https('geocoding-api.open-meteo.com', '/v1/search', {
+          'name': word,
+          'count': '$count',
+          'language': 'de',
+          'format': 'json',
+        }),
+      );
+      return (json['results'] as List? ?? const []).cast();
+    }
+
+    final digits = RegExp(r'^\d+$').hasMatch(name);
+    var found = await ask(name, digits ? 30 : 6);
+    if (digits) {
+      // For a number, similar numbers from all over the world come back too.
+      found = [
+        for (final e in found)
+          if ((e['postcodes'] as List? ?? const []).contains(name)) e,
+      ];
+    }
+    final words = name.split(RegExp(r'[\s,]+')).where((e) => e.isNotEmpty);
+    if (found.isEmpty && words.length > 1) {
+      // "Kiel Gaarden" is only known as "Gaarden", which lies in Kiel.
+      final places = await ask(words.last, 30);
+      found = [
+        for (final e in places)
+          if (words
+              .take(words.length - 1)
+              .every(
+                (word) => [
+                  for (var i = 1; i <= 4; i++) e['admin$i'],
+                  e['country'],
+                ].join(' ').toLowerCase().contains(word.toLowerCase()),
+              ))
+            e,
+      ];
+    }
+    return found.take(6).map(WeatherPlace.fromJson).toList();
+  }
+
+  Future<void> prefer(WeatherSource? source) async {
+    emit(
+      WeatherState(
+        place: state.place,
+        all: state.average,
+        loading: state.loading,
+        message: state.message,
+        source: source,
+      ),
     );
-    return [
-      for (final e in json['results'] as List? ?? const [])
-        WeatherPlace.fromJson(e as Map<String, dynamic>),
-    ];
+    final prefs = await SharedPreferences.getInstance();
+    source == null
+        ? await prefs.remove(_source)
+        : await prefs.setString(_source, source.name);
   }
 
   Future<void> choose(WeatherPlace? place) async {
@@ -285,7 +465,7 @@ class Weather extends Cubit<WeatherState> {
         : await prefs.setString(_place, jsonEncode(place.toJson()));
     _asked = null;
     if (isClosed) return;
-    emit(WeatherState(place: place));
+    emit(WeatherState(place: place, source: state.source));
     // An answer for the last place may still be on its way.
     await _loading;
     await refresh();
@@ -301,7 +481,14 @@ class Weather extends Cubit<WeatherState> {
   Future<void> _load() async {
     final place = state.place!;
     _asked = now();
-    emit(WeatherState(place: place, forecast: state.forecast, loading: true));
+    emit(
+      WeatherState(
+        place: place,
+        all: state.average,
+        loading: true,
+        source: state.source,
+      ),
+    );
     try {
       final json = await _ask(
         Uri.https('api.open-meteo.com', '/v1/forecast', {
@@ -314,13 +501,14 @@ class Weather extends Cubit<WeatherState> {
           'daily':
               'weather_code,temperature_2m_max,temperature_2m_min,'
               'sunrise,sunset',
+          'models': WeatherSource.values.map((e) => e.model).join(','),
           'timezone': 'auto',
           'forecast_days': '$days',
         }),
       );
       final forecast = Forecast.fromJson(json);
       if (isClosed || state.place != place) return;
-      emit(WeatherState(place: place, forecast: forecast));
+      emit(WeatherState(place: place, all: forecast, source: state.source));
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(
         _answer,
@@ -335,7 +523,8 @@ class Weather extends Cubit<WeatherState> {
       emit(
         WeatherState(
           place: place,
-          forecast: state.forecast,
+          all: state.average,
+          source: state.source,
           message: 'Das Wetter ist gerade nicht erreichbar.',
         ),
       );

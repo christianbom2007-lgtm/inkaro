@@ -2866,6 +2866,8 @@ void main() {
         lessThan(1e-6),
       );
       expect(cameraField('Rotation'), findsNothing);
+      // The picture of the page is renewed once it has come to rest.
+      await tester.pump(const Duration(seconds: 1));
     },
   );
 

@@ -16,9 +16,9 @@
   &nbsp;·&nbsp; <a href="DATENSCHUTZ.md">Datenschutz</a>
 </p>
 
-![Das Bücherregal auf der Startseite](docs/bilder/regal.png)
+![Ein Skript mit karierter Notizspalte](docs/bilder/skript.png)
 
-Inkaro ist für Leute, die mit der Hand mitschreiben und ihre Sachen trotzdem am Computer brauchen. Man schreibt auf kariertem A3-Papier, scannt Blätter ein, markiert in PDFs und findet alles auf beiden Geräten wieder. Wer Obsidian benutzt, hat seine Notizbücher dort automatisch als PDF und Notiz.
+Inkaro ist für Vorlesung und Schule gemacht: das Skript öffnen, daneben mitschreiben, Wichtiges markieren und später am Computer alles wiederfinden. Geschrieben wird auf dem Tablet mit dem Stift, gelesen und getippt auch unter Windows. Wer Obsidian benutzt, hat seine Notizbücher dort automatisch als PDF und Notiz.
 
 Die App ist noch jung. Sie ist für den eigenen Gebrauch entstanden und wird Stück für Stück ausgebaut. Was schon geht und was noch fehlt, steht offen in [ANFORDERUNGEN.md](ANFORDERUNGEN.md). Bitte noch nichts Wichtiges nur hier ablegen.
 
@@ -28,7 +28,7 @@ Die aktuellen Dateien liegen auf der [Download-Seite](https://github.com/christi
 
 **Windows:** `Inkaro-Setup.exe` herunterladen und starten. Windows warnt beim ersten Mal, weil das Programm nicht mit einem gekauften Zertifikat unterschrieben ist. Unter „Weitere Informationen“ lässt es sich trotzdem ausführen.
 
-**Android:** `Inkaro.apk` auf dem Tablet öffnen und die Installation aus dieser Quelle erlauben. Die App läuft auf Geräten mit 64-Bit-ARM-Prozessor, das sind praktisch alle Tablets der letzten Jahre. Bei manchen Updates verlangt Android derzeit, die alte Fassung erst zu entfernen. Dabei gehen Notizen verloren, die nur auf dem Gerät liegen. Deshalb vorher den Abgleich einschalten oder sie exportieren.
+**Android:** `Inkaro.apk` auf dem Tablet öffnen und die Installation aus dieser Quelle erlauben. Die App läuft auf Geräten mit 64-Bit-ARM-Prozessor, das sind praktisch alle Tablets der letzten Jahre. Neue Fassungen lassen sich einfach darüber installieren, die Notizen bleiben dabei erhalten. Meldet Android einen Konflikt, stammt die alte App noch aus der Zeit vor dem festen Schlüssel: dann erst die Notizen abgleichen oder exportieren, die alte App entfernen und die neue installieren.
 
 ## Erste Schritte
 
@@ -46,56 +46,78 @@ Das Wichtigste in Kürze:
 
 ## Was die App kann
 
-### Schreiben
+### In der Vorlesung
 
-![Eine Seite mit Handschrift](docs/bilder/schreiben.png)
+![Import eines Skripts mit Auswahl der Seiten und der Notizspalte](docs/bilder/import.png)
 
-- A3-Papier mit Rand als Standard, dazu viele andere Papiere, Whiteboards ohne Rand und Titelblätter für verschiedene Fächer
-- Alle Blätter eines Notizbuchs laufen durchgehend von oben nach unten
-- Marker, der unter der Schrift liegt, auch in PDFs und Bildern
-- Laserpointer, dessen Spur nach einem Moment verglüht
-- Gestrichelte und gepunktete Linien, gefüllte Formen, Lineal und Geodreieck
-- Tabellen, Mindmaps und ER-Modelle, die sich mit der Schrift zusammen verschieben lassen
-- Klebeband zum Abdecken, Taschenrechner, getippter Text genau auf den Linien des Papiers
+- PDFs beschreiben, Ausschnitte und Text daraus kopieren, auf Wunsch dunkel lesen
+- Jede PDF-Seite wird ein eigenes Blatt, auf Wunsch mit karierter, linierter oder leerer Notizspalte daneben; die Spalte lässt sich später ändern
+- Word, PowerPoint, Excel, OpenDocument, RTF und CSV werden beim Import auf dem Gerät in PDF umgewandelt
+- Quelltext mit Zeilennummern und Farben, Jupyter-Notizbücher mit ihren gespeicherten Ergebnissen
+- Marker, der unter der Schrift liegt, auch auf dunklen PDFs
 - Eine zweite Seite im kleinen Fenster daneben, etwa die Formelsammlung
+- Laserpointer, dessen Spur nach einem Moment verglüht
 
-### Scannen und Dokumente
+### Schreiben und Zeichnen
+
+Wer den Stift am Ende eines Strichs kurz still hält, bekommt eine gerade Linie oder eine saubere Form:
+
+![Aus freihändigen Strichen werden Linie, Kreis und Dreieck](docs/bilder/clip-formen.webp)
+
+- A3-Papier mit Rand als Standard, dazu viele andere Papiere und Whiteboards ohne Rand
+- Alle Blätter eines Notizbuchs laufen durchgehend von oben nach unten
+- Gestrichelte und gepunktete Linien, gefüllte Formen, Lineal und Geodreieck
+- Getippter Text genau auf den Linien des Papiers
+
+### Lernen und Rechnen
+
+![Geodreieck und wissenschaftlicher Taschenrechner](docs/bilder/clip-geodreieck.webp)
+
+Klebeband verdeckt die Antwort, bis man darauf tippt:
+
+![Klebeband deckt Antworten ab](docs/bilder/clip-klebeband.webp)
+
+Mindmaps, ER-Modelle und Tabellen lassen sich mit der Schrift zusammen verschieben:
+
+![Eine Mindmap wächst](docs/bilder/clip-mindmap.webp)
+
+### Scannen
 
 ![Ein Foto vor und nach dem Scannen](docs/bilder/scannen.png)
 
 - Die Kamera findet den Blattrand, löst bei ruhigem Bild aus, zieht das Blatt gerade und gleicht Schatten aus
-- PDFs beschreiben, Ausschnitte und Text daraus kopieren, auf Wunsch dunkel lesen
-- Jede PDF-Seite wird ein eigenes Blatt, auf Wunsch mit karierter, linierter oder leerer Notizspalte rechts daneben; die Spalte lässt sich später ändern
-- Word, PowerPoint, Excel, OpenDocument, RTF und CSV werden beim Import auf dem Gerät in PDF umgewandelt
-- Quelltext mit Zeilennummern und Farben, Jupyter-Notizbücher mit ihren gespeicherten Ergebnissen
 - Bilder zuschneiden und entzerren
-- Seiten oder ganze Notizbücher als PDF oder Bild ausgeben, mit wählbarer Dateigröße
 - QR-Code auf dem Ausdruck, der beim Scannen zur Seite zurückführt
 
 ### Den Tag im Blick
 
 ![Die Tagesseite mit Wetter, Terminen und Aufgaben](docs/bilder/tagesseite.png)
 
-- Tagesseite mit Aufgaben, Terminen aus Google Kalender und dem Wetter Stunde für Stunde. Der Himmel darüber folgt der Uhrzeit und dem Wetter
+- Tagesseite mit Aufgaben, Terminen aus Google Kalender und dem Wetter Stunde für Stunde
+- Das Wetter ist der Durchschnitt aus vier Wetterdiensten. Sind sie sich uneins, steht es dabei
 - Eigene Aufgabenliste mit Widget für den Android-Startbildschirm, auch mit Google Tasks und Aufgaben aus Obsidian
 - Landkarte aller Notizen und ihrer Verknüpfungen
 
 ### Sicher und überall
 
+![Tablet und Computer zeigen dieselbe Seite](docs/bilder/clip-abgleich.webp)
+
 - Laufender Abgleich mit Google Drive, Nextcloud, WebDAV oder einem Ordner. Ändern sich zwei Geräte gleichzeitig, bleiben beide Fassungen erhalten
 - Ältere Fassungen ansehen und zurückholen, Papierkorb für Gelöschtes
 - Notizbücher zusätzlich als lesbare PDFs in Google Drive und im Obsidian-Vault
+- Seiten oder ganze Notizbücher als PDF oder Bild ausgeben, mit wählbarer Dateigröße
 
 ### So, wie es dir gefällt
 
-![Vier der sechs Stile](docs/bilder/stile.png)
+![Die Startseite](docs/bilder/startseite.png)
 
-- Sechs Stile für die ganze App: Bücher auf Schiefer, Nussbaum, Eiche oder Glas, flache Titelblätter oder eine schlichte Liste
-- Volle Notizbücher haben einen dickeren Rücken und klappen beim Öffnen auf
-- Achtzehn Farbwelten aus je drei Farben, die zusammenpassen, von Samt bis Messing; dazu eine frei wählbare Hauptfarbe
-- Dunkles und helles Aussehen in jeder davon
-- Umblättern, Radierkrümel, zerknüllte Seiten, leuchtende Textmarker. Dazu zum Einschalten: nasse Tinte, Geheimtinte, Seitenfächer und Gebrauchsspuren
-- Alles davon einzeln oder mit einem Schalter gemeinsam abschaltbar
+![Eine Auswahl der Titelblätter](docs/bilder/titelblaetter.png)
+
+- 82 Titelblätter für Schulfächer und Studiengänge, jedes in fünf Stilen: flächig, Tafel, Blaupause, Scherenschnitt und Siebdruck
+- Auf der Startseite liegt jedes Notizbuch mit seiner ersten Seite, einer anderen Seite, einem eigenen Bild oder einem gestalteten Titelblatt
+- Achtzehn Farbwelten aus je drei Farben, hell und dunkel, dazu eine frei wählbare Hauptfarbe
+- Sechs Stile für die Startseite, von flachen Titelblättern über eine schlichte Liste bis zum Regal
+- Alle Effekte und Animationen einzeln oder mit einem Schalter gemeinsam abschaltbar
 
 ## Worauf es aufbaut
 
@@ -107,6 +129,17 @@ Geschrieben ist die App in Dart mit [Flutter](https://flutter.dev). Der Quelltex
 - `api` beschreibt das Dateiformat der Notizbücher.
 - `packages/notiz_sync` gleicht Dateien mit Google Drive, Servern und Ordnern ab und ist von der App unabhängig.
 - `tools` enthält Hilfsprogramme, auch das für die Zahlen weiter unten.
+
+## Eine eigene Fassung daraus machen
+
+Inkaro darf und soll abgewandelt werden, etwa für ein Fach, eine Schule oder ganz andere Zwecke. Gute Stellen zum Anfangen:
+
+- `app/lib/models/paper.dart` beschreibt die Papiere, `cover_motifs.dart` daneben die Bilder der Titelblätter. Ein neues Fach ist dort eine kurze Funktion.
+- `app/lib/services/convert` wandelt fremde Dateien um. Ein neues Format ist dort eine eigene Datei.
+- `app/lib/services/page_effects.dart` listet alle abschaltbaren Effekte.
+- `packages/notiz_sync` nimmt weitere Speicherorte auf, ohne dass die App sich ändert.
+
+Die Lizenz verlangt, dass eine weitergegebene Fassung ihren Quelltext ebenfalls offenlegt.
 
 ## Wie der Code entstanden ist
 

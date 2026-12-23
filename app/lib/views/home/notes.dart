@@ -1,4 +1,6 @@
 import 'package:butterfly/dialogs/paper.dart';
+import 'package:butterfly/dialogs/cover.dart';
+import 'package:butterfly/services/note_cover.dart';
 import 'package:butterfly/widgets/feel.dart';
 
 import 'dart:async';
@@ -68,6 +70,19 @@ enum NotesSection {
   final String label;
   final IconData icon;
   const NotesSection(this.label, this.icon);
+
+  /// Where the app can begin.
+  static const starts = [all, day, recent, favorites, tasks];
+
+  static NotesSection atStart(ButterflySettings settings) =>
+      starts.firstWhere((e) => settings.hasFlag(e._flag), orElse: () => all);
+
+  String get _flag => 'start_$name';
+
+  Map<String, bool> choose() => {
+    for (final section in starts)
+      section._flag: section == this && section != all,
+  };
 }
 
 typedef _Info = ({
@@ -124,6 +139,10 @@ class NotesHome extends StatefulWidget {
 
 class NotesHomeState extends State<NotesHome> {
   late DocumentFileSystem _system;
+
+  /// Only the start of the app leads to the chosen section. Coming back from a
+  /// notebook does not.
+  static bool _started = false;
   NotesSection _section = NotesSection.all;
   String _folder = '', _search = '';
   List<FileSystemFile<NoteFile>> _files = [];
@@ -147,6 +166,10 @@ class NotesHomeState extends State<NotesHome> {
   @override
   void initState() {
     super.initState();
+    if (!_started) {
+      _started = true;
+      _section = NotesSection.atStart(context.read<SettingsCubit>().state);
+    }
     _changes = context.read<DriveSync>().filesChanged.listen((_) => reload());
     _connect();
     unawaited(BookUse.load());
@@ -407,6 +430,27 @@ class NotesHomeState extends State<NotesHome> {
     );
   }
 
+  Future<void> _chooseCover(FileSystemFile<NoteFile> file) =>
+      _perform(() async {
+        final asset = await _system.getAsset(file.path);
+        final note = asset is FileSystemFile<NoteFile> ? asset.data : null;
+        if (!mounted) return;
+        if (note == null || note.isEncrypted()) {
+          return _say(
+            'Dieses Notizbuch ist geschützt. Öffne es und wähle das '
+            'Titelblatt dort.',
+          );
+        }
+        final data = note.load();
+        if (data == null) throw StateError('${file.path} ist nicht lesbar');
+        final chosen = await showCoverDialog(context, data);
+        if (chosen == null) return;
+        await _system.updateFile(
+          file.path,
+          setCover(data, chosen.$1, chosen.$2).toFile(),
+        );
+      }, 'Das Titelblatt ließ sich nicht ändern');
+
   Future<void> _move(FileSystemEntity<NoteFile> entity) async {
     await openDialog(
       context: context,
@@ -457,7 +501,8 @@ class NotesHomeState extends State<NotesHome> {
             ask: true,
           );
       if (result == null) continue;
-      final note = result.file ?? (await result.export()).toFile();
+      final note =
+          result.file ?? (await withCover(await result.export())).toFile();
       await _system.createFileWithName(
         directory: _target,
         name: name,
@@ -845,6 +890,7 @@ class NotesHomeState extends State<NotesHome> {
           if (mounted) setState(() {});
         },
         onFan: fan,
+        onCover: () => _chooseCover(file),
         onRename: () => _rename(file),
         onMove: () => _move(file),
         onVersions: widget.remote != null || kIsWeb
@@ -1228,7 +1274,7 @@ String _date(DateTime time) =>
 
 class _EntityMenu extends StatelessWidget {
   final VoidCallback onRename, onMove, onDelete;
-  final VoidCallback? onStar, onNewFolder, onVersions, onFan;
+  final VoidCallback? onStar, onNewFolder, onVersions, onFan, onCover;
   final bool starred;
   const _EntityMenu({
     required this.onRename,
@@ -1238,6 +1284,7 @@ class _EntityMenu extends StatelessWidget {
     this.onNewFolder,
     this.onVersions,
     this.onFan,
+    this.onCover,
     this.starred = false,
   });
 
@@ -1256,6 +1303,7 @@ class _EntityMenu extends StatelessWidget {
         ),
       if (onFan != null)
         ('Seiten auffächern', PhosphorIconsLight.cards, onFan!),
+      if (onCover != null) ('Titelblatt', PhosphorIconsLight.image, onCover!),
       ('Umbenennen', PhosphorIconsLight.pencilSimple, onRename),
       ('Verschieben', PhosphorIconsLight.folderOpen, onMove),
       if (onVersions != null)

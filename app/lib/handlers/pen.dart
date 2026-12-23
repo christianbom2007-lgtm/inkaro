@@ -382,12 +382,17 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
     // Cancel any existing timer
     _positionCheckTimer?.cancel();
     // Start a new timer that will call the shape detection after a delay by data.shapeDetectionTime
-    _positionCheckTimer = Timer(
-      Duration(milliseconds: (data.shapeDetectionTime * 1000).round()),
-      () {
-        _tickShapeDetection(event.pointer, context, event.localPosition);
-      },
+    // The last moment is a timer of its own. After a stall, the moves that
+    // piled up still arrive in it and show that the pen never rested.
+    const last = Duration(milliseconds: 40);
+    final wait = Duration(
+      milliseconds: (data.shapeDetectionTime * 1000).round(),
     );
+    _positionCheckTimer = Timer(wait > last ? wait - last : .zero, () {
+      _positionCheckTimer = Timer(last, () {
+        _tickShapeDetection(event.pointer, context, event.localPosition);
+      });
+    });
     _trackScribble(event, context);
     // Call the addPoint function to add a point to the current brush stroke.
     addPoint(

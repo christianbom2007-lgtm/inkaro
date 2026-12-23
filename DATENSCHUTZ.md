@@ -10,7 +10,7 @@ Stand: 23. Dezember 2026. Diese Seite beschreibt die Inkaro-App für Android und
 - Das Fehlerprotokoll entsteht nur auf dem Gerät. Es kann Dateinamen enthalten. Weitergegeben wird es erst, wenn du es selbst kopierst oder teilst.
 - Die Kamera läuft nur, solange der Scanner offen ist. Ton nimmt die App nicht auf.
 - Der QR-Code auf einem Ausdruck enthält den Namen des Notizbuchs und der Seite. Wer das Blatt scannt, kann beides lesen, den Inhalt des Notizbuchs aber nicht. Ohne das Häkchen beim Export gibt es keinen Code.
-- Den Ort für das Wetter wählst du selbst. Nach dem Standort des Geräts fragt die App nicht. Ort und letzte Vorhersage liegen auf dem Gerät.
+- Den Ort für das Wetter wählst du selbst, eine Stadt oder einen Stadtteil. Nach dem Standort des Geräts fragt die App nicht. Ort und letzte Vorhersage liegen auf dem Gerät.
 - Aufgaben ohne Konto und das Widget liegen nur auf dem Gerät. Was im Widget steht, ist auf dem Startbildschirm sichtbar.
 - Für die Titelblätter liest die Startseite den Lagesensor des Tablets. Die Werte werden nicht gespeichert, und der Effekt lässt sich abschalten.
 - Damit oft benutzte Notizbücher auf Wunsch Gebrauchsspuren zeigen, zählt die App auf dem Gerät mit, wie oft du jedes öffnest. Die Zahl verlässt das Gerät nicht.
@@ -28,7 +28,7 @@ Nur in diesen Fällen, und immer erst, nachdem du es eingeschaltet oder angetipp
 | Google Tasks verbinden | Google | Anmeldung, danach deine Aufgaben |
 | Google Kalender verbinden | Google | Anmeldung, danach Anfragen nach den Terminen von heute und den sechs folgenden Tagen |
 | Ort für das Wetter suchen | Open-Meteo | was du in das Suchfeld tippst |
-| Tagesseite mit eingestelltem Wetter ansehen | Open-Meteo | ungefähre Lage des gewählten Ortes, auf zwei Nachkommastellen gerundet |
+| Tagesseite mit eingestelltem Wetter ansehen | Open-Meteo, das die Vorhersagen mehrerer Wetterdienste bündelt | ungefähre Lage des gewählten Ortes, auf zwei Nachkommastellen gerundet |
 | Eigenen Server als Ort für Sicherungen eintragen | der Server, den du einträgst | Zugangsdaten und Notizen |
 | Gemeinsam an einem Dokument arbeiten (nur vorhanden, wenn als Versuchsfunktion eingeschaltet) | die verbundenen Geräte und der Server, den du wählst | das geöffnete Dokument und deine Änderungen |
 | Nach Updates suchen | GitHub | eine Anfrage nach der neuesten Fassung |

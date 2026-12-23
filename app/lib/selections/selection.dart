@@ -1,3 +1,4 @@
+import 'package:butterfly/dialogs/cover.dart';
 import 'package:butterfly/widgets/feel.dart';
 
 import 'dart:math';
@@ -7,8 +8,6 @@ import 'package:butterfly/views/diagram.dart';
 import 'package:butterfly/helpers/brightness.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
-import 'package:butterfly/cubits/editor_session.dart';
-import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/cubits/transform.dart';
 import 'package:butterfly/dialogs/constraints.dart';
 import 'package:butterfly/dialogs/password.dart';

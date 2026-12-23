@@ -184,8 +184,19 @@ class RendererCubit(
 
   void replace(RendererRuntimeState state) => emit(state);
 
-  void setViewport(CameraViewport cameraViewport) =>
-      emit(state.copyWith(cameraViewport: cameraViewport));
+  void setViewport(CameraViewport cameraViewport) {
+    // While a page is loading, the pen may ask for the strokes from before.
+    // Whatever was found then must not outlive them, or the eraser would look
+    // for strokes that are gone.
+    if (_indexedRenderers != null) {
+      final unbaked = cameraViewport.unbakedElements;
+      _retainSpatialIndex([
+        ...cameraViewport.bakedElements,
+        ...unbaked,
+      ], unbaked);
+    }
+    emit(state.copyWith(cameraViewport: cameraViewport));
+  }
 
   void setRendererStates({
     Map<String, RendererState>? rendererStates,
@@ -656,6 +667,16 @@ class RendererCubit(
       return;
     }
 
+    // A highlighter mixes with what lies below it. On a picture of its own it
+    // would find nothing there and cover the writing of a PDF, which usually
+    // lies in another layer. So everything goes into one picture then.
+    bool marks(Iterable<Renderer<PadElement>> elements) => elements.any(
+      (e) =>
+          e is PenRenderer &&
+          e.isHighlighter &&
+          !(invisibleLayers.contains(e.layer)),
+    );
+
     if (cameraViewport.unbakedElements.isEmpty && !reset) return;
     if (!reset &&
         cameraViewport.unbakedElements.any(
@@ -665,6 +686,14 @@ class RendererCubit(
       reset = true;
     }
     final currentLayer = blocState.currentLayer;
+    final layerOrder = [for (final layer in page.layers) layer.id];
+    bool isAbove(Renderer<PadElement> e) =>
+        layerOrder.contains(currentLayer) &&
+        layerOrder.indexOf(e.layer) > layerOrder.indexOf(currentLayer);
+    if (!reset && marks(cameraViewport.visibleElements.where(isAbove))) {
+      // New ink would lie on top of the layers above it.
+      reset = true;
+    }
     List<Renderer<PadElement>> visibleElements;
     final oldVisible = cameraViewport.visibleElements;
     if (reset) {
@@ -722,9 +751,19 @@ class RendererCubit(
       'rendererStatesChanged: $rendererStatesChanged)',
     );
 
-    final currentLayerElements = reset
-        ? visibleElements.where((e) => currentLayer == e.layer).toList()
-        : visibleElements;
+    final mergesLayers = marks(visibleElements);
+    if (reset &&
+        !mergesLayers &&
+        cameraViewport.belowLayerImage == null &&
+        cameraViewport.aboveLayerImage == null) {
+      // The last highlighter is gone, and with it the picture of all layers.
+      resetAllLayers = true;
+    }
+    final currentLayerElements = !reset
+        ? visibleElements
+        : mergesLayers
+        ? visibleElements.sortedBy<num>((e) => layerOrder.indexOf(e.layer))
+        : visibleElements.where((e) => currentLayer == e.layer).toList();
     ui.Image? newImage;
     if (!reset || currentLayerElements.isNotEmpty) {
       final recorder = ui.PictureRecorder();
@@ -739,6 +778,16 @@ class RendererCubit(
         canvas.drawImage(cachedImage!, ui.Offset.zero, ui.Paint());
       }
       canvas.scale(ratio);
+      if (reset && mergesLayers) {
+        canvas.save();
+        renderTransform.applyToCanvas(canvas);
+        final sheet = blocState.currentArea?.rect;
+        if (sheet != null) canvas.clipRect(sheet);
+        for (final e in cameraViewport.backgrounds) {
+          e.build(canvas, size, document, page, info, renderTransform);
+        }
+        canvas.restore();
+      }
 
       ViewPainter(
         document,
@@ -778,7 +827,9 @@ class RendererCubit(
     var belowLayerImage = cameraViewport.belowLayerImage;
     var aboveLayerImage = cameraViewport.aboveLayerImage;
 
-    if (resetAllLayers) {
+    if (mergesLayers) {
+      belowLayerImage = aboveLayerImage = null;
+    } else if (resetAllLayers) {
       final belowLayers = <String>{}, aboveLayers = <String>{};
       bool above = false;
       for (final layer in page.layers) {

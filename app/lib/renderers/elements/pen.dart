@@ -30,12 +30,32 @@ class PenRenderer extends Renderer<PenElement> {
         element.property.fillPaint.previewColor.a == 0;
   }
 
-  /// Set right before painting. On a dark ground a highlighter brightens, so
-  /// that light writing stays as it is. On a light ground it darkens.
+  /// Set right before painting. On a dark ground a highlighter only replaces
+  /// what is darker than itself, so that light writing keeps its exact colour.
+  /// On a light ground it darkens.
   bool onDarkGround = false;
 
   BlendMode get highlighterBlend =>
-      onDarkGround ? BlendMode.screen : BlendMode.multiply;
+      onDarkGround ? BlendMode.lighten : BlendMode.multiply;
+
+  /// The same hue, but deep enough for light writing to stand out from it, as
+  /// if the paper itself had this colour.
+  static Color deepened(Color color) {
+    double linear(double v) =>
+        v <= .04045 ? v / 12.92 : pow((v + .055) / 1.055, 2.4).toDouble();
+    double curved(double v) =>
+        v <= .0031308 ? v * 12.92 : 1.055 * pow(v, 1 / 2.4) - .055;
+    final light = color.withValues(alpha: 1).computeLuminance();
+    // A stronger marker is brighter, but white on it always stays readable.
+    final wanted = (color.a * .26).clamp(.07, .17);
+    final scale = light <= wanted ? 1.0 : wanted / light;
+    return Color.from(
+      alpha: 1,
+      red: curved(linear(color.r) * scale),
+      green: curved(linear(color.g) * scale),
+      blue: curved(linear(color.b) * scale),
+    );
+  }
 
   /// Whether highlighters shine on a dark ground, as they do under black light.
   static bool glows = true;
@@ -264,12 +284,17 @@ class PenRenderer extends Renderer<PenElement> {
     Paint paint, {
     required bool combined,
   }) {
+    if (isHighlighter && onDarkGround) {
+      final deep = deepened(paint.color);
+      // What is hidden stays a faint trace.
+      paint.color = isHidden ? deep.withValues(alpha: paint.color.a) : deep;
+    }
     if (isGlowing) {
       canvas.drawPath(
         path,
         Paint()
-          ..color = paint.color.withValues(alpha: paint.color.a * .7)
-          ..blendMode = combined ? BlendMode.srcOver : BlendMode.screen
+          ..color = paint.color.withValues(alpha: paint.color.a * .45)
+          ..blendMode = combined ? BlendMode.srcOver : BlendMode.lighten
           ..maskFilter = MaskFilter.blur(
             BlurStyle.outer,
             max(.5, element.property.strokeWidth * .3),

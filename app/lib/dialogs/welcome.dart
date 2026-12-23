@@ -3,7 +3,6 @@ import 'package:butterfly/widgets/look_picker.dart';
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/dialogs/connections.dart';
 import 'package:butterfly/dialogs/new_notebook.dart';
-import 'package:butterfly/models/cover.dart';
 import 'package:butterfly/dialogs/paper.dart';
 import 'package:butterfly/dialogs/tutorial.dart';
 import 'package:butterfly/models/paper.dart';
@@ -295,22 +294,19 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
         selected: _favorites.palette,
         onSelected: (e) => _save(_favorites.copyWith(palette: e)),
       ),
-      const SizedBox(height: 16),
+      const SizedBox(height: 12),
+      CoverStyleChips(
+        selected: _favorites.style,
+        onSelected: (e) => _save(_favorites.copyWith(style: () => e)),
+      ),
+      const SizedBox(height: 12),
       Expanded(
-        child: GridView.extent(
-          maxCrossAxisExtent: 150,
-          childAspectRatio: .62,
-          crossAxisSpacing: 12,
-          mainAxisSpacing: 12,
-          children: [
-            for (final design in CoverDesign.values)
-              PreviewTile(
-                label: design.label,
-                selected: design == _favorites.design,
-                onTap: () => _save(_favorites.copyWith(design: () => design)),
-                child: CoverImage(Cover(design, _favorites.palette)),
-              ),
-          ],
+        child: CoverPicker(
+          grid: true,
+          palette: _favorites.palette,
+          style: _favorites.style,
+          design: _favorites.design,
+          onSelected: (e) => _save(_favorites.copyWith(design: () => e)),
         ),
       ),
     ],

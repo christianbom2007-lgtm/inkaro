@@ -3,9 +3,11 @@ import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/api/open.dart';
 import 'package:butterfly/models/cover.dart';
+import 'package:butterfly/models/cover_art.dart';
 import 'package:butterfly/models/defaults.dart';
 import 'package:butterfly/models/paper.dart';
 import 'package:butterfly/services/favorites.dart';
+import 'package:butterfly/services/note_cover.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lw_file_system/lw_file_system.dart';
@@ -18,11 +20,16 @@ Future<NoteData> buildNotebook(String name, Paper paper, Cover? cover) async {
   final first = note.getPages(true).first;
   note = note.renamePage(first, 'Seite 1').$1;
   if (cover == null) return note;
-  final fitted = Cover(cover.design, cover.palette, paper);
+  final fitted = Cover(
+    cover.design,
+    cover.palette,
+    paper: paper,
+    style: cover.style,
+  );
   note = note
       .addPage(fitted.toPage(name), 'Titelblatt', index: 0, addNumber: false)
       .$1;
-  return note.setThumbnail(await fitted.toImage());
+  return note.setThumbnail(await fitted.toImage(coverWidth));
 }
 
 /// Asks for name, title page and paper, creates the notebook and opens it.
@@ -65,6 +72,7 @@ class _NewNotebookDialogState extends State<NewNotebookDialog> {
   final _name = TextEditingController(text: _suggested);
   late CoverPalette _palette = Favorites.current.value.palette;
   late CoverDesign? _design = Favorites.current.value.design;
+  late CoverStyle? _style = Favorites.current.value.style;
   late Paper _paper = widget.paper ?? Favorites.current.value.paper;
 
   @override
@@ -86,8 +94,11 @@ class _NewNotebookDialogState extends State<NewNotebookDialog> {
     final name = _name.text.trim();
     if (name.isEmpty) return;
     final design = _design;
-    Navigator.of(context)
-        .pop((name, _paper, design == null ? null : Cover(design, _palette)));
+    Navigator.of(context).pop((
+      name,
+      _paper,
+      design == null ? null : Cover(design, _palette, style: _style),
+    ));
   }
 
   @override
@@ -124,32 +135,17 @@ class _NewNotebookDialogState extends State<NewNotebookDialog> {
               onSelected: (palette) => setState(() => _palette = palette),
             ),
             const SizedBox(height: 12),
-            SizedBox(
-              height: 176,
-              child: SideFade(
-                child: ListView.separated(
-                  scrollDirection: Axis.horizontal,
-                  itemCount: CoverDesign.values.length + 1,
-                  separatorBuilder: (_, _) => const SizedBox(width: 12),
-                  itemBuilder: (context, index) {
-                    if (index == 0) {
-                      return PreviewTile(
-                        label: 'Ohne',
-                        selected: _design == null,
-                        onTap: () => setState(() => _design = null),
-                        child: const SizedBox.expand(),
-                      );
-                    }
-                    final design = CoverDesign.values[index - 1];
-                    return PreviewTile(
-                      label: design.label,
-                      selected: design == _design,
-                      onTap: () => setState(() => _design = design),
-                      child: CoverImage(Cover(design, _palette)),
-                    );
-                  },
-                ),
-              ),
+            CoverStyleChips(
+              selected: _style,
+              onSelected: (style) => setState(() => _style = style),
+            ),
+            const SizedBox(height: 12),
+            CoverPicker(
+              palette: _palette,
+              style: _style,
+              design: _design,
+              onNone: () => setState(() => _design = null),
+              onSelected: (design) => setState(() => _design = design),
             ),
             const SizedBox(height: 20),
             DropdownMenu<String>(
@@ -205,6 +201,139 @@ class PaletteChips extends StatelessWidget {
         ),
     ],
   );
+}
+
+class CoverStyleChips extends StatelessWidget {
+  final CoverStyle? selected;
+  final ValueChanged<CoverStyle?> onSelected;
+  const CoverStyleChips({
+    super.key,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 8,
+    runSpacing: 8,
+    children: [
+      for (final style in [null, ...CoverStyle.values])
+        ChoiceChip(
+          label: Text(style?.label ?? 'Gemischt'),
+          showCheckmark: false,
+          selected: style == selected,
+          onSelected: (_) => onSelected(style),
+        ),
+    ],
+  );
+}
+
+/// All pictures for title pages, sorted by subject. [onNone] adds a tile for
+/// notebooks without one.
+class CoverPicker extends StatefulWidget {
+  final CoverPalette palette;
+  final CoverStyle? style;
+  final CoverDesign? design;
+  final VoidCallback? onNone;
+  final ValueChanged<CoverDesign> onSelected;
+
+  /// In a grid that fills the space instead of in one row.
+  final bool grid;
+  const CoverPicker({
+    super.key,
+    required this.palette,
+    required this.style,
+    required this.onSelected,
+    this.design,
+    this.onNone,
+    this.grid = false,
+  });
+
+  @override
+  State<CoverPicker> createState() => _CoverPickerState();
+}
+
+class _CoverPickerState extends State<CoverPicker> {
+  late CoverGroup _group = widget.design?.group ?? .patterns;
+
+  @override
+  Widget build(BuildContext context) {
+    final designs = _group.designs;
+    final none = widget.onNone;
+    final extra = none == null ? 0 : 1;
+    Widget tile(BuildContext context, int index) {
+      if (index < extra) {
+        return PreviewTile(
+          label: 'Ohne',
+          selected: widget.design == null,
+          onTap: none!,
+          child: const SizedBox.expand(),
+        );
+      }
+      final design = designs[index - extra];
+      return SizedBox(
+        width: 124,
+        child: PreviewTile(
+          label: design.label,
+          selected: design == widget.design,
+          onTap: () => widget.onSelected(design),
+          child: CoverImage(Cover(design, widget.palette, style: widget.style)),
+        ),
+      );
+    }
+
+    final count = designs.length + extra;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SideFade(
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              spacing: 8,
+              children: [
+                for (final group in CoverGroup.values)
+                  ChoiceChip(
+                    label: Text(group.label),
+                    showCheckmark: false,
+                    selected: group == _group,
+                    onSelected: (_) => setState(() => _group = group),
+                  ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        if (widget.grid)
+          Expanded(
+            child: GridView.builder(
+              key: ValueKey(_group),
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 150,
+                childAspectRatio: .62,
+                crossAxisSpacing: 12,
+                mainAxisSpacing: 12,
+              ),
+              itemCount: count,
+              itemBuilder: tile,
+            ),
+          )
+        else
+          SizedBox(
+            height: 176,
+            child: SideFade(
+              child: ListView.separated(
+                key: ValueKey(_group),
+                scrollDirection: Axis.horizontal,
+                itemCount: count,
+                separatorBuilder: (_, _) => const SizedBox(width: 12),
+                itemBuilder: tile,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 }
 
 /// A small sheet to choose from, with its name below.

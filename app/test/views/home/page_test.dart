@@ -351,6 +351,13 @@ void main() {
   testWidgets('Notizbücher stehen im Regal, dicke sind dicker', (tester) async {
     await openHome(tester, const Size(1280, 860), books: books);
     await settle(tester);
+    // The shelf is there for those who ask for it.
+    expect(find.byType(ShelfBook), findsNothing);
+    await picture(tester, 'flach');
+    BookView.shelf.choose(
+      tester.element(find.byType(HomePage)).read<SettingsCubit>(),
+    );
+    await settle(tester);
     expect(find.byType(ShelfBook), findsNWidgets(books.length));
     expect(find.byType(ShelfPlace), findsAtLeastNWidgets(books.length));
     final pages = {
@@ -431,7 +438,7 @@ void main() {
     final settings = tester
         .element(find.byType(HomePage))
         .read<SettingsCubit>();
-    expect(AppStyle.of(settings.state), AppStyle.night);
+    expect(AppStyle.of(settings.state), AppStyle.covers);
     for (final style in AppStyle.values) {
       style.choose(settings);
       await settle(tester);
@@ -463,6 +470,7 @@ void main() {
     final settings = tester
         .element(find.byType(HomePage))
         .read<SettingsCubit>();
+    BookView.shelf.choose(settings);
     await settings.addFlag(PageEffect.wear.flag);
     await settle(tester);
     expect(find.byType(WearMarks), findsNWidgets(books.length));
@@ -487,6 +495,8 @@ void main() {
     final settings = tester
         .element(find.byType(HomePage))
         .read<SettingsCubit>();
+    BookView.shelf.choose(settings);
+    await settle(tester);
     Future<void> spread() async {
       final at = tester.getCenter(
         find.byWidgetPredicate((e) => e is ShelfBook && e.title == 'Physik'),

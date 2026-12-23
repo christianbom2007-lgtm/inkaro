@@ -81,8 +81,8 @@ const _chapters = [
     'In Obsidian liegt jedes Notizbuch als PDF und Notiz bereit.',
   ], _drawSync),
   _Chapter('So lebendig, wie du magst', [
-    'Regal, Himmel, Umblättern und alles andere schaltest du hier gemeinsam '
-        'ab.',
+    'Himmel, Umblättern, Radierkrümel und alles andere schaltest du hier '
+        'gemeinsam ab.',
     'Einzeln geht es in den Einstellungen unter „Personalisierung“. Dort warten auch '
         'Geheimtinte, Seitenfächer und Gebrauchsspuren.',
   ], _drawShelf),

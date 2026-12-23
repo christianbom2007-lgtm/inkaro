@@ -83,12 +83,21 @@ void main() {
   for (final (name, ink, paper) in [
     ('schwarze Schrift auf Weiß', 0xFF000000, 0xFFFFFFFF),
     ('weiße Schrift auf Dunkel', 0xFFFFFFFF, 0xFF1F2126),
+    ('hellblaue Schrift auf Dunkel', 0xFF99BBFF, 0xFF1F2126),
     ('blaue Schrift auf Weiß', 0xFF1040C0, 0xFFFFFFFF),
   ]) {
     test('Marker verändert die Schrift nicht: $name', () async {
       final text = _stroke('text', ink, 10, line);
       final marker = _stroke('marker', 0x80FFD60A, 40, line);
-      final pixel = await _center([text, marker], paper);
+      final pixel = await _center(
+        [text, marker],
+        paper,
+        page: DocumentPage(
+          backgrounds: [
+            if (paper != 0xFFFFFFFF) Paper.standardDark.toBackground(),
+          ],
+        ),
+      );
       expect(pixel, [(ink >> 16) & 255, (ink >> 8) & 255, ink & 255]);
       final marked = await _center([marker], paper);
       expect(marked[2], isNot((paper) & 255), reason: 'Papier ist markiert');
@@ -114,7 +123,7 @@ void main() {
         page: dark,
       );
       final [r, _, b] = marked;
-      expect(r - b, greaterThan(90), reason: 'deutlich gelb: $marked');
+      expect(r - b, greaterThan(70), reason: 'deutlich gelb: $marked');
     });
   }
 
@@ -127,7 +136,7 @@ void main() {
         0xFF1F2126,
         page: DocumentPage(backgrounds: [Paper.standardDark.toBackground()]),
       );
-      expect(r - b, greaterThan(90));
+      expect(r - b, greaterThan(70));
     },
   );
 

@@ -163,46 +163,13 @@ Widget _buildPersistenceSettingsSection(
                 ),
                 SwitchListTile(
                   value: settings.autoThumbnail,
-                  secondary: const PhosphorIcon(PhosphorIconsLight.camera),
-                  title: Text(
-                    AppLocalizations.of(context).persistentStateAutoThumbnail,
+                  secondary: const PhosphorIcon(PhosphorIconsLight.image),
+                  title: const Text('Titelblatt folgt der ersten Seite'),
+                  subtitle: const Text(
+                    'Gilt für Notizbücher ohne eigenes Titelblatt',
                   ),
-                  subtitle: Text(
-                    AppLocalizations.of(context)
-                        .persistentStateAutoThumbnailDescription,
-                  ),
-                  onChanged: settings.enabled
-                      ? (value) =>
-                            change(settings.copyWith(autoThumbnail: value))
-                      : null,
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 8,
-                  ),
-                  child: DropdownMenuFormField<ThumbnailFraming>(
-                    initialSelection: settings.thumbnailFraming,
-                    enabled: settings.enabled && settings.autoThumbnail,
-                    expandedInsets: EdgeInsets.zero,
-                    label: Text(
-                      AppLocalizations.of(context).automaticThumbnailFraming,
-                    ),
-                    dropdownMenuEntries: [
-                      DropdownMenuEntry(
-                        value: ThumbnailFraming.viewport,
-                        label: AppLocalizations.of(context).lastViewport,
-                      ),
-                      DropdownMenuEntry(
-                        value: ThumbnailFraming.wholePage,
-                        label: AppLocalizations.of(context).wholePageContent,
-                      ),
-                    ],
-                    onSelected: (value) {
-                      if (value == null) return;
-                      change(settings.copyWith(thumbnailFraming: value));
-                    },
-                  ),
+                  onChanged: (value) =>
+                      change(settings.copyWith(autoThumbnail: value)),
                 ),
                 const Divider(),
                 ExpansionTile(

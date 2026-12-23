@@ -1,18 +1,24 @@
 import 'dart:async';
+import 'dart:math';
 
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
+import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/cubits/transform.dart';
 import 'package:butterfly/renderers/cursors/eraser.dart';
 import 'package:butterfly/handlers/handler.dart';
 import 'package:butterfly/models/defaults.dart';
+import 'package:butterfly/models/viewport.dart';
 import 'package:butterfly/renderers/renderer.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _MockContext extends Mock implements EventContext {}
+
+class _MockState extends Mock implements DocumentLoadSuccess {}
 
 class _MockBloc extends Mock implements DocumentBloc {}
 
@@ -148,54 +154,122 @@ void main() {
         expect(paths.last.first.y, closeTo(exit.dy, 1e-10));
       }
     });
+
+    test('a fast movement leaves no gaps', () {
+      final result = cutPenPointsForEraser(
+        [for (var x = 0.0; x <= 400; x += 5) PathPoint(x, 0)],
+        const Offset(300, 0),
+        10,
+        from: const Offset(100, 0),
+      )!;
+      expect(result, hasLength(2));
+      expect(result.first.last.x, closeTo(90, 1e-6));
+      expect(result.last.first.x, closeTo(310, 1e-6));
+    });
+
+    test('the way of the eraser equals many small steps', () {
+      final random = Random(4);
+      for (var i = 0; i < 300; i++) {
+        Offset any() =>
+            Offset(random.nextDouble() * 200, random.nextDouble() * 200);
+        final a = any(), b = any(), from = any(), to = any();
+        final whole = cutPenPointsForEraser(
+          [PathPoint(a.dx, a.dy), PathPoint(b.dx, b.dy)],
+          to,
+          15,
+          from: from,
+        );
+        double length(List<List<PathPoint>> parts) => [
+          for (final part in parts)
+            for (var k = 1; k < part.length; k++)
+              Offset(
+                part[k].x - part[k - 1].x,
+                part[k].y - part[k - 1].y,
+              ).distance,
+        ].fold(0.0, (x, y) => x + y);
+        var steps = [
+          [PathPoint(a.dx, a.dy), PathPoint(b.dx, b.dy)],
+        ];
+        for (var k = 0; k <= 400; k++) {
+          final at = Offset.lerp(from, to, k / 400)!;
+          steps = [
+            for (final part in steps)
+              ...cutPenPointsForEraser(part, at, 15) ?? [part],
+          ];
+        }
+        expect(
+          length(
+            whole ??
+                [
+                  [PathPoint(a.dx, a.dy), PathPoint(b.dx, b.dy)],
+                ],
+          ),
+          closeTo(length(steps), .6),
+          reason: '$a $b $from $to',
+        );
+      }
+    });
   });
 
   group('eraser input', () {
     late _MockContext context;
     late _MockBloc bloc;
     late TransformCubit transform;
-    late EditorViewCubit view;
+    late RendererCubit renderers;
     late EraserHandler handler;
-    late Future<Set<Renderer<PadElement>>> Function(Offset) hit;
     late List<DocumentEvent> events;
-    late List<Offset> positions;
     late int refreshes;
 
-    Set<Renderer<PadElement>> element(String id) => {
-      PenRenderer(
-        PenElement(id: id, points: [PathPoint(0, 0), PathPoint(100, 0)]),
+    PenElement pen(String id, {double y = 0, double width = 5}) => PenElement(
+      id: id,
+      collection: 'notes',
+      points: [PathPoint(0, y, 0.5), PathPoint(400, y, 1)],
+      property: PenProperty(strokeWidth: width),
+    );
+    void show(List<PadElement> elements) => renderers.setViewport(
+      CameraViewport.unbaked(
+        unbakedElements: [for (final e in elements) Renderer.fromInstance(e)],
       ),
-    };
+    );
+    void use(EraserMode mode, [double width = 10]) =>
+        handler = EraserHandler(EraserTool(mode: mode, strokeWidth: width));
 
-    Future<void> down([double x = 0]) => handler.onPointerDown(
-      PointerDownEvent(kind: PointerDeviceKind.stylus, position: Offset(x, 0)),
+    Future<void> down([double x = 0, double y = 0]) => handler.onPointerDown(
+      PointerDownEvent(kind: PointerDeviceKind.stylus, position: Offset(x, y)),
       context,
     );
-    Future<void> move(double x) => handler.onPointerMove(
-      PointerMoveEvent(position: Offset(x, 0)),
+    Future<void> move(double x, [double y = 0]) => handler.onPointerMove(
+      PointerMoveEvent(position: Offset(x, y)),
       context,
     );
-    Future<void> up(double x) =>
-        handler.onPointerUp(PointerUpEvent(position: Offset(x, 0)), context);
+    Future<void> up(double x, [double y = 0]) =>
+        handler.onPointerUp(PointerUpEvent(position: Offset(x, y)), context);
+    List<PenElement> pieces(int event, String id) =>
+        (events[event] as ElementsChanged).elements[id]!.cast<PenElement>();
 
-    setUp(() {
+    setUp(() async {
+      SharedPreferences.setMockInitialValues({});
       context = _MockContext();
       bloc = _MockBloc();
       final controller = _MockController();
       transform = TransformCubit(1);
-      view = EditorViewCubit();
-      handler = EraserHandler(
-        EraserTool(mode: EraserMode.path, strokeWidth: 10),
+      renderers = RendererCubit(
+        SettingsCubit(await SharedPreferences.getInstance()),
       );
+      final state = _MockState();
+      when(() => state.invisibleLayers).thenReturn(const {'hidden'});
+      when(() => state.currentLayer).thenReturn('');
+      when(() => state.currentCollection).thenReturn('');
+      when(() => state.pageName).thenReturn('Seite');
+      use(EraserMode.path);
       events = [];
-      positions = [];
       refreshes = 0;
-      hit = (_) async => {};
       when(() => context.getEditorController()).thenReturn(controller);
       when(() => controller.transformCubit).thenReturn(transform);
-      when(() => controller.viewCubit).thenReturn(view);
+      when(() => controller.viewCubit).thenReturn(EditorViewCubit());
+      when(() => controller.rendererCubit).thenReturn(renderers);
       when(() => context.getDocumentBloc()).thenReturn(bloc);
-      when(() => context.getPage()).thenReturn(const DocumentPage());
+      when(() => context.getState()).thenReturn(state);
       when(() => context.refreshForegrounds()).thenAnswer((_) async {});
       when(() => context.refresh()).thenAnswer((_) async {
         refreshes++;
@@ -203,101 +277,109 @@ void main() {
       when(() => bloc.add(any())).thenAnswer((invocation) {
         events.add(invocation.positionalArguments.single as DocumentEvent);
       });
-      when(
-        () => bloc.rayCast(
-          any(),
-          any(),
-          useCollection: any(named: 'useCollection'),
-          useLayer: any(named: 'useLayer'),
-          hitElementMode: any(named: 'hitElementMode'),
-        ),
-      ).thenAnswer((invocation) {
-        final position = invocation.positionalArguments.first as Offset;
-        positions.add(position);
-        return hit(position);
-      });
     });
 
     tearDown(() async {
       handler.dispose(bloc);
       await transform.close();
-      await view.close();
     });
 
-    test(
-      'release waits for queued work and processes its final position',
-      () async {
-        final results = List.generate(
-          3,
-          (_) => Completer<Set<Renderer<PadElement>>>(),
-        );
-        final started = List.generate(3, (_) => Completer<void>());
-        var calls = 0;
-        hit = (_) {
-          final index = calls++;
-          started[index].complete();
-          return results[index].future;
-        };
-        final first = down();
-        await started[0].future;
-        final moving = move(30);
-        results[0].complete(element('first'));
-        await started[1].future;
-        final released = up(31); // Under the normal spacing threshold.
-        expect(events, isEmpty);
-        results[1].complete(element('second'));
-        await started[2].future;
-        expect(events, isEmpty);
-        results[2].complete(element('last'));
-        await Future.wait([first, moving, released]);
-        expect(positions, [Offset.zero, Offset(30, 0), Offset(31, 0)]);
-        expect((events.single as ElementsRemoved).elements, [
-          'first',
-          'second',
-          'last',
-        ]);
-      },
-    );
+    test('whole strokes: a fast swipe takes everything it crosses', () async {
+      show([for (var i = 1; i <= 9; i++) pen('$i', y: i * 40)]);
+      // Two events far apart, as they come from a quick hand.
+      unawaited(down(200, 0));
+      unawaited(move(200, 380));
+      await up(200, 381);
+      expect((events.single as ElementsRemoved).elements, [
+        for (var i = 1; i <= 9; i++) '$i',
+      ]);
+      expect(refreshes, 1);
+    });
 
-    test(
-      'recovers after a ray cast fails, including the same position',
-      () async {
-        hit = (_) async => throw StateError('ray cast failed');
-        await expectLater(down(), throwsStateError);
-        hit = (_) async => element('recovered');
-        await move(0);
-        await up(0);
-        expect((events.single as ElementsRemoved).elements, ['recovered']);
-      },
-    );
+    test('pieces: nothing remains between two events', () async {
+      use(EraserMode.stroke);
+      show([pen('a')]);
+      await down(100);
+      await move(200);
+      await move(300);
+      await up(300);
+      final left = pieces(0, 'a');
+      expect(left, hasLength(2));
+      expect(left.first.points.last.x, closeTo(87.5, 1e-6));
+      expect(left.last.points.first.x, closeTo(312.5, 1e-6));
+      expect(left.map((e) => e.points.length), [2, 2]);
+      expect(left.map((e) => e.collection), ['notes', 'notes']);
+      expect(left.map((e) => e.id).toSet(), hasLength(2));
+      expect(left.every((e) => e.id != 'a'), isTrue);
+    });
 
-    for (final dispose in [false, true]) {
-      test(
-        '${dispose ? 'dispose' : 'reset'} ignores in-flight hits and queued moves',
-        () async {
-          final result = Completer<Set<Renderer<PadElement>>>();
-          final started = Completer<void>();
-          hit = (_) {
-            started.complete();
-            return result.future;
-          };
-          final first = down();
-          await started.future;
-          final moving = move(30);
-          if (dispose) {
-            handler.dispose(bloc);
-          } else {
-            handler.resetInput(bloc);
-          }
-          result.complete(element('stale'));
-          await Future.wait([first, moving]);
-          expect(handler.rendererStates, isEmpty);
-          expect(events, isEmpty);
-          expect(refreshes, 0);
-          expect(positions, hasLength(1));
-        },
+    test('thick strokes are hit at their edge and really get a gap', () async {
+      use(EraserMode.stroke, 5);
+      show([pen('thick', width: 40)]);
+      await down(200, 22);
+      await up(200, 22);
+      expect(pieces(0, 'thick'), hasLength(2));
+      use(EraserMode.stroke, 5);
+      await down(200);
+      await up(200);
+      final [a, b] = pieces(1, 'thick');
+      expect(b.points.first.x - a.points.last.x - 40, closeTo(10, 1e-6));
+    });
+
+    test('putting the pen down again quickly loses nothing', () async {
+      use(EraserMode.stroke);
+      show([pen('a')]);
+      await down(100);
+      // No release arrives, for example because the pen left the glass.
+      final again = down(300);
+      await Future<void>.delayed(Duration.zero);
+      final first = pieces(0, 'a');
+      expect(first, hasLength(2));
+      // The page gets the pieces only now. The second place waits for them.
+      expect(events, hasLength(1));
+      expect(handler.rendererStates.keys, ['a']);
+      show(first);
+      await again;
+      await up(300);
+      expect(events, hasLength(2));
+      final second = (events[1] as ElementsChanged).elements;
+      expect(second.keys, [first.last.id]);
+      expect(second.values.single, hasLength(2));
+    });
+
+    test('a cancelled touch keeps what is erased', () async {
+      show([pen('a')]);
+      await down(100);
+      handler.onPointerCancel(const PointerCancelEvent(), context);
+      await Future<void>.delayed(Duration.zero);
+      expect((events.single as ElementsRemoved).elements, ['a']);
+    });
+
+    test('hidden layers and pictures stay', () async {
+      renderers.setViewport(
+        CameraViewport.unbaked(
+          unbakedElements: [
+            Renderer.fromInstance(pen('b'), 'hidden'),
+            Renderer.fromInstance(
+              ImageElement(id: 't', source: '', width: 9, height: 9),
+            ),
+          ],
+        ),
       );
-    }
+      await down();
+      await up(100);
+      expect(events, isEmpty);
+    });
+
+    test('leaving the tool ignores what is still waiting', () async {
+      show([pen('a')]);
+      final first = down();
+      handler.dispose(bloc);
+      await first;
+      await up(50);
+      expect(handler.rendererStates, isEmpty);
+      expect(events, isEmpty);
+    });
 
     test('the circle is only there while a pen erases', () async {
       bool circle() => handler
@@ -326,7 +408,7 @@ void main() {
     });
 
     test('repeated hits do not refresh the canvas again', () async {
-      hit = (_) async => element('same');
+      show([pen('same')]);
       await down();
       await move(30);
       await move(60);
@@ -334,82 +416,5 @@ void main() {
       expect(refreshes, 1);
       expect((events.single as ElementsRemoved).elements, ['same']);
     });
-
-    test(
-      'coalesces queued moves and keeps callers waiting for the drain',
-      () async {
-        final result = Completer<Set<Renderer<PadElement>>>();
-        final started = Completer<void>();
-        hit = (_) {
-          started.complete();
-          return result.future;
-        };
-        final first = down();
-        await started.future;
-        final moves = [move(30), move(60), move(90)];
-        hit = (_) async => element('latest');
-        result.complete(element('first'));
-        await Future.wait([first, ...moves]);
-        expect(positions, [Offset.zero, Offset(90, 0)]);
-        expect(handler.rendererStates.keys, ['first', 'latest']);
-      },
-    );
-
-    test(
-      'a stale drain cannot clear a new gesture or submit its changes',
-      () async {
-        final oldResult = Completer<Set<Renderer<PadElement>>>();
-        final oldStarted = Completer<void>();
-        hit = (_) {
-          oldStarted.complete();
-          return oldResult.future;
-        };
-        final first = down();
-        await oldStarted.future;
-        final oldRelease = up(1);
-        handler.resetInput(bloc);
-
-        final newResult = Completer<Set<Renderer<PadElement>>>();
-        final newStarted = Completer<void>();
-        hit = (_) {
-          newStarted.complete();
-          return newResult.future;
-        };
-        final second = down(50);
-        await newStarted.future;
-        oldResult.complete(element('stale'));
-        await Future.wait([first, oldRelease]);
-        expect(events, isEmpty);
-        final release = up(50);
-        newResult.complete(element('current'));
-        await Future.wait([second, release]);
-        expect((events.single as ElementsRemoved).elements, ['current']);
-        expect(positions, [Offset.zero, Offset(50, 0)]);
-      },
-    );
-
-    test(
-      'stroke mode commits compact fragments with preserved metadata',
-      () async {
-        handler = EraserHandler(
-          EraserTool(mode: EraserMode.stroke, strokeWidth: 10),
-        );
-        final pen = PenElement(
-          id: 'pen',
-          collection: 'notes',
-          points: [PathPoint(0, 0, 0.5), PathPoint(100, 0, 1)],
-        );
-        hit = (_) async => {PenRenderer(pen)};
-        await down(50);
-        await up(50);
-        final fragments = (events.single as ElementsChanged).elements['pen']!
-            .cast<PenElement>();
-        expect(fragments, hasLength(2));
-        expect(fragments.map((pen) => pen.points.length), [2, 2]);
-        expect(fragments.map((pen) => pen.collection), ['notes', 'notes']);
-        expect(fragments.map((pen) => pen.id).toSet(), hasLength(2));
-        expect(fragments.every((pen) => pen.id != 'pen'), isTrue);
-      },
-    );
   });
 }

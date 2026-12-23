@@ -40,7 +40,11 @@ class _Google {
     if (rejected) return json({}, 401);
     if (switchedOff) {
       return json({
-        'error': {'status': 'PERMISSION_DENIED', 'reason': 'SERVICE_DISABLED'},
+        'error': {
+          'status': 'PERMISSION_DENIED',
+          'reason': 'SERVICE_DISABLED',
+          'message': 'Google Calendar API is disabled in project 4711.',
+        },
       }, 403);
     }
     final path = request.url.pathSegments;
@@ -190,6 +194,11 @@ void main() {
     final cubit = calendar();
     await cubit.start();
     expect(cubit.state.message, contains('Google Calendar API'));
+    expect(
+      '${cubit.state.switchOn}',
+      'https://console.cloud.google.com/apis/library/'
+          'calendar-json.googleapis.com?project=4711',
+    );
     google
       ..switchedOff = false
       ..rejected = true;

@@ -3,6 +3,8 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:butterfly/models/cover_art.dart';
+import 'package:butterfly/models/cover_motifs.dart';
 import 'package:butterfly/models/paper.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:butterfly_api/butterfly_text.dart' as text;
@@ -37,6 +39,25 @@ class CoverPalette {
   ];
 }
 
+enum CoverGroup {
+  patterns('Muster'),
+  school('Schulfächer'),
+  maths('Mathematik'),
+  computing('Informatik'),
+  business('Wirtschaft'),
+  nature('Natur und Medizin'),
+  engineering('Technik'),
+  society('Gesellschaft');
+
+  final String label;
+  const CoverGroup(this.label);
+
+  List<CoverDesign> get designs => [
+    for (final design in CoverDesign.values)
+      if (design.group == this || design.also == this) design,
+  ];
+}
+
 enum CoverDesign {
   diamond('Karo'),
   tiles('Mosaik'),
@@ -54,22 +75,96 @@ enum CoverDesign {
   plain('Schlicht'),
 
   // Pictures for subjects. The names are only seen while choosing.
-  curve('Analysis'),
-  vectors('Lineare Algebra'),
-  bell('Statistik'),
-  code('Programmieren'),
-  tree('Algorithmen'),
-  database('Datenbanken'),
-  network('Netzwerke'),
-  chart('Wirtschaft'),
-  accounts('Rechnungswesen'),
-  plan('Projektplanung'),
-  law('Recht'),
-  speech('Sprachen'),
-  physics('Physik');
+  curve('Analysis', .maths, .chalk),
+  vectors('Lineare Algebra', .maths, .blueprint),
+  bell('Statistik', .maths, .print),
+  code('Programmieren', .computing, .flat, .school),
+  tree('Algorithmen', .computing, .chalk),
+  database('Datenbanken', .computing, .flat),
+  network('Netzwerke', .computing, .flat),
+  chart('Wirtschaft', .business, .flat, .school),
+  accounts('Rechnungswesen', .business, .paper),
+  plan('Projektplanung', .business, .flat),
+  law('Recht', .society, .print),
+  speech('Sprachen', .society, .flat, .school),
+  physics('Physik', .nature, .chalk, .school),
+
+  geometry('Geometrie', .maths, .blueprint),
+  golden('Folgen und Reihen', .maths, .print),
+  graphs('Diskrete Mathematik', .maths, .flat),
+  logic('Logik', .maths, .blueprint, .computing),
+  numbers('Zahlentheorie', .maths, .paper),
+  integral('Integralrechnung', .maths, .chalk),
+
+  operating('Betriebssysteme', .computing, .flat),
+  packets('Rechnernetze', .computing, .blueprint),
+  chip('Rechnerarchitektur', .computing, .blueprint),
+  security('IT-Sicherheit', .computing, .flat),
+  neurons('Künstliche Intelligenz', .computing, .chalk),
+  browser('Webentwicklung', .computing, .paper),
+  software('Softwaretechnik', .computing, .blueprint),
+  automaton('Theoretische Informatik', .computing, .chalk),
+  cloud('Verteilte Systeme', .computing, .paper),
+
+  process('Geschäftsprozesse', .business, .blueprint, .computing),
+  marketing('Marketing', .business, .print),
+  finance('Finanzen', .business, .flat),
+  economics('Volkswirtschaft', .business, .chalk),
+  logistics('Logistik', .business, .print),
+  strategy('Unternehmensführung', .business, .flat),
+  staff('Personal', .business, .paper),
+
+  chemistry('Chemie', .nature, .paper, .school),
+  biology('Biologie', .nature, .print, .school),
+  medicine('Medizin', .nature, .flat),
+  psychology('Psychologie', .nature, .paper),
+  pharmacy('Pharmazie', .nature, .print),
+  environment('Umwelt', .nature, .paper),
+  astronomy('Astronomie', .nature, .flat),
+
+  mechanics('Maschinenbau', .engineering, .blueprint),
+  electronics('Elektrotechnik', .engineering, .chalk),
+  civil('Bauingenieurwesen', .engineering, .print),
+  architecture('Architektur', .engineering, .blueprint),
+
+  philosophy('Philosophie', .society, .paper, .school),
+  pedagogy('Pädagogik', .society, .paper),
+  sociology('Soziologie', .society, .print),
+  politics('Politik', .society, .flat, .school),
+  media('Medien', .society, .print),
+
+  maths('Mathematik', .school, .chalk),
+  german('Deutsch', .school, .paper),
+  english('Englisch', .school, .print),
+  french('Französisch', .school, .paper),
+  spanish('Spanisch', .school, .print),
+  latin('Latein', .school, .chalk),
+  history('Geschichte', .school, .print, .society),
+  geography('Erdkunde', .school, .paper, .nature),
+  art('Kunst', .school, .print),
+  music('Musik', .school, .flat),
+  sport('Sport', .school, .flat),
+  drama('Darstellendes Spiel', .school, .paper),
+  religion('Religion', .school, .paper, .society),
+  ethics('Ethik', .school, .flat),
+  crafts('Technik und Werken', .school, .blueprint, .engineering),
+  cooking('Hauswirtschaft', .school, .print),
+  science('Sachunterricht', .school, .chalk);
 
   final String label;
-  const CoverDesign(this.label);
+  final CoverGroup group;
+
+  /// The style that suits the picture, if no other is chosen.
+  final CoverStyle style;
+
+  /// Where else people look for it.
+  final CoverGroup? also;
+  const CoverDesign(
+    this.label, [
+    this.group = .patterns,
+    this.style = .flat,
+    this.also,
+  ]);
 }
 
 /// A title page: a picture above, room for the name of the notebook below.
@@ -80,7 +175,19 @@ class Cover {
   /// The cover has the size of the pages behind it.
   final Paper paper;
 
-  const Cover(this.design, this.palette, [this.paper = Paper.standardDark]);
+  final CoverStyle? _style;
+
+  const Cover(
+    this.design,
+    this.palette, {
+    this.paper = Paper.standardDark,
+    this._style,
+  });
+
+  CoverStyle get style => _style ?? design.style;
+
+  /// The colours as they are in this style.
+  CoverPalette get colors => paletteIn(palette, style);
 
   static List<Cover> get all => [
     for (final palette in CoverPalette.all)
@@ -100,22 +207,18 @@ class Cover {
       'viewBox="0 0 ${_w * unitsPerMm} ${_h * unitsPerMm}">'
       '<g transform="scale($unitsPerMm)">',
     );
-    final p = palette, w = _w, h = _art;
+    final p = colors, w = _w, h = _art;
+    final art = CoverArt(p, style, b);
     String n(num v) => v.toStringAsFixed(2);
     void path(String d, String color, {double opacity = 1, double? stroke}) =>
-        b.write(
-          stroke == null
-              ? '<path d="$d" fill="$color" fill-opacity="$opacity"/>'
-              : '<path d="$d" fill="none" stroke="$color" '
-                    'stroke-opacity="$opacity" stroke-width="$stroke" '
-                    'stroke-linecap="round" stroke-linejoin="round"/>',
-        );
+        art.draw('<path d="$d"', color, opacity: opacity, width: stroke);
     void circle(num x, num y, num r, String color, {double opacity = 1}) =>
-        b.write(
-          '<circle cx="${n(x)}" cy="${n(y)}" r="${n(r)}" fill="$color" '
-          'fill-opacity="$opacity"/>',
+        art.draw(
+          '<circle cx="${n(x)}" cy="${n(y)}" r="${n(r)}"',
+          color,
+          opacity: opacity,
         );
-    b.write('<rect width="${n(w)}" height="${n(_h)}" fill="${p.ground}"/>');
+    art.backdrop(w, _h);
     final random = Random(design.index * 7 + 3);
     final cx = w / 2, cy = h / 2, unit = w / 6;
     switch (design) {
@@ -420,9 +523,9 @@ class Cover {
             p.shape,
             opacity: 1 - i * .22,
           );
-          b.write(
-            '<ellipse cx="${n(cx)}" cy="${n(t)}" rx="${n(r)}" ry="${n(e)}" '
-            'fill="${i == 0 ? p.accent : p.shape}"/>',
+          art.draw(
+            '<ellipse cx="${n(cx)}" cy="${n(t)}" rx="${n(r)}" ry="${n(e)}"',
+            i == 0 ? p.accent : p.shape,
           );
         }
       case CoverDesign.network:
@@ -570,11 +673,14 @@ class Cover {
         bubble(w * .42, h * .48, w * .46, p.accent, true);
       case CoverDesign.physics:
         for (var i = 0; i < 3; i++) {
-          b.write(
+          b.write('<g transform="rotate(${i * 60} ${n(cx)} ${n(cy)})">');
+          art.draw(
             '<ellipse cx="${n(cx)}" cy="${n(cy)}" rx="${n(w * .38)}" '
-            'ry="${n(w * .14)}" fill="none" stroke="${p.shape}" stroke-width="4" '
-            'transform="rotate(${i * 60} ${n(cx)} ${n(cy)})"/>',
+            'ry="${n(w * .14)}"',
+            p.shape,
+            width: 4,
           );
+          b.write('</g>');
           final a = i * pi / 3, t = 1.0 + i * 2.1;
           final ex = w * .38 * cos(t), ey = w * .14 * sin(t);
           circle(
@@ -587,6 +693,15 @@ class Cover {
         circle(cx, cy, w * .065, p.accent);
       case CoverDesign.plain:
         path('M0 0H${n(w * .09)}V${n(_h)}H0Z', p.shape);
+      default:
+        // Every subject has the same field, centred with some air around it.
+        final scale = min(w * .84 / 100, h * .86 / 90);
+        b.write(
+          '<g transform="translate(${n(cx - 50 * scale)} '
+          '${n(h * .54 - 45 * scale)}) scale(${scale.toStringAsFixed(4)})">',
+        );
+        drawMotif(design, CoverArt(p, style, b, 1 / scale));
+        b.write('</g>');
     }
     if (design != CoverDesign.plain) {
       path('M${n(w * .1)} ${n(_h * .70)}h${n(w * .12)}', p.accent, stroke: 2);
@@ -608,7 +723,10 @@ class Cover {
         ).toString(),
         width: _w * unitsPerMm,
         height: _h * unitsPerMm,
-        extra: {'papier': 'titelblatt', 'dunkel': palette.ink == '#ffffff'},
+        extra: {
+          'papier': 'titelblatt',
+          'dunkel': coverLuminance(colors.ground) < .3,
+        },
       ),
     ],
     areas: [paper.toArea('Titelblatt')],
@@ -621,7 +739,7 @@ class Cover {
               id: createUniqueId(),
               position: Point(_w * .1 * unitsPerMm, _h * .73 * unitsPerMm),
               constraint: ElementConstraint(size: _w * .8 * unitsPerMm),
-              foreground: _color(palette.ink),
+              foreground: _color(colors.ink),
               area: text.TextArea(
                 paragraph: text.TextParagraph(
                   textSpans: [
@@ -629,7 +747,7 @@ class Cover {
                       text: title,
                       property: text.SpanProperty.defined(
                         size: _w * .30,
-                        color: _color(palette.ink),
+                        color: _color(colors.ink),
                       ),
                     ),
                   ],
@@ -644,9 +762,9 @@ class Cover {
   static final _images = <String, Future<Uint8List>>{};
 
   /// A small picture for lists.
-  Future<Uint8List> toImage() => _images.putIfAbsent(
-    '${design.name}/${palette.name}/${paper.landscape}',
-    () => renderSvg(toSvg(), 360),
+  Future<Uint8List> toImage([int width = 360]) => _images.putIfAbsent(
+    '${design.name}/${palette.name}/${style.name}/${paper.landscape}/$width',
+    () => renderSvg(toSvg(), width),
   );
 }
 

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:butterfly/widgets/feel.dart';
+import 'package:butterfly/widgets/google_hint.dart';
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/services/drive_sync.dart';
 import 'package:butterfly/services/google_auth.dart';
@@ -601,7 +602,7 @@ class _CalendarPanelState extends State<_CalendarPanel> {
               ],
             ),
             const SizedBox(height: 10),
-            if (_stop != null)
+            if (_stop != null) ...[
               Row(
                 children: [
                   const SizedBox.square(
@@ -617,8 +618,10 @@ class _CalendarPanelState extends State<_CalendarPanel> {
                     child: const Text('Abbrechen'),
                   ),
                 ],
-              )
-            else if (!state.connected) ...[
+              ),
+              const SizedBox(height: 8),
+              const GoogleWarningHint(),
+            ] else if (!state.connected) ...[
               Text(
                 tasks
                     ? 'Zeigt deine Termine aus Google Kalender. Inkaro liest '
@@ -653,7 +656,41 @@ class _CalendarPanelState extends State<_CalendarPanel> {
                     ],
                   ),
                 ),
-              if (state.events == null && state.message == null)
+              if (state.switchOn case final page?)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Das geht nur einmal und nur mit dem Google-Konto, dem '
+                        'das Projekt gehört: Seite öffnen, „Aktivieren“ '
+                        'drücken, etwa fünf Minuten warten, dann hier '
+                        '„Nochmal“.',
+                        style: quiet,
+                      ),
+                      const SizedBox(height: 10),
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          FilledButton.icon(
+                            onPressed: () => unawaited(_openPage(page)),
+                            icon: const Icon(PhosphorIconsLight.power),
+                            label: const Text('Bei Google einschalten'),
+                          ),
+                          TextButton(
+                            onPressed: () => unawaited(
+                              context.read<GoogleCalendar>().refresh(),
+                            ),
+                            child: const Text('Nochmal'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                )
+              else if (state.events == null && state.message == null)
                 for (var i = 0; i < 3; i++)
                   const Padding(
                     padding: EdgeInsets.only(bottom: 10),
@@ -710,11 +747,11 @@ class _CalendarPanelState extends State<_CalendarPanel> {
     try {
       if (link == null ||
           !await launchUrl(link, mode: LaunchMode.externalApplication)) {
-        _say('Der Termin ließ sich nicht öffnen.');
+        _say('Die Seite ließ sich nicht öffnen.');
       }
     } catch (error, stackTrace) {
       talker.warning('Google Kalender', error, stackTrace);
-      _say('Der Termin ließ sich nicht öffnen.');
+      _say('Die Seite ließ sich nicht öffnen.');
     }
   }
 }
