@@ -80,21 +80,21 @@ Die Änderungen gegenüber Butterfly sind per Vibe-Coding entstanden: Die Wünsc
 Diese Tabelle erneuert sich nach jeder Änderung von selbst.
 
 <!-- statistik:anfang -->
-Stand: 22.12.2026, gezählt ohne Leerzeilen und ohne erzeugten Code.
+Stand: 23.12.2026, gezählt ohne Leerzeilen und ohne erzeugten Code.
 
 | | |
 |---|---:|
-| Zeilen Quelltext | 145.284 |
-| Dateien | 624 |
-| Automatische Tests | 954 |
-| Seit der Abspaltung hinzugefügt | 42.143 Zeilen |
-| Seit der Abspaltung entfernt | 3.181 Zeilen |
-| Neue Dateien | 129 |
+| Zeilen Quelltext | 145.716 |
+| Dateien | 626 |
+| Automatische Tests | 957 |
+| Seit der Abspaltung hinzugefügt | 42.623 Zeilen |
+| Seit der Abspaltung entfernt | 3.190 Zeilen |
+| Neue Dateien | 131 |
 
 | Bereich | Zeilen | Anteil |
 |---|---:|---:|
-| Oberfläche und Zeichnen | 98.813 | 68 % |
-| Tests | 34.679 | 24 % |
+| Oberfläche und Zeichnen | 99.130 | 68 % |
+| Tests | 34.794 | 24 % |
 | Dateiformat | 5.703 | 4 % |
 | Anbindung an Windows und Android, Werkzeuge | 3.553 | 2 % |
 | Abgleich | 2.536 | 2 % |
