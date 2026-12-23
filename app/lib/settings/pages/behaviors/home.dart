@@ -119,6 +119,19 @@ final _behaviorsSettingsPage = SettingsLeapPage<ButterflySettings>(
               context.read<SettingsCubit>().setFlags(value.choose()),
         ),
         SettingsLeapActionSetting(
+          id: 'startSidebar',
+          displayName: (context) => 'Seitenleiste ordnen',
+          hintBuilder: (context) =>
+              'Reihenfolge und Auswahl der Bereiche auf der Startseite',
+          icon: PhosphorIconsLight.sidebar,
+          keywordsBuilder: (context) => [
+            'Bereiche',
+            'ausblenden',
+            'Startseite',
+          ],
+          onTap: showSidebarDialog,
+        ),
+        SettingsLeapActionSetting(
           displayName: (context) =>
               AppLocalizations.of(context).persistenceDocumentStates,
           hintBuilder: (context) =>

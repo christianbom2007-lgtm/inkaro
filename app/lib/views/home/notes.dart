@@ -55,6 +55,13 @@ import 'package:intl/intl.dart';
 import 'package:lw_file_system/lw_file_system.dart';
 import 'package:lw_sysapi/lw_sysapi.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:butterfly/dialogs/folder_look.dart';
+import 'package:butterfly/dialogs/sidebar.dart';
+import 'package:butterfly/models/kit.dart';
+import 'package:butterfly/models/order.dart';
+import 'package:butterfly/models/time_groups.dart';
+import 'package:butterfly/services/folder_looks.dart';
+import 'package:butterfly/views/home/leaves.dart';
 import 'package:butterfly/widgets/symbol.dart';
 import 'package:synchronized/synchronized.dart';
 
@@ -85,6 +92,25 @@ enum NotesSection {
 
   static NotesSection atStart(ButterflySettings settings) =>
       starts.firstWhere((e) => settings.hasFlag(e._flag), orElse: () => all);
+
+  /// What can be ordered in the sidebar. The folders, the papers and the trash
+  /// always stand below.
+  static const _movable = [
+    day,
+    all,
+    recent,
+    favorites,
+    unsorted,
+    highlighted,
+    tasks,
+    calendar,
+    map,
+  ];
+
+  /// The order of the sidebar and what is seen of it. A section that came with
+  /// a newer version stands at the end.
+  static List<(NotesSection, bool)> plan(Kit kit) =>
+      orderOf(kit.sections, _movable, always: const {all});
 
   String get _flag => 'start_$name';
 
@@ -833,11 +859,12 @@ class NotesHomeState extends State<NotesHome> {
     VoidCallback onTap, {
     int? count,
     double indent = 0,
+    Color? tint,
     Widget? trailing,
   }) {
     final colors = ColorScheme.of(context);
     final color = selected ? colors.onPrimaryContainer : colors.onSurface;
-    return Padding(
+    final entry = Padding(
       padding: EdgeInsets.only(left: 12 + indent, right: 12, bottom: 2),
       child: PillEntry(
         id: id,
@@ -852,7 +879,7 @@ class NotesHomeState extends State<NotesHome> {
               child: Row(
                 children: [
                   const SizedBox(width: 12),
-                  PhosphorIcon(icon, size: 22, color: color),
+                  PhosphorIcon(icon, size: 22, color: tint ?? color),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
@@ -871,6 +898,12 @@ class NotesHomeState extends State<NotesHome> {
         ),
       ),
     );
+    if (id is! NotesSection) return entry;
+    return GestureDetector(
+      onSecondaryTap: () => showSidebarDialog(context),
+      onLongPress: () => showSidebarDialog(context),
+      child: entry,
+    );
   }
 
   Widget _sidebar() {
@@ -885,13 +918,13 @@ class NotesHomeState extends State<NotesHome> {
       NotesSection.trash => _trash.length,
       _ => null,
     };
-    Widget section(NotesSection section) => _entry(
+    Widget section(NotesSection section, {int? count}) => _entry(
       section,
       section.label,
       section.icon,
       _section == section,
       () => _show(section),
-      count: countOf(section),
+      count: count ?? countOf(section),
     );
     // Material instead of a plain colour, so that touches are visible on it.
     final glass = Look.of(context)?.glass ?? false;
@@ -964,27 +997,32 @@ class NotesHomeState extends State<NotesHome> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        section(NotesSection.day),
-                        section(NotesSection.all),
-                        section(NotesSection.recent),
-                        section(NotesSection.favorites),
-                        section(NotesSection.unsorted),
-                        section(NotesSection.highlighted),
-                        BlocBuilder<ObsidianSync, ObsidianState>(
-                          builder: (_, state) => _entry(
-                            NotesSection.tasks,
-                            NotesSection.tasks.label,
-                            NotesSection.tasks.icon,
-                            _section == NotesSection.tasks,
-                            () => _show(NotesSection.tasks),
-                            count:
-                                state.tasks.length +
-                                context.watch<OwnTasks>().state.open.length +
-                                context.watch<GoogleTasks>().state.tasks.length,
-                          ),
-                        ),
-                        section(NotesSection.calendar),
-                        if (widget.remote == null) section(NotesSection.map),
+                        for (final (e, shown) in NotesSection.plan(
+                          context.watch<SettingsCubit>().state.kit,
+                        ))
+                          if (!shown ||
+                              e == NotesSection.map && widget.remote != null)
+                            const SizedBox.shrink()
+                          else if (e != NotesSection.tasks)
+                            section(e)
+                          else
+                            BlocBuilder<ObsidianSync, ObsidianState>(
+                              builder: (context, state) => section(
+                                e,
+                                count:
+                                    state.tasks.length +
+                                    context
+                                        .watch<OwnTasks>()
+                                        .state
+                                        .open
+                                        .length +
+                                    context
+                                        .watch<GoogleTasks>()
+                                        .state
+                                        .tasks
+                                        .length,
+                              ),
+                            ),
                         Padding(
                           padding: const EdgeInsets.fromLTRB(26, 10, 12, 0),
                           child: Row(
@@ -1011,7 +1049,7 @@ class NotesHomeState extends State<NotesHome> {
                           _entry(
                             _clean(folder.path),
                             folder.fileName,
-                            PhosphorIconsLight.folder,
+                            FolderLooks.of(_clean(folder.path)).symbol.icon,
                             _section == NotesSection.folder &&
                                 _folder == _clean(folder.path),
                             () =>
@@ -1020,7 +1058,18 @@ class NotesHomeState extends State<NotesHome> {
                                 (_clean(folder.path).split('/').length - 1)
                                     .clamp(0, 6) *
                                 16.0,
+                            tint: FolderLooks.of(_clean(folder.path))
+                                .color
+                                ?.color,
                             trailing: _EntityMenu(
+                              onLook: () async {
+                                await showFolderLook(
+                                  context,
+                                  _clean(folder.path),
+                                  folder.fileName,
+                                );
+                                if (mounted) setState(() {});
+                              },
                               onNewFolder: () =>
                                   _createFolder(_clean(folder.path)),
                               onRename: () => _rename(folder),
@@ -1073,11 +1122,15 @@ class NotesHomeState extends State<NotesHome> {
     );
   }
 
-  Widget _grid(List<Widget> children, {double ratio = .62}) => VelocityTilt(
+  Widget _grid(
+    List<Widget> children, {
+    double ratio = .62,
+    double widest = 210,
+  }) => VelocityTilt(
     child: GridView.builder(
       padding: const EdgeInsets.fromLTRB(28, 8, 28, 28),
       gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 210,
+        maxCrossAxisExtent: widest,
         mainAxisSpacing: 24,
         crossAxisSpacing: 24,
         childAspectRatio: ratio,
@@ -1114,12 +1167,14 @@ class NotesHomeState extends State<NotesHome> {
     if (mounted) await reload();
   }
 
+  Future<NoteData?> _load(FileSystemFile<NoteFile> file) => _read<NoteData?>(
+    file,
+    null,
+    (note) async => note.isEncrypted() ? null : note.load(),
+  );
+
   Future<void> _fanOut(FileSystemFile<NoteFile> file) => _perform(() async {
-    final note = await _read<NoteData?>(
-      file,
-      null,
-      (note) async => note.isEncrypted() ? null : note.load(),
-    );
+    final note = await _load(file);
     if (!mounted) return;
     if (note == null) {
       return _say('Dieses Notizbuch lässt sich nicht auffächern.');
@@ -1209,7 +1264,7 @@ class NotesHomeState extends State<NotesHome> {
           }
           final marked = [
             for (final (index, file) in files.indexed)
-              if (infos[index]) _card(file, view: _view),
+              if (infos[index]) file,
           ];
           return marked.isEmpty
               ? _empty(
@@ -1244,15 +1299,34 @@ class NotesHomeState extends State<NotesHome> {
               ),
       );
     }
-    return _books([for (final file in files) _card(file, view: _view)]);
+    return _books(files);
   }
+
+  CoverSize get _coverSize => CoverSize.of(context.read<SettingsCubit>().state);
 
   BookView get _view => BookView.of(context.read<SettingsCubit>().state);
 
   /// Rows of books on boards that go from one side to the other.
-  Widget _books(List<Widget> books) {
+  Widget _books(List<FileSystemFile<NoteFile>> files) {
     final view = _view;
-    if (view == BookView.covers) return _grid(books);
+    if (view == BookView.time) return _timeline(files);
+    if (view == BookView.leaves) return _leaves(files);
+    final books = [for (final file in files) _card(file, view: view)];
+    final size = CoverSize.of(context.read<SettingsCubit>().state);
+    if (view == BookView.covers) return _grid(books, widest: size.width);
+    if (view == BookView.tiles) {
+      return GridView.builder(
+        padding: const EdgeInsets.fromLTRB(28, 8, 28, 28),
+        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: 360,
+          mainAxisExtent: 80,
+          mainAxisSpacing: 12,
+          crossAxisSpacing: 12,
+        ),
+        itemCount: books.length,
+        itemBuilder: (_, index) => Appear(index: index, child: books[index]),
+      );
+    }
     if (view == BookView.list) {
       return ListView.builder(
         padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
@@ -1262,9 +1336,9 @@ class NotesHomeState extends State<NotesHome> {
     }
     final material = ShelfMaterial.of(context.read<SettingsCubit>().state);
     return LayoutBuilder(
-      builder: (context, size) {
-        const widest = 216.0;
-        final columns = math.max(1, (size.maxWidth / widest).ceil());
+      builder: (context, box) {
+        final widest = size.width + 6;
+        final columns = math.max(1, (box.maxWidth / widest).ceil());
         final empty = -books.length % columns;
         return GridView.builder(
           padding: const EdgeInsets.only(bottom: 28),
@@ -1286,6 +1360,109 @@ class NotesHomeState extends State<NotesHome> {
         );
       },
     );
+  }
+
+  /// Days and months below each other, the newest above. The line at the side
+  /// leads through all of them.
+  Widget _timeline(List<FileSystemFile<NoteFile>> files) {
+    final colors = ColorScheme.of(context);
+    final old = DateTime(1970);
+    final sorted = [
+      ...files,
+    ]..sort((a, b) => (b.lastModified ?? old).compareTo(a.lastModified ?? old));
+    final groups = inTime(sorted, (e) => e.lastModified, DateTime.now());
+    final size = CoverSize.of(context.read<SettingsCubit>().state);
+    return CustomScrollView(
+      slivers: [
+        for (final (title, files) in groups) ...[
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(28, 4, 28, 4),
+              child: Row(
+                children: [
+                  Container(
+                    width: 12,
+                    height: 12,
+                    decoration: BoxDecoration(
+                      color: colors.primary,
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: TextTheme.of(context).titleMedium,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          SliverPadding(
+            padding: const EdgeInsets.only(left: 33, right: 28),
+            sliver: DecoratedSliver(
+              decoration: BoxDecoration(
+                border: Border(
+                  left: BorderSide(color: colors.outlineVariant, width: 2),
+                ),
+              ),
+              sliver: SliverPadding(
+                padding: const EdgeInsets.fromLTRB(23, 8, 0, 24),
+                sliver: SliverGrid.builder(
+                  gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: size.width,
+                    mainAxisSpacing: 24,
+                    crossAxisSpacing: 24,
+                    childAspectRatio: .62,
+                  ),
+                  itemCount: files.length,
+                  itemBuilder: (_, i) => Appear(
+                    index: i,
+                    child: _card(files[i], view: .time),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  /// Every notebook with its pages in a row.
+  Widget _leaves(List<FileSystemFile<NoteFile>> files) => ListView.builder(
+    padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
+    itemCount: files.length,
+    itemExtent: 268,
+    itemBuilder: (_, index) {
+      final file = files[index];
+      return Column(
+        key: ValueKey(file.path),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _card(file, view: BookView.leaves),
+          Expanded(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(8, 4, 8, 20),
+              child: Leaves(
+                version: _keyOf(file),
+                read: () => _load(file),
+                onOpen: (page) {
+                  ProjectPage.openAt(file.path, page);
+                  unawaited(_open(file));
+                },
+              ),
+            ),
+          ),
+        ],
+      );
+    },
+  );
+
+  Iterable<FileSystemFile<NoteFile>> _starred() {
+    final settings = context.read<SettingsCubit>().state;
+    return _files.where((e) => settings.isStarred(e.location)).take(12);
   }
 
   Iterable<FileSystemFile<NoteFile>> _latest(int count) =>
@@ -1377,6 +1554,20 @@ class NotesHomeState extends State<NotesHome> {
                 view.icon,
                 () => view.choose(context.read<SettingsCubit>()),
               ),
+            if (_view.hasSize) ...[
+              if (_coverSize.larger case final size?)
+                (
+                  'Größere Titelblätter',
+                  PhosphorIconsLight.magnifyingGlassPlus,
+                  () => size.choose(context.read<SettingsCubit>()),
+                ),
+              if (_coverSize.smaller case final size?)
+                (
+                  'Kleinere Titelblätter',
+                  PhosphorIconsLight.magnifyingGlassMinus,
+                  () => size.choose(context.read<SettingsCubit>()),
+                ),
+            ],
           ],
         ),
       IconButton(
@@ -1524,6 +1715,10 @@ class NotesHomeState extends State<NotesHome> {
                                           for (final file in _latest(6))
                                             _card(file),
                                         ],
+                                        favorites: [
+                                          for (final file in _starred())
+                                            _card(file),
+                                        ],
                                       ),
                                       NotesSection.stationery => _stationery(),
                                       NotesSection.map => NoteMap(
@@ -1588,7 +1783,13 @@ String _date(DateTime time) =>
 
 class _EntityMenu extends StatelessWidget {
   final VoidCallback onRename, onMove, onDelete;
-  final VoidCallback? onStar, onNewFolder, onVersions, onFan, onCover, onSelect;
+  final VoidCallback? onStar,
+      onNewFolder,
+      onVersions,
+      onFan,
+      onCover,
+      onSelect,
+      onLook;
   final bool starred;
   const _EntityMenu({
     required this.onRename,
@@ -1600,6 +1801,7 @@ class _EntityMenu extends StatelessWidget {
     this.onFan,
     this.onCover,
     this.onSelect,
+    this.onLook,
     this.starred = false,
   });
 
@@ -1621,6 +1823,8 @@ class _EntityMenu extends StatelessWidget {
       ),
     if (onFan != null) ('Seiten auffächern', PhosphorIconsLight.cards, onFan!),
     if (onCover != null) ('Titelblatt', PhosphorIconsLight.image, onCover!),
+    if (onLook != null)
+      ('Farbe und Symbol', PhosphorIconsLight.palette, onLook!),
     ('Umbenennen', PhosphorIconsLight.pencilSimple, onRename),
     ('Verschieben', PhosphorIconsLight.folderOpen, onMove),
     if (onVersions != null)
@@ -1705,7 +1909,7 @@ class _NoteCard extends StatelessWidget {
       color: colors.surfaceContainerHigh,
       clipBehavior: worn ? Clip.none : Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        borderRadius: view == BookView.list
+        borderRadius: view.isRow
             ? BorderRadius.circular(4)
             : shelf
             ? const BorderRadius.horizontal(right: Radius.circular(4))
@@ -1740,7 +1944,7 @@ class _NoteCard extends StatelessWidget {
                   InkWell(onTap: () => _open(cover, snapshot.data)),
             ),
           ),
-          if (view != BookView.list)
+          if (!view.isRow)
             Positioned(
               top: 2,
               right: 2,
@@ -1758,7 +1962,7 @@ class _NoteCard extends StatelessWidget {
         ) &&
         motion(context, 1) != Duration.zero;
     final cover = _cover(context, snapshot);
-    if (view == BookView.list) return cover;
+    if (view.isRow) return cover;
     if (shelf) {
       return Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -1797,7 +2001,7 @@ class _NoteCard extends StatelessWidget {
       },
       child: Stack(
         clipBehavior: Clip.none,
-        fit: view == BookView.list ? StackFit.loose : StackFit.expand,
+        fit: view.isRow ? StackFit.loose : StackFit.expand,
         children: [_content(context), _mark(context)],
       ),
     ),
@@ -1807,7 +2011,7 @@ class _NoteCard extends StatelessWidget {
   Widget _mark(BuildContext context) {
     final colors = ColorScheme.of(context);
     // A little outside, so that it does not touch the cover and the name.
-    final out = view == BookView.list ? 0.0 : 7.0;
+    final out = view.isRow ? 0.0 : 7.0;
     return Positioned(
       left: -out,
       right: -out,
@@ -1824,9 +2028,7 @@ class _NoteCard extends StatelessWidget {
               border: Border.all(color: colors.primary, width: 2),
             ),
             child: Align(
-              alignment: view == BookView.list
-                  ? Alignment.centerLeft
-                  : Alignment.topLeft,
+              alignment: view.isRow ? Alignment.centerLeft : Alignment.topLeft,
               child: Padding(
                 padding: const EdgeInsets.all(12),
                 child: AnimatedScale(
@@ -1884,14 +2086,20 @@ class _NoteCard extends StatelessWidget {
             ],
           ),
         ),
-        if (view != BookView.list) menu,
+        if (!view.isRow) menu,
       ],
     );
-    if (view == BookView.list) {
+    if (view.isRow) {
       return FutureBuilder(
         future: info,
         builder: (context, snapshot) => Material(
-          type: MaterialType.transparency,
+          type: view == BookView.tiles
+              ? MaterialType.canvas
+              : MaterialType.transparency,
+          color: view == BookView.tiles ? colors.surfaceContainer : null,
+          borderRadius: view == BookView.tiles
+              ? BorderRadius.circular(12)
+              : null,
           child: InkWell(
             borderRadius: BorderRadius.circular(12),
             onTap: () => _open(context, snapshot.data),
@@ -1899,12 +2107,15 @@ class _NoteCard extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(8, 7, 0, 7),
               child: Row(
                 children: [
-                  SizedBox(
-                    width: 38,
-                    height: 52,
-                    child: IgnorePointer(child: _book(context, snapshot)),
-                  ),
-                  const SizedBox(width: 16),
+                  // Its pages stand right below.
+                  if (view != BookView.leaves) ...[
+                    SizedBox(
+                      width: 38,
+                      height: 52,
+                      child: IgnorePointer(child: _book(context, snapshot)),
+                    ),
+                    const SizedBox(width: 16),
+                  ],
                   Expanded(child: label),
                   LiquidHeart(
                     filled: starred,

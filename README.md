@@ -110,6 +110,7 @@ Mindmaps, ER-Modelle und Tabellen lassen sich mit der Schrift zusammen verschieb
 - Ältere Fassungen ansehen und zurückholen, Papierkorb für Gelöschtes
 - Notizbücher zusätzlich als lesbare PDFs in Google Drive und im Obsidian-Vault
 - Seiten oder ganze Notizbücher als PDF oder Bild ausgeben, mit wählbarer Dateigröße
+- Abgabe als PDF: gewählte Seiten mit Name, Matrikelnummer, Fach und Seitenzahl im Kopf, Dateiname nach eigenem Muster, dunkle Blätter auf Wunsch weiß
 
 ### So, wie es dir gefällt
 
@@ -120,7 +121,9 @@ Mindmaps, ER-Modelle und Tabellen lassen sich mit der Schrift zusammen verschieb
 - 82 Titelblätter für Schulfächer und Studiengänge, jedes in fünf Stilen: flächig, Tafel, Blaupause, Scherenschnitt und Siebdruck
 - Auf der Startseite liegt jedes Notizbuch mit seiner ersten Seite, einer anderen Seite, einem eigenen Bild oder einem gestalteten Titelblatt
 - Achtzehn Farbwelten aus je drei Farben, hell und dunkel, dazu eine frei wählbare Hauptfarbe
-- Sechs Stile für die Startseite, von flachen Titelblättern über eine schlichte Liste bis zum Regal
+- Sechs Ansichten für die Startseite: flache Titelblätter in drei Größen, Regal, Kacheln, Liste, Zeitstrahl nach Tagen und Monaten, Seitenvorschau mit allen Blättern eines Notizbuchs in einer Reihe
+- Seitenleiste und Tagesseite lassen sich ordnen, was man nicht braucht, blendet man aus. Ordner bekommen eine Farbe und ein Symbol
+- Eigene Farben für Titelblätter mischen, mit Vorschau
 - Baukasten für die Leisten: am Griff an jeden Rand oder frei auf das Blatt ziehen, verschmelzen, beim Schreiben ausweichen lassen, Rundung, Farben und Knöpfe selbst bestimmen. Acht Vorlagen als Anfang
 - Jede Farbe der Oberfläche einzeln wählen oder an eine andere koppeln, eigene Farbwelten auch aus einem Foto, vier Symbolstile, Tempo der Bewegungen. Text bleibt dabei immer lesbar, und das Logo trägt die gewählte Farbe
 - Eigene Designs unter einem Namen speichern, in der Notiz wechseln und als Datei, Link oder QR-Code weitergeben. Ein fremdes Design wird geprüft und erst gezeigt, bevor sich etwas ändert

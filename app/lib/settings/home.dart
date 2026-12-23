@@ -1,3 +1,4 @@
+import 'package:butterfly/dialogs/sidebar.dart';
 import 'package:butterfly/views/quick_bar.dart';
 import 'package:butterfly/dialogs/quick.dart';
 import 'package:butterfly/widgets/backdrop.dart';

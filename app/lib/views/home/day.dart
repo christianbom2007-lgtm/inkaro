@@ -2,6 +2,10 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:butterfly/dialogs/calendars.dart';
+import 'package:butterfly/dialogs/sidebar.dart';
+import 'package:butterfly/models/kit.dart';
+import 'package:butterfly/models/order.dart';
+import 'package:butterfly/views/home/deadlines.dart';
 import 'package:butterfly/services/all_events.dart';
 import 'package:butterfly/services/own_events.dart';
 import 'package:butterfly/views/home/calendar.dart';
@@ -61,11 +65,31 @@ class DayPanel extends StatelessWidget {
   }
 }
 
+/// The fields of the day page. Greeting and days always stand above.
+enum DayPart {
+  weather('Wetter', PhosphorIconsLight.cloudSun),
+  calendar('Kalender', PhosphorIconsLight.calendarBlank),
+  tasks('Aufgaben', PhosphorIconsLight.checkSquare),
+  recent('Weiterschreiben', PhosphorIconsLight.clockCounterClockwise),
+  deadlines('Fristen', PhosphorIconsLight.hourglassMedium),
+  favorites('Favoriten', PhosphorIconsLight.heart);
+
+  final String label;
+  final PhosphorIconData icon;
+  const DayPart(this.label, this.icon);
+
+  static List<(DayPart, bool)> plan(Kit kit) => orderOf(
+    kit.dayParts,
+    values,
+    hiddenAtFirst: const {deadlines, favorites},
+  );
+}
+
 /// The day at a glance: weather, calendar, tasks and the last notebooks.
 class DayView extends StatefulWidget {
   final VoidCallback onTasks, onSheet;
   final VoidCallback? onCalendar;
-  final List<Widget> recent;
+  final List<Widget> recent, favorites;
   final DateTime Function() now;
   const DayView({
     super.key,
@@ -73,6 +97,7 @@ class DayView extends StatefulWidget {
     required this.onSheet,
     this.onCalendar,
     this.recent = const [],
+    this.favorites = const [],
     this.now = DateTime.now,
   });
 
@@ -133,59 +158,78 @@ class _DayViewState extends State<DayView> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  Widget _row(String title, List<Widget> books) => DayPanel(
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: TextTheme.of(context).titleMedium),
+        const SizedBox(height: 14),
+        SizedBox(
+          height: 224,
+          child: SideFade(
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: books.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 16),
+              itemBuilder: (_, i) => SizedBox(width: 128, child: books[i]),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+
+  /// Null if there is nothing to show.
+  Widget? _panel(DayPart part, DateTime day) => switch (part) {
+    DayPart.weather => WeatherPanel(day: day, now: _now),
+    DayPart.calendar => _CalendarPanel(
+      day: day,
+      now: _now,
+      onAll: widget.onCalendar,
+    ),
+    DayPart.tasks => DayPanel(
+      padding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
+      child: TasksView.brief(onAll: widget.onTasks),
+    ),
+    DayPart.recent when widget.recent.isNotEmpty => _row(
+      'Weiterschreiben',
+      widget.recent,
+    ),
+    DayPart.favorites when widget.favorites.isNotEmpty => _row(
+      'Favoriten',
+      widget.favorites,
+    ),
+    DayPart.deadlines => DeadlinesPanel(today: dayOf(_now)),
+    _ => null,
+  };
+
   @override
   Widget build(BuildContext context) {
     final today = dayOf(_now);
     final day = DateTime(today.year, today.month, today.day + _ahead);
-    final texts = TextTheme.of(context);
     final head = _Head(
       now: _now,
       today: today,
       ahead: _ahead,
       onSheet: widget.onSheet,
     );
-    final weather = Appear(
-      index: 2,
-      child: WeatherPanel(day: day, now: _now),
-    );
-    final calendar = Appear(
-      index: 3,
-      child: _CalendarPanel(day: day, now: _now, onAll: widget.onCalendar),
-    );
-    final tasks = Appear(
-      index: 4,
-      child: DayPanel(
-        padding: const EdgeInsets.fromLTRB(20, 16, 12, 8),
-        child: TasksView.brief(onAll: widget.onTasks),
-      ),
-    );
-    final recent = widget.recent.isEmpty
-        ? const SizedBox.shrink()
-        : Appear(
-            index: 5,
-            child: DayPanel(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Weiterschreiben', style: texts.titleMedium),
-                  const SizedBox(height: 14),
-                  SizedBox(
-                    height: 224,
-                    child: SideFade(
-                      child: ListView.separated(
-                        scrollDirection: Axis.horizontal,
-                        itemCount: widget.recent.length,
-                        separatorBuilder: (_, _) => const SizedBox(width: 16),
-                        itemBuilder: (_, i) =>
-                            SizedBox(width: 128, child: widget.recent[i]),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
+    final plan = [
+      for (final (part, shown) in DayPart.plan(
+        context.watch<SettingsCubit>().state.kit,
+      ))
+        if (shown) part,
+    ];
+    final panels = [for (final part in plan) ?_panel(part, day)];
     const gap = SizedBox(height: 16, width: 16);
+    List<Widget> stack(Iterable<Widget> panels) => [
+      for (final (index, panel) in panels.indexed) ...[
+        if (index > 0) gap,
+        panel,
+      ],
+    ];
+    // Two columns are filled like a snake, so that what comes first stays above
+    // and neighbours stay close.
+    bool isLeft(int index) => index % 4 == 0 || index % 4 == 3;
     return LayoutBuilder(
       builder: (context, size) {
         final side = max(16.0, (size.maxWidth - 1320) / 2);
@@ -204,30 +248,47 @@ class _DayViewState extends State<DayView> with WidgetsBindingObserver {
               ),
             ),
             gap,
-            if (size.maxWidth >= 840)
+            if (size.maxWidth >= 840 && panels.length > 1)
               Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
                     flex: 6,
-                    child: Column(children: [weather, gap, recent]),
+                    child: Column(
+                      children: stack([
+                        for (final (i, panel) in panels.indexed)
+                          if (isLeft(i))
+                            Appear(key: panel.key, index: 2 + i, child: panel),
+                      ]),
+                    ),
                   ),
                   gap,
                   Expanded(
                     flex: 5,
-                    child: Column(children: [calendar, gap, tasks]),
+                    child: Column(
+                      children: stack([
+                        for (final (i, panel) in panels.indexed)
+                          if (!isLeft(i))
+                            Appear(key: panel.key, index: 2 + i, child: panel),
+                      ]),
+                    ),
                   ),
                 ],
               )
-            else ...[
-              weather,
-              gap,
-              calendar,
-              gap,
-              tasks,
-              gap,
-              recent,
-            ],
+            else
+              ...stack([
+                for (final (i, panel) in panels.indexed)
+                  Appear(key: panel.key, index: 2 + i, child: panel),
+              ]),
+            const SizedBox(height: 8),
+            Align(
+              alignment: Alignment.centerRight,
+              child: TextButton.icon(
+                onPressed: () => showDayPartsDialog(context),
+                icon: const PhosphorIcon(PhosphorIconsLight.squaresFour),
+                label: const Text('Tagesseite ordnen'),
+              ),
+            ),
           ],
         );
       },

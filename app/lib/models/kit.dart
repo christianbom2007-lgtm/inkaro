@@ -124,6 +124,13 @@ class Kit {
   final Backdrop backdrop;
   final double backdropStrength;
 
+  /// The sidebar of the start page in the order somebody gave it, a minus
+  /// before what is hidden. Empty as long as nobody changed it.
+  final List<String> sections;
+
+  /// The same for the fields of the day page.
+  final List<String> dayParts;
+
   const Kit({
     this.look = BarLook.filled,
     this.writing = WhileWriting.stay,
@@ -148,6 +155,8 @@ class Kit {
     this.tabs = false,
     this.backdrop = Backdrop.plain,
     this.backdropStrength = .4,
+    this.sections = const [],
+    this.dayParts = const [],
   });
 
   static const radiusRange = (0.0, 28.0);
@@ -212,6 +221,8 @@ class Kit {
         0,
         1,
       ), usual.backdropStrength),
+      sections: _names(json['sections']),
+      dayParts: _names(json['dayParts']),
       upright: flag('upright', usual.upright),
       folded: flag('folded', usual.folded),
       handle: flag('handle', usual.handle),
@@ -263,8 +274,18 @@ class Kit {
       if (dark.isNotEmpty) 'dark': writeTints(dark),
       if (!_sameButtons(buttons))
         'buttons': [for (final button in buttons) button.name],
+      if (sections.isNotEmpty) 'sections': sections,
+      if (dayParts.isNotEmpty) 'dayParts': dayParts,
     };
   }
+
+  static List<String> _names(Object? json) => [
+    if (json is List)
+      for (final name in json.take(24))
+        if (name is String && _section.hasMatch(name)) name,
+  ];
+
+  static final _section = RegExp(r'^-?[a-z]{1,20}$');
 
   static bool _sameButtons(List<TitleButton> buttons) =>
       buttons.length == TitleButton.values.length &&
@@ -304,6 +325,8 @@ class Kit {
     bool? tabs,
     Backdrop? backdrop,
     double? backdropStrength,
+    List<String>? sections,
+    List<String>? dayParts,
   }) => Kit(
     look: look ?? this.look,
     writing: writing ?? this.writing,
@@ -328,6 +351,8 @@ class Kit {
     tabs: tabs ?? this.tabs,
     backdrop: backdrop ?? this.backdrop,
     backdropStrength: backdropStrength ?? this.backdropStrength,
+    sections: sections ?? this.sections,
+    dayParts: dayParts ?? this.dayParts,
   );
 }
 

@@ -196,6 +196,7 @@ class _CoverDialogState extends State<CoverDialog> {
             const SizedBox(height: 8),
             PaletteChips(
               selected: _palette,
+              style: _style,
               onSelected: (palette) => setState(() => _palette = palette),
             ),
             const SizedBox(height: 12),

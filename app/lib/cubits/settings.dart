@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:butterfly/services/folder_looks.dart';
 import 'package:butterfly/models/dark_hours.dart';
 import 'package:butterfly/models/design.dart';
 import 'package:butterfly/models/kit.dart';
@@ -1828,6 +1829,7 @@ class SettingsCubit(SharedPreferences prefs)
     to = _normalizeHistoryLocation(to);
     if (from.isLocal && to.isLocal && !from.absolute && !to.absolute) {
       await moveOlderVersions(from.path, to.path, folder: directory);
+      if (directory) await FolderLooks.moved(from.path, to.path);
     }
     var changed = false;
     final history = state.history.map((location) {

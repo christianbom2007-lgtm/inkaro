@@ -1,4 +1,6 @@
 import 'package:butterfly/dialogs/new_notebook.dart';
+import 'package:butterfly/models/cover.dart';
+import 'package:butterfly/services/favorites.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -34,4 +36,36 @@ void main() {
       }
     });
   }
+
+  testWidgets('eigene Farben sind gleich ausgewählt', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    addTearDown(() => Favorites.current.value = const Favorites());
+    CoverPalette? chosen;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: PaletteChips(
+            selected: CoverPalette.inkaro,
+            onSelected: (e) => chosen = e,
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Eigene Farben'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Farben mischen'));
+    await tester.enterText(find.byType(TextField), 'Meine');
+    await tester.tap(find.text('Farben speichern'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(chosen?.name, 'Meine');
+    expect(chosen?.ground, isNot(CoverPalette.inkaro.ground));
+    expect(find.text('Meine'), findsOneWidget);
+    await tester.tap(find.byTooltip('Farben ändern'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Löschen'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(chosen, CoverPalette.inkaro);
+    expect(find.text('Meine'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }

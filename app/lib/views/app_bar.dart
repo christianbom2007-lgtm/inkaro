@@ -22,6 +22,7 @@ import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/cubits/transform.dart';
 import 'package:butterfly/dialogs/collaboration/dialog.dart';
 import 'package:butterfly/dialogs/export/batch.dart';
+import 'package:butterfly/dialogs/hand_in.dart';
 import 'package:butterfly/dialogs/versions.dart';
 import 'package:butterfly/helpers/brightness.dart';
 import 'package:butterfly/services/import.dart';
@@ -1108,6 +1109,14 @@ class MainPopupMenu extends StatelessWidget {
                                 ),
                                 child: const Text('Ganzes Notizbuch als PDF'),
                               ),
+                              if (loaded)
+                                MenuItemButton(
+                                  leadingIcon: const PhosphorIcon(
+                                    PhosphorIconsLight.checks,
+                                  ),
+                                  onPressed: () => showHandInDialog(context),
+                                  child: const Text('Abgabe als PDF'),
+                                ),
                               MenuItemButton(
                                 leadingIcon: const PhosphorIcon(
                                   PhosphorIconsLight.notebook,

@@ -15,6 +15,7 @@ import 'package:butterfly/services/own_tasks.dart';
 import 'package:butterfly/services/weather.dart';
 import 'package:butterfly/views/home/day.dart';
 import 'package:butterfly/views/home/sky.dart';
+import 'package:butterfly/views/home/weather.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -259,6 +260,42 @@ void main() {
     await tester.tapAt(spot);
     await tester.pump();
     expect(find.text('Ab 15 Uhr Regen.'), findsOneWidget);
+  });
+
+  testWidgets('die Felder lassen sich ordnen und ausblenden', (tester) async {
+    await open(tester);
+    expect(find.text('Fristen'), findsNothing);
+    final settings = tester.element(find.byType(DayView)).read<SettingsCubit>();
+    await settings.changeKit(
+      (kit) => kit.copyWith(dayParts: ['deadlines', 'tasks', '-weather', 'x']),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.byType(WeatherPanel), findsNothing);
+    expect(find.text('Fristen'), findsOneWidget);
+    expect(find.text('Tag'), findsOneWidget);
+    expect(DayPart.plan(settings.state.kit).map((e) => e.$1), [
+      DayPart.deadlines,
+      DayPart.tasks,
+      DayPart.weather,
+      DayPart.calendar,
+      DayPart.recent,
+      DayPart.favorites,
+    ]);
+    await picture(tester, 'tag_geordnet');
+    await tester.scrollUntilVisible(
+      find.text('Tagesseite ordnen'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(find.text('Tagesseite ordnen'));
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(find.text('Wie am Anfang'));
+    await tester.pump(const Duration(seconds: 1));
+    expect(settings.state.kit.dayParts, isEmpty);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(minutes: 1));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('erklärt sich ohne Google und ohne Ort', (tester) async {

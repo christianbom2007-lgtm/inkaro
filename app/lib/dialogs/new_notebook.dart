@@ -1,3 +1,4 @@
+import 'package:butterfly/dialogs/palette.dart';
 import 'package:butterfly/helpers/device_role.dart';
 import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/api/file_system.dart';
@@ -8,6 +9,7 @@ import 'package:butterfly/models/defaults.dart';
 import 'package:butterfly/models/paper.dart';
 import 'package:butterfly/services/favorites.dart';
 import 'package:butterfly/services/note_cover.dart';
+import 'package:butterfly/widgets/symbol.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lw_file_system/lw_file_system.dart';
@@ -132,6 +134,8 @@ class _NewNotebookDialogState extends State<NewNotebookDialog> {
             const SizedBox(height: 8),
             PaletteChips(
               selected: _palette,
+              design: _design,
+              style: _style,
               onSelected: (palette) => setState(() => _palette = palette),
             ),
             const SizedBox(height: 12),
@@ -180,26 +184,62 @@ class _NewNotebookDialogState extends State<NewNotebookDialog> {
 class PaletteChips extends StatelessWidget {
   final CoverPalette selected;
   final ValueChanged<CoverPalette> onSelected;
+
+  /// What own colours are tried on.
+  final CoverDesign? design;
+  final CoverStyle? style;
   const PaletteChips({
     super.key,
     required this.selected,
     required this.onSelected,
+    this.design,
+    this.style,
   });
 
+  Future<void> _mix(BuildContext context, [CoverPalette? old]) async {
+    final palette = await showPaletteDialog(
+      context,
+      start: old ?? selected,
+      old: old,
+      design: design,
+      style: style,
+    );
+    if (palette != null && context.mounted) onSelected(palette);
+  }
+
   @override
-  Widget build(BuildContext context) => Wrap(
-    spacing: 8,
-    runSpacing: 8,
-    children: [
-      for (final palette in CoverPalette.all)
-        ChoiceChip(
-          label: Text(palette.name),
-          avatar: _Swatch(palette),
-          showCheckmark: false,
-          selected: palette == selected,
-          onSelected: (_) => onSelected(palette),
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: Favorites.current,
+    builder: (context, favorites, _) => Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        for (final palette in favorites.own)
+          InputChip(
+            label: Text(palette.name),
+            avatar: _Swatch(palette),
+            showCheckmark: false,
+            selected: palette == selected,
+            onSelected: (_) => onSelected(palette),
+            deleteIcon: const PhosphorIcon(PhosphorIconsLight.pencilSimple),
+            deleteButtonTooltipMessage: 'Farben ändern',
+            onDeleted: () => _mix(context, palette),
+          ),
+        for (final palette in CoverPalette.all)
+          ChoiceChip(
+            label: Text(palette.name),
+            avatar: _Swatch(palette),
+            showCheckmark: false,
+            selected: palette == selected,
+            onSelected: (_) => onSelected(palette),
+          ),
+        ActionChip(
+          avatar: const PhosphorIcon(PhosphorIconsLight.plus),
+          label: const Text('Eigene Farben'),
+          onPressed: () => _mix(context),
         ),
-    ],
+      ],
+    ),
   );
 }
 

@@ -1,14 +1,57 @@
+import 'dart:convert';
 import 'dart:math';
+import 'dart:ui' show Color;
 
 import 'package:butterfly/dialogs/new_notebook.dart';
 import 'package:butterfly/models/cover.dart';
 import 'package:butterfly/models/cover_art.dart';
 import 'package:butterfly/models/paper.dart';
+import 'package:butterfly/services/favorites.dart';
 import 'package:butterfly_api/butterfly_api.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:xml/xml.dart';
 
 void main() {
+  test('eigene Farben überstehen das Speichern, Fremdes fällt weg', () {
+    final palette = CoverPalette.own('Mein\nBlau ', const [
+      Color(0xFF000001),
+      Color(0xFFABCDEF),
+      Color(0x80FFFFFF),
+      Color(0xFF123456),
+    ])!;
+    expect(palette.colors, ['#000001', '#abcdef', '#ffffff', '#123456']);
+    expect(palette.name, 'MeinBlau');
+    expect(Favorites.readOwn(jsonEncode([palette])), [palette]);
+    for (final junk in [
+      null,
+      '{',
+      '{}',
+      '[7,[1,2,3,4,5],["a","#fff","#fff","#fff","#fff"]]',
+      '[["a","#000000","#000000","#000000","url(#x)"]]',
+      '[["a","#000000","#000000","#000000","#000000\\n"]]',
+    ]) {
+      expect(Favorites.readOwn(junk), isEmpty, reason: junk);
+    }
+  });
+
+  test('eigene Farben anlegen, ändern und löschen', () async {
+    SharedPreferences.setMockInitialValues({});
+    addTearDown(() => Favorites.current.value = const Favorites());
+    CoverPalette mix(String name) =>
+        CoverPalette.own(name, List.filled(4, const Color(0xFF112233)))!;
+    await Favorites.current.value.replaceOwn(null, mix('A'));
+    await Favorites.current.value.replaceOwn(null, mix('B'));
+    await Favorites.current.value.copyWith(palette: mix('A')).save();
+    await Favorites.current.value.replaceOwn(mix('A'), mix('C'));
+    Favorites.load(await SharedPreferences.getInstance());
+    expect(Favorites.current.value.own, [mix('C'), mix('B')]);
+    expect(Favorites.current.value.palette, mix('C'));
+    await Favorites.current.value.replaceOwn(mix('C'), null);
+    expect(Favorites.current.value.own, [mix('B')]);
+    expect(Favorites.current.value.palette, CoverPalette.inkaro);
+  });
+
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('Titelblätter sind gültig und verschieden', () {

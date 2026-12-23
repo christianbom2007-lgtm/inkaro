@@ -20,6 +20,8 @@ void main() {
         Part.symbol: const Tint.like(Part.accent, -20),
       },
       buttons: [TitleButton.scan],
+      sections: ['all', '-map'],
+      dayParts: ['tasks', '-weather'],
     );
     expect(Kit.parse(own.toString()), own);
     expect(own.copyWith(place: () => null, bars: {}).bars, isEmpty);
@@ -42,13 +44,15 @@ void main() {
     }
     final kit = Kit.parse(
       '{"radius":9000,"inset":-5,"shadow":99,"place":[-3,7],'
-      '"buttons":["scan","scan","hack"],"extra":{"a":1}}',
+      '"buttons":["scan","scan","hack"],"extra":{"a":1},'
+      '"sections":["day","-map","../x",7,"<b>"]}',
     );
     expect(kit.radius, Kit.radiusRange.$2);
     expect(kit.inset, 0);
     expect(kit.shadow, Kit.shadowRange.$2);
     expect(kit.place, (0.0, 1.0));
     expect(kit.buttons, [TitleButton.scan]);
+    expect(kit.sections, ['day', '-map']);
     expect(kit.toString(), isNot(contains('extra')));
   });
 

@@ -2,7 +2,9 @@ import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
+import 'dart:ui' show Color;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:butterfly/models/cover_art.dart';
 import 'package:butterfly/models/cover_motifs.dart';
 import 'package:butterfly/models/paper.dart';
@@ -14,6 +16,46 @@ import 'package:flutter_svg/flutter_svg.dart';
 class CoverPalette {
   final String name, ground, shape, accent, ink;
   const CoverPalette(this.name, this.ground, this.shape, this.accent, this.ink);
+
+  static const maxName = 24;
+  static final _hex = RegExp(r'^#[0-9a-f]{6}$');
+
+  /// Own colours. Null if they are not four plain ones, because they end up in
+  /// a picture that is read again.
+  static CoverPalette? own(String name, List<Color> colors) =>
+      parse([name, for (final color in colors) _hexOf(color)]);
+
+  static String _hexOf(Color color) =>
+      '#${(color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
+
+  static CoverPalette? parse(Object? json) {
+    if (json is! List || json.length != 5 || json.any((e) => e is! String)) {
+      return null;
+    }
+    final [name, ...colors] = json.cast<String>();
+    if (!colors.every(_hex.hasMatch)) return null;
+    final short = String.fromCharCodes(
+      name.runes.where((e) => e >= 0x20 && e != 0x7F).take(maxName),
+    ).trim();
+    return CoverPalette(
+      short.isEmpty ? 'Eigene' : short,
+      colors[0],
+      colors[1],
+      colors[2],
+      colors[3],
+    );
+  }
+
+  List<String> get colors => [ground, shape, accent, ink];
+
+  List<String> toJson() => [name, ...colors];
+
+  @override
+  bool operator ==(Object other) =>
+      other is CoverPalette && listEquals(toJson(), other.toJson());
+
+  @override
+  int get hashCode => Object.hashAll(toJson());
 
   static const inkaro = CoverPalette(
     'Inkaro',
@@ -763,7 +805,7 @@ class Cover {
 
   /// A small picture for lists.
   Future<Uint8List> toImage([int width = 360]) => _images.putIfAbsent(
-    '${design.name}/${palette.name}/${style.name}/${paper.landscape}/$width',
+    '${design.name}/${palette.colors.join()}/${style.name}/${paper.landscape}/$width',
     () => renderSvg(toSvg(), width),
   );
 }

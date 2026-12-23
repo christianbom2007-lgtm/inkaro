@@ -37,6 +37,7 @@ import 'package:butterfly/views/files/recent.dart';
 import 'package:butterfly/views/files/view.dart';
 import 'package:butterfly/views/home/calendar.dart';
 import 'package:butterfly/views/home/day.dart';
+import 'package:butterfly/views/home/leaves.dart';
 import 'package:butterfly/views/home/notes.dart';
 import 'package:butterfly/views/home/page.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -559,6 +560,72 @@ void main() {
     await settle(tester);
     expect(find.byType(ShelfBook), findsNWidgets(books.length));
     expect(PageEffect.sky.isOn(settings.state), isFalse);
+  });
+
+  testWidgets('jede Ansicht zeigt alle Notizbücher, auch groß und klein', (
+    tester,
+  ) async {
+    await openHome(tester, const Size(1280, 860), books: books);
+    final settings = tester
+        .element(find.byType(HomePage))
+        .read<SettingsCubit>();
+    for (final view in BookView.values) {
+      view.choose(settings);
+      await settle(tester);
+      expect(BookView.of(settings.state), view);
+      expect(tester.takeException(), isNull, reason: view.label);
+      expect(find.text('Analysis'), findsWidgets, reason: view.label);
+      await picture(tester, 'ansicht_${view.name}');
+    }
+    expect(find.byType(Leaves), findsWidgets);
+    BookView.time.choose(settings);
+    await settle(tester);
+    expect(find.text('Ohne Datum'), findsOneWidget);
+    for (final size in CoverSize.values) {
+      size.choose(settings);
+      await settle(tester);
+      expect(CoverSize.of(settings.state), size);
+      expect(tester.takeException(), isNull, reason: size.name);
+    }
+    await tester.tap(find.byTooltip('Ansicht'));
+    await settle(tester);
+    expect(find.text('Größere Titelblätter'), findsNothing);
+    await tester.tap(find.text('Kleinere Titelblätter'));
+    await settle(tester);
+    expect(CoverSize.of(settings.state), CoverSize.medium);
+  });
+
+  testWidgets('die Seitenleiste lässt sich ordnen', (tester) async {
+    await openHome(tester, const Size(1280, 860));
+    final settings = tester
+        .element(find.byType(HomePage))
+        .read<SettingsCubit>();
+    await tester.longPress(find.text('Landkarte'));
+    await settle(tester);
+    expect(find.text('Seitenleiste ordnen'), findsOneWidget);
+    await picture(tester, 'seitenleiste');
+    final map = find.ancestor(
+      of: find.text('Landkarte'),
+      matching: find.byType(ListTile),
+    );
+    await tester.ensureVisible(map);
+    await tester.tap(find.descendant(of: map, matching: find.byType(Switch)));
+    await settle(tester);
+    expect(settings.state.kit.sections, contains('-map'));
+    await tester.tap(find.text('Fertig'));
+    await settle(tester);
+    expect(find.text('Landkarte'), findsNothing);
+    // What is in use stays there, whatever the stored order says.
+    await settings.changeKit(
+      (kit) => kit.copyWith(sections: ['calendar', '-all', 'fremd']),
+    );
+    await settle(tester);
+    expect(find.text('Landkarte'), findsOneWidget);
+    expect(
+      tester.getTopLeft(find.text('Kalender')).dy,
+      lessThan(tester.getTopLeft(find.text('Tagesseite')).dy),
+    );
+    expect(NotesSection.plan(settings.state.kit)[1], (NotesSection.all, true));
   });
 
   testWidgets('ein Schalter nimmt alle Effekte weg und bringt sie zurück', (

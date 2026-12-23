@@ -18,6 +18,7 @@ import 'package:butterfly/widgets/look.dart';
 import 'package:butterfly/widgets/focus_ring.dart';
 import 'package:butterfly/widgets/motion.dart';
 import 'package:butterfly/services/favorites.dart';
+import 'package:butterfly/services/folder_looks.dart';
 import 'package:butterfly/services/drive_sync.dart';
 import 'package:butterfly/services/google_calendar.dart';
 import 'package:butterfly/services/google_mirror.dart';
@@ -77,6 +78,7 @@ Future<void> main([List<String> args = const []]) async {
 
   final prefs = await SharedPreferences.getInstance();
   Favorites.load(prefs);
+  FolderLooks.load(prefs);
   final settingsCubit = SettingsCubit(prefs)..followClock();
   unawaited(OwnPicture.loadAll());
   await connectionEncryptionPasswordStorage.preload(

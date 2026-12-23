@@ -2,6 +2,10 @@
 <resources>
     <string name="tages_widget">Termine von heute und den nächsten Tagen</string>
     <string name="aufgaben_widget">Offene Aufgaben ansehen, abhaken, ändern und anlegen</string>
+    <string name="frist_widget">Die nächste Frist und wie viele Tage noch bleiben</string>
+    <string name="monat_widget">Der Monat auf einen Blick, Tage mit Terminen sind markiert</string>
+    <string name="start_widget">Neues Notizbuch, Tagesseite, Kalender und Suche mit einem Tipp</string>
+    <string name="zuletzt_widget">Die zuletzt bearbeiteten Notizbücher direkt öffnen</string>
 
     <style name="AufgabeFenster" parent="@android:style/Theme.Material.Dialog.NoActionBar">
         <item name="android:windowBackground">@drawable/aufgaben_fenster</item>

@@ -11,25 +11,41 @@ import 'package:butterfly/widgets/symbol.dart';
 enum BookView {
   shelf('Regal', PhosphorIconsLight.books),
   covers('Titelblätter', PhosphorIconsLight.squaresFour),
-  list('Liste', PhosphorIconsLight.listBullets);
+  tiles('Kacheln', PhosphorIconsLight.gridNine),
+  list('Liste', PhosphorIconsLight.listBullets),
+  time('Zeitstrahl', PhosphorIconsLight.clockCounterClockwise),
+  leaves('Seitenvorschau', PhosphorIconsLight.files);
 
   final String label;
   final IconData icon;
   const BookView(this.label, this.icon);
 
-  static const _list = 'buecher_liste';
+  static const _flags = {
+    tiles: 'buecher_kacheln',
+    list: 'buecher_liste',
+    time: 'buecher_zeit',
+    leaves: 'buecher_seiten',
+  };
 
-  static BookView of(ButterflySettings settings) => settings.hasFlag(_list)
-      ? list
-      : PageEffect.shelf.isOn(settings)
-      ? shelf
-      : covers;
+  static BookView of(ButterflySettings settings) =>
+      _flags.entries.where((e) => settings.hasFlag(e.value)).firstOrNull?.key ??
+      (PageEffect.shelf.isOn(settings) ? shelf : covers);
+
+  /// Name and date stand beside a small cover.
+  bool get isRow => this == list || this == tiles || this == leaves;
+
+  /// The covers are large enough to be larger or smaller.
+  bool get hasSize => this == covers || this == shelf || this == time;
+
+  Map<String, bool> get _choice => {
+    for (final e in _flags.entries) e.value: this == e.key,
+  };
 
   /// Whoever asks for the shelf gets it, also when all effects were off. The
   /// other ones are not touched by that and stay off.
   Map<String, bool> flagsFor(ButterflySettings settings) => {
-    _list: this == list,
-    if (this != list) ...PageEffect.shelf.choose(this == shelf),
+    ..._choice,
+    if (!_flags.containsKey(this)) ...PageEffect.shelf.choose(this == shelf),
     if (this == shelf && !PageEffect.areOn(settings)) ...{
       PageEffect.allOff: false,
       for (final effect in PageEffect.values)
@@ -38,6 +54,33 @@ enum BookView {
   };
 
   void choose(SettingsCubit cubit) => cubit.setFlags(flagsFor(cubit.state));
+}
+
+/// How large the covers are on the start page.
+enum CoverSize {
+  small(150, 'hefte_klein'),
+  medium(210, null),
+  large(300, 'hefte_gross');
+
+  /// The widest a cover gets, in logical pixels.
+  final double width;
+  final String? _flag;
+  const CoverSize(this.width, this._flag);
+
+  static CoverSize of(ButterflySettings settings) =>
+      settings.hasFlag(small._flag!)
+      ? small
+      : settings.hasFlag(large._flag!)
+      ? large
+      : medium;
+
+  CoverSize? get smaller => index == 0 ? null : values[index - 1];
+  CoverSize? get larger => index == 2 ? null : values[index + 1];
+
+  void choose(SettingsCubit cubit) => cubit.setFlags({
+    small._flag!: this == small,
+    large._flag!: this == large,
+  });
 }
 
 /// The look of the whole app in one tap. Colour and brightness stay as they
@@ -93,7 +136,7 @@ enum AppStyle {
 
   void choose(SettingsCubit cubit) => cubit.setFlags({
     PageEffect.allOff: !effects,
-    BookView._list: view == BookView.list,
+    ...view._choice,
     if (view != BookView.list)
       ...PageEffect.shelf.choose(view == BookView.shelf),
     for (final e in ShelfMaterial.values)
@@ -266,7 +309,7 @@ class _StylePainter extends CustomPainter {
               Paint()..color = Colors.white.withValues(alpha: .8),
             );
         }
-      case BookView.list:
+      default:
         for (var i = 0; i < 4; i++) {
           final y = 12.0 + i * 23;
           canvas
