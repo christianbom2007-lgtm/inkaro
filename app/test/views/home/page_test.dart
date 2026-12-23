@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
@@ -359,6 +361,15 @@ void main() {
     await settle(tester);
     expect(find.byType(CalendarView), findsOneWidget);
     expect(NotesHomeState.wanted.value, isNull);
+    // An open window does not stay in the way.
+    unawaited(
+      showDialog<void>(
+        context: tester.element(find.byType(NotesHome)),
+        builder: (_) => const AlertDialog(title: Text('Fenster')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Fenster'), findsOneWidget);
     NotesHomeState.wanted.value = 'suchen';
     await settle(tester);
     expect(find.byType(CalendarView), findsNothing);

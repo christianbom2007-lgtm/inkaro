@@ -16,9 +16,13 @@
   &nbsp;·&nbsp; <a href="DATENSCHUTZ.md">Datenschutz</a>
 </p>
 
-![Ein Skript mit karierter Notizspalte](docs/bilder/skript.png)
+[![Ausschnitte aus dem Film: Startseite, Schreiben, Marker, Mindmap, Windows, Kalender](docs/bilder/film.webp)](https://github.com/christianbom2007-lgtm/inkaro/releases/tag/film)
+
+<p align="center">Der ganze Film dauert 82 Sekunden: <a href="https://github.com/christianbom2007-lgtm/inkaro/releases/download/film/Inkaro_Film_Deutsch.mp4">deutsch</a> oder <a href="https://github.com/christianbom2007-lgtm/inkaro/releases/download/film/Inkaro_Film_Englisch.mp4">englisch</a></p>
 
 Inkaro ist für Vorlesung und Schule gemacht: das Skript öffnen, daneben mitschreiben, Wichtiges markieren und später am Computer alles wiederfinden. Geschrieben wird auf dem Tablet mit dem Stift, gelesen und getippt auch unter Windows. Am Computer reichen Maus und Tastatur: Rechtsklick, mehrere Notizbücher auswählen, Dateien ins Fenster ziehen, und F1 zeigt alle Tastenkürzel. Wer Obsidian benutzt, hat seine Notizbücher dort automatisch als PDF und Notiz.
+
+![Ein Skript mit karierter Notizspalte](docs/bilder/skript.png)
 
 Die App ist noch jung. Sie ist für den eigenen Gebrauch entstanden und wird Stück für Stück ausgebaut. Was schon geht und was noch fehlt, steht offen in [ANFORDERUNGEN.md](ANFORDERUNGEN.md). Bitte noch nichts Wichtiges nur hier ablegen.
 
@@ -135,7 +139,7 @@ Mindmaps, ER-Modelle und Tabellen lassen sich mit der Schrift zusammen verschieb
 - Sechs Ansichten für die Startseite: flache Titelblätter in drei Größen, Regal, Kacheln, Liste, Zeitstrahl nach Tagen und Monaten, Seitenvorschau mit allen Blättern eines Notizbuchs in einer Reihe
 - Seitenleiste und Tagesseite lassen sich ordnen, was man nicht braucht, blendet man aus. Ordner bekommen eine Farbe und ein Symbol
 - Eigene Farben für Titelblätter mischen, mit Vorschau
-- Baukasten für die Leisten: am Griff an jeden Rand oder frei auf das Blatt ziehen, verschmelzen, beim Schreiben ausweichen lassen, Rundung, Farben und Knöpfe selbst bestimmen. Acht Vorlagen als Anfang
+- Baukasten für die Leisten: am Griff an jeden Rand oder frei auf das Blatt ziehen, in einem kleinen Bild des Bildschirms anordnen, festsetzen, verschmelzen, beim Schreiben ausweichen lassen, Rundung, Farben und Knöpfe selbst bestimmen. Acht Vorlagen als Anfang
 - Jede Farbe der Oberfläche einzeln wählen oder an eine andere koppeln, eigene Farbwelten auch aus einem Foto, vier Symbolstile, Tempo der Bewegungen. Text bleibt dabei immer lesbar, und das Logo trägt die gewählte Farbe
 - Eigene Designs unter einem Namen speichern, in der Notiz wechseln und als Datei, Link oder QR-Code weitergeben. Ein fremdes Design wird geprüft und erst gezeigt, bevor sich etwas ändert
 - Favoritenleiste mit gemerkten Stiften und eigenen Aktionen: Ein Knopf kann mehrere Schritte hintereinander ausführen, zum Beispiel neue Seite, Datum und Uhrzeit

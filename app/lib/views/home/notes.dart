@@ -751,6 +751,10 @@ class NotesHomeState extends State<NotesHome> {
     final place = wanted.value;
     if (place == null || !mounted) return;
     wanted.value = null;
+    // Whatever is still open would hide where the person wants to go.
+    if (_route?.isCurrent == false) {
+      Navigator.of(context).popUntil((route) => route is! PopupRoute);
+    }
     switch (place) {
       case 'neu':
         unawaited(_newNotebook());

@@ -48,6 +48,19 @@ enum OptionsPlace {
   const OptionsPlace(this.label);
 }
 
+/// Which part of its edge a bar takes.
+enum BarAlign {
+  start('Anfang', 0),
+  middle('Mitte', .5),
+  end('Ende', 1);
+
+  final String label;
+
+  /// From 0 to 1 along the edge.
+  final double part;
+  const BarAlign(this.label, this.part);
+}
+
 /// The buttons beside the title. What is hidden stands in the menu of the note.
 enum TitleButton {
   link('Notiz oder Whiteboard verknüpfen'),
@@ -90,6 +103,16 @@ class Kit {
 
   /// The middle of the tool bar as a part of the screen, null at an edge.
   final (double, double)? place;
+
+  /// Which part of its edge the tool bar takes. Null is how it was made: beside
+  /// the title at the end, at every other edge in the middle.
+  final BarAlign? align;
+
+  /// The middle of the bar with the colours once it floats.
+  final (double, double)? colorsPlace;
+
+  /// No bar can be moved until somebody unlocks them.
+  final bool locked;
 
   /// A free bar stands upright.
   final bool upright;
@@ -140,6 +163,9 @@ class Kit {
     this.shadow = 6,
     this.merged = false,
     this.place,
+    this.align,
+    this.colorsPlace,
+    this.locked = false,
     this.upright = false,
     this.folded = false,
     this.handle = true,
@@ -213,6 +239,9 @@ class Kit {
       shadow: number('shadow', shadowRange, usual.shadow),
       merged: flag('merged', usual.merged),
       place: spot('place'),
+      align: BarAlign.values.where((e) => e.name == json['align']).firstOrNull,
+      colorsPlace: spot('colorsPlace'),
+      locked: flag('locked', usual.locked),
       quick: QuickButton.readAll(json['quick']),
       quickPlace: spot('quickPlace'),
       tabs: flag('tabs', usual.tabs),
@@ -253,6 +282,7 @@ class Kit {
       'inset': (inset, usual.inset),
       'shadow': (shadow, usual.shadow),
       'merged': (merged, usual.merged),
+      'locked': (locked, usual.locked),
       'upright': (upright, usual.upright),
       'folded': (folded, usual.folded),
       'handle': (handle, usual.handle),
@@ -267,6 +297,8 @@ class Kit {
       for (final MapEntry(:key, value: (value, normal)) in all.entries)
         if (value != normal) key: value,
       if (place case (final x, final y)) 'place': [x, y],
+      if (align case final align?) 'align': align.name,
+      if (colorsPlace case (final x, final y)) 'colorsPlace': [x, y],
       if (quickPlace case (final x, final y)) 'quickPlace': [x, y],
       if (quick.isNotEmpty) 'quick': [for (final e in quick) e.toJson()],
       ...writeTints(bars),
@@ -310,6 +342,9 @@ class Kit {
     double? shadow,
     bool? merged,
     (double, double)? Function()? place,
+    BarAlign? Function()? align,
+    (double, double)? Function()? colorsPlace,
+    bool? locked,
     bool? upright,
     bool? folded,
     bool? handle,
@@ -336,6 +371,9 @@ class Kit {
     shadow: shadow ?? this.shadow,
     merged: merged ?? this.merged,
     place: place == null ? this.place : place(),
+    align: align == null ? this.align : align(),
+    colorsPlace: colorsPlace == null ? this.colorsPlace : colorsPlace(),
+    locked: locked ?? this.locked,
     upright: upright ?? this.upright,
     folded: folded ?? this.folded,
     handle: handle ?? this.handle,
@@ -370,4 +408,17 @@ BarEdge? edgeAt(Offset at, Size size) {
   };
   final nearest = distances.entries.reduce((a, b) => b.value < a.value ? b : a);
   return nearest.value <= barSnap ? nearest.key : null;
+}
+
+/// Which part of the edge is meant by letting go at [at].
+BarAlign alignAt(BarEdge edge, Offset at, Size size) {
+  final part = switch (edge) {
+    .left || .right => at.dy / size.height,
+    .top || .bottom => at.dx / size.width,
+  };
+  return part < .3
+      ? .start
+      : part > .7
+      ? .end
+      : .middle;
 }

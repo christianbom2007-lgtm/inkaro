@@ -7,6 +7,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import 'dart:math';
 
+import 'package:butterfly/dialogs/bars.dart';
+
 import '../floating_style.dart';
 
 const kToolbarSmall = Size.fromHeight(48.0);
@@ -21,11 +23,15 @@ class ToolbarView extends StatefulWidget {
   /// Hangs below the tools as if both were one bar.
   final bool hangs;
 
+  /// Floats on its own and has a handle.
+  final bool free;
+
   const ToolbarView({
     super.key,
     this.edgeAttached = false,
     this.headerExtent,
     this.hangs = false,
+    this.free = false,
   });
 
   @override
@@ -80,6 +86,15 @@ class _ToolbarViewState extends State<ToolbarView> {
                   );
                 }
               }
+              if (child != null && widget.free) {
+                child = Row(
+                  mainAxisSize: .min,
+                  children: [
+                    ColorsHandle(extent: height),
+                    Flexible(child: child),
+                  ],
+                );
+              }
               final hangs = widget.hangs && _fits(context);
               final inset = max(barInset(context), 4.0);
               final card = YieldsToPen(
@@ -114,6 +129,7 @@ class _ToolbarViewState extends State<ToolbarView> {
             },
           ),
         );
+        if (widget.free) return bar;
         return widget.hangs
             ? BelowToolBar(margin: barInset(context), child: bar)
             : Align(

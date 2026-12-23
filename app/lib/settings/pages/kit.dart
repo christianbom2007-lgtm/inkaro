@@ -107,6 +107,18 @@ final _kitSettingsPage = SettingsLeapPage<ButterflySettings>(
     'place': SettingsLeapSection(
       displayName: (context) => 'Platz',
       settings: [
+        SettingsLeapCustomSetting(
+          id: 'kitMap',
+          displayName: (context) => 'Leisten anordnen und festsetzen',
+          keywords: const ['Verschieben', 'Sperren', 'Fixieren', 'Position'],
+          builder: (context, state) => const Padding(
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: Align(
+              alignment: Alignment.centerLeft,
+              child: SizedBox(width: 380, child: BarsArranger()),
+            ),
+          ),
+        ),
         SettingsLeapEnumSetting<ButterflySettings, ToolbarPosition?>(
           id: 'toolbarPosition',
           displayName: (context) =>
@@ -119,6 +131,7 @@ final _kitSettingsPage = SettingsLeapPage<ButterflySettings>(
             context,
             (kit) => kit.copyWith(
               place: () => value == null ? kit.place ?? (.5, .75) : null,
+              align: () => null,
             ),
             position: value,
           ),
@@ -158,7 +171,7 @@ final _kitSettingsPage = SettingsLeapPage<ButterflySettings>(
           id: 'kitHandle',
           displayName: (context) => 'Griff an der Werkzeugleiste',
           hintBuilder: (context) =>
-              'Ziehen verschiebt sie, Tippen klappt sie ein',
+              'Ziehen verschiebt sie, Tippen zeigt alle Plätze',
           icon: PhosphorIconsLight.dotsSixVertical,
           read: (state) => state.kit.handle,
           write: (context, value) =>

@@ -80,6 +80,7 @@ enum KitPreset {
     symbols: own.symbols,
     tempo: own.tempo,
     otherHeadings: own.otherHeadings,
+    locked: own.locked,
     quick: own.quick,
     quickPlace: () => own.quickPlace,
     backdrop: own.backdrop,
@@ -239,6 +240,7 @@ class KitPainter extends CustomPainter {
     );
     final top = inset + thick / 2, bottom = size.height - inset - thick / 2;
     final place = kit.place;
+    final part = kit.align?.part, floating = kit.colorsPlace;
     final atTop = place == null && (position == .inline || position == .top);
     if (kit.merged) {
       bar(
@@ -258,7 +260,7 @@ class KitPainter extends CustomPainter {
           ),
           20,
         );
-      } else if (panel == .top) {
+      } else if (panel == .top && floating == null) {
         bar(across(top, .26).shift(Offset(thick, 0)), 6);
       }
     }
@@ -281,9 +283,9 @@ class KitPainter extends CustomPainter {
         Rect.fromCenter(center: center, width: long.width, height: long.height),
         8,
       );
-      if (panel == .bottom) bar(across(bottom, .3), 6);
+      if (panel == .bottom && floating == null) bar(across(bottom, .3), 6);
     } else if (position == .bottom) {
-      if (kit.merged && panel == .bottom) {
+      if (kit.merged && panel == .bottom && floating == null) {
         bar(
           Rect.fromCenter(
             center: Offset(size.width / 2, bottom - thick / 2),
@@ -293,23 +295,48 @@ class KitPainter extends CustomPainter {
           9,
         );
       } else {
-        bar(across(bottom, .5), 9);
-        if (panel == .bottom) bar(across(bottom - thick * 1.25, .3), 6);
+        bar(
+          across(bottom, .5).shift(
+            Offset(((part ?? .5) - .5) * (size.width * .5 - 2 * inset), 0),
+          ),
+          9,
+        );
+        if (panel == .bottom && floating == null) {
+          bar(across(bottom - thick * 1.25, .3), 6);
+        }
       }
     } else {
-      if (panel == .bottom) bar(across(bottom, .3), 6);
+      if (panel == .bottom && floating == null) bar(across(bottom, .3), 6);
       if (position == .left || position == .right) {
         final height = size.height * .62;
+        final least = inset + thick * 1.3;
+        final most = size.height - height - inset;
         bar(
           Rect.fromLTWH(
             position == .left ? inset : size.width - inset - thick,
-            (size.height - height) / 2 + thick * .4,
+            part == null
+                ? (size.height - height) / 2 + thick * .4
+                : least + (most - least) * part,
             thick,
             height,
           ),
           20,
         );
       }
+    }
+    if (floating case (final x, final y)) {
+      final width = size.width * .28;
+      bar(
+        Rect.fromCenter(
+          center: Offset(
+            (size.width * x).clamp(width / 2, size.width - width / 2),
+            (size.height * y).clamp(thick / 2, size.height - thick / 2),
+          ),
+          width: width,
+          height: thick,
+        ),
+        6,
+      );
     }
     canvas.restore();
   }

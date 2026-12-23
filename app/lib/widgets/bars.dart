@@ -164,6 +164,9 @@ class _BarHandleState extends State<BarHandle> {
     super.dispose();
   }
 
+  bool get _locked =>
+      context.select<SettingsCubit, bool>((cubit) => cubit.state.kit.locked);
+
   RenderBox get _screen =>
       Overlay.of(context).context.findRenderObject()! as RenderBox;
 
@@ -232,19 +235,24 @@ class _BarHandleState extends State<BarHandle> {
   }
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    label: 'Leiste verschieben',
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      dragStartBehavior: .down,
-      onPanStart: _start,
-      onPanUpdate: _move,
-      onPanEnd: (_) => _end(),
-      onPanCancel: () => _end(drop: false),
-      child: MouseRegion(cursor: SystemMouseCursors.grab, child: widget.child),
-    ),
-  );
+  Widget build(BuildContext context) => _locked
+      ? widget.child
+      : Semantics(
+          button: true,
+          label: 'Leiste verschieben',
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            dragStartBehavior: .down,
+            onPanStart: _start,
+            onPanUpdate: _move,
+            onPanEnd: (_) => _end(),
+            onPanCancel: () => _end(drop: false),
+            child: MouseRegion(
+              cursor: SystemMouseCursors.grab,
+              child: widget.child,
+            ),
+          ),
+        );
 }
 
 /// Puts the tool bar where it was let go.
@@ -265,6 +273,7 @@ Future<void> dropBar(
             )
           : null,
       upright: upright,
+      align: () => edge == null ? null : alignAt(edge, at, size),
     ),
     position: switch (edge) {
       BarEdge.top => cubit.state.toolbarRows > 1 ? .top : .inline,
@@ -355,13 +364,26 @@ class _CarriedBarState extends State<_CarriedBar>
       width: width,
       height: height,
     );
-    return switch (_edge) {
+    final edge = _edge;
+    final part = edge == null ? .5 : alignAt(edge, _at, size).part;
+    double along(double from, double to, double length) =>
+        from + length / 2 + max(0, to - from - length) * part;
+    final wide = widget.inset, below = size.height - widget.inset;
+    return switch (edge) {
       // Above, the bar stands beside the title.
-      .top => box(Offset(size.width - flat / 2 - 130, gap), flat, thick),
-      .bottom => box(Offset(size.width / 2, size.height - gap), flat, thick),
-      .left => box(Offset(gap, size.height / 2 + 30), thick, tall),
+      .top => box(
+        Offset(along(min(520, size.width * .4), size.width - 130, flat), gap),
+        flat,
+        thick,
+      ),
+      .bottom => box(
+        Offset(along(wide, size.width - wide, flat), size.height - gap),
+        flat,
+        thick,
+      ),
+      .left => box(Offset(gap, along(68, below, tall)), thick, tall),
       .right => box(
-        Offset(size.width - gap, size.height / 2 + 30),
+        Offset(size.width - gap, along(68, below, tall)),
         thick,
         tall,
       ),
@@ -417,13 +439,21 @@ class _CarriedPainter extends CustomPainter {
     final edge = bar._edge;
     if (bar.widget.edges && bar._done == null) {
       // A quiet mark at every edge that takes the bar.
-      for (final e in BarEdge.values) {
-        if (e == edge) continue;
+      for (final (e, part) in [
+        for (final e in BarEdge.values)
+          for (final part in BarAlign.values) (e, part),
+      ]) {
+        if (e == edge && part == alignAt(e, bar._at, size)) continue;
+        final at = switch (part) {
+          .start => .16,
+          .middle => .5,
+          .end => .84,
+        };
         final middle = switch (e) {
-          .top => Offset(size.width / 2, 8),
-          .bottom => Offset(size.width / 2, size.height - 8),
-          .left => Offset(8, size.height / 2),
-          .right => Offset(size.width - 8, size.height / 2),
+          .top => Offset(size.width * at, 8),
+          .bottom => Offset(size.width * at, size.height - 8),
+          .left => Offset(8, size.height * at),
+          .right => Offset(size.width - 8, size.height * at),
         };
         final flat = e == .top || e == .bottom;
         final long = 40 + 40 * bar._lift;
@@ -645,7 +675,7 @@ class _FreeBarLayout extends SingleChildLayoutDelegate {
   bool shouldRelayout(_FreeBarLayout old) => old.place != place;
 }
 
-/// The three rows of dots at the start of a bar.
+/// The three rows of dots at the start of a bar, or a lock once it is fixed.
 class HandleDots extends StatelessWidget {
   final Axis direction;
   final double extent;
@@ -657,7 +687,9 @@ class HandleDots extends StatelessWidget {
     height: direction == .horizontal ? extent : 32,
     child: Center(
       child: PhosphorIcon(
-        direction == .horizontal
+        context.select<SettingsCubit, bool>((cubit) => cubit.state.kit.locked)
+            ? PhosphorIconsLight.lockSimple
+            : direction == .horizontal
             ? PhosphorIconsBold.dotsSixVertical
             : PhosphorIconsBold.dotsSix,
         size: 18,

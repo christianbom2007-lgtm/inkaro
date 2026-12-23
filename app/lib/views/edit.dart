@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/widgets/bars.dart';
+import 'package:butterfly/dialogs/bars.dart';
 import 'package:butterfly/widgets/look.dart';
 import 'package:butterfly/widgets/motion.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
@@ -362,13 +363,14 @@ class _EditToolbarState extends State<EditToolbar> {
               BarHandle(
                 direction: direction,
                 child: Tooltip(
-                  message: 'Ziehen: verschieben. Tippen: einklappen.',
-                  child: InkWell(
-                    onTap: () => context.read<SettingsCubit>().changeKit(
-                      (kit) => kit.copyWith(folded: true),
-                      remember: false,
+                  message: kit.locked
+                      ? 'Festgesetzt. Tippen: lösen und anordnen.'
+                      : 'Ziehen: verschieben. Tippen: Platz wählen.',
+                  child: Builder(
+                    builder: (context) => InkWell(
+                      onTap: () => showBars(context),
+                      child: HandleDots(direction: direction, extent: fullSize),
                     ),
-                    child: HandleDots(direction: direction, extent: fullSize),
                   ),
                 ),
               ),

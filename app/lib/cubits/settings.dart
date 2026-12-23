@@ -1198,6 +1198,10 @@ sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
   /// The edge the tool bar is at, null while it floats.
   ToolbarPosition? get dock => kit.place == null ? toolbarPosition : null;
 
+  /// The edge the colours are at, null while they float.
+  OptionsPanelPosition? get colorsDock =>
+      kit.colorsPlace == null ? optionsPanelPosition : null;
+
   Axis get toolbarAxis => kit.place == null
       ? toolbarPosition.axis
       : kit.upright
@@ -1533,8 +1537,10 @@ class SettingsCubit(SharedPreferences prefs)
   }
 
   /// A bar that floated goes to the chosen edge as well.
-  Future<void> changeToolbarPosition(ToolbarPosition pos) =>
-      changeKit((kit) => kit.copyWith(place: () => null), position: pos);
+  Future<void> changeToolbarPosition(ToolbarPosition pos) => changeKit(
+    (kit) => kit.copyWith(place: () => null, align: () => null),
+    position: pos,
+  );
 
   Future<void> resetToolbarPosition() {
     emit(state.copyWith(toolbarPosition: ToolbarPosition.top));
@@ -1548,10 +1554,11 @@ class SettingsCubit(SharedPreferences prefs)
 
   Future<void> resetToolbarSize() => changeToolbarSize(ToolbarSize.normal);
 
-  Future<void> changeOptionsPanelPosition(OptionsPanelPosition position) {
-    emit(state.copyWith(optionsPanelPosition: position));
-    return save();
-  }
+  Future<void> changeOptionsPanelPosition(OptionsPanelPosition position) =>
+      changeKit(
+        (kit) => kit.copyWith(colorsPlace: () => null),
+        panel: position,
+      );
 
   Future<void> resetOptionsPanelPosition() =>
       changeOptionsPanelPosition(OptionsPanelPosition.top);

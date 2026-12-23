@@ -34,6 +34,6 @@ double floatingEditorHeaderExtent(BuildContext context, double toolSize) {
 /// for them beside the title.
 bool optionsInHeader(BuildContext context, ButterflySettings settings) =>
     settings.hasFlag('floatingEditor') &&
-    settings.optionsPanelPosition == .top &&
+    settings.colorsDock == .top &&
     !settings.isInline &&
     MediaQuery.sizeOf(context).width >= 1180;

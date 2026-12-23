@@ -1,3 +1,4 @@
+import 'package:butterfly/dialogs/bars.dart';
 import 'package:butterfly/dialogs/page_templates.dart';
 import 'package:butterfly/dialogs/flashcards.dart';
 import 'package:butterfly/widgets/feel.dart';
@@ -308,6 +309,15 @@ class _AppBarTitleState extends State<_AppBarTitle> {
         );
   }
 
+  /// A sheet without a title of its own is called like its file.
+  String? _fileTitle(DocumentSaveState save) {
+    final name = save.location.fileName.replaceFirst(
+      RegExp(r'\.t?bfly$', caseSensitive: false),
+      '',
+    );
+    return name.trim().isEmpty ? null : name;
+  }
+
   Future<void> _submitTitle(
     DocumentBloc bloc,
     String? value, {
@@ -495,9 +505,10 @@ class _AppBarTitleState extends State<_AppBarTitle> {
                             settings.isInline &&
                                     (!widget.floating || widget.showTools)
                                 ? Align(
-                                    alignment: widget.floating
-                                        ? Alignment.topRight
-                                        : Alignment.centerRight,
+                                    alignment: Alignment(
+                                      (settings.kit.align?.part ?? 1) * 2 - 1,
+                                      widget.floating ? -1 : 0,
+                                    ),
                                     child: EditToolbar(
                                       isMobile: false,
                                       edgeAttached: widget.floating,
@@ -587,7 +598,9 @@ class _AppBarTitleState extends State<_AppBarTitle> {
                                     borderSide: BorderSide.none,
                                   )
                                 : null,
-                            hintText: AppLocalizations.of(context).untitled,
+                            hintText:
+                                _fileTitle(currentIndex) ??
+                                AppLocalizations.of(context).untitled,
                           ),
                         ),
                       ),
@@ -1405,6 +1418,15 @@ class MainPopupMenu extends StatelessWidget {
                             onPressed: () => openKit(context),
                             child: const Text('Baukasten'),
                           ),
+                          if (MediaQuery.sizeOf(context).width >=
+                              LeapBreakpoints.compact)
+                            MenuItemButton(
+                              leadingIcon: const PhosphorIcon(
+                                PhosphorIconsLight.arrowsOutCardinal,
+                              ),
+                              onPressed: () => showBars(context),
+                              child: const Text('Leisten anordnen'),
+                            ),
                           if (context.read<SettingsCubit>().state.designs
                               case final designs when designs.isNotEmpty)
                             SubmenuButton(

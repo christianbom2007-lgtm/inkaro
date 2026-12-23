@@ -24,6 +24,7 @@ import 'package:butterfly/views/app_bar.dart';
 import 'package:butterfly/views/floating_style.dart';
 import 'package:butterfly/visualizer/tool.dart';
 import 'package:butterfly/widgets/bars.dart';
+import 'package:butterfly/dialogs/bars.dart';
 import 'package:butterfly/widgets/look.dart';
 import 'package:butterfly/widgets/motion.dart';
 import 'package:butterfly/widgets/search.dart';
@@ -334,7 +335,12 @@ class QuickBar extends StatelessWidget {
                       ),
                     ),
                   ),
-                  child: HandleDots(direction: axis, extent: size),
+                  child: Builder(
+                    builder: (context) => InkWell(
+                      onTap: () => showBars(context, MovableBar.quick),
+                      child: HandleDots(direction: axis, extent: size),
+                    ),
+                  ),
                 ),
                 Flexible(
                   child: SingleChildScrollView(

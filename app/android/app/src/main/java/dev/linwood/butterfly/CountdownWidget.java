@@ -8,7 +8,7 @@ public class CountdownWidget extends SmallWidgets {
     @Override
     RemoteViews build(Context context, int id) {
         RemoteViews views = new RemoteViews(context.getPackageName(), R.layout.frist_widget);
-        String number = "–", unit = "Keine Klausur oder Frist", title = "";
+        String number = "–", unit = "Nichts geplant", title = "";
         for (DayRows.Row row : DayRows.read(context)) {
             if (row.deadline) {
                 int days = Math.max(0, TaskDay.until(row.day));

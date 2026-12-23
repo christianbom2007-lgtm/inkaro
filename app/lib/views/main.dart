@@ -1252,6 +1252,22 @@ class _MainBody extends StatelessWidget {
     final spacedToolbar = floatingEditor
         ? Padding(padding: EdgeInsets.all(settings.kit.inset), child: toolbar)
         : toolbar;
+    // Along its edge the bar stands where somebody put it.
+    final part = (settings.kit.align?.part ?? .5) * 2 - 1;
+    final dockedToolbar = switch (settings.dock) {
+      _ when settings.kit.align == null || isMobile => spacedToolbar,
+      .left || .right => Align(
+        alignment: Alignment(0, part),
+        widthFactor: 1,
+        child: spacedToolbar,
+      ),
+      .top || .inline || .bottom => Align(
+        alignment: Alignment(part, 0),
+        heightFactor: 1,
+        child: spacedToolbar,
+      ),
+      null => spacedToolbar,
+    };
     final navigatorRailEnabled =
         settings.navigationRail || saveState.embedding != null;
     final fullScreen = windowState.fullScreen || saveState.fullScreen;
@@ -1270,7 +1286,7 @@ class _MainBody extends StatelessWidget {
       fullScreen,
       inputState,
       isMobile,
-      spacedToolbar,
+      dockedToolbar,
       edgeAttached: floatingEditor,
     );
     final middle = Row(
@@ -1279,7 +1295,7 @@ class _MainBody extends StatelessWidget {
         if (settings.dock == .left &&
             !isMobile &&
             inputState.hideUi == .visible)
-          spacedToolbar,
+          dockedToolbar,
         if (showNavigator && settings.navigatorPosition == .left)
           NavigatorView(floating: floatingEditor),
         Expanded(
@@ -1298,7 +1314,7 @@ class _MainBody extends StatelessWidget {
         if (settings.dock == .right &&
             !isMobile &&
             inputState.hideUi == .visible)
-          spacedToolbar,
+          dockedToolbar,
       ],
     );
 
@@ -1328,6 +1344,14 @@ class _MainBody extends StatelessWidget {
             when !isMobile && inputState.hideUi == .visible)
           SafeArea(
             child: FreeBar(place: place, child: spacedToolbar),
+          ),
+        if (settings.kit.colorsPlace case final place?
+            when inputState.hideUi == .visible)
+          SafeArea(
+            child: FreeBar(
+              place: place,
+              child: const ToolbarView(edgeAttached: true, free: true),
+            ),
           ),
         if (settings.kit.quick.isNotEmpty &&
             !isMobile &&
@@ -1380,8 +1404,8 @@ class _MainBody extends StatelessWidget {
         edgeAttached &&
         !isMobile &&
         pos == .bottom &&
-        settings.optionsPanelPosition == .bottom;
-    final optPos = settings.optionsPanelPosition;
+        settings.colorsDock == .bottom;
+    final optPos = settings.colorsDock;
     final showToolbar =
         (((fullScreen || settings.toolbarRows > 1) && pos == .inline ||
                 pos == .top) &&

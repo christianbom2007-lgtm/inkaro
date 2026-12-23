@@ -29,7 +29,7 @@ class PageBar extends StatelessWidget {
         (settings.toolbarSize.size + 4) * settings.toolbarRows +
         2 * settings.kit.inset +
         8;
-    return settings.optionsPanelPosition == OptionsPanelPosition.bottom
+    return settings.colorsDock == OptionsPanelPosition.bottom
         ? tools + 68
         : tools;
   }
