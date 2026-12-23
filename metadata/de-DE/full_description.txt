@@ -1,11 +1,28 @@
-Butterfly ist eine Open-Source-App für alle, die beim Denken Raum für ihre Ideen brauchen. Statt alles von oben nach unten auf eine feste Seite zu schreiben, arbeiten Sie auf einer unendlichen Fläche und platzieren Notizen, Skizzen, Diagramme, Bilder und Dokumente genau dort, wo sie hingehören.
+Inkaro ist ein Notizbuch für das Tablet mit Stift und für den PC. Auf dem Tablet schreibst du, am PC liest und tippst du weiter.
 
-Ob Unterrichts- oder Besprechungsnotizen, Recherche, Mathematik, Arbeitsblätter, Planung, Whiteboards, Storyboards oder Produktskizzen: Butterfly eignet sich für jedes Projekt, das ungeordnet beginnt und Raum zum Wachsen braucht. Schreiben Sie mit Stift, Finger oder Maus, fügen Sie Text und Markdown, Formen und Linien sowie Bilder und Fotos hinzu, importieren Sie PDFs, SVGs und andere Bilddateien und exportieren Sie Ihre Ergebnisse als PDF, SVG, Bild oder portable Butterfly-Datei.
+Schreiben
+- Füller, Kugelschreiber und ein Marker, der unter der Schrift bleibt
+- Kritzeln löscht, Stift halten macht Linien und Formen gerade
+- Klebeband zum Abdecken von Antworten
+- Lineal und Geodreieck, passend zum Papier
 
-Butterfly hält sich während Ihrer Arbeit angenehm im Hintergrund. Zuletzt verwendete Dateien, Schnellstartvorlagen, Suche, Ordner, Importe, Seitennavigation und Werkzeugeinstellungen sind schnell zur Hand, wenn Sie sie brauchen – das Dokument bleibt dabei im Mittelpunkt. Beginnen Sie mit einer leeren Seite, liniertem, kariertem oder gepunktetem Papier, Notenpapier oder Ihrer eigenen Vorlage.
+Papier
+- Kariert, liniert, gepunktet, Millimeterpapier, in A3 und A4, hell und dunkel
+- Papier wechseln, ohne dass etwas Geschriebenes verloren geht
+- Titelblätter für verschiedene Fächer, dazu endlose Whiteboards
 
-Wenn Ihr Dokument wächst, hilft Butterfly Ihnen, den Überblick zu behalten. Teilen Sie Ihre Arbeit in Seiten und Seitenordner auf, verwenden Sie Ebenen, markieren Sie wichtige Stellen mit Bereichen und Wegpunkten und speichern Sie wiederverwendbare Inhalte in Paketen. Fast alles bleibt bearbeitbar: Sie können Inhalte später verschieben, skalieren, umfärben, neu anordnen und weiter verfeinern, statt von vorne anzufangen.
+Werkzeuge
+- Tabellen, Mindmaps und ER-Diagramme
+- Wissenschaftlicher Taschenrechner mit Funktionsgraphen
+- Scanner, der das Blatt findet, geradezieht und aufhellt
+- PDFs und Bilder einfügen, beschriften und exportieren
+- Aufgaben, auch als Widget auf dem Startbildschirm
 
-Ihre Dateien bleiben unter Ihrer Kontrolle. Arbeiten Sie offline, speichern Sie Dokumente auf Ihrem Gerät, wählen Sie ein anderes Datenverzeichnis oder verbinden Sie WebDAV und Nextcloud für Ihre eigene Synchronisation. Sie benötigen weder ein Konto noch ein Abonnement oder eine proprietäre Cloud.
+Deine Daten
+- Keine Werbung, keine Statistik, kein Konto bei Inkaro
+- Abgleich auf Wunsch über dein Google Drive, Nextcloud oder WebDAV
+- Unter Windows kommen die Notizen auf Wunsch in deinen Obsidian-Vault
 
-Butterfly ist kostenlos, wird von der Community übersetzt, läuft auf Smartphones, Tablets, Desktop-Computern und im Web und wird offen unter der AGPL-3.0-Lizenz entwickelt.
+Inkaro ist kostenlos und quelloffen (AGPL-3.0). Es ist eine veränderte Fassung von Butterfly von Linwood und wird von Linwood weder angeboten noch geprüft. Quelltext: https://github.com/christianbom2007-lgtm/inkaro
+
+Die App ist auf Deutsch gestaltet. Genannte Namen gehören ihren Inhabern.
