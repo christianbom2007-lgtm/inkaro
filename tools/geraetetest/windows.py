@@ -74,6 +74,10 @@ def tap(label, exact=False, wait=2.0, tries=4, quiet=False):
     return False
 
 
+def seen(label):
+    return any(name.startswith(label) for name, _ in elements())
+
+
 def running():
     return 'inkaro.exe' in subprocess.run(['tasklist'], capture_output=True, text=True, errors='replace').stdout
 
@@ -203,9 +207,12 @@ shot('leere-seite')
 labels()
 tap('Eine Seite weiter', exact=True)
 rect = window().rectangle()
-# Unter Windows ist zuerst die Hand gewählt. P nimmt den Stift nicht, also klicken.
-tap('Stift', tries=1, quiet=True) or tap('Pen', tries=1, quiet=True) or mouse.click(coords=(
-    rect.right - int(rect.width() * .034), rect.top + int(rect.height() * .315)))
+# Unter Windows ist zuerst die Hand gewählt.
+for pen in ('Füller', 'Kugelschreiber', 'Stift', 'Pen'):
+    if tap(pen, tries=1, quiet=True):
+        break
+else:
+    check('Stift gefunden', False)
 time.sleep(1)
 draw(rect, 20, .35)
 time.sleep(1)
@@ -242,7 +249,32 @@ new = window()
 check('Fenster kommt so groß wieder, wie es war', new is not None and new.is_maximized())
 check('startet wieder', running() and set(changed) <= set(notes()))
 shot('zweiter-start')
+# Die Startseite nur mit Tastatur und Maus, wie am Schreibtisch üblich.
+name = os.path.basename(sorted(changed)[0])[:-5] if changed else ''
+send_keys('{F1}')
+time.sleep(1.5)
+check('F1 zeigt die Tastenkürzel', seen('Im Notizbuch'))
+shot('tastenkuerzel')
+send_keys('{ESC}')
+time.sleep(1.5)
+send_keys('^a')
+time.sleep(1.5)
+check('Strg+A wählt die Notizbücher aus', any('ausgewählt' in label for label, _ in elements()))
+shot('auswahl')
+send_keys('{ESC}')
+time.sleep(1)
+places = [r for label, r in elements() if name and label.startswith(name) and r.width() > 0]
+if places:
+    place = min(places, key=lambda r: r.width() * r.height())
+    mouse.right_click(coords=(place.mid_point().x, place.mid_point().y))
+    time.sleep(1.5)
+check('Rechtsklick öffnet das Menü einer Notiz', seen('Umbenennen'))
+shot('rechtsklick')
+send_keys('{ESC}')
+time.sleep(1)
 before = process()[1]
+# Die Zufallstasten können auch alles in den Papierkorb werfen.
+kept = {path: open(path, 'rb').read() for path in notes()}
 check('600 zufällige Eingaben überstanden', monkey(window().rectangle(), 600))
 shot('zufall')
 send_keys('{ESC}{ESC}')
@@ -250,6 +282,10 @@ time.sleep(5)
 print('MESSUNG Speicher vor und nach dem Zufall', before, process()[1], 'MB')
 for path in notes():
     check('Datei nach dem Zufall heil', zipfile.ZipFile(path).testzip() is None)
+if not notes():
+    for path, data in kept.items():
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        open(path, 'wb').write(data)
 changed = notes() or changed
 
 # Zweiter Start darf nichts beschädigen, Update bei laufendem Programm auch nicht.

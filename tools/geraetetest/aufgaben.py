@@ -44,7 +44,10 @@ sh('cmd input_method hide 0; input keyevent KEYCODE_ESCAPE')
 time.sleep(1)
 shot('aufgaben-app')
 
-if tap('Mehr', exact=True) and tap('Widget auf den Startbildschirm', wait=4):
+if tap('Mehr', exact=True) and tap('Widgets für den Startbildschirm', wait=3):
+    shot('widget-auswahl')
+    labels()
+    tap('Abhaken und neue notieren', wait=4)
     labels()
     shot('widget-frage')
     for label in ('Add to home screen', 'Add automatically', 'Add widget', 'Add'):
@@ -117,7 +120,8 @@ if check('Neuer Termin', tap('Termin', exact=True, wait=3)):
     tap('Speichern', exact=True, wait=3)
     check('Der Termin steht im Kalender', wait_for('Probe', seconds=12))
     shot('kalender-termin')
-    if tap('Mehr zum Kalender') and tap('Auf den Startbildschirm', wait=4):
+    if tap('Mehr zum Kalender') and tap('Widgets für den Startbildschirm', wait=3):
+        tap('Die nächsten Termine als Liste', wait=4)
         for label in ('Add to home screen', 'Add automatically', 'Add widget', 'Add'):
             if tap(label, tries=1, quiet=True):
                 break
@@ -137,6 +141,44 @@ if check('Neuer Termin', tap('Termin', exact=True, wait=3)):
             shot('kalender-widget')
             labels()
 errors('beim Kalender')
+
+# Die kleinen Widgets, jedes auf einem frischen Weg durch die App.
+for name, label, sign in (
+        ('MonthWidget', 'Ein Punkt an jedem Tag mit Terminen', str(time.localtime().tm_year)),
+        ('CountdownWidget', 'Wie viele Tage noch bleiben', 'Keine Klausur oder Frist'),
+        ('StartWidget', 'Notizbuch, Tagesseite und Suche', 'Notizbuch'),
+        ('RecentWidget', 'Mit einem Tipp weiterschreiben', 'Zuletzt geöffnet')):
+    sh(f'am force-stop {APP}')
+    start(8)
+    if not (tap('Kalender', wait=3) and tap('Mehr zum Kalender')
+            and tap('Widgets für den Startbildschirm', wait=3) and tap(label, wait=4)):
+        check(f'{name} steht zur Auswahl', False)
+        continue
+    for button in ('Add to home screen', 'Add automatically', 'Add widget', 'Add'):
+        if tap(button, tries=1, quiet=True):
+            break
+    sh('input keyevent KEYCODE_HOME')
+    time.sleep(4)
+    placed = name in sh("dumpsys appwidget | sed -n '/^Widgets:/,/^Hosts:/p'")
+    if not check(f'{name} liegt auf dem Startbildschirm', placed):
+        continue
+    found = visible(sign)
+    for _ in range(3):
+        if found:
+            break
+        W, H = capture().size
+        sh(f'input swipe {W * 4 // 5} {H // 2} {W // 5} {H // 2} 200')
+        time.sleep(2)
+        found = visible(sign)
+    check(f'{name} zeigt seinen Inhalt', found and not visible('Problem loading widget'))
+    shot(name.lower())
+for place, sign in (('kalender', 'Mehr zum Kalender'), ('tag', 'Tagesnotiz'), ('neu', 'Abbrechen')):
+    # Auch bei offener App muss der Weg stimmen.
+    sh(f"am start -n {APP}/dev.linwood.butterfly.MainActivity -d 'inkaro://start/{place}'")
+    time.sleep(8)
+    shot(f'ort-{place}')
+    check(f'Aus dem Widget nach „{place}“', visible(sign))
+errors('bei den kleinen Widgets')
 
 # Tagesseite, Landkarte und der QR-Code vom Papier.
 sh(f'am force-stop {APP}')
