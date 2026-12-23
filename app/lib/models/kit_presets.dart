@@ -42,13 +42,9 @@ enum KitPreset {
     'Feine Rahmen und blasse Leisten',
     Kit(look: .line, writing: .pale, radius: 6, inset: 12, shadow: 0),
     position: .left,
+    glass: false,
   ),
-  clear(
-    'Glas',
-    'Durchsichtig und rund',
-    Kit(radius: 24, inset: 10),
-    glass: true,
-  );
+  clear('Rund', 'Große Ecken und Abstand zum Rand', Kit(radius: 24, inset: 10));
 
   final String label, hint;
   final Kit kit;
@@ -62,7 +58,7 @@ enum KitPreset {
     this.kit, {
     this.position = .right,
     this.panel = .top,
-    this.glass = false,
+    this.glass = true,
   });
 
   /// Null if somebody made their own.

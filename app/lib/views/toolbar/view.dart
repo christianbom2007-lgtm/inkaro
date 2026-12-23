@@ -18,7 +18,15 @@ class ToolbarView extends StatefulWidget {
   /// Height of the bars beside it in the top row, which it then matches.
   final double? headerExtent;
 
-  const ToolbarView({super.key, this.edgeAttached = false, this.headerExtent});
+  /// Hangs below the tools as if both were one bar.
+  final bool hangs;
+
+  const ToolbarView({
+    super.key,
+    this.edgeAttached = false,
+    this.headerExtent,
+    this.hangs = false,
+  });
 
   @override
   State<ToolbarView> createState() => _ToolbarViewState();
@@ -28,6 +36,20 @@ class _ToolbarViewState extends State<ToolbarView> {
   String? currentPalette;
   final GlobalKey _animatedKey = .new();
 
+  /// Not disposed: the bar still writes down that it has gone after this
+  /// widget is gone, and without listeners there is nothing to free.
+  final _own = ValueNotifier<Rect?>(null);
+
+  /// One shape with the tools, unless this bar is the wider one of the two.
+  bool _fits(BuildContext context) {
+    final tools = toolBarPlace.value, own = _own.value;
+    final corner = Look.of(context)?.kit.radius ?? 16;
+    return tools != null &&
+        own != null &&
+        own.left >= tools.left + corner - 1 &&
+        own.right <= tools.right - corner + 1;
+  }
+
   @override
   Widget build(BuildContext context) {
     return BlocBuilder<SettingsCubit, ButterflySettings>(
@@ -35,9 +57,11 @@ class _ToolbarViewState extends State<ToolbarView> {
           previous.toolbarPosition != current.toolbarPosition,
       builder: (context, state) {
         final extent = widget.headerExtent;
-        return Align(
-          alignment: extent == null ? Alignment.center : Alignment.topCenter,
-          child: BlocBuilder<ToolCubit, ToolRuntimeState>(
+        final bar = ListenableBuilder(
+          listenable: Listenable.merge([
+            if (widget.hangs) ...[toolBarPlace, _own],
+          ]),
+          builder: (context, _) => BlocBuilder<ToolCubit, ToolRuntimeState>(
             buildWhen: (previous, current) =>
                 previous.temporaryToolbar != current.temporaryToolbar ||
                 previous.toolbar != current.toolbar,
@@ -56,16 +80,23 @@ class _ToolbarViewState extends State<ToolbarView> {
                   );
                 }
               }
-              return YieldsToPen(
+              final hangs = widget.hangs && _fits(context);
+              final inset = max(barInset(context), 4.0);
+              final card = YieldsToPen(
                 child: GlassCard(
                   margin: extent != null
                       ? EdgeInsets.zero
                       : widget.edgeAttached
                       ? toolbar == null
                             ? EdgeInsets.zero
-                            : EdgeInsets.all(max(barInset(context), 4))
+                            : EdgeInsets.only(
+                                top: hangs ? 0 : inset,
+                                left: widget.hangs ? 0 : inset,
+                                right: widget.hangs ? 0 : inset,
+                                bottom: inset,
+                              )
                       : null,
-                  shape: widget.edgeAttached ? kFloatingEditorShape : null,
+                  shape: widget.edgeAttached ? BarShape(hangs: hangs) : null,
                   child: AnimatedContainer(
                     height: height,
                     key: _animatedKey,
@@ -79,9 +110,18 @@ class _ToolbarViewState extends State<ToolbarView> {
                   ),
                 ),
               );
+              return widget.hangs ? MarksPlace(place: _own, child: card) : card;
             },
           ),
         );
+        return widget.hangs
+            ? BelowToolBar(margin: barInset(context), child: bar)
+            : Align(
+                alignment: extent == null
+                    ? Alignment.center
+                    : Alignment.topCenter,
+                child: bar,
+              );
       },
     );
   }

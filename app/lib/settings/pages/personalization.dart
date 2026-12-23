@@ -175,7 +175,6 @@ final _personalizationSettingsPage = SettingsLeapPage<ButterflySettings>(
               .depth => PhosphorIconsLight.cube,
               .sky => PhosphorIconsLight.cloudSun,
               .shelf => PhosphorIconsLight.books,
-              .open => PhosphorIconsLight.book,
               .fan => PhosphorIconsLight.cards,
               .wear => PhosphorIconsLight.coffee,
               .secret => PhosphorIconsLight.detective,

@@ -216,6 +216,23 @@ class CalculatorValue {
     return null;
   }
 
+  /// The result as precise as it can be written: `(1)⁄(2)`, `6√(2)` or
+  /// `(5π)⁄(6)`, else the decimal number.
+  String get exact {
+    final text =
+        fraction ??
+        (isExact || value.abs() > 100
+            ? null
+            : _multiple(value / pi, 'π') ?? _surd);
+    if (text == null) return decimal;
+    final [top, ...bottom] = text
+        .replaceFirst('−', '')
+        .replaceFirstMapped(RegExp(r'√(\d+)'), (match) => '√(${match[1]})')
+        .split('/');
+    return '${value < 0 ? '−' : ''}'
+        '${bottom.isEmpty ? top : '($top)⁄(${bottom.first})'}';
+  }
+
   /// The fraction, or null if there is none that is worth showing.
   String? get fraction =>
       !isExact || isInteger || '$numerator$denominator'.length > 14
@@ -502,6 +519,8 @@ class _Parser {
         result = result.power(_whole(3));
       } else if (_take('⁻¹')) {
         result = result.power(_whole(-1));
+      } else if (_take('⁄')) {
+        result = result / (_take('-') ? -_value() : _value());
       } else if (_take('ᴇ')) {
         final negative = _take('-');
         if (_next == null || !_isNumber(_next!)) {

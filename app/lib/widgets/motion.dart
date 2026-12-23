@@ -1200,11 +1200,7 @@ class _OriginMenuRoute extends PopupRoute<VoidCallback> {
               child: ScaleTransition(
                 alignment: origin,
                 scale: Tween(begin: .35, end: 1.0).animate(curved),
-                child: Material(
-                  elevation: 8,
-                  color: ColorScheme.of(context).surfaceContainerHigh,
-                  borderRadius: BorderRadius.circular(14),
-                  clipBehavior: Clip.antiAlias,
+                child: MenuGround(
                   child: ListView(
                     padding: const EdgeInsets.symmetric(vertical: 6),
                     children: [

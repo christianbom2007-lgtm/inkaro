@@ -133,6 +133,13 @@ String crystalSvg(Color accent) {
       '</svg>';
 }
 
+/// The one colour of every glass surface.
+Color glassFill(ColorScheme colors, double strength) =>
+    colors.surfaceContainerLow.withValues(alpha: .92 - .6 * strength);
+
+BorderSide glassEdge(ColorScheme colors) =>
+    BorderSide(color: colors.onSurface.withValues(alpha: .16));
+
 /// A bar above the page. As glass it lets the page shimmer through; the blur
 /// is limited to the bar itself and costs nothing while the look is off.
 class GlassCard extends StatelessWidget {
@@ -167,8 +174,10 @@ class GlassCard extends StatelessWidget {
     final kit = look?.kit ?? const Kit();
     final bar = shape is BarShape;
     final outline = switch (shape ?? CardTheme.of(context).shape) {
-      BarShape() => RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(kit.radius),
+      BarShape(:final hangs) => RoundedRectangleBorder(
+        borderRadius: hangs
+            ? BorderRadius.vertical(bottom: Radius.circular(kit.radius))
+            : BorderRadius.circular(kit.radius),
       ),
       final OutlinedBorder border => border,
       _ => RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
@@ -200,14 +209,8 @@ class GlassCard extends StatelessWidget {
           child: BackdropFilter(
             filter: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
             child: Material(
-              color: colors.surfaceContainerLow.withValues(
-                alpha: .92 - .6 * look.strength,
-              ),
-              shape: outline.copyWith(
-                side: BorderSide(
-                  color: colors.onSurface.withValues(alpha: .16),
-                ),
-              ),
+              color: glassFill(colors, look.strength),
+              shape: outline.copyWith(side: glassEdge(colors)),
               child: child,
             ),
           ),
@@ -244,7 +247,9 @@ class GlassCard extends StatelessWidget {
 
 /// Marks the shape of a bar. The real corners are the ones of the [Kit].
 class BarShape extends RoundedRectangleBorder {
-  const BarShape()
+  /// Whether it hangs at the bar above and forms one shape with it.
+  final bool hangs;
+  const BarShape({this.hangs = false})
     : super(borderRadius: const BorderRadius.all(Radius.circular(16)));
 
   /// For buttons that fill a bar.
@@ -380,10 +385,11 @@ class GlassTheme extends StatelessWidget {
     if (look == null || !look.glass) return child;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    final edge = BorderSide(color: colors.onSurface.withValues(alpha: .16));
+    final edge = glassEdge(colors);
+    // The same glass as the bars, only thicker, so that text can be read.
     final ground = Color.alphaBlend(
-      look.accent.withValues(alpha: .06),
-      colors.surfaceContainerHigh,
+      glassFill(colors, look.strength),
+      colors.surface,
     );
     final menu = ground.withValues(alpha: .98 - .06 * look.strength);
     return Theme(
@@ -395,14 +401,46 @@ class GlassTheme extends StatelessWidget {
             side: edge,
           ),
         ),
-        popupMenuTheme: theme.popupMenuTheme.copyWith(color: menu),
+        popupMenuTheme: theme.popupMenuTheme.copyWith(
+          color: menu,
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(14),
+            side: edge,
+          ),
+        ),
         menuTheme: MenuThemeData(
           style: (theme.menuTheme.style ?? const MenuStyle()).copyWith(
             backgroundColor: WidgetStatePropertyAll(menu),
+            surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
             side: WidgetStatePropertyAll(edge),
           ),
         ),
       ),
+      child: child,
+    );
+  }
+}
+
+/// What a menu of the app lies on, the same surface as the menus of the
+/// system.
+class MenuGround extends StatelessWidget {
+  final Widget child;
+  const MenuGround({super.key, required this.child});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context), glass = Look.of(context)?.glass ?? false;
+    return Material(
+      elevation: 8,
+      color:
+          (glass ? theme.popupMenuTheme.color : null) ??
+          theme.colorScheme.surfaceContainerHigh,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: glass ? glassEdge(theme.colorScheme) : BorderSide.none,
+      ),
+      clipBehavior: Clip.antiAlias,
       child: child,
     );
   }

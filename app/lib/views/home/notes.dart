@@ -111,8 +111,12 @@ enum NotesSection {
 
   /// The order of the sidebar and what is seen of it. A section that came with
   /// a newer version stands at the end.
-  static List<(NotesSection, bool)> plan(Kit kit) =>
-      orderOf(kit.sections, _movable, always: const {all});
+  static List<(NotesSection, bool)> plan(Kit kit) => orderOf(
+    kit.sections,
+    _movable,
+    always: const {all},
+    hiddenAtFirst: const {recent, unsorted, highlighted},
+  );
 
   String get _flag => 'start_$name';
 
@@ -1950,24 +1954,8 @@ class _NoteCard extends StatelessWidget {
     this.material = ShelfMaterial.slate,
   });
 
-  /// The cover opens from where it is seen.
-  void _open(BuildContext cover, _Info? info) {
-    if (onPick()) return;
-    final settings = cover.read<SettingsCubit>().state;
-    final box = cover.findRenderObject();
-    if (PageEffect.open.isOn(settings) && box is RenderBox && box.hasSize) {
-      openBook(
-        cover,
-        from: MatrixUtils.transformRect(
-          box.getTransformTo(null),
-          Offset.zero & box.size,
-        ),
-        cover: info?.thumbnail,
-        color: info?.edge ?? ColorScheme.of(cover).primaryContainer,
-        turned: shelf ? ShelfBook.rest : 0,
-      );
-    }
-    onTap();
+  void _open() {
+    if (!onPick()) onTap();
   }
 
   bool get shelf => view == BookView.shelf;
@@ -2015,10 +2003,7 @@ class _NoteCard extends StatelessWidget {
             ),
           Material(
             type: MaterialType.transparency,
-            child: Builder(
-              builder: (cover) =>
-                  InkWell(onTap: () => _open(cover, snapshot.data)),
-            ),
+            child: Builder(builder: (cover) => InkWell(onTap: () => _open())),
           ),
           if (!view.isRow)
             Positioned(
@@ -2044,7 +2029,7 @@ class _NoteCard extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 10),
         // The back of the book is not a part of the cover.
         child: GestureDetector(
-          onTap: () => _open(context, snapshot.data),
+          onTap: () => _open(),
           child: ShelfBook(
             cover: cover,
             title: name,
@@ -2178,7 +2163,7 @@ class _NoteCard extends StatelessWidget {
               : null,
           child: InkWell(
             borderRadius: BorderRadius.circular(12),
-            onTap: () => _open(context, snapshot.data),
+            onTap: () => _open(),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(8, 7, 0, 7),
               child: Row(

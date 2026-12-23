@@ -34,7 +34,6 @@ enum PageEffect {
     'Notizbücher stehen mit Buchrücken im Regal, volle Hefte sind dicker',
     atStart: false,
   ),
-  open('Buch aufschlagen', 'Der Deckel klappt auf, wenn du es öffnest'),
   fan(
     'Seitenfächer',
     'Zwei Finger auf einem Notizbuch spreizen oder „Seiten auffächern“ im Menü',

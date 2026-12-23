@@ -527,7 +527,11 @@ enum ToolbarPosition {
 }
 
 /// Experiments of the original program that Inkaro replaced or left out.
+/// Floating bars made of glass.
+const _flagsAtStart = ['floatingEditor', 'glas'];
+
 const _removedFlags = {
+  'ohne_open',
   'collaboration',
   'smoothNavigation',
   'edgePanAreaSwitching',
@@ -1063,8 +1067,14 @@ sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
               .toList() ??
           const <SRGBColor>[],
       flags: [
-        for (final flag in prefs.getStringList('flags') ?? ['floatingEditor'])
+        for (final flag in prefs.getStringList('flags') ?? _flagsAtStart)
           if (!_removedFlags.contains(flag)) flag,
+        // Glass became the usual look. Who turns it off after that keeps it
+        // off.
+        if (prefs.containsKey('flags') &&
+            !(prefs.getBool('glass_seen') ?? false) &&
+            !(prefs.getStringList('flags') ?? const []).contains('glas'))
+          'glas',
       ],
       spreadPages: prefs.getBool('spread_pages') ?? false,
       highContrast: prefs.getBool('high_contrast') ?? false,
@@ -1307,6 +1317,7 @@ sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
       recentColors.map((e) => e.value.toString()).toList(),
     );
     await prefs.setStringList('flags', flags);
+    await prefs.setBool('glass_seen', true);
     await prefs.setBool('spread_pages', spreadPages);
     await prefs.setBool('high_contrast', highContrast);
     await prefs.setBool('grid_view', gridView);
@@ -1419,7 +1430,7 @@ class SettingsCubit(SharedPreferences prefs)
   Future<void> resetAllSettings() {
     emit(
       const ButterflySettings().copyWith(
-        flags: const ['floatingEditor'],
+        flags: _flagsAtStart,
         history: state.history,
         connections: state.connections,
       ),
@@ -1702,7 +1713,7 @@ class SettingsCubit(SharedPreferences prefs)
       position: usual.toolbarPosition,
       panel: usual.optionsPanelPosition,
       size: usual.toolbarSize,
-      glass: false,
+      glass: true,
     );
   }
 

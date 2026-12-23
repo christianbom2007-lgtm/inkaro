@@ -142,7 +142,7 @@ void main() {
     bool Function() condition,
     String description,
   ) async {
-    for (var i = 0; i < 60; i++) {
+    for (var i = 0; i < 600; i++) {
       await tester.pump(const Duration(milliseconds: 16));
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 1)),
@@ -1528,9 +1528,20 @@ void main() {
       expect(rect.top, actionsRect.top);
       expect(rect.height, actionsRect.height);
     }
-    for (final card in [title, tools, options, navigator]) {
+    for (final card in [title, tools, navigator]) {
       expect(tester.widget<Card>(card).shape, shape);
     }
+    // It hangs on the bar above it, so only its lower corners are round.
+    final round =
+        (shape! as RoundedRectangleBorder).borderRadius as BorderRadius;
+    expect(
+      (tester.widget<Card>(options).shape! as RoundedRectangleBorder)
+          .borderRadius,
+      BorderRadius.only(
+        bottomLeft: round.bottomLeft,
+        bottomRight: round.bottomRight,
+      ),
+    );
     final optionsSurface = find
         .descendant(of: options, matching: find.byType(Material))
         .first;

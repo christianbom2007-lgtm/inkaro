@@ -257,7 +257,7 @@ void main() {
         SettingsCubit(await SharedPreferences.getInstance()),
       );
       final state = _MockState();
-      when(() => state.invisibleLayers).thenReturn(const {'hidden'});
+      when(() => state.untouchableLayers).thenReturn(const {'hidden'});
       when(() => state.currentLayer).thenReturn('');
       when(() => state.currentCollection).thenReturn('');
       when(() => state.pageName).thenReturn('Seite');

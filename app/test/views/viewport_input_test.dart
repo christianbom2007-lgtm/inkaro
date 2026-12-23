@@ -116,6 +116,8 @@ void main() {
     );
     when(() => loaded.currentArea).thenReturn(null);
     when(() => loaded.invisibleLayers).thenReturn({});
+    when(() => loaded.untouchableLayers).thenReturn({});
+    when(() => loaded.isLayerLocked).thenReturn(false);
     when(() => loaded.settingsCubit).thenReturn(settings);
     when(() => renderer.state).thenReturn(
       const RendererRuntimeState(

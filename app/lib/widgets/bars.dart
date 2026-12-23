@@ -1,10 +1,13 @@
 import 'dart:async';
+import 'dart:math';
+import 'dart:ui' as ui;
 
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/models/kit.dart';
 import 'package:butterfly/widgets/look.dart';
 import 'package:butterfly/widgets/motion.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:butterfly/widgets/symbol.dart';
@@ -51,7 +54,20 @@ class YieldsToPen extends StatefulWidget {
 
 class _YieldsToPenState extends State<YieldsToPen> {
   WhileWriting _way = WhileWriting.stay;
-  bool _away = false;
+  bool _away = false, _lifted = false;
+  final _picture = GlobalKey();
+
+  /// Only a trace stays where the bar was taken away.
+  void lift(bool lifted) {
+    if (mounted) setState(() => _lifted = lifted);
+  }
+
+  ui.Image? takePicture(double ratio) {
+    final box = _picture.currentContext?.findRenderObject();
+    return box is RenderRepaintBoundary && box.attached && box.hasSize
+        ? box.toImageSync(pixelRatio: ratio)
+        : null;
+  }
 
   /// How near the pen may come before a bar steps aside.
   static const _near = 56.0;
@@ -92,7 +108,9 @@ class _YieldsToPenState extends State<YieldsToPen> {
   Widget build(BuildContext context) => IgnorePointer(
     ignoring: _away,
     child: AnimatedOpacity(
-      opacity: !_away
+      opacity: _lifted
+          ? .2
+          : !_away
           ? 1
           : switch (_way) {
               WhileWriting.stay => 1,
@@ -102,7 +120,7 @@ class _YieldsToPenState extends State<YieldsToPen> {
             },
       duration: motion(context, _away ? 140 : 240),
       curve: Curves.easeOut,
-      child: widget.child,
+      child: RepaintBoundary(key: _picture, child: widget.child),
     ),
   );
 }
@@ -129,8 +147,13 @@ class BarHandle extends StatefulWidget {
 }
 
 class _BarHandleState extends State<BarHandle> {
-  final _at = ValueNotifier<Offset?>(null);
+  /// One of its own for every time it is taken, because the last one may still
+  /// be landing.
+  GlobalKey<_CarriedBarState> _carry = GlobalKey();
   OverlayEntry? _entry;
+  _YieldsToPenState? _bar;
+  BarEdge? _edge;
+  Offset? _at;
 
   /// From the finger to the middle of the bar.
   Offset _middle = Offset.zero;
@@ -138,7 +161,6 @@ class _BarHandleState extends State<BarHandle> {
   @override
   void dispose() {
     _entry?.remove();
-    _at.dispose();
     super.dispose();
   }
 
@@ -146,33 +168,61 @@ class _BarHandleState extends State<BarHandle> {
       Overlay.of(context).context.findRenderObject()! as RenderBox;
 
   void _start(DragStartDetails details) {
-    _at.value = _screen.globalToLocal(details.globalPosition);
-    final bar = context
-        .findAncestorStateOfType<_YieldsToPenState>()
-        ?.context
-        .findRenderObject();
-    _middle = bar is RenderBox
-        ? bar.localToGlobal(bar.size.center(Offset.zero)) -
-              details.globalPosition
-        : Offset.zero;
-    final colors = ColorScheme.of(context);
     _entry?.remove();
-    _entry = OverlayEntry(
+    final screen = _screen;
+    final at = _at = screen.globalToLocal(details.globalPosition);
+    final bar = _bar = context.findAncestorStateOfType<_YieldsToPenState>();
+    final own = (bar?.context ?? context).findRenderObject()! as RenderBox;
+    final from =
+        screen.globalToLocal(own.localToGlobal(Offset.zero)) & own.size;
+    _middle = from.center - at;
+    _edge = widget.edges ? edgeAt(at, screen.size) : null;
+    final picture = bar?.takePicture(MediaQuery.devicePixelRatioOf(context));
+    final settings = context.read<SettingsCubit>().state;
+    final carry = _carry = GlobalKey();
+    // Asked for now: when the bar has found its new place, this handle may be
+    // gone while the picture still glides there.
+    final colors = ColorScheme.of(context);
+    final still = motion(context, 1) == Duration.zero;
+    final entry = _entry = OverlayEntry(
       builder: (_) => IgnorePointer(
-        child: CustomPaint(
-          size: Size.infinite,
-          painter: _PlacesPainter(_at, colors, widget.edges),
+        child: _CarriedBar(
+          key: carry,
+          from: from,
+          at: at,
+          edges: widget.edges,
+          picture: picture,
+          radius: settings.kit.radius,
+          inset: settings.kit.inset,
+          colors: colors,
+          still: still,
         ),
       ),
     );
-    Overlay.of(context).insert(_entry!);
+    Overlay.of(context).insert(entry);
+    bar?.lift(true);
+    HapticFeedback.selectionClick();
+  }
+
+  void _move(DragUpdateDetails details) {
+    final at = _at = _screen.globalToLocal(details.globalPosition);
+    final edge = widget.edges ? edgeAt(at, _screen.size) : null;
+    if (edge != _edge) {
+      _edge = edge;
+      HapticFeedback.selectionClick();
+    }
+    _carry.currentState?.move(at);
   }
 
   void _end({bool drop = true}) {
-    final at = _at.value;
-    _entry?.remove();
-    _entry = null;
-    _at.value = null;
+    final at = _at, entry = _entry;
+    _at = _entry = null;
+    _bar?.lift(false);
+    _bar = null;
+    if (entry != null) {
+      final state = _carry.currentState;
+      state == null ? entry.remove() : state.land(drop, entry.remove);
+    }
     if (at == null || !drop) return;
     if (widget.onDrop case final onDrop?) {
       onDrop(at + _middle, _screen.size);
@@ -189,8 +239,7 @@ class _BarHandleState extends State<BarHandle> {
       behavior: HitTestBehavior.opaque,
       dragStartBehavior: .down,
       onPanStart: _start,
-      onPanUpdate: (details) =>
-          _at.value = _screen.globalToLocal(details.globalPosition),
+      onPanUpdate: _move,
       onPanEnd: (_) => _end(),
       onPanCancel: () => _end(drop: false),
       child: MouseRegion(cursor: SystemMouseCursors.grab, child: widget.child),
@@ -227,57 +276,340 @@ Future<void> dropBar(
   );
 }
 
-/// Shows the four edges while a bar is being moved, the next one in colour.
-class _PlacesPainter extends CustomPainter {
-  final ValueListenable<Offset?> at;
+/// The bar in the hand of the person, and the outline of where it will rest.
+class _CarriedBar extends StatefulWidget {
+  final Rect from;
+  final Offset at;
+  final bool edges, still;
+  final ui.Image? picture;
+  final double radius, inset;
   final ColorScheme colors;
-  final bool edges;
-  _PlacesPainter(this.at, this.colors, this.edges) : super(repaint: at);
+  const _CarriedBar({
+    super.key,
+    required this.from,
+    required this.at,
+    required this.edges,
+    required this.still,
+    required this.picture,
+    required this.radius,
+    required this.inset,
+    required this.colors,
+  });
 
   @override
-  void paint(Canvas canvas, Size size) {
-    final at = this.at.value;
-    if (at == null) return;
-    final edge = edgeAt(at, size);
-    for (final e in edges ? BarEdge.values : const <BarEdge>[]) {
-      final rect = switch (e) {
-        BarEdge.top => Rect.fromLTRB(96, 10, size.width - 96, 66),
-        BarEdge.bottom => Rect.fromLTRB(
-          96,
-          size.height - 66,
-          size.width - 96,
-          size.height - 10,
-        ),
-        BarEdge.left => Rect.fromLTRB(10, 96, 66, size.height - 96),
-        BarEdge.right => Rect.fromLTRB(
-          size.width - 66,
-          96,
-          size.width - 10,
-          size.height - 96,
-        ),
-      };
-      final box = RRect.fromRectAndRadius(rect, const Radius.circular(16));
-      canvas
-        ..drawRRect(
-          box,
-          Paint()
-            ..color = colors.primary.withValues(alpha: e == edge ? .32 : .08),
-        )
-        ..drawRRect(
-          box,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = e == edge ? 2.5 : 1.5
-            ..color = colors.primary.withValues(alpha: e == edge ? 1 : .45),
-        );
-    }
-    canvas
-      ..drawCircle(at, 24, Paint()..color = colors.primaryContainer)
-      ..drawCircle(at, 7, Paint()..color = colors.onPrimaryContainer);
+  State<_CarriedBar> createState() => _CarriedBarState();
+}
+
+class _CarriedBarState extends State<_CarriedBar>
+    with SingleTickerProviderStateMixin {
+  late final _ticker = createTicker(_tick);
+  final _frame = ValueNotifier(0);
+  late Offset _at = widget.at;
+  late final Offset _middle = widget.from.center - widget.at;
+
+  /// What is drawn right now. Both run after what they should be.
+  late Offset _hand = widget.from.center;
+  late Rect _ghost = widget.from;
+  double _lift = 0, _lean = 0, _fade = 1;
+  Duration _last = Duration.zero;
+  VoidCallback? _done;
+  bool _dropped = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker.start();
   }
 
   @override
-  bool shouldRepaint(_PlacesPainter old) => old.colors != colors;
+  void dispose() {
+    _ticker.dispose();
+    _frame.dispose();
+    widget.picture?.dispose();
+    super.dispose();
+  }
+
+  void move(Offset at) => _at = at;
+
+  /// Glides to where it belongs and makes room for the real bar.
+  void land(bool dropped, VoidCallback done) {
+    _dropped = dropped;
+    _done = done;
+    if (widget.still) done();
+  }
+
+  BarEdge? get _edge =>
+      widget.edges ? edgeAt(_at, context.size ?? Size.zero) : null;
+
+  Rect _target(Size size) {
+    if (_done != null && !_dropped) return widget.from;
+    final long = widget.from.longestSide, thick = widget.from.shortestSide;
+    final gap = widget.inset + thick / 2;
+    final flat = min(long, size.width - 2 * widget.inset);
+    final tall = min(long, size.height - 2 * widget.inset - 60);
+    Rect box(Offset middle, double width, double height) => Rect.fromCenter(
+      center: Offset(
+        middle.dx.clamp(width / 2, max(width / 2, size.width - width / 2)),
+        middle.dy.clamp(height / 2, max(height / 2, size.height - height / 2)),
+      ),
+      width: width,
+      height: height,
+    );
+    return switch (_edge) {
+      // Above, the bar stands beside the title.
+      .top => box(Offset(size.width - flat / 2 - 130, gap), flat, thick),
+      .bottom => box(Offset(size.width / 2, size.height - gap), flat, thick),
+      .left => box(Offset(gap, size.height / 2 + 30), thick, tall),
+      .right => box(
+        Offset(size.width - gap, size.height / 2 + 30),
+        thick,
+        tall,
+      ),
+      null => box(_at + _middle, widget.from.width, widget.from.height),
+    };
+  }
+
+  void _tick(Duration now) {
+    final size = context.size;
+    if (size == null) return;
+    final step = ((now - _last).inMicroseconds / 1e6).clamp(0.0, .05);
+    _last = now;
+    double near(double speed) => widget.still ? 1 : 1 - exp(-speed * step);
+    final target = _target(size);
+    _ghost = Rect.lerp(_ghost, target, near(16))!;
+    final landing = _done != null;
+    // An edge pulls a little, so that it is felt before the bar is let go.
+    final held = _edge == null
+        ? _at + _middle
+        : Offset.lerp(_at + _middle, target.center, .3)!;
+    final before = _hand;
+    _hand = Offset.lerp(_hand, landing ? target.center : held, near(26))!;
+    final speed = step == 0 ? 0.0 : (_hand.dx - before.dx) / step;
+    _lean += ((speed / 9000).clamp(-.09, .09) - _lean) * near(12);
+    _lift += ((landing ? 0 : 1) - _lift) * near(18);
+    if (landing) {
+      _fade -= step / .22;
+      if (_fade <= 0) {
+        _ticker.stop();
+        final done = _done;
+        // Not while the frame is still being made.
+        WidgetsBinding.instance.addPostFrameCallback((_) => done?.call());
+        WidgetsBinding.instance.ensureVisualUpdate();
+        return;
+      }
+    }
+    _frame.value++;
+  }
+
+  @override
+  Widget build(BuildContext context) =>
+      CustomPaint(size: Size.infinite, painter: _CarriedPainter(this, _frame));
+}
+
+class _CarriedPainter extends CustomPainter {
+  final _CarriedBarState bar;
+  _CarriedPainter(this.bar, Listenable frame) : super(repaint: frame);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final colors = bar.widget.colors, fade = bar._fade;
+    final radius = Radius.circular(bar.widget.radius);
+    final edge = bar._edge;
+    if (bar.widget.edges && bar._done == null) {
+      // A quiet mark at every edge that takes the bar.
+      for (final e in BarEdge.values) {
+        if (e == edge) continue;
+        final middle = switch (e) {
+          .top => Offset(size.width / 2, 8),
+          .bottom => Offset(size.width / 2, size.height - 8),
+          .left => Offset(8, size.height / 2),
+          .right => Offset(size.width - 8, size.height / 2),
+        };
+        final flat = e == .top || e == .bottom;
+        final long = 40 + 40 * bar._lift;
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromCenter(
+              center: middle,
+              width: flat ? long : 5,
+              height: flat ? 5 : long,
+            ),
+            const Radius.circular(3),
+          ),
+          Paint()..color = colors.primary.withValues(alpha: .55 * bar._lift),
+        );
+      }
+    }
+    if (edge != null || bar._done != null) {
+      final box = RRect.fromRectAndRadius(bar._ghost, radius);
+      canvas
+        ..drawRRect(
+          box,
+          Paint()..color = colors.primary.withValues(alpha: .16 * fade),
+        )
+        ..drawRRect(
+          box.deflate(.75),
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 1.5
+            ..color = colors.primary.withValues(alpha: .8 * fade),
+        );
+    }
+    final own = bar.widget.from.size;
+    final rect = Rect.fromCenter(
+      center: Offset.zero,
+      width: own.width,
+      height: own.height,
+    );
+    final box = RRect.fromRectAndRadius(rect, radius);
+    canvas
+      ..save()
+      ..translate(bar._hand.dx, bar._hand.dy)
+      ..rotate(bar._lean)
+      ..scale(1 + .035 * bar._lift)
+      ..saveLayer(
+        rect.inflate(40),
+        Paint()..color = Color.fromRGBO(0, 0, 0, .96 * fade),
+      )
+      ..drawRRect(
+        box.shift(Offset(0, 4 + 8 * bar._lift)),
+        Paint()
+          ..color = colors.shadow.withValues(alpha: .4)
+          ..maskFilter = MaskFilter.blur(.normal, 6 + 8 * bar._lift),
+      )
+      ..drawRRect(box, Paint()..color = colors.surfaceContainerLow);
+    if (bar.widget.picture case final picture?) {
+      canvas.drawImageRect(
+        picture,
+        Offset.zero & Size(picture.width + .0, picture.height + .0),
+        rect,
+        Paint()..filterQuality = .medium,
+      );
+    }
+    canvas
+      ..drawRRect(
+        box.deflate(.5),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..color = colors.primary.withValues(alpha: .6),
+      )
+      ..restore()
+      ..restore();
+  }
+
+  @override
+  bool shouldRepaint(_CarriedPainter old) => old.bar != bar;
+}
+
+/// Where the tool bar stands, so that what belongs to it finds its place.
+final toolBarPlace = ValueNotifier<Rect?>(null);
+
+/// Tells [place] where the child was drawn.
+class MarksPlace extends SingleChildRenderObjectWidget {
+  final ValueNotifier<Rect?> place;
+  const MarksPlace({super.key, required this.place, required super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderMarksPlace(place);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderMarksPlace renderObject,
+  ) => renderObject.place = place;
+}
+
+class _RenderMarksPlace extends RenderProxyBox {
+  ValueNotifier<Rect?> place;
+  _RenderMarksPlace(this.place);
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    super.paint(context, offset);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (attached && hasSize) {
+        place.value = localToGlobal(Offset.zero) & size;
+      }
+    });
+  }
+
+  @override
+  void detach() {
+    final place = this.place;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!attached) place.value = null;
+    });
+    super.detach();
+  }
+}
+
+/// Puts its child below the middle of the tool bar as far as the screen
+/// allows, and glides along when the bar moves.
+class BelowToolBar extends StatelessWidget {
+  final double margin;
+  final Widget child;
+  const BelowToolBar({super.key, required this.margin, required this.child});
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: toolBarPlace,
+    child: child,
+    builder: (context, place, child) => TweenAnimationBuilder<double>(
+      tween: Tween(
+        end: place?.center.dx ?? MediaQuery.sizeOf(context).width / 2,
+      ),
+      duration: motion(context, 220),
+      curve: Curves.easeOutCubic,
+      child: child,
+      builder: (context, middle, child) => _Beneath(
+        middle: middle - MediaQuery.paddingOf(context).left,
+        margin: margin,
+        child: child,
+      ),
+    ),
+  );
+}
+
+class _Beneath extends SingleChildRenderObjectWidget {
+  final double middle, margin;
+  const _Beneath({required this.middle, required this.margin, super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderBeneath(middle, margin);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderBeneath renderObject) {
+    if (renderObject.middle == middle && renderObject.margin == margin) return;
+    renderObject
+      ..middle = middle
+      ..margin = margin
+      ..markNeedsLayout();
+  }
+}
+
+class _RenderBeneath extends RenderShiftedBox {
+  double middle, margin;
+  _RenderBeneath(this.middle, this.margin) : super(null);
+
+  @override
+  void performLayout() {
+    final child = this.child, width = constraints.maxWidth;
+    if (child == null) {
+      size = constraints.constrain(Size(width, 0));
+      return;
+    }
+    child.layout(constraints.loosen(), parentUsesSize: true);
+    size = constraints.constrain(Size(width, child.size.height));
+    (child.parentData! as BoxParentData).offset = Offset(
+      (middle - child.size.width / 2).clamp(
+        margin,
+        max(margin, width - child.size.width - margin),
+      ),
+      0,
+    );
+  }
 }
 
 /// Keeps a free bar inside the screen, also when the window became smaller.

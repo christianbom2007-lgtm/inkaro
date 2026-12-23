@@ -158,25 +158,28 @@ class _EditToolbarState extends State<EditToolbar> {
                           previous.fullScreen != current.fullScreen,
                       builder: (context, saveState) {
                         return YieldsToPen(
-                          child: GlassCard(
-                            margin: widget.edgeAttached
-                                ? EdgeInsets.zero
-                                : null,
-                            elevation: widget.edgeAttached ? 6 : 10,
-                            shape: widget.edgeAttached
-                                ? kFloatingEditorShape
-                                : null,
-                            clipBehavior: widget.edgeAttached
-                                ? Clip.antiAlias
-                                : null,
-                            child: _buildBody(
-                              state,
-                              toolState,
-                              saveState,
-                              settings,
-                              tools,
-                              shortcuts,
-                              size,
+                          child: MarksPlace(
+                            place: toolBarPlace,
+                            child: GlassCard(
+                              margin: widget.edgeAttached
+                                  ? EdgeInsets.zero
+                                  : null,
+                              elevation: widget.edgeAttached ? 6 : 10,
+                              shape: widget.edgeAttached
+                                  ? kFloatingEditorShape
+                                  : null,
+                              clipBehavior: widget.edgeAttached
+                                  ? Clip.antiAlias
+                                  : null,
+                              child: _buildBody(
+                                state,
+                                toolState,
+                                saveState,
+                                settings,
+                                tools,
+                                shortcuts,
+                                size,
+                              ),
                             ),
                           ),
                         );

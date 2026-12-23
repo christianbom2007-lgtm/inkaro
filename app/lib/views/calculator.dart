@@ -1,9 +1,13 @@
+import 'dart:async';
+
+import 'package:butterfly/services/calculator_input.dart';
 import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/widgets/motion.dart';
 import 'package:butterfly/services/calculator.dart';
 import 'package:butterfly/services/calculator_tools.dart';
 import 'package:butterfly/views/calculator_tools.dart';
 import 'package:butterfly/widgets/look.dart';
+import 'package:butterfly/widgets/textbook.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:butterfly/widgets/symbol.dart';
@@ -20,6 +24,12 @@ final _memory = _CalculatorMemory();
 class _CalculatorMemory {
   final lines = <_Line>[];
   String text = '';
+
+  /// Whether [text] is worked out and its result stands below it.
+  bool done = false;
+
+  /// Whether results are shown as fractions and roots.
+  bool exact = true;
   Offset? position;
   AngleUnit unit = .degrees;
   bool loaded = false;
@@ -121,8 +131,11 @@ class _CalculatorState extends State<Calculator> {
   final _controller = TextEditingController(text: _memory.text);
   final _focus = FocusNode(debugLabel: 'Taschenrechner');
   final _scroll = ScrollController();
-  bool _asFraction = false, _second = false;
+  bool _second = false;
   String? _error;
+
+  /// Which of the older lines is shown, counted from the last one.
+  int? _back;
 
   @override
   void initState() {
@@ -159,6 +172,7 @@ class _CalculatorState extends State<Calculator> {
     if (_memory.text == _controller.text) return;
     setState(() {
       _memory.text = _controller.text;
+      _memory.done = false;
       _error = null;
     });
   }
@@ -169,6 +183,7 @@ class _CalculatorState extends State<Calculator> {
   CalculatorValue? get _preview {
     final text = _controller.text.trim();
     if (text.isEmpty || RegExp(r'^[.,\d]+$').hasMatch(text)) return null;
+    if (_memory.done) return _answer;
     try {
       return calculate(
         text,
@@ -181,52 +196,104 @@ class _CalculatorState extends State<Calculator> {
     }
   }
 
-  void _insert(String text) {
-    final value = _controller.value;
-    final selection = value.selection.isValid
-        ? value.selection
-        : TextSelection.collapsed(offset: value.text.length);
-    // Going on after a result works with the result.
-    if (value.text.isEmpty &&
-        _answer != null &&
-        const {
-          '+',
-          '−',
-          '×',
-          '÷',
-          '^',
-          '²',
-          '³',
-          '⁻¹',
-          '!',
-          '%',
-        }.contains(text)) {
-      text = 'Ans$text';
-    }
+  CalculatorInput get _input {
+    final selection = _controller.selection;
+    return (
+      text: _controller.text,
+      at: selection.isValid ? selection.end : _controller.text.length,
+    );
+  }
+
+  void _show(CalculatorInput input) {
     _controller.value = TextEditingValue(
-      text: value.text.replaceRange(selection.start, selection.end, text),
-      selection: TextSelection.collapsed(offset: selection.start + text.length),
+      text: input.text,
+      selection: TextSelection.collapsed(offset: input.at),
     );
     _focus.requestFocus();
   }
 
-  static final _wordBefore = RegExp(
-    r'(?:sin⁻¹|cos⁻¹|tan⁻¹|logₐ|ʸ√|d/dx|Ran#|⁻¹|[A-Za-z]{2,}|[∫ΣΠ](?=\()|[A-Za-z])\(?$',
-  );
+  /// Signs that go on with the result after it is worked out.
+  static final _goesOn = RegExp(r'^(?:[+−×÷^²³!%*/ᴇCP-]|⁻¹)');
+
+  /// What [text] is written into, and what is really written. After a result
+  /// something new begins.
+  (CalculatorInput, String) _begin(String text) {
+    var input = _input;
+    if (_memory.done) input = (text: '', at: 0);
+    final selection = _controller.selection;
+    if (!_memory.done && selection.isValid && !selection.isCollapsed) {
+      input = (
+        text: input.text.replaceRange(selection.start, selection.end, ''),
+        at: selection.start,
+      );
+    }
+    final goesOn =
+        input.text.isEmpty && _answer != null && _goesOn.hasMatch(text);
+    return (input, goesOn ? 'Ans' : '');
+  }
+
+  void _insert(String text, [int? inside]) {
+    final (input, before) = _begin(text);
+    _back = null;
+    _show(
+      writeInto(
+        input,
+        '$before$text',
+        inside == null ? null : before.length + inside,
+      ),
+    );
+  }
+
+  void _fraction() {
+    _back = null;
+    if (_memory.done) return _show(writeFraction((text: 'Ans', at: 3)));
+    _show(writeFraction(_begin('').$1));
+  }
 
   void _backspace() {
-    final value = _controller.value;
-    final selection = value.selection;
-    if (!selection.isValid || selection.end == 0) return;
-    var start = selection.start;
-    if (selection.isCollapsed) {
-      final word = _wordBefore.firstMatch(value.text.substring(0, start));
-      start = word?.start ?? start - 1;
+    final selection = _controller.selection;
+    if (selection.isValid && !selection.isCollapsed) {
+      return _show((
+        text: _controller.text.replaceRange(selection.start, selection.end, ''),
+        at: selection.start,
+      ));
     }
-    _controller.value = TextEditingValue(
-      text: value.text.replaceRange(start, selection.end, ''),
-      selection: TextSelection.collapsed(offset: start),
-    );
+    _show(eraseBefore(_input));
+  }
+
+  /// Walks through the calculation. After a result it opens it again.
+  void _walk(int by) {
+    final text = _controller.text;
+    if (_memory.done) {
+      setState(() => _memory.done = false);
+      return _show((text: text, at: by < 0 ? text.length : 0));
+    }
+    final next = TextbookLayout(text, _style).step(_input.at, by);
+    _show((text: text, at: next ?? (by < 0 ? text.length : 0)));
+  }
+
+  /// Between the parts of a fraction, or through what was worked out before.
+  void _climb(int by) {
+    if (!_memory.done && _back == null) {
+      final other = TextbookLayout(
+        _controller.text,
+        _style,
+      ).beside(_input.at, by);
+      if (other != null) return _show((text: _controller.text, at: other));
+    }
+    final lines = _memory.lines;
+    final now = _back ?? (_memory.done ? 0 : -1);
+    final back = now - by;
+    if (back >= lines.length || lines.isEmpty) {
+      return setState(() => _error = 'Weiter zurück steht nichts');
+    }
+    if (back < 0) {
+      _back = null;
+      return _show((text: '', at: 0));
+    }
+    final text = lines[lines.length - 1 - back].text;
+    _show((text: text, at: text.length));
+    _back = back;
   }
 
   Future<void> _finish() async {
@@ -238,7 +305,7 @@ class _CalculatorState extends State<Calculator> {
       if (!mounted) return;
     } while (before != _controller.text);
     final text = _controller.text.trim();
-    if (text.isEmpty) return;
+    if (text.isEmpty || _memory.done) return;
     try {
       final value = calculate(
         text,
@@ -248,7 +315,11 @@ class _CalculatorState extends State<Calculator> {
       );
       _memory.lines.add((text: text, value: value));
       if (_memory.lines.length > 50) _memory.lines.removeAt(0);
-      _controller.clear();
+      _back = null;
+      setState(() {
+        _memory.done = true;
+        _error = null;
+      });
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (_scroll.hasClients) {
           _scroll.jumpTo(_scroll.position.maxScrollExtent);
@@ -259,6 +330,20 @@ class _CalculatorState extends State<Calculator> {
     }
     _focus.requestFocus();
   }
+
+  static const _style = TextStyle(fontSize: 24);
+
+  /// A real keyboard writes after a result like the keys do.
+  late final _formatter = TextInputFormatter.withFunction((old, now) {
+    if (!_memory.done || !now.text.startsWith(old.text)) return now;
+    final added = now.text.substring(old.text.length);
+    if (added.isEmpty) return now;
+    final text = '${_goesOn.hasMatch(added) ? 'Ans' : ''}$added';
+    return TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+  });
 
   Future<void> _nextUnit() async {
     setState(
@@ -295,12 +380,22 @@ class _CalculatorState extends State<Calculator> {
     _focus.requestFocus();
   }
 
-  String _show(CalculatorValue value) =>
-      (_asFraction ? value.fraction : null) ?? value.decimal;
+  String _write(CalculatorValue value) =>
+      _memory.exact ? value.exact : value.decimal;
+
+  void _switchForm() {
+    final value = _preview ?? _answer;
+    setState(() {
+      _memory.exact = !_memory.exact;
+      _error = value != null && value.exact == value.decimal
+          ? 'Dieses Ergebnis hat nur eine Form'
+          : null;
+    });
+  }
 
   Future<void> _copy(_Line line) async {
     await Clipboard.setData(
-      ClipboardData(text: '${line.text} = ${_show(line.value)}'),
+      ClipboardData(text: '${line.text} = ${line.value.decimal}'),
     );
     if (!mounted) return;
     ScaffoldMessenger.maybeOf(context)
@@ -321,27 +416,72 @@ class _CalculatorState extends State<Calculator> {
     Color? textColor,
     IconData? icon,
     String? tooltip,
+
+    /// What the key does behind SHIFT, shown small above its own label.
+    (String, VoidCallback)? second,
+    Widget? face,
   }) {
     final colors = ColorScheme.of(context);
-    Widget button = Material(
-      color: color ?? colors.surfaceContainerHighest.withValues(alpha: .6),
-      borderRadius: BorderRadius.circular(10),
-      child: InkWell(
-        canRequestFocus: false,
+    final shifted = _second && second != null;
+    final shown = shifted ? second.$1 : label;
+    Widget button = Press(
+      child: Material(
+        color: shifted
+            ? colors.primaryContainer
+            : color ?? colors.surfaceContainerHighest.withValues(alpha: .6),
         borderRadius: BorderRadius.circular(10),
-        onTap: onTap,
-        child: SizedBox(
-          height: 40,
-          child: Center(
-            child: icon != null
-                ? PhosphorIcon(icon, size: 20, color: textColor)
-                : Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: label.length > 4 ? 13 : 17,
-                      color: textColor ?? colors.onSurface,
+        child: InkWell(
+          canRequestFocus: false,
+          borderRadius: BorderRadius.circular(10),
+          onTap: () {
+            if (!shifted) return onTap();
+            second.$2();
+            setState(() => _second = false);
+          },
+          child: SizedBox(
+            height: 44,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                if (second != null && !shifted)
+                  Positioned(
+                    top: 2,
+                    right: 6,
+                    child: ExcludeSemantics(
+                      child: Text(
+                        second.$1,
+                        style: TextStyle(
+                          fontSize: 10,
+                          height: 1.2,
+                          color: colors.primary,
+                        ),
+                      ),
                     ),
                   ),
+                Padding(
+                  padding: EdgeInsets.only(
+                    top: second != null && !shifted ? 7 : 0,
+                  ),
+                  child: face != null && !shifted
+                      ? face
+                      : icon != null
+                      ? PhosphorIcon(icon, size: 20, color: textColor)
+                      : Text(
+                          shown,
+                          style: TextStyle(
+                            fontSize: switch (shown) {
+                              '+' || '−' || '×' || '÷' || '=' => 24,
+                              _ => shown.length > 4 ? 13 : 17,
+                            },
+                            height: 1.1,
+                            color: shifted
+                                ? colors.onPrimaryContainer
+                                : textColor ?? colors.onSurface,
+                          ),
+                        ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -375,7 +515,7 @@ class _CalculatorState extends State<Calculator> {
   );
 
   List<List<Widget>> _moreKeys(
-    Widget Function(String label, [String? text]) type,
+    Widget Function(String label, [String? text, int? inside]) type,
   ) {
     Widget letter(String name) => Expanded(
       child: _LetterKey(
@@ -391,17 +531,17 @@ class _CalculatorState extends State<Calculator> {
     );
     return [
       [
-        type('∫', '∫('),
-        type('d/dx', 'd/dx('),
-        type('Σ', 'Σ('),
-        type('Π', 'Π('),
+        type('∫', '∫(;;)', 2),
+        type('d/dx', 'd/dx(;)', 5),
+        type('Σ', 'Σ(;;)', 2),
+        type('Π', 'Π(;;)', 2),
         type(';'),
       ],
       [
-        type('logₐ', 'logₐ('),
-        type('ʸ√', 'ʸ√('),
+        type('logₐ', 'logₐ(;)', 5),
+        type('ʸ√', 'ʸ√(;)', 3),
         type('x⁻¹', '⁻¹'),
-        type('×10ˣ', 'ᴇ'),
+        type('nPr', 'P'),
         type('° \' "', '°'),
       ],
       [
@@ -441,52 +581,95 @@ class _CalculatorState extends State<Calculator> {
   Widget build(BuildContext context) {
     final colors = ColorScheme.of(context);
     final preview = _preview;
-    Widget type(String label, [String? text]) =>
-        _key(label, () => _insert(text ?? label));
-    Widget sign(String label, [String? text]) => _key(
+    final done = _memory.done && _answer != null;
+    // The line that is still in view needs no second place.
+    final lines = done
+        ? _memory.lines.sublist(0, _memory.lines.length - 1)
+        : _memory.lines;
+    Widget type(String label, [String? text, int? inside]) =>
+        _key(label, () => _insert(text ?? label, inside));
+    // A key with a second meaning behind SHIFT.
+    Widget both(
+      String label,
+      (String, int?) first,
+      String other,
+      (String, int?) second, {
+      bool strong = false,
+      Widget? face,
+      VoidCallback? onTap,
+      String? tooltip,
+    }) => _key(
       label,
-      () => _insert(text ?? label),
+      onTap ?? () => _insert(first.$1, first.$2),
+      second: (other, () => _insert(second.$1, second.$2)),
+      color: strong ? colors.secondaryContainer : null,
+      textColor: strong ? colors.onSecondaryContainer : null,
+      face: face,
+      tooltip: tooltip,
+    );
+    Widget sign(String label) => _key(
+      label,
+      () => _insert(label),
       color: colors.secondaryContainer,
       textColor: colors.onSecondaryContainer,
     );
+    Widget arrow(IconData icon, String tooltip, VoidCallback onTap) =>
+        _key(tooltip, onTap, icon: icon, tooltip: tooltip);
     final keys = [
       [
         _key(
-          '2nd',
+          'SHIFT',
           () => setState(() => _second = !_second),
-          color: _second ? colors.primaryContainer : null,
-          textColor: _second ? colors.onPrimaryContainer : null,
-          tooltip: 'Weitere Funktionen',
+          color: _second ? colors.primary : null,
+          textColor: _second ? colors.onPrimary : colors.primary,
+          tooltip: 'Die kleinen Beschriftungen, für eine Taste',
         ),
-        if (_second) ...[
-          type('sin⁻¹', 'sin⁻¹('),
-          type('cos⁻¹', 'cos⁻¹('),
-          type('tan⁻¹', 'tan⁻¹('),
-          type('e'),
-        ] else ...[
-          type('sin', 'sin('),
-          type('cos', 'cos('),
-          type('tan', 'tan('),
-          type('π'),
-        ],
+        arrow(PhosphorIconsLight.caretLeft, 'Nach links', () => _walk(-1)),
+        arrow(PhosphorIconsLight.caretUp, 'Nach oben', () => _climb(-1)),
+        arrow(PhosphorIconsLight.caretDown, 'Nach unten', () => _climb(1)),
+        arrow(PhosphorIconsLight.caretRight, 'Nach rechts', () => _walk(1)),
       ],
-      if (_second)
-        [
-          type('∛'),
-          type('x³', '³'),
-          type('nCr', 'C'),
-          type('nPr', 'P'),
-          type('eˣ', 'e^'),
-        ]
-      else
-        [
-          type('√'),
-          type('x²', '²'),
-          type('xʸ', '^'),
-          type('ln', 'ln('),
-          type('log', 'log('),
-        ],
-      [type('n!', '!'), type('%'), type('('), type(')'), type('Ans')],
+      [
+        both(
+          'Bruch',
+          ('', null),
+          'x⁻¹',
+          ('⁻¹', null),
+          onTap: _fraction,
+          tooltip: 'Bruch',
+          face: Semantics(
+            label: 'Bruch',
+            child: CustomPaint(
+              size: const Size(16, 26),
+              painter: _FractionSign(colors.onSurface),
+            ),
+          ),
+        ),
+        both('√', ('√()', 2), '∛', ('∛()', 2)),
+        both('x²', ('²', null), 'x³', ('³', null)),
+        both('xʸ', ('^()', 2), 'ʸ√', ('ʸ√(;)', 3)),
+        both('n!', ('!', null), 'nCr', ('C', null)),
+      ],
+      [
+        both('sin', ('sin(', null), 'sin⁻¹', ('sin⁻¹(', null)),
+        both('cos', ('cos(', null), 'cos⁻¹', ('cos⁻¹(', null)),
+        both('tan', ('tan(', null), 'tan⁻¹', ('tan⁻¹(', null)),
+        both('ln', ('ln(', null), 'eˣ', ('e^()', 3)),
+        both('log', ('log(', null), '10ˣ', ('10^()', 4)),
+      ],
+      [
+        type('('),
+        type(')'),
+        both('π', ('π', null), 'e', ('e', null)),
+        both('Ans', ('Ans', null), '%', ('%', null)),
+        _key(
+          'S⇔D',
+          _switchForm,
+          tooltip: 'Genau oder als Dezimalzahl',
+          color: _memory.exact ? null : colors.primaryContainer,
+          textColor: _memory.exact ? null : colors.onPrimaryContainer,
+        ),
+      ],
       [
         type('7'),
         type('8'),
@@ -502,8 +685,8 @@ class _CalculatorState extends State<Calculator> {
         _key(
           'AC',
           () {
-            _controller.clear();
-            _focus.requestFocus();
+            _back = null;
+            _show((text: '', at: 0));
           },
           tooltip: 'Eingabe leeren',
           color: colors.secondaryContainer,
@@ -515,13 +698,7 @@ class _CalculatorState extends State<Calculator> {
       [
         type('0'),
         type(','),
-        _key(
-          'a/b',
-          () => setState(() => _asFraction = !_asFraction),
-          tooltip: 'Ergebnis als Bruch oder Dezimalzahl',
-          color: _asFraction ? colors.primaryContainer : null,
-          textColor: _asFraction ? colors.onPrimaryContainer : null,
-        ),
+        type('×10ˣ', 'ᴇ'),
         _key('=', _finish, color: colors.primary, textColor: colors.onPrimary),
       ],
     ];
@@ -594,7 +771,7 @@ class _CalculatorState extends State<Calculator> {
             else ...[
               SizedBox(
                 height: 76,
-                child: _memory.lines.isEmpty
+                child: lines.isEmpty
                     ? Center(
                         child: Text(
                           'Fertige Rechnungen stehen hier.',
@@ -604,7 +781,7 @@ class _CalculatorState extends State<Calculator> {
                     : ListView(
                         controller: _scroll,
                         children: [
-                          for (final line in _memory.lines)
+                          for (final line in lines)
                             InkWell(
                               canRequestFocus: false,
                               onTap: () => _insert(line.text),
@@ -621,16 +798,21 @@ class _CalculatorState extends State<Calculator> {
                                   child: Row(
                                     children: [
                                       Expanded(
-                                        child: Text(
-                                          line.text,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: TextTheme.of(context)
-                                              .bodySmall,
+                                        child: Align(
+                                          alignment: Alignment.centerLeft,
+                                          child: TextbookText(
+                                            line.text,
+                                            style: TextTheme.of(context)
+                                                .bodySmall,
+                                          ),
                                         ),
                                       ),
                                       const SizedBox(width: 8),
-                                      Text('= ${_show(line.value)}'),
+                                      Flexible(
+                                        child: TextbookText(
+                                          '=${_write(line.value)}',
+                                        ),
+                                      ),
                                     ],
                                   ),
                                 ),
@@ -647,47 +829,59 @@ class _CalculatorState extends State<Calculator> {
                   const SingleActivator(LogicalKeyboardKey.numpadEnter):
                       _finish,
                   const SingleActivator(LogicalKeyboardKey.equal): _finish,
+                  const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
+                      _walk(-1),
+                  const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+                      _walk(1),
+                  const SingleActivator(LogicalKeyboardKey.arrowUp): () =>
+                      _climb(-1),
+                  const SingleActivator(LogicalKeyboardKey.arrowDown): () =>
+                      _climb(1),
+                  const SingleActivator(LogicalKeyboardKey.backspace):
+                      _backspace,
                 },
-                child: TextField(
+                child: _Display(
                   controller: _controller,
-                  focusNode: _focus,
-                  // On a computer the next key would replace everything.
-                  selectAllOnFocus: false,
-                  // Its own keys are enough; a real keyboard works as well.
-                  keyboardType: TextInputType.none,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  textAlign: TextAlign.end,
-                  style: const TextStyle(fontSize: 22),
-                  decoration: InputDecoration(
-                    isDense: true,
-                    // The last result stays in view until the next key.
-                    hintText: _answer == null ? '0' : _show(_answer!),
-                    hintStyle: _answer == null
-                        ? null
-                        : TextStyle(fontSize: 22, color: colors.onSurface),
-                    filled: false,
-                    border: InputBorder.none,
-                    enabledBorder: InputBorder.none,
-                    focusedBorder: InputBorder.none,
-                  ),
-                  onSubmitted: (_) => _finish(),
+                  focus: _focus,
+                  style: _style.copyWith(color: colors.onSurface),
+                  done: done,
+                  formatter: _formatter,
+                  onSubmitted: _finish,
+                  onTap: () {
+                    if (done) setState(() => _memory.done = false);
+                  },
                 ),
               ),
               SizedBox(
-                height: 20,
+                height: 48,
                 child: Shake(
                   trigger: _error,
-                  child: Text(
-                    _error ?? (preview == null ? '' : '= ${_show(preview)}'),
-                    textAlign: TextAlign.end,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      color: _error != null
-                          ? colors.error
-                          : colors.onSurfaceVariant,
-                    ),
+                  child: Align(
+                    alignment: Alignment.centerRight,
+                    child: _error != null
+                        ? Text(
+                            _error!,
+                            textAlign: TextAlign.end,
+                            style: TextStyle(color: colors.error),
+                          )
+                        : preview == null
+                        ? null
+                        : AnimatedScale(
+                            // The result steps forward once it is asked for.
+                            scale: done ? 1 : .72,
+                            alignment: Alignment.centerRight,
+                            duration: motion(context, 220),
+                            curve: Curves.easeOutBack,
+                            child: TextbookText(
+                              '=${_write(preview)}',
+                              style: TextStyle(
+                                fontSize: 24,
+                                color: done
+                                    ? colors.onSurface
+                                    : colors.onSurfaceVariant,
+                              ),
+                            ),
+                          ),
                   ),
                 ),
               ),
@@ -826,4 +1020,214 @@ class _FormsKey extends StatelessWidget {
             ].join(' × '),
           ),
         ];
+}
+
+/// The sign on the key for fractions.
+class _FractionSign extends CustomPainter {
+  final Color color;
+  const _FractionSign(this.color);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final pen = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.3;
+    final middle = size.height / 2;
+    for (final top in [1.0, middle + 3.5]) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(3.5, top, size.width - 7, middle - 4.5),
+          const Radius.circular(2),
+        ),
+        pen,
+      );
+    }
+    canvas.drawLine(Offset(0, middle), Offset(size.width, middle), pen);
+  }
+
+  @override
+  bool shouldRepaint(_FractionSign old) => old.color != color;
+}
+
+/// The calculation like in a textbook. The real text field lies under it and
+/// takes what a keyboard writes.
+class _Display extends StatefulWidget {
+  final TextEditingController controller;
+  final FocusNode focus;
+  final TextStyle style;
+  final bool done;
+  final TextInputFormatter formatter;
+  final VoidCallback onSubmitted, onTap;
+
+  const _Display({
+    required this.controller,
+    required this.focus,
+    required this.style,
+    required this.done,
+    required this.formatter,
+    required this.onSubmitted,
+    required this.onTap,
+  });
+
+  @override
+  State<_Display> createState() => _DisplayState();
+}
+
+class _DisplayState extends State<_Display> {
+  static const _tallest = 150.0;
+  Timer? _blink;
+  bool _seen = true;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.controller.addListener(_restart);
+    widget.focus.addListener(_restart);
+    _restart();
+  }
+
+  @override
+  void dispose() {
+    widget.controller.removeListener(_restart);
+    widget.focus.removeListener(_restart);
+    _blink?.cancel();
+    super.dispose();
+  }
+
+  /// The caret stays while somebody writes and only blinks while they think.
+  void _restart() {
+    _blink?.cancel();
+    if (mounted) setState(() => _seen = true);
+    if (!widget.focus.hasFocus) return;
+    _blink = Timer.periodic(const Duration(milliseconds: 530), (_) {
+      if (mounted) setState(() => _seen = !_seen);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = ColorScheme.of(context);
+    final text = widget.controller.text;
+    final selection = widget.controller.selection;
+    final layout = TextbookLayout(
+      text,
+      DefaultTextStyle.of(context).style.merge(widget.style),
+    );
+    final caret = selection.isValid ? selection.end : text.length;
+    final whole = selection.isValid && !selection.isCollapsed;
+    return Stack(
+      children: [
+        // Out of sight, but there for the keyboard and for screen readers.
+        Positioned.fill(
+          child: Opacity(
+            opacity: 0,
+            alwaysIncludeSemantics: true,
+            child: TextField(
+              controller: widget.controller,
+              focusNode: widget.focus,
+              // On a computer the next key would replace everything.
+              selectAllOnFocus: false,
+              // Its own keys are enough; a real keyboard works as well.
+              keyboardType: TextInputType.none,
+              autocorrect: false,
+              enableSuggestions: false,
+              inputFormatters: [widget.formatter],
+              decoration: const InputDecoration(
+                isDense: true,
+                filled: false,
+                border: InputBorder.none,
+              ),
+              onSubmitted: (_) => widget.onSubmitted(),
+            ),
+          ),
+        ),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            final room = constraints.maxWidth;
+            final scale = (_tallest / layout.size.height).clamp(.4, 1.0);
+            final size = layout.size * scale;
+            final at = (layout.caret(caret)?.left ?? 0) * scale;
+            // The caret always stays in view.
+            final shift = size.width <= room
+                ? 0.0
+                : (at - room * .7).clamp(0.0, size.width - room);
+            return MouseRegion(
+              cursor: SystemMouseCursors.text,
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                excludeFromSemantics: true,
+                onTapDown: (details) {
+                  widget.onTap();
+                  widget.focus.requestFocus();
+                  widget.controller.selection = TextSelection.collapsed(
+                    offset: layout.nearest(
+                      (details.localPosition + Offset(shift, -6)) / scale,
+                    ),
+                  );
+                },
+                child: AnimatedContainer(
+                  duration: motion(context, 160),
+                  curve: Curves.easeOutCubic,
+                  height: size.height + 12,
+                  width: double.infinity,
+                  child: ClipRect(
+                    child: CustomPaint(
+                      painter: _DisplayPainter(
+                        layout,
+                        scale: scale,
+                        shift: shift,
+                        caret: !widget.done && _seen && widget.focus.hasFocus
+                            ? caret
+                            : null,
+                        color: colors.primary,
+                        marked: whole,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+class _DisplayPainter extends CustomPainter {
+  final TextbookLayout layout;
+  final double scale, shift;
+  final int? caret;
+  final Color color;
+  final bool marked;
+
+  const _DisplayPainter(
+    this.layout, {
+    required this.scale,
+    required this.shift,
+    required this.caret,
+    required this.color,
+    required this.marked,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas
+      ..translate(-shift, 6)
+      ..scale(scale);
+    if (marked) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Offset.zero & layout.size,
+          const Radius.circular(4),
+        ),
+        Paint()..color = color.withValues(alpha: .25),
+      );
+    }
+    TextbookPainter(layout, caret: caret, color: color).paint(canvas, size);
+  }
+
+  @override
+  bool shouldRepaint(_DisplayPainter old) => true;
 }

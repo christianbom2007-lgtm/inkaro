@@ -374,10 +374,7 @@ void main() {
   testWidgets('Seitenleiste zeigt alle Bereiche', (tester) async {
     await openHome(tester, const Size(1920, 1080));
     for (final name in [
-      'Zuletzt bearbeitet',
       'Favoriten',
-      'Ungeordnet',
-      'Hervorgehoben',
       'Tagesseite',
       'Kalender',
       'Landkarte',
@@ -385,6 +382,10 @@ void main() {
       'Nur auf diesem Gerät',
     ]) {
       expect(find.text(name), findsOneWidget, reason: name);
+    }
+    // Only for those who want them.
+    for (final name in ['Zuletzt bearbeitet', 'Ungeordnet', 'Hervorgehoben']) {
+      expect(find.text(name), findsNothing, reason: name);
     }
     expect(find.text('Papierkorb'), findsWidgets);
     await tester.tap(find.text('Kalender'));
@@ -752,53 +753,5 @@ void main() {
     expect(find.byType(WelcomeDialog), findsNothing);
     expect(find.byType(TutorialDialog), findsOneWidget);
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('das Buch geht auf und ist danach wieder weg', (tester) async {
-    late BuildContext context;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Builder(
-          builder: (c) {
-            context = c;
-            return const SizedBox();
-          },
-        ),
-      ),
-    );
-    void open() => openBook(
-      context,
-      from: const Rect.fromLTWH(20, 20, 100, 140),
-      cover: null,
-      color: Colors.indigo,
-      turned: ShelfBook.rest,
-    );
-    final cover = find.byWidgetPredicate(
-      (e) => e is ColoredBox && e.color == Colors.indigo,
-    );
-    open();
-    await tester.pump();
-    expect(cover, findsOneWidget);
-    await tester.pumpAndSettle();
-    expect(cover, findsNothing);
-    expect(tester.takeException(), isNull);
-
-    // Whoever wants no motion gets none.
-    await tester.pumpWidget(
-      MaterialApp(
-        home: MediaQuery(
-          data: const MediaQueryData(disableAnimations: true),
-          child: Builder(
-            builder: (c) {
-              context = c;
-              return const SizedBox();
-            },
-          ),
-        ),
-      ),
-    );
-    open();
-    await tester.pump();
-    expect(cover, findsNothing);
   });
 }

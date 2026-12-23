@@ -102,12 +102,17 @@ enum AppStyle {
   ),
   glass(
     'Glas',
-    'Bücher und Leisten aus Glas',
+    'Bücher auf Glasböden',
     BookView.shelf,
     material: ShelfMaterial.glass,
-    glassy: true,
   ),
-  plain('Schlicht', 'Liste, ohne Effekte', BookView.list, effects: false);
+  plain(
+    'Schlicht',
+    'Liste, ohne Effekte',
+    BookView.list,
+    glassy: false,
+    effects: false,
+  );
 
   final String label, hint;
   final BookView view;
@@ -118,7 +123,7 @@ enum AppStyle {
     this.hint,
     this.view, {
     this.material = ShelfMaterial.slate,
-    this.glassy = false,
+    this.glassy = true,
     this.effects = true,
   });
 

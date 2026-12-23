@@ -69,11 +69,14 @@ Wer den Stift am Ende eines Strichs kurz still hält, bekommt eine gerade Linie 
 - Alle Blätter eines Notizbuchs laufen durchgehend von oben nach unten
 - Gestrichelte und gepunktete Linien, gefüllte Formen, Lineal und Geodreieck
 - Getippter Text genau auf den Linien des Papiers
+- Zum Zeichnen eine eigene Gruppe, die sonst nicht im Weg steht: Bleistift, Kreide, Pinsel und andere Spitzen, eine Pinselwerkstatt, ruhige Hand, Symmetrie und Mandala, Hilfen für die Perspektive, Flächen füllen und verwischen
+- Ebenen mit Deckkraft, Sperre, Mischmodus und Umrissmaske, dazu eine blasse Ebene zum Abpausen
 
 ### Lernen und Rechnen
 
 ![Geodreieck und wissenschaftlicher Taschenrechner](docs/bilder/clip-geodreieck.webp)
 
+- Taschenrechner über dem Blatt: Brüche, Wurzeln und Hochzahlen stehen da wie im Schulbuch, das Ergebnis zuerst genau und auf Wunsch als Dezimalzahl
 - Karteikarten aus Klebeband und aus allem, was sich auswählen lässt, mit Wiederholung nach Abstand und den fälligen Karten auf der Tagesseite
 - Funktionen eintippen und als Schaubild auf das Blatt legen, mit Nullstellen und Extrempunkten
 - Kleine Programme in Python oder JavaScript schreiben, ausführen und mit ihrer Ausgabe auf das Blatt legen. Sie laufen in einem eigenen, abgeschotteten Interpreter ohne Zugriff auf Dateien und Internet, und nur auf Knopfdruck

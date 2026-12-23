@@ -61,6 +61,41 @@ void main() {
     expect(cubit.state.dock, ToolbarPosition.right);
   });
 
+  testWidgets('the picture lands even if the bar is built anew', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      Builder(
+        builder: (context) => BlocBuilder<SettingsCubit, ButterflySettings>(
+          builder: (context, settings) => Align(
+            key: ValueKey(settings.dock),
+            alignment: Alignment.topLeft,
+            child: const YieldsToPen(
+              child: BarHandle(
+                direction: Axis.vertical,
+                child: SizedBox(width: 60, height: 60),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final painted = find.byType(CustomPaint).evaluate().length;
+    for (final to in const [Offset(400, 590), Offset(10, 300)]) {
+      final finger = await tester.startGesture(const Offset(30, 30));
+      await finger.moveTo(const Offset(80, 80));
+      await tester.pump(const Duration(milliseconds: 40));
+      expect(find.byType(CustomPaint).evaluate().length, painted + 1);
+      await finger.moveTo(to);
+      await tester.pump(const Duration(milliseconds: 40));
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.byType(CustomPaint).evaluate().length, painted);
+    }
+  });
+
   testWidgets('a free bar never leaves the screen', (tester) async {
     for (final place in const [(0.0, 0.0), (1.0, 1.0), (.5, 1.0)]) {
       await pump(
