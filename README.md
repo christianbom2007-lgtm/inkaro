@@ -44,7 +44,8 @@ Ohne Anmeldung bleiben alle Notizen auf dem Gerät.
 - Eine Seite oder das ganze Notizbuch als PDF oder Bild, mit wählbarer Dateigröße
 - Eigener Bereich für Aufgaben mit Widget für den Android-Startbildschirm, dazu Aufgaben aus Google Tasks und Obsidian
 - Notizbücher in Obsidian lesen
-- Tagesseite mit Datum und offenen Aufgaben, Landkarte aller Notizen und ihrer Verknüpfungen
+- Tagesseite mit fälligen Aufgaben, Terminen aus Google Kalender und dem Wetter Stunde für Stunde, dazu ein Blatt für die Notizen des Tages
+- Landkarte aller Notizen und ihrer Verknüpfungen
 - Eine zweite Seite im kleinen Fenster neben der eigenen, etwa die Formelsammlung
 - QR-Code auf dem Ausdruck, der beim Scannen zur Seite zurückführt
 - Lesbare PDFs zusätzlich zu den Notizdateien in Google Drive

@@ -73,7 +73,9 @@
 - [ ] Stift, Stifttaste und Kamera auf dem echten Tablet prüfen
 - [x] Aufgaben als eigener Bereich und als Widget, mit und ohne Google
 - [x] Zu jedem Notizbuch in Google Drive auf Wunsch zusätzlich ein PDF
-- [x] Tagesseite, Landkarte der Notizen, QR-Code auf dem Ausdruck
+- [x] Tagesseite als Übersicht mit Aufgaben, Wetter im Tagesverlauf und Terminen
+- [ ] Google Kalender auf der Tagesseite (eingebaut, noch nie mit einem echten Konto geprüft)
+- [x] Landkarte der Notizen, QR-Code auf dem Ausdruck
 - [x] Echte Tinte, Umblättern, Radierkrümel, Zerknüllen, Leuchtstifte, Titelblätter mit Tiefe
 - [x] ER-Modelle mit Symbolen und Verbindungen
 - [x] Papier wechseln, ohne dass etwas Geschriebenes verloren geht

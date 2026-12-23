@@ -41,7 +41,7 @@ class _ViewportCanvasState extends State<_ViewportCanvas>
       (effect) =>
           mounted &&
           motion(context, 1) != Duration.zero &&
-          !controller.settingsCubit.state.hasFlag(effect.offFlag),
+          effect.isOn(controller.settingsCubit.state),
     );
     _strip = PageStrip(bloc, controller)
       ..effects = _effects
@@ -145,7 +145,7 @@ class _ViewportCanvasState extends State<_ViewportCanvas>
   Widget build(BuildContext context) {
     final state = widget.documentState;
     PenRenderer.glows = context.select<SettingsCubit, bool>(
-      (e) => !e.state.hasFlag(PageEffect.glow.offFlag),
+      (e) => PageEffect.glow.isOn(e.state),
     );
     return BlocListener<TransformCubit, CameraTransform>(
       listener: (_, transform) {

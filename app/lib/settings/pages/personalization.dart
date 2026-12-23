@@ -16,7 +16,7 @@ final _personalizationSettingsPage = SettingsLeapPage<ButterflySettings>(
       nativeTitleBar: defaults.nativeTitleBar,
       flags: [
         for (final flag in current.flags)
-          if (!PageEffect.values.any((e) => e.offFlag == flag)) flag,
+          if (!PageEffect.values.any((e) => e.flag == flag)) flag,
       ],
     ),
   ),
@@ -148,7 +148,7 @@ final _personalizationSettingsPage = SettingsLeapPage<ButterflySettings>(
       settings: [
         for (final effect in PageEffect.values)
           SettingsLeapBoolSetting(
-            id: effect.offFlag,
+            id: effect.flag,
             displayName: (context) => effect.label,
             hintBuilder: (context) => effect.description,
             icon: switch (effect) {
@@ -159,12 +159,12 @@ final _personalizationSettingsPage = SettingsLeapPage<ButterflySettings>(
               .glow => PhosphorIconsLight.highlighter,
               .depth => PhosphorIconsLight.cube,
             },
-            read: (state) => !state.hasFlag(effect.offFlag),
+            read: effect.isOn,
             write: (context, value) {
               final cubit = context.read<SettingsCubit>();
-              value
-                  ? cubit.removeFlag(effect.offFlag)
-                  : cubit.addFlag(effect.offFlag);
+              value == effect.atStart
+                  ? cubit.removeFlag(effect.flag)
+                  : cubit.addFlag(effect.flag);
             },
           ),
       ],

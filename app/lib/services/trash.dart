@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/services/logger.dart';
 import 'package:flutter/foundation.dart';
+import 'package:lw_file_system/lw_file_system.dart' show FileSystemFile;
 import 'package:notiz_sync/notiz_sync.dart';
 
 export 'package:notiz_sync/notiz_sync.dart' show TrashEntry, VersionEntry;
@@ -61,5 +62,38 @@ Future<void> trashAsset(DocumentFileSystem system, String path) async {
   if (relative.isEmpty) throw ArgumentError.value(path, 'path');
   if (!await store.moveToTrash(relative) && await store.exists(relative)) {
     throw FileSystemException('Papierkorb nicht erreichbar', path);
+  }
+}
+
+/// Adds the time of the last change to files of this device. The file system
+/// only knows it for connected servers.
+Future<List<FileSystemFile<T>>> withDiskDates<T>(
+  List<FileSystemFile<T>> files, [
+  String? root,
+]) async {
+  if (kIsWeb || !trashOnDisk) return files;
+  try {
+    final folder = root ?? await getButterflyDocumentsDirectory();
+    return await Future.wait([
+      for (final file in files)
+        if (file.lastModified != null || file.isRemote)
+          Future.value(file)
+        else
+          FileStat.stat('$folder/${_relative(file.path)}').then(
+            (stat) => stat.type == FileSystemEntityType.notFound
+                ? file
+                : FileSystemFile(
+                    file.location,
+                    data: file.data,
+                    cached: file.cached,
+                    lastModified: stat.modified,
+                    creationTime: file.creationTime,
+                    size: file.size ?? stat.size,
+                  ),
+          ),
+    ]);
+  } catch (error, stackTrace) {
+    talker.warning('Änderungsdatum nicht lesbar', error, stackTrace);
+    return files;
   }
 }

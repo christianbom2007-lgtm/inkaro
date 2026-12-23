@@ -3,7 +3,9 @@ import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/dialogs/welcome.dart';
 import 'package:butterfly/services/drive_sync.dart';
 import 'package:butterfly/services/favorites.dart';
+import 'package:butterfly/services/google_calendar.dart';
 import 'package:butterfly/services/google_tasks.dart';
+import 'package:butterfly/services/weather.dart';
 import 'package:butterfly/services/own_tasks.dart';
 import 'package:butterfly/services/pdf_copies.dart';
 import 'package:butterfly/services/obsidian_sync.dart';
@@ -11,6 +13,7 @@ import 'package:butterfly/settings/home.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:butterfly/views/files/recent.dart';
 import 'package:butterfly/views/files/view.dart';
+import 'package:butterfly/views/home/day.dart';
 import 'package:butterfly/views/home/page.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -72,6 +75,17 @@ void main() {
             BlocProvider(create: (_) => DriveSync()),
             BlocProvider(create: (_) => ObsidianSync()),
             BlocProvider(create: (_) => OwnTasks()),
+            BlocProvider(
+              create: (context) =>
+                  Weather(client: context.read<DriveSync>().client),
+            ),
+            BlocProvider(
+              create: (context) => GoogleCalendar(
+                secrets: context.read<DriveSync>().secrets,
+                client: context.read<DriveSync>().client,
+                googleClient: () => context.read<DriveSync>().googleClient,
+              ),
+            ),
             BlocProvider(
               create: (context) => PdfCopies(context.read<DriveSync>()),
             ),
@@ -186,6 +200,14 @@ void main() {
     ]) {
       expect(find.text(name), findsOneWidget, reason: name);
     }
+    await tester.tap(find.text('Tagesseite'));
+    await settle(tester);
+    expect(find.byType(DayView), findsOneWidget);
+    expect(find.text('Ort wählen'), findsOneWidget);
+    expect(find.text('Mit Google verbinden'), findsOneWidget);
+    await tester.tap(find.text('Alle ansehen'));
+    await settle(tester);
+    expect(find.byType(DayView), findsNothing);
   });
 
   testWidgets('die Einführung merkt sich alles', (tester) async {

@@ -10,7 +10,9 @@ import 'package:butterfly/widgets/focus_ring.dart';
 import 'package:butterfly/widgets/motion.dart';
 import 'package:butterfly/services/favorites.dart';
 import 'package:butterfly/services/drive_sync.dart';
+import 'package:butterfly/services/google_calendar.dart';
 import 'package:butterfly/services/google_tasks.dart';
+import 'package:butterfly/services/weather.dart';
 import 'package:butterfly/services/own_tasks.dart';
 import 'package:butterfly/services/pdf_copies.dart';
 import 'package:butterfly/services/task_widget.dart';
@@ -405,6 +407,17 @@ class ButterflyApp extends StatelessWidget {
                   client: context.read<DriveSync>().client,
                   googleClient: () => context.read<DriveSync>().googleClient,
                 )..start(),
+              ),
+              BlocProvider(
+                create: (context) => GoogleCalendar(
+                  secrets: context.read<DriveSync>().secrets,
+                  client: context.read<DriveSync>().client,
+                  googleClient: () => context.read<DriveSync>().googleClient,
+                )..start(),
+              ),
+              BlocProvider(
+                create: (context) =>
+                    Weather(client: context.read<DriveSync>().client)..start(),
               ),
               BlocProvider(lazy: false, create: (_) => OwnTasks()..load()),
               BlocProvider(

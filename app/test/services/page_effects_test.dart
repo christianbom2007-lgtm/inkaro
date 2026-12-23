@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math';
 import 'dart:ui' as ui;
 
+import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/cubits/transform.dart';
 import 'package:butterfly/renderers/renderer.dart';
 import 'package:butterfly/services/page_effects.dart';
@@ -226,5 +227,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(matrix().storage.map((e) => e.abs()).reduce(max), greaterThan(0));
     expect(matrix(), isNot(flat));
+  });
+
+  test('die nasse Tinte ist ab Werk aus, alles andere an', () {
+    const fresh = ButterflySettings();
+    for (final effect in PageEffect.values) {
+      expect(effect.isOn(fresh), effect != PageEffect.ink, reason: effect.name);
+      final changed = fresh.copyWith(flags: [effect.flag]);
+      expect(effect.isOn(changed), effect == PageEffect.ink);
+    }
   });
 }

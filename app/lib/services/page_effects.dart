@@ -2,6 +2,7 @@ import 'dart:math';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
+import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/cubits/transform.dart';
 import 'package:butterfly/renderers/renderer.dart';
 import 'package:butterfly_api/butterfly_api.dart';
@@ -15,7 +16,11 @@ enum PageEffect {
   turn('Seiten umblättern', 'Beim Wechsel mit den Seitenknöpfen'),
   crumple('Gelöschte Seiten zerknüllen', 'Sie fliegen als Papierball weg'),
   crumbs('Radierkrümel', 'Sie fallen und werden weggepustet'),
-  ink('Nasse Tinte', 'Frische Striche glänzen kurz und trocknen dann'),
+  ink(
+    'Nasse Tinte',
+    'Frische Striche glänzen kurz und trocknen dann',
+    atStart: false,
+  ),
   glow('Leuchtende Textmarker', 'Auf dunklem Papier'),
   depth(
     'Titelblätter mit Tiefe',
@@ -23,10 +28,15 @@ enum PageEffect {
   );
 
   final String label, description;
-  const PageEffect(this.label, this.description);
 
-  /// Set while it is turned off, so that new ones are on by themselves.
-  String get offFlag => 'ohne_$name';
+  /// Whether it is on before anybody has chosen.
+  final bool atStart;
+  const PageEffect(this.label, this.description, {this.atStart = true});
+
+  /// Kept in the settings as soon as it differs from the start.
+  String get flag => atStart ? 'ohne_$name' : 'mit_$name';
+
+  bool isOn(ButterflySettings settings) => settings.hasFlag(flag) != atStart;
 }
 
 /// A sheet that is just leaving the screen.

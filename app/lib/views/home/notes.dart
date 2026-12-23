@@ -35,6 +35,7 @@ import 'package:butterfly/services/google_tasks.dart';
 import 'package:butterfly/services/own_tasks.dart';
 import 'package:butterfly/services/page_effects.dart';
 import 'package:butterfly/services/obsidian_sync.dart';
+import 'package:butterfly/views/home/day.dart';
 import 'package:butterfly/views/home/tasks.dart';
 import 'package:butterfly/services/trash.dart';
 import 'package:butterfly/widgets/motion.dart';
@@ -48,6 +49,7 @@ import 'package:phosphor_flutter/phosphor_flutter.dart';
 import 'package:synchronized/synchronized.dart';
 
 enum NotesSection {
+  day('Tagesseite', PhosphorIconsLight.sunHorizon),
   all('Alle Notizen', PhosphorIconsLight.notebook),
   recent('Zuletzt bearbeitet', PhosphorIconsLight.clock),
   favorites('Favoriten', PhosphorIconsLight.heart),
@@ -170,7 +172,7 @@ class NotesHomeState extends State<NotesHome> {
         listLevel: allListLevel,
         readData: false,
       );
-      final files = <FileSystemFile<NoteFile>>[];
+      var files = <FileSystemFile<NoteFile>>[];
       final folders = <FileSystemDirectory<NoteFile>>[];
       void collect(FileSystemDirectory<NoteFile> directory) {
         for (final asset in directory.assets) {
@@ -184,6 +186,7 @@ class NotesHomeState extends State<NotesHome> {
       }
 
       if (root is FileSystemDirectory<NoteFile>) collect(root);
+      files = await withDiskDates(files);
       if (!mounted || run != _run) return;
       folders.sort((a, b) => _compare(a.path, b.path));
       setState(() {
@@ -616,6 +619,7 @@ class NotesHomeState extends State<NotesHome> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        section(NotesSection.day),
                         section(NotesSection.all),
                         section(NotesSection.recent),
                         section(NotesSection.favorites),
@@ -633,13 +637,6 @@ class NotesHomeState extends State<NotesHome> {
                                 context.watch<OwnTasks>().state.open.length +
                                 context.watch<GoogleTasks>().state.tasks.length,
                           ),
-                        ),
-                        _entry(
-                          'tagesseite',
-                          'Tagesseite',
-                          PhosphorIconsLight.sunHorizon,
-                          false,
-                          _openDayPage,
                         ),
                         if (widget.remote == null) section(NotesSection.map),
                         Padding(
@@ -845,6 +842,11 @@ class NotesHomeState extends State<NotesHome> {
     return _grid([for (final file in files) _card(file)]);
   }
 
+  Iterable<FileSystemFile<NoteFile>> _latest(int count) =>
+      (_files.where((e) => e.lastModified != null).toList()
+            ..sort((a, b) => b.lastModified!.compareTo(a.lastModified!)))
+          .take(count);
+
   Widget _stationery() => _grid([
     for (final paper in [
       ...Paper.all.where((e) => e.dark),
@@ -1020,6 +1022,13 @@ class NotesHomeState extends State<NotesHome> {
                           : switch (_section) {
                               NotesSection.trash => _trashList(),
                               NotesSection.tasks => const TasksView(),
+                              NotesSection.day => DayView(
+                                onTasks: () => _show(NotesSection.tasks),
+                                onSheet: _openDayPage,
+                                recent: [
+                                  for (final file in _latest(6)) _card(file),
+                                ],
+                              ),
                               NotesSection.stationery => _stationery(),
                               NotesSection.map => NoteMap(
                                 stars: _readStars(),
@@ -1135,7 +1144,7 @@ class _NoteCard extends StatelessWidget {
 
   Widget _deep(BuildContext context, Widget cover) {
     final on = context.select<SettingsCubit, bool>(
-      (e) => !e.state.hasFlag(PageEffect.depth.offFlag),
+      (e) => PageEffect.depth.isOn(e.state),
     );
     return on && motion(context, 1) != Duration.zero
         ? DepthCover(radius: BorderRadius.circular(8), child: cover)

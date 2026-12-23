@@ -1,6 +1,6 @@
 # Datenschutz
 
-Stand: 22. Dezember 2026. Diese Seite beschreibt die Inkaro-App für Android und Windows, wie sie auf der [Download-Seite](https://github.com/christianbom2007-lgtm/inkaro/releases/tag/aktuell) liegt.
+Stand: 23. Dezember 2026. Diese Seite beschreibt die Inkaro-App für Android und Windows, wie sie auf der [Download-Seite](https://github.com/christianbom2007-lgtm/inkaro/releases/tag/aktuell) liegt.
 
 **Kurz gesagt:** Inkaro hat keinen eigenen Server. Das Projekt bekommt weder deine Notizen noch Angaben über dich oder deine Nutzung. Es gibt kein Konto bei Inkaro, keine Werbung, keine Statistik und keine automatischen Fehlerberichte.
 
@@ -10,6 +10,7 @@ Stand: 22. Dezember 2026. Diese Seite beschreibt die Inkaro-App für Android und
 - Das Fehlerprotokoll entsteht nur auf dem Gerät. Es kann Dateinamen enthalten. Weitergegeben wird es erst, wenn du es selbst kopierst oder teilst.
 - Die Kamera läuft nur, solange der Scanner offen ist. Ton nimmt die App nicht auf.
 - Der QR-Code auf einem Ausdruck enthält den Namen des Notizbuchs und der Seite. Wer das Blatt scannt, kann beides lesen, den Inhalt des Notizbuchs aber nicht. Ohne das Häkchen beim Export gibt es keinen Code.
+- Den Ort für das Wetter wählst du selbst. Nach dem Standort des Geräts fragt die App nicht. Ort und letzte Vorhersage liegen auf dem Gerät.
 - Aufgaben ohne Konto und das Widget liegen nur auf dem Gerät. Was im Widget steht, ist auf dem Startbildschirm sichtbar.
 - Für die Titelblätter liest die Startseite den Lagesensor des Tablets. Die Werte werden nicht gespeichert, und der Effekt lässt sich abschalten.
 - Zugänge zu Google und zu eigenen Servern liegen im geschützten Speicher des Betriebssystems.
@@ -24,12 +25,15 @@ Nur in diesen Fällen, und immer erst, nachdem du es eingeschaltet oder angetipp
 | Google Drive verbinden | Google | Anmeldung, danach deine Notizbücher und ihre Dateinamen, auf Wunsch zusätzlich als PDF |
 | Nextcloud oder WebDAV-Server verbinden | der Server, den du einträgst | Anmeldung, danach deine Notizbücher und ihre Dateinamen |
 | Google Tasks verbinden | Google | Anmeldung, danach deine Aufgaben |
+| Google Kalender verbinden | Google | Anmeldung, danach Anfragen nach den Terminen von heute und den sechs folgenden Tagen |
+| Ort für das Wetter suchen | Open-Meteo | was du in das Suchfeld tippst |
+| Tagesseite mit eingestelltem Wetter ansehen | Open-Meteo | ungefähre Lage des gewählten Ortes, auf zwei Nachkommastellen gerundet |
 | Eigenen Server als Ort für Sicherungen eintragen | der Server, den du einträgst | Zugangsdaten und Notizen |
 | Gemeinsam an einem Dokument arbeiten (nur vorhanden, wenn als Versuchsfunktion eingeschaltet) | die verbundenen Geräte und der Server, den du wählst | das geöffnete Dokument und deine Änderungen |
 | Nach Updates suchen | GitHub | eine Anfrage nach der neuesten Fassung |
 | Links antippen | die jeweilige Seite | öffnet sich im Browser |
 
-Bei jeder Verbindung erfährt die Gegenseite technisch bedingt deine IP-Adresse. Für die Verarbeitung dort gelten die Regeln von [Google](https://policies.google.com/privacy), [GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) oder deinem Serverbetreiber. Google und GitHub können Daten auch außerhalb der EU verarbeiten.
+Bei jeder Verbindung erfährt die Gegenseite technisch bedingt deine IP-Adresse. Für die Verarbeitung dort gelten die Regeln von [Open-Meteo](https://open-meteo.com/en/terms), [Google](https://policies.google.com/privacy), [GitHub](https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement) oder deinem Serverbetreiber. Google und GitHub können Daten auch außerhalb der EU verarbeiten.
 
 Wählst du für den Abgleich einen Ordner, kopiert Inkaro deine Notizbücher dorthin. Ist das der Ordner von OneDrive, Dropbox oder einem anderen Dienst, lädt dessen Programm sie zu diesem Dienst hoch.
 
@@ -39,6 +43,7 @@ Schreibst du Notizen in einen Obsidian-Ordner, liegen dort gewöhnliche Dateien.
 
 - **Drive:** Inkaro bittet nur um das Recht `drive.file`. Damit sieht die App ausschließlich Dateien, die sie selbst angelegt hat oder die du mit ihr öffnest, nicht den Rest deines Drive.
 - **Tasks:** Das Recht `tasks` erlaubt, Aufgaben zu lesen und zu ändern. Es wird gebraucht, um sie anzuzeigen, anzulegen, zu ändern und abzuhaken.
+- **Kalender:** Das Recht `calendar.readonly` erlaubt, Kalender und Termine zu lesen, aber nicht, sie zu ändern. Termine bleiben im Arbeitsspeicher und werden nicht auf dem Gerät abgelegt.
 - **E-Mail-Adresse:** Sie wird auf dem Gerät gespeichert, damit die App anzeigen kann, welches Konto verbunden ist.
 
 Die Daten wandern direkt zwischen deinem Gerät und Google. Sie werden für nichts anderes verwendet, nicht verkauft, nicht für Werbung oder das Training von KI benutzt und von niemandem aus dem Projekt gelesen. Die Nutzung von Daten aus Google-Schnittstellen hält sich an die [Google API Services User Data Policy](https://developers.google.com/terms/api-services-user-data-policy) einschließlich der Anforderungen zur eingeschränkten Nutzung (Limited Use).

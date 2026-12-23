@@ -1,8 +1,8 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:io' show HttpException;
 
 import 'package:butterfly/services/drive_sync.dart';
+import 'package:butterfly/services/google_api.dart';
 import 'package:butterfly/services/google_auth.dart';
 import 'package:butterfly/services/logger.dart';
 import 'package:flutter/widgets.dart';
@@ -28,7 +28,7 @@ typedef TaskListInfo = ({String id, String title});
 /// Talks to Google Tasks.
 class GoogleTasksApi {
   final http.Client client;
-  final Future<String> Function({bool refresh}) token;
+  final GoogleToken token;
   const GoogleTasksApi(this.client, this.token);
 
   Future<Map<String, dynamic>> _send(
@@ -36,67 +36,25 @@ class GoogleTasksApi {
     String path, {
     Map<String, String>? query,
     Object? body,
-  }) async {
-    final uri = Uri.https('tasks.googleapis.com', '/tasks/v1/$path', query);
-    for (var attempt = 0; ; attempt++) {
-      final request = http.Request(method, uri)
-        ..headers['authorization'] =
-            'Bearer ${await token(refresh: attempt > 0)}';
-      if (body != null) {
-        request
-          ..headers['content-type'] = 'application/json; charset=utf-8'
-          ..body = jsonEncode(body);
-      }
-      final http.Response response;
-      try {
-        response = await http.Response.fromStream(await client.send(request))
-            .timeout(const Duration(seconds: 30));
-      } catch (error) {
-        throw RemoteUnavailableException('Google nicht erreichbar: $error');
-      }
-      if (response.statusCode == 401 && attempt == 0) continue;
-      if (response.statusCode == 401) {
-        throw const RemoteAuthException('Anmeldung abgelaufen');
-      }
-      if (response.statusCode == 403 &&
-          (response.body.contains('accessNotConfigured') ||
-              response.body.contains('SERVICE_DISABLED'))) {
-        throw const HttpException(
-          'Im Google-Projekt ist die „Google Tasks API“ noch nicht '
-          'eingeschaltet.',
-        );
-      }
-      if (response.statusCode >= 300) {
-        throw RemoteUnavailableException(
-          'Google Tasks meldet ${response.statusCode}',
-        );
-      }
-      if (response.body.isEmpty) return const {};
-      return jsonDecode(utf8.decode(response.bodyBytes))
-          as Map<String, dynamic>;
-    }
-  }
+  }) => askGoogle(
+    client,
+    token,
+    'Google Tasks',
+    method,
+    Uri.https('tasks.googleapis.com', '/tasks/v1/$path', query),
+    body: body,
+  );
 
-  /// All pages of an answer that comes in parts.
   Future<List<Map<String, dynamic>>> _all(
     String path, [
     Map<String, String> query = const {},
-  ]) async {
-    final result = <Map<String, dynamic>>[];
-    String? page;
-    do {
-      final json = await _send(
-        'GET',
-        path,
-        query: {...query, 'maxResults': '100', 'pageToken': ?page},
-      );
-      result.addAll(
-        (json['items'] as List? ?? const []).cast<Map<String, dynamic>>(),
-      );
-      page = json['nextPageToken'] as String?;
-    } while (page != null);
-    return result;
-  }
+  ]) => allPages(
+    (page) => _send(
+      'GET',
+      path,
+      query: {...query, 'maxResults': '100', 'pageToken': ?page},
+    ),
+  );
 
   Future<List<TaskListInfo>> lists() async => [
     for (final e in await _all('users/@me/lists'))
@@ -230,9 +188,13 @@ class GoogleTasks extends Cubit<GoogleTasksState> {
     Future<void>? cancelled,
   }) async {
     final auth = _auth();
-    final account = await auth.signIn(open, cancelled: cancelled);
+    await adopt(await auth.signIn(open, cancelled: cancelled));
+  }
+
+  /// Uses a sign-in that was made for several services at once.
+  Future<void> adopt(GoogleAccount account) async {
     await secrets.write(_token, account.refreshToken);
-    _connect(account, auth);
+    _connect(account, _auth());
   }
 
   Future<void> signOut() async {

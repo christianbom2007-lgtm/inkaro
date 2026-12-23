@@ -70,7 +70,13 @@ class _Item {
 /// Open tasks of this device, from Google Tasks and from the Obsidian vault in
 /// one list, by day.
 class TasksView extends StatefulWidget {
-  const TasksView({super.key});
+  const TasksView({super.key}) : onAll = null;
+
+  /// Only what is due soon, as a part of another page.
+  const TasksView.brief({super.key, required VoidCallback this.onAll});
+
+  /// Leads to the whole list.
+  final VoidCallback? onAll;
 
   @override
   State<TasksView> createState() => _TasksViewState();
@@ -481,6 +487,23 @@ class _TasksViewState extends State<TasksView> {
         .where((e) => e.due != null && daysUntil(e.due!, today) <= 0)
         .length;
     final done = own.done.length;
+    final brief = widget.onAll != null;
+    var hidden = 0;
+    if (brief) {
+      // A day must fit onto one page. The rest is one tap away.
+      var room = 7;
+      for (final group in TaskGroup.values) {
+        final items = groups[group];
+        if (items == null) continue;
+        final soon = group.index <= TaskGroup.tomorrow.index;
+        final shown = soon ? min(room, items.length) : 0;
+        room -= shown;
+        hidden += items.length - shown;
+        shown == 0
+            ? groups.remove(group)
+            : groups[group] = items.sublist(0, shown);
+      }
+    }
 
     var index = 0;
     final entries = <Widget>[
@@ -490,7 +513,10 @@ class _TasksViewState extends State<TasksView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(longDay(today), style: texts.titleLarge),
+                Text(
+                  brief ? 'Aufgaben' : longDay(today),
+                  style: brief ? texts.titleMedium : texts.titleLarge,
+                ),
                 const SizedBox(height: 2),
                 Text(
                   switch ((waiting, done)) {
@@ -588,7 +614,7 @@ class _TasksViewState extends State<TasksView> {
             ],
           ),
         ),
-      if (places.length > 1)
+      if (places.length > 1 && !brief)
         Padding(
           padding: const EdgeInsets.only(top: 16),
           child: Wrap(
@@ -605,7 +631,15 @@ class _TasksViewState extends State<TasksView> {
             ],
           ),
         ),
-      if (groups.isEmpty)
+      if (groups.isEmpty && brief)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(12, 20, 12, 8),
+          child: Text(
+            'Heute und morgen ist nichts fällig.',
+            style: TextStyle(color: colors.onSurfaceVariant),
+          ),
+        )
+      else if (groups.isEmpty)
         Padding(
           padding: const EdgeInsets.symmetric(vertical: 48),
           child: Column(
@@ -669,7 +703,18 @@ class _TasksViewState extends State<TasksView> {
               onTap: item.canEdit ? () => unawaited(_edit(item)) : null,
             ),
         ],
-      if (own.done.isNotEmpty) ...[
+      if (brief)
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: TextButton.icon(
+            onPressed: widget.onAll,
+            icon: const Icon(PhosphorIconsLight.arrowRight, size: 16),
+            label: Text(
+              hidden > 0 ? 'Alle ansehen, $hidden mehr' : 'Alle ansehen',
+            ),
+          ),
+        ),
+      if (own.done.isNotEmpty && !brief) ...[
         const SizedBox(height: 16),
         Align(
           alignment: AlignmentDirectional.centerStart,
@@ -718,8 +763,14 @@ class _TasksViewState extends State<TasksView> {
                 ),
         ),
       ],
-      const SizedBox(height: 48),
+      if (!brief) const SizedBox(height: 48),
     ];
+    if (brief) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: entries,
+      );
+    }
     // On a wide window lines would get too long to read.
     return LayoutBuilder(
       builder: (context, size) => ListView(

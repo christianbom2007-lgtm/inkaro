@@ -26,7 +26,10 @@ class GoogleClient {
 
 class GoogleAccount {
   final String email, refreshToken;
-  const GoogleAccount(this.email, this.refreshToken);
+
+  /// What the person has allowed. Known right after signing in only.
+  final Set<String> granted;
+  const GoogleAccount(this.email, this.refreshToken, [this.granted = const {}]);
 }
 
 /// The person closed the sign-in page or said no.
@@ -75,9 +78,11 @@ Future<void> _stayAwake(bool awake) async {
 class GoogleAuth {
   static const driveScope = 'https://www.googleapis.com/auth/drive.file';
   static const tasksScope = 'https://www.googleapis.com/auth/tasks';
+  static const calendarScope =
+      'https://www.googleapis.com/auth/calendar.readonly';
 
-  /// What the person is asked to allow. Each feature asks for itself, so that
-  /// nobody has to open more than they use.
+  /// What the person is asked to allow, several separated by spaces. Each
+  /// feature asks for itself, so that nobody has to open more than they use.
   final String access;
   String get scope => '$access email';
 
@@ -174,13 +179,14 @@ class GoogleAuth {
       if (refresh is! String) {
         throw const RemoteAuthException('Google gab keinen dauerhaften Zugang');
       }
-      final granted = (json['scope'] as String? ?? scope).split(' ');
-      if (!granted.contains(access)) {
+      final granted = (json['scope'] as String? ?? scope).split(' ').toSet();
+      // One of several is enough. Google shows a tick box for each of them.
+      if (!access.split(' ').any(granted.contains)) {
         throw const SignInCancelled(
           'Auf der Google-Seite fehlte das Häkchen beim Zugriff. Melde dich noch einmal an und setze es.',
         );
       }
-      return GoogleAccount(_emailOf(json['id_token']), refresh);
+      return GoogleAccount(_emailOf(json['id_token']), refresh, granted);
     } finally {
       await stayAwake(false);
       await server.close(force: true);
