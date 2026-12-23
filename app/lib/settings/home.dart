@@ -5,6 +5,11 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:butterfly/models/kit.dart';
+import 'package:butterfly/models/kit_presets.dart';
+import 'package:butterfly/views/app_bar.dart' show titleButtonIcon;
+import 'package:butterfly/widgets/look.dart';
+import 'package:butterfly/widgets/motion.dart';
 import 'package:butterfly/widgets/look_picker.dart';
 import 'package:butterfly/api/device_memory.dart';
 import 'package:butterfly/actions/shortcuts.dart';
@@ -28,6 +33,7 @@ import 'package:butterfly/theme.dart';
 import 'package:butterfly/visualizer/connection.dart';
 import 'package:butterfly/services/page_effects.dart';
 import 'package:butterfly/views/home/notes.dart';
+import 'package:butterfly/widgets/learn_pen_button.dart';
 import 'package:butterfly/widgets/connection_icon_field.dart';
 import 'package:lw_sysapi/lw_sysapi.dart' show SystemFileDialogs;
 import 'package:flutter/foundation.dart';
@@ -55,12 +61,14 @@ part 'pages/connections.dart';
 part 'pages/data.dart';
 part 'pages/general.dart';
 part 'pages/inputs.dart';
+part 'pages/kit.dart';
 part 'pages/logs.dart';
 part 'pages/personalization.dart';
 part 'pages/view.dart';
 
 final settingsTree = SettingsLeapTree<ButterflySettings>({
   'personalization': _personalizationSettingsPage,
+  'kit': _kitSettingsPage,
   'view': _viewSettingsPage,
   'inputs': _inputsSettingsPage,
   'data': _dataSettingsPage,

@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:butterfly/models/kit.dart';
 import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/api/window.dart';
 import 'package:butterfly/cubits/transform.dart';
@@ -728,6 +729,9 @@ sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
 
     /// How much shines through the bars in the glass look, from 0 to 1.
     @Default(.5) double glassStrength,
+
+    /// How the bars are arranged and coloured, read by [Kit.parse].
+    @Default('') String kitData,
     @Default(1) double touchSensitivity,
     @Default(1) double selectSensitivity,
     @Default(1) double scrollPanSensitivity,
@@ -903,6 +907,7 @@ sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
           prefs.getDouble('touch_rotation_deadzone') ??
           kDefaultTouchRotationDeadzone,
       glassStrength: (prefs.getDouble('glass_strength') ?? .5).clamp(0, 1),
+      kitData: prefs.getString('baukasten') ?? '',
       scrollPanSensitivity: prefs.getDouble('scroll_pan_sensitivity') ?? 1,
       selectSensitivity: prefs.getDouble('select_sensitivity') ?? 1,
       rotationStep: prefs.getDouble('rotation_step') ?? kDefaultRotationStep,
@@ -1168,7 +1173,19 @@ sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
     return connections.map((e) => e.identifier).toList();
   }
 
-  bool get isInline => toolbarPosition == .inline && toolbarRows <= 1;
+  Kit get kit => Kit.parse(kitData);
+
+  bool get isInline =>
+      toolbarPosition == .inline && toolbarRows <= 1 && kit.place == null;
+
+  /// The edge the tool bar is at, null while it floats.
+  ToolbarPosition? get dock => kit.place == null ? toolbarPosition : null;
+
+  Axis get toolbarAxis => kit.place == null
+      ? toolbarPosition.axis
+      : kit.upright
+      ? Axis.vertical
+      : Axis.horizontal;
 
   double? getDisplayCalibration(String key) {
     final density = displayCalibrations[key];
@@ -1207,6 +1224,7 @@ sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
     );
     await prefs.setDouble('touch_rotation_deadzone', touchRotationDeadzone);
     await prefs.setDouble('glass_strength', glassStrength);
+    await prefs.setString('baukasten', kitData);
     await prefs.setDouble('scroll_pan_sensitivity', scrollPanSensitivity);
     await prefs.setDouble('select_sensitivity', selectSensitivity);
     await prefs.setDouble('rotation_step', rotationStep);
@@ -1450,10 +1468,9 @@ class SettingsCubit(SharedPreferences prefs)
     return save();
   }
 
-  Future<void> changeToolbarPosition(ToolbarPosition pos) {
-    emit(state.copyWith(toolbarPosition: pos));
-    return save();
-  }
+  /// A bar that floated goes to the chosen edge as well.
+  Future<void> changeToolbarPosition(ToolbarPosition pos) =>
+      changeKit((kit) => kit.copyWith(place: () => null), position: pos);
 
   Future<void> resetToolbarPosition() {
     emit(state.copyWith(toolbarPosition: ToolbarPosition.top));
@@ -1549,6 +1566,73 @@ class SettingsCubit(SharedPreferences prefs)
 
   Future<void> changeRotationGestureSensitivity(double sensitivity) {
     emit(state.copyWith(rotationGestureSensitivity: sensitivity));
+    return save();
+  }
+
+  /// Everything the kit changes, so that one step back restores all of it.
+  final _kitSteps = <ButterflySettings>[];
+  bool get canUndoKit => _kitSteps.isNotEmpty;
+
+  Future<void> changeKit(
+    Kit Function(Kit kit) change, {
+    ToolbarPosition? position,
+    OptionsPanelPosition? panel,
+    ToolbarSize? size,
+    bool? glass,
+    bool remember = true,
+  }) {
+    if (remember) {
+      _kitSteps.add(state);
+      if (_kitSteps.length > 30) _kitSteps.removeAt(0);
+    }
+    final kit = change(state.kit);
+    emit(
+      state.copyWith(
+        kitData: kit == const Kit() ? '' : kit.toString(),
+        toolbarPosition: position ?? state.toolbarPosition,
+        optionsPanelPosition: panel ?? state.optionsPanelPosition,
+        toolbarSize: size ?? state.toolbarSize,
+        flags: glass == null
+            ? state.flags
+            : [
+                for (final flag in state.flags)
+                  if (flag != 'glas') flag,
+                if (glass) 'glas',
+              ],
+      ),
+    );
+    return save();
+  }
+
+  Future<void> resetKit() {
+    const usual = ButterflySettings();
+    emit(
+      state.copyWith(
+        propertyPosition: usual.propertyPosition,
+        toolbarRows: usual.toolbarRows,
+      ),
+    );
+    return changeKit(
+      (_) => const Kit(),
+      position: usual.toolbarPosition,
+      panel: usual.optionsPanelPosition,
+      size: usual.toolbarSize,
+      glass: false,
+    );
+  }
+
+  Future<void> undoKit() {
+    if (_kitSteps.isEmpty) return Future.value();
+    final old = _kitSteps.removeLast();
+    emit(
+      state.copyWith(
+        kitData: old.kitData,
+        toolbarPosition: old.toolbarPosition,
+        optionsPanelPosition: old.optionsPanelPosition,
+        toolbarSize: old.toolbarSize,
+        flags: old.flags,
+      ),
+    );
     return save();
   }
 

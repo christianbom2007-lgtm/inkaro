@@ -154,6 +154,9 @@ class PageStrip extends ChangeNotifier {
   DocumentLoadSuccess? _state;
   List<String> _ids = const [];
   int _index = 0;
+
+  /// Whether the picture of the current page is still as good as the page.
+  bool _arriving = false;
   Rect? _current;
   Map<int, Rect> _places = const {};
 
@@ -206,7 +209,10 @@ class PageStrip extends ChangeNotifier {
     }
     final old = _state;
     _state = state;
-    if (old != null && old.pageName != state.pageName) effects?.changedPage();
+    if (old != null && old.pageName != state.pageName) {
+      _arriving = true;
+      effects?.changedPage();
+    }
     if (old == null ||
         !identical(old.data, state.data) ||
         old.pageName != state.pageName) {
@@ -273,11 +279,11 @@ class PageStrip extends ChangeNotifier {
     return EdgeInsets.fromLTRB(
       16 +
           (settings.navigatorPosition == .left ? panel : 0) +
-          (settings.toolbarPosition == .left ? tools : 0),
+          (settings.dock == .left ? tools : 0),
       72,
       16 +
           (settings.navigatorPosition == .right ? panel : 0) +
-          (settings.toolbarPosition == .right ? tools : 0),
+          (settings.dock == .right ? tools : 0),
       72,
     );
   }
@@ -392,17 +398,21 @@ class PageStrip extends ChangeNotifier {
     final rect = _current;
     if (state is! DocumentLoadSuccess || rect == null) return;
     if (controller.rendererCubit.renderedPage != state.pageName) return;
-    // Pages of a PDF are only loaded while they can be seen. A picture without
-    // them is not kept, the sheet is drawn again on its own.
+    final scale = _scaleOf(rect);
+    // Pages of a PDF are only loaded while they can be seen, and only as sharp
+    // as the zoom needs. A picture without them or with blurred ones is not
+    // kept, the sheet is drawn again on its own.
     final complete = controller.rendererCubit.renderers.every(
       (e) => switch (e) {
-        PdfRenderer(:final image) ||
+        PdfRenderer(:final image, :final rect) =>
+          image != null &&
+              max(image.width, image.height) >=
+                  .7 * min(rect.longestSide * scale, 1200),
         ImageRenderer(:final image) => image != null,
         _ => true,
       },
     );
     if (!complete && _sheets[state.pageName]?.image != null) return;
-    final scale = _scaleOf(rect);
     try {
       final recorder = ui.PictureRecorder();
       ViewPainter(
@@ -553,6 +563,25 @@ class PageStrip extends ChangeNotifier {
     if (!active || rect == null || viewport.isEmpty) return null;
     final size = controller.transformCubit.state.size;
     return (position: topOf(rect, size), size: size);
+  }
+
+  /// Shows the picture of the current page until its PDF is loaded, so that
+  /// nothing disappears when a neighbour is written on. False if there is none.
+  bool paintArriving(Canvas canvas, {required bool complete}) {
+    if (complete) _arriving = false;
+    final rect = _current;
+    if (!_arriving || rect == null) return false;
+    final image = _sheets[_ids.elementAtOrNull(_index)]?.imageFor(
+      rect.width * controller.transformCubit.state.size * pixelRatio,
+    );
+    if (image == null) return false;
+    canvas.drawImageRect(
+      image,
+      Offset.zero & Size(image.width.toDouble(), image.height.toDouble()),
+      rect,
+      Paint()..filterQuality = FilterQuality.medium,
+    );
+    return true;
   }
 
   /// Paints the neighbours, and the current page as long as it is [loading].

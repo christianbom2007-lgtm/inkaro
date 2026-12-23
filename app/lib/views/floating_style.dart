@@ -1,15 +1,18 @@
 import 'dart:math';
 
 import 'package:butterfly/cubits/settings.dart';
+import 'package:butterfly/widgets/look.dart';
 import 'package:material_ui/material_ui.dart';
 
 const kFloatingEditorInset = 6.0;
 const kFloatingEditorRadius = Radius.circular(16);
 const kFloatingEditorMaxTitleScale = 1.34;
 const kFloatingEditorTitleVerticalInset = 2.0;
-const kFloatingEditorShape = RoundedRectangleBorder(
-  borderRadius: BorderRadius.all(kFloatingEditorRadius),
-);
+const kFloatingEditorShape = BarShape();
+
+/// The distance of the bars to the edge of the screen.
+double barInset(BuildContext context) =>
+    Look.of(context)?.kit.inset ?? kFloatingEditorInset;
 
 double floatingEditorHeaderExtent(BuildContext context, double toolSize) {
   // Fit a normal-density name field and one caption line without reserving

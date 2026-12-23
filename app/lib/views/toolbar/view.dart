@@ -1,8 +1,11 @@
+import 'package:butterfly/widgets/bars.dart';
 import 'package:butterfly/widgets/look.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/cubits/settings.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
+import 'dart:math';
 
 import '../floating_style.dart';
 
@@ -53,24 +56,26 @@ class _ToolbarViewState extends State<ToolbarView> {
                   );
                 }
               }
-              return GlassCard(
-                margin: extent != null
-                    ? EdgeInsets.zero
-                    : widget.edgeAttached
-                    ? toolbar == null
-                          ? EdgeInsets.zero
-                          : const EdgeInsets.all(kFloatingEditorInset)
-                    : null,
-                shape: widget.edgeAttached ? kFloatingEditorShape : null,
-                child: AnimatedContainer(
-                  height: height,
-                  key: _animatedKey,
-                  curve: Curves.fastOutSlowIn,
-                  duration: const Duration(milliseconds: 200),
-                  child: AnimatedSize(
-                    duration: const Duration(milliseconds: 100),
+              return YieldsToPen(
+                child: GlassCard(
+                  margin: extent != null
+                      ? EdgeInsets.zero
+                      : widget.edgeAttached
+                      ? toolbar == null
+                            ? EdgeInsets.zero
+                            : EdgeInsets.all(max(barInset(context), 4))
+                      : null,
+                  shape: widget.edgeAttached ? kFloatingEditorShape : null,
+                  child: AnimatedContainer(
+                    height: height,
+                    key: _animatedKey,
                     curve: Curves.fastOutSlowIn,
-                    child: child,
+                    duration: const Duration(milliseconds: 200),
+                    child: AnimatedSize(
+                      duration: const Duration(milliseconds: 100),
+                      curve: Curves.fastOutSlowIn,
+                      child: child,
+                    ),
                   ),
                 ),
               );

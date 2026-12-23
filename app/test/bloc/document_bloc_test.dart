@@ -964,7 +964,8 @@ void main() {
     transform.teleport(const Offset(25, 0), 0.8);
     await cubit.updateVisibleElements(editorController, bloc);
     cubit.cancelDelayedBake();
-    expect(cubit.state.cameraViewport.baked, isFalse);
+    // The picture stays, and only what lies beside it is drawn directly.
+    expect(cubit.state.cameraViewport.image, same(cache));
     final pixels = await _renderViewportPixels(state, editorController, size);
     expect(pixels[(40 * 100 + 8) * 4], 0);
     expect(pixels[(40 * 100 + 30) * 4], 0);

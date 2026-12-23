@@ -31,6 +31,16 @@ const butterflySubDirectory = '/Inkaro';
 
 String? overrideButterflyDirectory;
 
+String? _systemDirectory;
+
+Future<String> _askForDirectory() async {
+  final outside = Platform.isAndroid
+      ? await getExternalStorageDirectory()
+      : null;
+  return _systemDirectory =
+      (outside ?? await getApplicationDocumentsDirectory()).path;
+}
+
 Future<String> getButterflyDirectory({bool usePrefs = true}) async {
   var directory = overrideButterflyDirectory;
   if (directory != null) return directory;
@@ -47,10 +57,8 @@ Future<String> getButterflyDirectory({bool usePrefs = true}) async {
   if (path != null) {
     return path;
   }
-  if (Platform.isAndroid) {
-    path = (await getExternalStorageDirectory())?.path;
-  }
-  path ??= (await getApplicationDocumentsDirectory()).path;
+  // The place never changes, but asking for it takes long on some systems.
+  path = _systemDirectory ?? await _askForDirectory();
   path = path.replaceAll('\\', '/');
   path += butterflySubDirectory;
   return path;

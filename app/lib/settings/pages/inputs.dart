@@ -657,6 +657,14 @@ final _stylusSettingsPage = SettingsLeapPage<ButterflySettings>(
           read: (config) => config.secondPenButton,
           write: (config, value) => config.copyWith(secondPenButton: value),
         ),
+        SettingsLeapCustomSetting(
+          id: 'learnPenButton',
+          displayName: (context) => 'Stiftknopf anlernen',
+          keywords: const ['Lenovo', 'Stifttaste', 'Knopf reagiert nicht'],
+          enabled: (context, state) =>
+              !kIsWeb && defaultTargetPlatform == TargetPlatform.android,
+          builder: (context, state) => const LearnPenButton(),
+        ),
       ],
     ),
     'repeatedTapShortcuts': SettingsLeapSection(

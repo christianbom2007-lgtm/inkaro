@@ -28,13 +28,14 @@ void drawPatternTextureOnCanvas(
     final xLimit = size.width + (extraLines ? relativePart : 0);
 
     int count = 0;
+    final line = Paint()
+      ..strokeWidth = texture.boxXStroke * scale
+      ..color = texture.boxXColor.toColor();
     while (x < xLimit) {
       canvas.drawLine(
         Offset(x + translation.dx, 0 + translation.dy),
         Offset(x + translation.dx, size.height + translation.dy),
-        Paint()
-          ..strokeWidth = texture.boxXStroke * scale
-          ..color = texture.boxXColor.toColor(),
+        line,
       );
       count++;
       if (count >= texture.boxXCount) {
@@ -55,13 +56,14 @@ void drawPatternTextureOnCanvas(
     y *= scale;
     final yLimit = size.height + (extraLines ? relativePart : 0);
     int count = 0;
+    final line = Paint()
+      ..strokeWidth = texture.boxYStroke * scale
+      ..color = texture.boxYColor.toColor();
     while (y < yLimit) {
       canvas.drawLine(
         Offset(0 + translation.dx, y + translation.dy),
         Offset(size.width + translation.dx, y + translation.dy),
-        Paint()
-          ..strokeWidth = texture.boxYStroke * scale
-          ..color = texture.boxYColor.toColor(),
+        line,
       );
       count++;
       if (count >= texture.boxYCount) {

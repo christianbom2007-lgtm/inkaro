@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:butterfly/main.dart';
+import 'package:butterfly/models/kit.dart';
 import 'package:butterfly/theme.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
@@ -27,8 +28,10 @@ class Look extends InheritedWidget {
 
   /// How much shines through, from 0 to 1.
   final double strength;
+  final Kit kit;
   const Look({
     super.key,
+    this.kit = const Kit(),
     this.accent = inkaroBlue,
     this.glass = false,
     this.strength = .5,
@@ -41,6 +44,7 @@ class Look extends InheritedWidget {
   @override
   bool updateShouldNotify(Look oldWidget) =>
       oldWidget.accent != accent ||
+      oldWidget.kit != kit ||
       oldWidget.glass != glass ||
       oldWidget.strength != strength;
 }
@@ -121,41 +125,196 @@ class GlassCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (JoinedBars._around(context)) {
+      // One bar around all of them already has the ground.
+      return Padding(
+        padding: margin ?? EdgeInsets.zero,
+        child: Material(type: MaterialType.transparency, child: child),
+      );
+    }
     final look = Look.of(context);
-    if (look == null || !look.glass) {
-      return Card(
+    final kit = look?.kit ?? const Kit();
+    final bar = shape is BarShape;
+    final outline = switch (shape ?? CardTheme.of(context).shape) {
+      BarShape() => RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(kit.radius),
+      ),
+      final OutlinedBorder border => border,
+      _ => RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+    };
+    final theme = barTheme(Theme.of(context), kit);
+    final colors = theme.colorScheme;
+    final around =
+        margin ?? CardTheme.of(context).margin ?? const EdgeInsets.all(4);
+    final edge = BorderSide(color: colors.onSurface.withValues(alpha: .4));
+    Widget card;
+    if (kit.look == BarLook.bare && bar) {
+      // Symbols alone on the page. A trace of the ground stays below them, so
+      // that they can be read on any writing.
+      card = Padding(
+        padding: around,
+        child: Material(
+          color: colors.surface.withValues(alpha: .55),
+          shape: outline,
+          clipBehavior: clipBehavior ?? Clip.none,
+          child: child,
+        ),
+      );
+    } else if (look != null && look.glass) {
+      final blur = 4 + 20 * look.strength;
+      card = Padding(
+        padding: around,
+        child: ClipPath(
+          clipper: ShapeBorderClipper(shape: outline),
+          child: BackdropFilter(
+            filter: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
+            child: Material(
+              color: colors.surfaceContainerLow.withValues(
+                alpha: .92 - .6 * look.strength,
+              ),
+              shape: outline.copyWith(
+                side: BorderSide(
+                  color: colors.onSurface.withValues(alpha: .16),
+                ),
+              ),
+              child: child,
+            ),
+          ),
+        ),
+      );
+    } else {
+      final line = kit.look == BarLook.line && bar;
+      card = Card(
         margin: margin,
-        elevation: elevation,
-        shape: shape,
+        elevation: line
+            ? 0
+            : bar
+            ? kit.shadow
+            : elevation,
+        color: line
+            ? colors.surface
+            : bar && kit.bar != null
+            ? kit.bar
+            : null,
+        shape: line
+            ? outline.copyWith(side: edge)
+            : bar
+            ? outline
+            : shape,
         clipBehavior: clipBehavior,
         child: child,
       );
     }
-    final colors = ColorScheme.of(context);
-    final outline = switch (shape ?? CardTheme.of(context).shape) {
-      final OutlinedBorder border => border,
-      _ => RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-    };
-    final edge = colors.onSurface.withValues(alpha: .16);
-    final blur = 4 + 20 * look.strength;
-    return Padding(
-      padding:
-          margin ?? CardTheme.of(context).margin ?? const EdgeInsets.all(4),
-      child: ClipPath(
-        clipper: ShapeBorderClipper(shape: outline),
-        child: BackdropFilter(
-          filter: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur),
-          child: Material(
-            color: colors.surfaceContainerLow.withValues(
-              alpha: .92 - .6 * look.strength,
-            ),
-            shape: outline.copyWith(side: BorderSide(color: edge)),
-            child: child,
-          ),
+    return identical(theme, Theme.of(context))
+        ? card
+        : Theme(data: theme, child: card);
+  }
+}
+
+/// Marks the shape of a bar. The real corners are the ones of the [Kit].
+class BarShape extends RoundedRectangleBorder {
+  const BarShape()
+    : super(borderRadius: const BorderRadius.all(Radius.circular(16)));
+
+  /// For buttons that fill a bar.
+  static OutlinedBorder of(BuildContext context) => RoundedRectangleBorder(
+    borderRadius: BorderRadius.circular(Look.of(context)?.kit.radius ?? 16),
+  );
+}
+
+/// Several bars in a row that look like a single one.
+class JoinedBars extends StatelessWidget {
+  final bool joined;
+  final EdgeInsetsGeometry margin;
+  final Widget child;
+  const JoinedBars({
+    super.key,
+    required this.joined,
+    this.margin = EdgeInsets.zero,
+    required this.child,
+  });
+
+  static bool _around(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<_Joined>()?.joined ?? false;
+
+  @override
+  Widget build(BuildContext context) => joined
+      ? GlassCard(
+          margin: margin,
+          shape: const BarShape(),
+          child: _Joined(joined: true, child: child),
+        )
+      : child;
+}
+
+class _Joined extends InheritedWidget {
+  final bool joined;
+  const _Joined({required this.joined, required super.child});
+
+  @override
+  bool updateShouldNotify(_Joined old) => old.joined != joined;
+}
+
+(ThemeData, Kit, ThemeData)? _barTheme;
+
+/// The colours inside the bars. Menus that open from a bar take them along, so
+/// every surface is made from the same two colours.
+ThemeData barTheme(ThemeData theme, Kit kit) {
+  if (kit.bar == null && kit.symbol == null && kit.mark == null) return theme;
+  if (_barTheme case (final from, final of, final made)
+      when identical(from, theme) && of == kit) {
+    return made;
+  }
+  final old = theme.colorScheme;
+  final ground = kit.bar ?? old.surfaceContainerLow;
+  final ink = kit.symbol ?? readableOn(ground, old.onSurface, least: 7);
+  final mark = kit.mark ?? (kit.bar == null ? null : old.primaryContainer);
+  Color step(double amount) => Color.lerp(ground, ink, amount)!;
+  final colors = old.copyWith(
+    surface: kit.bar == null ? null : ground,
+    surfaceContainerLowest: kit.bar == null ? null : ground,
+    surfaceContainerLow: kit.bar == null ? null : ground,
+    surfaceContainer: kit.bar == null ? null : step(.04),
+    surfaceContainerHigh: kit.bar == null ? null : step(.08),
+    surfaceContainerHighest: kit.bar == null ? null : step(.14),
+    onSurface: ink,
+    onSurfaceVariant: step(.86),
+    outline: step(.5),
+    outlineVariant: step(.25),
+    primary: readableOn(ground, kit.mark ?? old.primary),
+    primaryContainer: mark,
+    onPrimaryContainer: mark == null
+        ? null
+        : readableOn(mark, kit.symbol ?? old.onPrimaryContainer, least: 4.5),
+  );
+  final menu = theme.menuTheme.style ?? const MenuStyle();
+  final made = theme.copyWith(
+    colorScheme: colors,
+    iconTheme: theme.iconTheme.copyWith(color: ink),
+    textTheme: theme.textTheme.apply(bodyColor: ink, displayColor: ink),
+    dividerColor: colors.outlineVariant,
+    iconButtonTheme: IconButtonThemeData(
+      style: (theme.iconButtonTheme.style ?? const ButtonStyle()).copyWith(
+        foregroundColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.disabled)
+              ? ink.withValues(alpha: .38)
+              : states.contains(WidgetState.selected)
+              ? colors.primary
+              : ink,
         ),
       ),
-    );
-  }
+    ),
+    inputDecorationTheme: theme.inputDecorationTheme.copyWith(
+      fillColor: ink.withValues(alpha: .07),
+    ),
+    menuTheme: MenuThemeData(
+      style: menu.copyWith(
+        backgroundColor: WidgetStatePropertyAll(colors.surfaceContainer),
+      ),
+    ),
+  );
+  _barTheme = (theme, kit, made);
+  return made;
 }
 
 /// Windows and menus of the glass look. Their text has to stay readable, so

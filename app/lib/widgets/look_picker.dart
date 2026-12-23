@@ -7,6 +7,15 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_leap/material_leap.dart';
 import 'package:material_ui/material_ui.dart';
 
+/// Any colour, without transparency.
+Future<Color?> pickLookColor(BuildContext context, Color start) async {
+  final response = await openDialog<ColorPickerResponse<void>>(
+    context: context,
+    builder: (_) => ColorPicker<void>(value: start.toSRGB()),
+  );
+  return response?.toSRGB().withValues(a: 255).toColor();
+}
+
 /// The [LookPicker] connected with the settings.
 class SettingsLookPicker extends StatelessWidget {
   final ButterflySettings state;
@@ -29,15 +38,7 @@ class SettingsLookPicker extends StatelessWidget {
           onDesign: cubit.changeDesign,
           onGlass: (glass) =>
               glass ? cubit.addFlag(glassFlag) : cubit.removeFlag(glassFlag),
-          pickColor: () async {
-            final response = await openDialog<ColorPickerResponse<void>>(
-              context: context,
-              builder: (_) => ColorPicker<void>(
-                value: accentOfDesign(state.design).toSRGB(),
-              ),
-            );
-            return response?.toSRGB().withValues(a: 255).toColor();
-          },
+          pickColor: () => pickLookColor(context, accentOfDesign(state.design)),
         ),
       ],
     );

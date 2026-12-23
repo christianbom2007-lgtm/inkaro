@@ -126,7 +126,7 @@ class _LoadedViewport extends StatelessWidget {
             getHandler().onLongPressEnd(details, getEventContext());
           });
         }),
-        ScaleGestureRecognizer: bind(ScaleGestureRecognizer.new, (recognizer) {
+        QuickScaleRecognizer: bind(QuickScaleRecognizer.new, (recognizer) {
           recognizer.dragStartBehavior = .start;
           recognizer.onStart = (details) =>
               input.handleScaleStart(details, pointerInput);

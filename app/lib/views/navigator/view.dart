@@ -168,7 +168,7 @@ class _NavigatorViewState extends State<NavigatorView>
                   if (widget.floating)
                     GlassCard(
                       elevation: 6,
-                      margin: const EdgeInsets.all(kFloatingEditorInset),
+                      margin: EdgeInsets.all(barInset(context)),
                       shape: kFloatingEditorShape,
                       child: Padding(
                         padding: const EdgeInsets.all(4),

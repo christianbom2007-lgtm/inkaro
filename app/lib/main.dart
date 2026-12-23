@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:butterfly/services/pen_button.dart';
 import 'package:butterfly/widgets/feel.dart';
 
 import 'dart:io';
@@ -118,6 +121,7 @@ Future<void> main([List<String> args = const []]) async {
 
   final clipboardManager = await SysAPI.getClipboardManager();
   overrideButterflyDirectory = result['path'];
+  unawaited(PenButton.instance.start());
   runApp(
     MultiRepositoryProvider(
       providers: [
@@ -378,6 +382,7 @@ class ButterflyApp extends StatelessWidget {
           previous.density != current.density ||
           previous.highContrast != current.highContrast ||
           previous.hasFlag(glassFlag) != current.hasFlag(glassFlag) ||
+          previous.kitData != current.kitData ||
           previous.glassStrength != current.glassStrength,
       builder: (context, state) => MaterialApp.router(
         debugShowCheckedModeBanner: debugShowCheckedModeBanner,
@@ -452,6 +457,7 @@ class ButterflyApp extends StatelessWidget {
                       accent: accentOfDesign(state.design),
                       glass: state.hasFlag(glassFlag),
                       strength: state.glassStrength,
+                      kit: state.kit,
                       child: ThemeReveal(
                         child: FocusRing(
                           child: TapOrigin(child: GlassTheme(child: child)),

@@ -11,13 +11,8 @@ final _viewSettingsPage = SettingsLeapPage<ButterflySettings>(
       zoomPanelControls: defaults.zoomPanelControls,
       zoomPosition: defaults.zoomPosition,
       useCalibratedZoom: defaults.useCalibratedZoom,
-      propertyPosition: defaults.propertyPosition,
-      toolbarPosition: defaults.toolbarPosition,
-      toolbarSize: defaults.toolbarSize,
-      toolbarRows: defaults.toolbarRows,
       navigationRail: defaults.navigationRail,
       navigatorPosition: defaults.navigatorPosition,
-      optionsPanelPosition: defaults.optionsPanelPosition,
       simpleToolbarVisibility: defaults.simpleToolbarVisibility,
       showNavigatorPreviews: defaults.showNavigatorPreviews,
       showThumbnails: defaults.showThumbnails,
@@ -59,40 +54,6 @@ final _viewSettingsPage = SettingsLeapPage<ButterflySettings>(
     'interface': SettingsLeapSection(
       displayName: (context) => 'Leisten',
       settings: [
-        SettingsLeapEnumSetting(
-          displayName: (context) => AppLocalizations.of(context).properties,
-          hintBuilder: (context) =>
-              AppLocalizations.of(context).propertiesDescription,
-          icon: PhosphorIconsLight.sliders,
-          values: ZoomPosition.values,
-          read: (state) => state.propertyPosition,
-          write: (context, value) =>
-              context.read<SettingsCubit>().changePropertyPosition(value),
-          valueLabel: (context, value) => value.getLocalizedName(context),
-        ),
-        SettingsLeapEnumSetting(
-          displayName: (context) =>
-              AppLocalizations.of(context).toolbarPosition,
-          icon: PhosphorIconsLight.toolbox,
-          values: ToolbarPosition.values,
-          read: (state) => state.toolbarPosition,
-          write: (context, value) =>
-              context.read<SettingsCubit>().changeToolbarPosition(value),
-          valueLabel: (context, value) => value.getLocalizedName(context),
-        ),
-        SettingsLeapEnumSetting(
-          displayName: (context) => AppLocalizations.of(context).toolbarSize,
-          icon: PhosphorIconsLight.toolbox,
-          values: ToolbarSize.values,
-          read: (state) => state.toolbarSize,
-          write: (context, value) =>
-              context.read<SettingsCubit>().changeToolbarSize(value),
-          valueLabel: (context, value) => value.getLocalizedName(context),
-        ),
-        SettingsLeapCustomSetting(
-          displayName: (context) => AppLocalizations.of(context).toolbarRows,
-          builder: _toolbarRowsSetting,
-        ),
         SettingsLeapAdvancedSwitchSetting<ButterflySettings, NavigatorPosition>(
           id: 'navigationRail',
           displayName: (context) => AppLocalizations.of(context).navigationRail,
@@ -114,18 +75,6 @@ final _viewSettingsPage = SettingsLeapPage<ButterflySettings>(
           read: (state) => state.navigatorPosition,
           write: (context, value) =>
               context.read<SettingsCubit>().changeNavigatorPosition(value),
-        ),
-        SettingsLeapEnumSetting(
-          displayName: (context) =>
-              AppLocalizations.of(context).optionsPanelPosition,
-          hintBuilder: (context) =>
-              AppLocalizations.of(context).optionsPanelPositionDescription,
-          icon: PhosphorIconsLight.archive,
-          values: OptionsPanelPosition.values,
-          read: (state) => state.optionsPanelPosition,
-          write: (context, value) =>
-              context.read<SettingsCubit>().changeOptionsPanelPosition(value),
-          valueLabel: (context, value) => value.getLocalizedName(context),
         ),
         SettingsLeapEnumSetting(
           displayName: (context) =>

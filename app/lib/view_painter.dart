@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:butterfly/services/page_strip.dart';
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/helpers/brightness.dart';
@@ -342,13 +344,19 @@ class ViewPainter extends CustomPainter {
     canvas.save();
     transform.applyToCanvas(canvas);
     if (renderBackground) {
+      final sheet = currentArea?.rect;
+      final isSheet =
+          sheet != null &&
+          colorScheme != null &&
+          (strip != null || isPaper(page.backgrounds));
+      canvas.save();
+      // Lines beside the sheet would only be painted over again.
+      if (isSheet) canvas.clipRect(sheet.inflate(2 / transform.size));
       for (final e in cameraViewport.backgrounds) {
         e.build(canvas, size, document, page, info, transform, colorScheme);
       }
-      final sheet = currentArea?.rect;
-      if (sheet != null &&
-          colorScheme != null &&
-          (strip != null || isPaper(page.backgrounds))) {
+      canvas.restore();
+      if (isSheet) {
         // Show one sheet lying on a desk instead of repeating the paper.
         final desk = transform.localToGlobalRect(Offset.zero & size).inflate(4);
         canvas.drawPath(
@@ -365,10 +373,22 @@ class ViewPainter extends CustomPainter {
       canvas.restore();
       return;
     }
+    bool waits(Renderer renderer) =>
+        renderer is PdfRenderer && renderer.image == null;
+    final arriving =
+        strip?.paintArriving(
+          canvas,
+          complete: !cameraViewport.visibleElements.any(waits),
+        ) ??
+        false;
     final belowLayerImage = cameraViewport.belowLayerImage;
     final bakedRect = cameraViewport.toRect();
+    final screen = transform.localToGlobalRect(Offset.zero & size);
     // Cached rasters need interpolation when rotated or rescaled on screen.
     final imagePaint = Paint()..filterQuality = FilterQuality.medium;
+    if (renderBaked && cameraViewport.baked) {
+      _paintBesideImage(canvas, size, bakedRect, screen);
+    }
     if (renderBakedLayers && belowLayerImage != null) {
       canvas.drawImageRect(
         belowLayerImage,
@@ -427,7 +447,8 @@ class ViewPainter extends CustomPainter {
     final renderers = cameraViewport.visibleUnbakedElements.where((renderer) {
       final state = cameraViewport.rendererStates[renderer.id];
       return !(invisibleLayers?.contains(renderer.layer) ?? false) &&
-          state != .hidden;
+          state != .hidden &&
+          !(arriving && waits(renderer));
     });
     _paintRenderers(
       canvas,
@@ -454,6 +475,51 @@ class ViewPainter extends CustomPainter {
         imagePaint,
       );
     }
+    canvas.restore();
+  }
+
+  /// While the camera moves, the picture of the page may not reach the edges of
+  /// the screen any more. Only what is missing there is drawn directly.
+  void _paintBesideImage(Canvas canvas, Size size, Rect image, Rect screen) {
+    bool within(Rect outer, Rect inner) =>
+        outer.left <= inner.left &&
+        outer.top <= inner.top &&
+        outer.right >= inner.right &&
+        outer.bottom >= inner.bottom;
+    final sheet = currentArea?.rect;
+    final shown = sheet != null && (strip != null || isPaper(page.backgrounds))
+        ? screen.intersect(sheet)
+        : screen;
+    if (shown.isEmpty || within(image, shown)) return;
+    final unbaked = cameraViewport.visibleUnbakedElements.toSet();
+    final missing = cameraViewport.visibleElements.where((renderer) {
+      if (unbaked.contains(renderer) ||
+          (invisibleLayers?.contains(renderer.layer) ?? false) ||
+          cameraViewport.rendererStates[renderer.id] == .hidden) {
+        return false;
+      }
+      final part = (renderer.expandedRect ?? shown).intersect(shown);
+      return !part.isEmpty && !within(image, part);
+    }).toList();
+    if (missing.isEmpty) return;
+    canvas.save();
+    if (shown != screen) canvas.clipRect(shown);
+    // The picture lies on top. A tiny overlap hides the seam.
+    canvas.clipRect(
+      image.deflate(.5 / transform.size),
+      clipOp: ui.ClipOp.difference,
+    );
+    _paintRenderers(
+      canvas,
+      size,
+      document,
+      page,
+      info,
+      transform,
+      colorScheme,
+      missing,
+      ground: cameraViewport.visibleElements,
+    );
     canvas.restore();
   }
 

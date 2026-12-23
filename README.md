@@ -117,6 +117,7 @@ Mindmaps, ER-Modelle und Tabellen lassen sich mit der Schrift zusammen verschieb
 - Auf der Startseite liegt jedes Notizbuch mit seiner ersten Seite, einer anderen Seite, einem eigenen Bild oder einem gestalteten Titelblatt
 - Achtzehn Farbwelten aus je drei Farben, hell und dunkel, dazu eine frei wählbare Hauptfarbe
 - Sechs Stile für die Startseite, von flachen Titelblättern über eine schlichte Liste bis zum Regal
+- Baukasten für die Leisten: am Griff an jeden Rand oder frei auf das Blatt ziehen, verschmelzen, beim Schreiben ausweichen lassen, Rundung, Farben und Knöpfe selbst bestimmen. Acht Vorlagen als Anfang
 - Alle Effekte und Animationen einzeln oder mit einem Schalter gemeinsam abschaltbar
 
 ## Worauf es aufbaut
@@ -136,6 +137,7 @@ Inkaro darf und soll abgewandelt werden, etwa für ein Fach, eine Schule oder ga
 
 - `app/lib/models/paper.dart` beschreibt die Papiere, `cover_motifs.dart` daneben die Bilder der Titelblätter. Ein neues Fach ist dort eine kurze Funktion.
 - `app/lib/services/convert` wandelt fremde Dateien um. Ein neues Format ist dort eine eigene Datei.
+- `app/lib/models/kit.dart` beschreibt, was sich an den Leisten einstellen lässt, `kit_presets.dart` daneben die Vorlagen.
 - `app/lib/services/page_effects.dart` listet alle abschaltbaren Effekte.
 - `packages/notiz_sync` nimmt weitere Speicherorte auf, ohne dass die App sich ändert.
 

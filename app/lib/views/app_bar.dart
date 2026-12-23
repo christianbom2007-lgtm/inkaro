@@ -2,7 +2,9 @@ import 'package:butterfly/widgets/feel.dart';
 
 import 'dart:math';
 
+import 'package:butterfly/widgets/bars.dart';
 import 'package:butterfly/widgets/look.dart';
+import 'package:butterfly/models/kit.dart';
 import 'package:butterfly/handlers/handler.dart';
 import 'package:butterfly/helpers/device_role.dart';
 import 'package:butterfly/models/paper.dart';
@@ -71,6 +73,9 @@ class PadAppBar extends StatelessWidget implements PreferredSizeWidget {
   final TextDirection direction;
   final double? floatingExtent;
 
+  /// The distance of floating bars to the edge.
+  final double inset;
+
   PadAppBar({
     super.key,
     required this.viewportKey,
@@ -81,6 +86,7 @@ class PadAppBar extends StatelessWidget implements PreferredSizeWidget {
     this.inView = false,
     this.padding,
     this.floatingExtent,
+    this.inset = kFloatingEditorInset,
   });
 
   late final windowTitleBar = _buildWindowTitleBar();
@@ -100,6 +106,7 @@ class PadAppBar extends StatelessWidget implements PreferredSizeWidget {
     final nativeTitleBar = context.select<SettingsCubit, bool>(
       (cubit) => cubit.state.nativeTitleBar,
     );
+    final merged = Look.of(context)?.kit.merged ?? false;
     return SafeArea(
       bottom: false,
       child: SizedBox(
@@ -114,22 +121,38 @@ class PadAppBar extends StatelessWidget implements PreferredSizeWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: kFloatingEditorInset),
-                  child: _buildLeading(),
-                ),
-                const SizedBox(width: kFloatingEditorInset),
+                if (!merged) ...[
+                  Padding(
+                    padding: EdgeInsets.only(top: inset),
+                    child: YieldsToPen(child: _buildLeading()),
+                  ),
+                  const SizedBox(width: kFloatingEditorInset),
+                ] else
+                  SizedBox(width: inset),
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.only(top: kFloatingEditorInset),
+                    padding: EdgeInsets.only(top: inset),
                     child: MediaQuery.withClampedTextScaling(
                       // Keep the standard app-bar title scaling limit.
                       maxScaleFactor: kFloatingEditorMaxTitleScale,
-                      child: _buildTitle(),
+                      child: !merged
+                          ? _buildTitle()
+                          : YieldsToPen(
+                              child: JoinedBars(
+                                joined: true,
+                                child: Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    _buildLeading(),
+                                    Expanded(child: _buildTitle()),
+                                  ],
+                                ),
+                              ),
+                            ),
                     ),
                   ),
                 ),
-                const SizedBox(width: kFloatingEditorInset),
+                SizedBox(width: inset),
                 if (isWindow && !inView && !nativeTitleBar)
                   Align(
                     alignment: Alignment.topRight,
@@ -171,7 +194,7 @@ class PadAppBar extends StatelessWidget implements PreferredSizeWidget {
   Widget _buildLeading() => Directionality(
     textDirection: direction,
     child: Padding(
-      padding: EdgeInsets.only(left: floating ? kFloatingEditorInset : 8),
+      padding: EdgeInsets.only(left: floating ? inset : 8),
       child: LayoutBuilder(
         builder: (context, constraints) {
           final menu =
@@ -220,7 +243,7 @@ class PadAppBar extends StatelessWidget implements PreferredSizeWidget {
 
   @override
   Size get preferredSize => floating
-      ? Size.fromHeight(floatingExtent! + kFloatingEditorInset)
+      ? Size.fromHeight(floatingExtent! + inset)
       : windowTitleBar.preferredSize;
 }
 
@@ -351,154 +374,153 @@ class _AppBarTitleState extends State<_AppBarTitle> {
           previous.embedding?.save != current.embedding?.save ||
           previous.embedding?.editable != current.embedding?.editable ||
           previous.embedding?.fileName != current.embedding?.fileName,
-      builder: (context, currentIndex) =>
-          BlocBuilder<DocumentBloc, DocumentState>(
-            buildWhen: (previous, current) {
-              if (previous is! DocumentLoadSuccess &&
-                  current is DocumentLoadSuccess) {
-                return true;
-              }
-              if (previous is! DocumentLoadSuccess ||
-                  current is! DocumentLoadSuccess) {
-                return true;
-              }
-              return previous.currentAreaName != current.currentAreaName ||
-                  previous.metadata != current.metadata;
-            },
-            builder: (context, state) {
-              // A sheet of paper is the page itself, so the title stays.
-              final area =
-                  state is DocumentLoadSuccess &&
-                      !isPaper(state.page.backgrounds)
-                  ? state.currentArea
-                  : null;
-              final areaName = state is DocumentLoadSuccess
-                  ? state.currentAreaName
-                  : null;
-              final displayedName = state is DocumentLoaded
-                  ? state.metadata.name
-                  : '';
-              if (!_nameFocusNode.hasFocus &&
-                  displayedName != _nameController.text) {
-                _nameController.text = displayedName;
-              }
-              if (!_areaFocusNode.hasFocus &&
-                  _areaController.text != (area?.name ?? '')) {
-                _areaController.text = area?.name ?? '';
-              }
-              return BlocBuilder<SettingsCubit, ButterflySettings>(
-                buildWhen: (previous, current) =>
-                    previous.flags != current.flags ||
-                    previous.showSaveButton != current.showSaveButton,
-                builder: (context, settings) => LayoutBuilder(
-                  builder: (context, constraints) => Row(
-                    textDirection: .ltr,
-                    crossAxisAlignment: widget.floating
-                        ? CrossAxisAlignment.start
-                        : CrossAxisAlignment.center,
-                    children: [
-                      ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: (constraints.maxWidth - 16).clamp(
-                            100.0,
-                            // Wide screens have room for longer names.
-                            constraints.maxWidth > 1000 ? 500.0 : 440.0,
-                          ),
-                        ),
-                        child: widget.floating
-                            ? SearchButton(
-                                controller: widget.searchController,
-                                viewShape: kFloatingEditorShape,
-                                isFullScreen: false,
-                                anchorBuilder: (context, searchButton) =>
-                                    GlassCard(
-                                      margin: EdgeInsets.zero,
-                                      shape: kFloatingEditorShape,
-                                      elevation: 6,
-                                      child: SizedBox(
-                                        height: widget.floatingExtent,
-                                        child: Padding(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 12,
-                                            vertical:
-                                                kFloatingEditorTitleVerticalInset,
-                                          ),
-                                          child: _buildAppBar(
-                                            state,
-                                            area,
-                                            areaName,
-                                            bloc,
-                                            currentIndex,
-                                            context,
-                                            settings,
-                                            searchButton: searchButton,
-                                          ),
+      builder: (context, currentIndex) => BlocBuilder<DocumentBloc, DocumentState>(
+        buildWhen: (previous, current) {
+          if (previous is! DocumentLoadSuccess &&
+              current is DocumentLoadSuccess) {
+            return true;
+          }
+          if (previous is! DocumentLoadSuccess ||
+              current is! DocumentLoadSuccess) {
+            return true;
+          }
+          return previous.currentAreaName != current.currentAreaName ||
+              previous.metadata != current.metadata;
+        },
+        builder: (context, state) {
+          // A sheet of paper is the page itself, so the title stays.
+          final area =
+              state is DocumentLoadSuccess && !isPaper(state.page.backgrounds)
+              ? state.currentArea
+              : null;
+          final areaName = state is DocumentLoadSuccess
+              ? state.currentAreaName
+              : null;
+          final displayedName = state is DocumentLoaded
+              ? state.metadata.name
+              : '';
+          if (!_nameFocusNode.hasFocus &&
+              displayedName != _nameController.text) {
+            _nameController.text = displayedName;
+          }
+          if (!_areaFocusNode.hasFocus &&
+              _areaController.text != (area?.name ?? '')) {
+            _areaController.text = area?.name ?? '';
+          }
+          return BlocBuilder<SettingsCubit, ButterflySettings>(
+            buildWhen: (previous, current) =>
+                previous.flags != current.flags ||
+                previous.kitData != current.kitData ||
+                previous.showSaveButton != current.showSaveButton,
+            builder: (context, settings) => LayoutBuilder(
+              builder: (context, constraints) => Row(
+                textDirection: .ltr,
+                crossAxisAlignment: widget.floating
+                    ? CrossAxisAlignment.start
+                    : CrossAxisAlignment.center,
+                children: [
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: (constraints.maxWidth - 16).clamp(
+                        100.0,
+                        // Wide screens have room for longer names.
+                        constraints.maxWidth > 1000 ? 500.0 : 440.0,
+                      ),
+                    ),
+                    child: widget.floating
+                        ? SearchButton(
+                            controller: widget.searchController,
+                            viewShape: kFloatingEditorShape,
+                            isFullScreen: false,
+                            anchorBuilder: (context, searchButton) =>
+                                YieldsToPen(
+                                  child: GlassCard(
+                                    margin: EdgeInsets.zero,
+                                    shape: kFloatingEditorShape,
+                                    elevation: 6,
+                                    child: SizedBox(
+                                      height: widget.floatingExtent,
+                                      child: Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 12,
+                                          vertical:
+                                              kFloatingEditorTitleVerticalInset,
+                                        ),
+                                        child: _buildAppBar(
+                                          state,
+                                          area,
+                                          areaName,
+                                          bloc,
+                                          currentIndex,
+                                          context,
+                                          settings,
+                                          searchButton: searchButton,
                                         ),
                                       ),
                                     ),
-                              )
-                            : _buildAppBar(
-                                state,
-                                area,
-                                areaName,
-                                bloc,
-                                currentIndex,
-                                context,
-                                settings,
-                              ),
-                      ),
-                      SizedBox(
-                        width: widget.floating ? kFloatingEditorInset : 8,
-                      ),
-                      if (!widget.isMobile)
-                        Flexible(
-                          child: BlocBuilder<SettingsCubit, ButterflySettings>(
-                            buildWhen: (previous, current) =>
-                                previous.toolbarPosition !=
-                                    current.toolbarPosition ||
-                                previous.toolbarRows != current.toolbarRows ||
-                                previous.optionsPanelPosition !=
-                                    current.optionsPanelPosition,
-                            builder: (context, settings) => Stack(
-                              children: [
-                                const WindowFreeSpace<
-                                  SettingsCubit,
-                                  ButterflySettings
-                                >(),
-                                settings.isInline &&
-                                        (!widget.floating || widget.showTools)
-                                    ? Align(
-                                        alignment: widget.floating
-                                            ? Alignment.topRight
-                                            : Alignment.centerRight,
-                                        child: EditToolbar(
-                                          isMobile: false,
-                                          edgeAttached: widget.floating,
-                                          floatingRowExtent:
-                                              widget.floatingExtent,
-                                        ),
-                                      )
-                                    : widget.floating &&
-                                          optionsInHeader(context, settings)
-                                    ? OverflowBox(
-                                        alignment: Alignment.topCenter,
-                                        maxHeight: 96,
-                                        child: ToolbarView(
-                                          edgeAttached: true,
-                                          headerExtent: widget.floatingExtent,
-                                        ),
-                                      )
-                                    : const SizedBox.shrink(),
-                              ],
-                            ),
+                                  ),
+                                ),
+                          )
+                        : _buildAppBar(
+                            state,
+                            area,
+                            areaName,
+                            bloc,
+                            currentIndex,
+                            context,
+                            settings,
                           ),
-                        ),
-                    ],
                   ),
-                ),
-              );
-            },
-          ),
+                  SizedBox(width: widget.floating ? kFloatingEditorInset : 8),
+                  if (!widget.isMobile)
+                    Flexible(
+                      child: BlocBuilder<SettingsCubit, ButterflySettings>(
+                        buildWhen: (previous, current) =>
+                            previous.toolbarPosition !=
+                                current.toolbarPosition ||
+                            previous.kitData != current.kitData ||
+                            previous.toolbarRows != current.toolbarRows ||
+                            previous.optionsPanelPosition !=
+                                current.optionsPanelPosition,
+                        builder: (context, settings) => Stack(
+                          children: [
+                            const WindowFreeSpace<
+                              SettingsCubit,
+                              ButterflySettings
+                            >(),
+                            settings.isInline &&
+                                    (!widget.floating || widget.showTools)
+                                ? Align(
+                                    alignment: widget.floating
+                                        ? Alignment.topRight
+                                        : Alignment.centerRight,
+                                    child: EditToolbar(
+                                      isMobile: false,
+                                      edgeAttached: widget.floating,
+                                      floatingRowExtent: widget.floatingExtent,
+                                    ),
+                                  )
+                                : widget.floating &&
+                                      optionsInHeader(context, settings)
+                                ? OverflowBox(
+                                    alignment: Alignment.topCenter,
+                                    maxHeight: 96,
+                                    child: ToolbarView(
+                                      edgeAttached: true,
+                                      headerExtent: widget.floatingExtent,
+                                    ),
+                                  )
+                                : const SizedBox.shrink(),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -689,38 +711,24 @@ class _AppBarTitleState extends State<_AppBarTitle> {
                 },
               ),
             ),
-          if (!state.absolute && !widget.isMobile) ...[
-            IconButton(
-              icon: const PhosphorIcon(PhosphorIconsLight.link),
-              tooltip: 'Notiz oder Whiteboard verknüpfen',
-              onPressed: () => insertNoteLink(context),
-            ),
-            IconButton(
-              icon: const PhosphorIcon(PhosphorIconsLight.downloadSimple),
-              tooltip: 'PDF, Bild oder Datei importieren',
-              onPressed: () => importIntoNote(context),
-            ),
-            IconButton(
-              icon: const PhosphorIcon(PhosphorIconsLight.scan),
-              tooltip: 'Scannen',
-              onPressed: () => scanIntoNote(context),
-            ),
-            IconButton(
-              icon: const PhosphorIcon(PhosphorIconsLight.pictureInpicture),
-              tooltip: 'Seite daneben zeigen',
-              onPressed: () => choosePagePeek(context),
-            ),
-          ],
           if (!widget.isMobile)
-            ValueListenableBuilder(
-              valueListenable: calculatorOpen,
-              builder: (context, open, _) => IconButton(
-                icon: const PhosphorIcon(PhosphorIconsLight.calculator),
-                isSelected: open,
-                tooltip: 'Taschenrechner',
-                onPressed: () => calculatorOpen.value = !open,
-              ),
-            ),
+            for (final button in settings.kit.buttons)
+              if (button == TitleButton.calculator)
+                ValueListenableBuilder(
+                  valueListenable: calculatorOpen,
+                  builder: (context, open, _) => IconButton(
+                    icon: PhosphorIcon(titleButtonIcon(button)),
+                    isSelected: open,
+                    tooltip: button.label,
+                    onPressed: () => calculatorOpen.value = !open,
+                  ),
+                )
+              else if (!state.absolute)
+                IconButton(
+                  icon: PhosphorIcon(titleButtonIcon(button)),
+                  tooltip: button.label,
+                  onPressed: () => pressTitleButton(context, button),
+                ),
           if (state.currentAreaName.isNotEmpty &&
               !(isPaper(state.page.backgrounds)))
             IconButton(
@@ -752,6 +760,23 @@ class _AppBarTitleState extends State<_AppBarTitle> {
   }
 }
 
+IconData titleButtonIcon(TitleButton button) => switch (button) {
+  .link => PhosphorIconsLight.link,
+  .import => PhosphorIconsLight.downloadSimple,
+  .scan => PhosphorIconsLight.scan,
+  .peek => PhosphorIconsLight.pictureInpicture,
+  .calculator => PhosphorIconsLight.calculator,
+};
+
+void pressTitleButton(BuildContext context, TitleButton button) =>
+    switch (button) {
+      .link => insertNoteLink(context),
+      .import => importIntoNote(context),
+      .scan => scanIntoNote(context),
+      .peek => choosePagePeek(context),
+      .calculator => calculatorOpen.value = !calculatorOpen.value,
+    };
+
 /// Tablets have no keys to show.
 MenuSerializableShortcut? _keys(MenuSerializableShortcut shortcut) =>
     isWritingDevice ? null : shortcut;
@@ -777,7 +802,7 @@ class HomeButton extends StatelessWidget {
     final button = IconButton(
       icon: const AppLogo(size: 24),
       style: IconButton.styleFrom(
-        shape: floating ? kFloatingEditorShape : null,
+        shape: floating ? BarShape.of(context) : null,
       ),
       tooltip: 'Zur Startseite',
       onPressed: () => leaveNote(context),
@@ -814,12 +839,18 @@ class MainPopupMenu extends StatelessWidget {
     return BlocSelector<
       SettingsCubit,
       ButterflySettings,
-      ({bool collaboration, List<AssetLocation> history, bool navigationRail})
+      ({
+        bool collaboration,
+        List<AssetLocation> history,
+        bool navigationRail,
+        List<TitleButton> buttons,
+      })
     >(
       selector: (state) => (
         collaboration: state.hasFlag('collaboration'),
         history: state.history,
         navigationRail: state.navigationRail,
+        buttons: state.kit.buttons,
       ),
       builder: (context, settings) {
         return BlocSelector<WindowCubit, WindowState, bool>(
@@ -872,42 +903,22 @@ class MainPopupMenu extends StatelessWidget {
                         ...[
                           // The context of a menu item is gone when it is
                           // chosen, so these use the one of the menu.
-                          if (compact && loaded) ...[
-                            for (final (icon, label, action) in [
-                              (
-                                PhosphorIconsLight.downloadSimple,
-                                'PDF, Bild oder Datei importieren',
-                                () => importIntoNote(page),
-                              ),
-                              (
-                                PhosphorIconsLight.scan,
-                                'Scannen',
-                                () => scanIntoNote(page),
-                              ),
-                              (
-                                PhosphorIconsLight.link,
-                                'Notiz oder Whiteboard verknüpfen',
-                                () => insertNoteLink(page),
-                              ),
-                              (
-                                PhosphorIconsLight.pictureInpicture,
-                                'Seite daneben zeigen',
-                                () => choosePagePeek(page),
-                              ),
-                              (
-                                PhosphorIconsLight.calculator,
-                                'Taschenrechner',
-                                () => calculatorOpen.value =
-                                    !calculatorOpen.value,
-                              ),
-                            ])
-                              MenuItemButton(
-                                leadingIcon: PhosphorIcon(icon),
-                                onPressed: action,
-                                child: Text(label),
-                              ),
+                          if (loaded)
+                            for (final button in TitleButton.values)
+                              if (compact || !settings.buttons.contains(button))
+                                MenuItemButton(
+                                  leadingIcon: PhosphorIcon(
+                                    titleButtonIcon(button),
+                                  ),
+                                  onPressed: () =>
+                                      pressTitleButton(page, button),
+                                  child: Text(button.label),
+                                ),
+                          if (loaded &&
+                              (compact ||
+                                  settings.buttons.length <
+                                      TitleButton.values.length))
                             const Divider(),
-                          ],
                           if (loaded &&
                               saveState.hasPath &&
                               saveState.embedding == null)
@@ -1350,6 +1361,13 @@ class MainPopupMenu extends StatelessWidget {
                         if (saveState.embedding == null) ...[
                           MenuItemButton(
                             leadingIcon: const PhosphorIcon(
+                              PhosphorIconsLight.layout,
+                            ),
+                            onPressed: () => openKit(context),
+                            child: const Text('Leisten anpassen'),
+                          ),
+                          MenuItemButton(
+                            leadingIcon: const PhosphorIcon(
                               PhosphorIconsLight.gear,
                             ),
                             shortcut: _keys(
@@ -1414,7 +1432,7 @@ class MainPopupMenu extends StatelessWidget {
                               size: floating ? 24 : null,
                             ),
                             style: IconButton.styleFrom(
-                              shape: floating ? kFloatingEditorShape : null,
+                              shape: floating ? BarShape.of(context) : null,
                               backgroundColor: controller.isOpen
                                   ? ColorScheme.of(context)
                                         .surfaceContainerHighest

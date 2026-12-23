@@ -1454,7 +1454,7 @@ void main() {
   }
 
   testWidgets('a gray undo button says why', (tester) async {
-    tester.view.physicalSize = const Size(1400, 1100);
+    tester.view.physicalSize = const Size(1600, 1100);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);

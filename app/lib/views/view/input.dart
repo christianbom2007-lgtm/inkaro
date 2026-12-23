@@ -84,6 +84,7 @@ class _ViewportInputCoordinator {
   }
 
   void dispose() {
+    WritingSpot.now.stop();
     _penAway?.cancel();
     reset();
     HardwareKeyboard.instance.removeHandler(_handleKey);
@@ -170,7 +171,8 @@ class _ViewportInputCoordinator {
     }
   }
 
-  bool handlePointer(PointerEvent event, _PointerInputContext input) {
+  bool handlePointer(PointerEvent reported, _PointerInputContext input) {
+    final event = PenButton.instance.press(reported);
     final pointer = event.pointer;
     final releasesPointer =
         event is PointerUpEvent || event is PointerCancelEvent;
@@ -195,6 +197,13 @@ class _ViewportInputCoordinator {
     } else if (releasesPointer) {
       _activePointers.remove(pointer);
       watchPenLeaving(event, input.getHandler, input.getEventContext);
+    }
+
+    if (releasesPointer) {
+      WritingSpot.now.lift();
+    } else if (event is PointerMoveEvent &&
+        (event.kind != .touch || !input.cubit.inputCubit.moveEnabled)) {
+      WritingSpot.now.write(event.position);
     }
 
     final generation = _inputGeneration;

@@ -2,6 +2,9 @@ import 'dart:math' show min;
 import 'dart:async';
 import 'dart:ui';
 
+import 'package:butterfly/services/pen_button.dart';
+import 'package:butterfly/widgets/bars.dart';
+import 'package:butterfly/widgets/look.dart';
 import 'package:butterfly/models/cover.dart';
 import 'package:butterfly/helpers/rect.dart';
 import 'package:butterfly/api/device_memory.dart';
@@ -169,6 +172,21 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
     _closeSubscription = onPreventClose(context, _preventClose);
+    PenButton.instance.locked.addListener(_tellPenButton);
+  }
+
+  /// A click on the pen changes nothing that can be seen until it touches the
+  /// page, so it is said in words.
+  void _tellPenButton() {
+    if (!mounted) return;
+    final messenger = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+    if (!PenButton.instance.locked.value) return;
+    messenger.showSnackBar(
+      const SnackBar(
+        duration: Duration(seconds: 3),
+        content: Text('Stiftknopf ist an. Noch ein Klick schaltet ihn aus.'),
+      ),
+    );
   }
 
   @override
@@ -217,6 +235,7 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) _refreshDisplayCalibration();
+    if (state == AppLifecycleState.paused) PenButton.instance.reset();
   }
 
   @override
@@ -764,6 +783,8 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    PenButton.instance.locked.removeListener(_tellPenButton);
+    PenButton.instance.reset();
     final exitKey = _exitKey;
     if (ProjectPage._exitChecks[exitKey] == _confirmExit) {
       ProjectPage._exitChecks.remove(exitKey);
@@ -858,12 +879,14 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
                                   ({
                                     bool isInline,
                                     ToolbarSize toolbarSize,
+                                    double inset,
                                     bool floatingEditor,
                                   })
                                 >(
                                   selector: (state) => (
                                     isInline: state.isInline,
                                     toolbarSize: state.toolbarSize,
+                                    inset: state.kit.inset,
                                     floatingEditor: state.hasFlag(
                                       'floatingEditor',
                                     ),
@@ -922,6 +945,7 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
                                                     showTools:
                                                         settings.isInline &&
                                                         saveState.editable,
+                                                    inset: settings.inset,
                                                     floatingExtent:
                                                         floatingEditor
                                                         ? floatingEditorHeaderExtent(
@@ -1126,6 +1150,7 @@ class _MainBody extends StatelessWidget {
                                 buildWhen: (previous, current) =>
                                     previous.toolbarPosition !=
                                         current.toolbarPosition ||
+                                    previous.kitData != current.kitData ||
                                     previous.toolbarSize !=
                                         current.toolbarSize ||
                                     previous.toolbarRows !=
@@ -1196,11 +1221,11 @@ class _MainBody extends StatelessWidget {
     final toolbar = EditToolbar(
       isMobile: isMobile,
       centered: true,
-      direction: settings.toolbarPosition.axis,
+      direction: settings.toolbarAxis,
       edgeAttached: floatingEditor,
     );
     final spacedToolbar = floatingEditor
-        ? Padding(padding: const EdgeInsets.all(8), child: toolbar)
+        ? Padding(padding: EdgeInsets.all(settings.kit.inset), child: toolbar)
         : toolbar;
     final navigatorRailEnabled =
         settings.navigationRail || saveState.embedding != null;
@@ -1226,7 +1251,7 @@ class _MainBody extends StatelessWidget {
     final middle = Row(
       textDirection: .ltr,
       children: [
-        if (settings.toolbarPosition == .left &&
+        if (settings.dock == .left &&
             !isMobile &&
             inputState.hideUi == .visible)
           spacedToolbar,
@@ -1245,7 +1270,7 @@ class _MainBody extends StatelessWidget {
         ),
         if (showNavigator && settings.navigatorPosition == .right)
           NavigatorView(floating: floatingEditor),
-        if (settings.toolbarPosition == .right &&
+        if (settings.dock == .right &&
             !isMobile &&
             inputState.hideUi == .visible)
           spacedToolbar,
@@ -1274,6 +1299,11 @@ class _MainBody extends StatelessWidget {
                 )
               : middle,
         ),
+        if (settings.kit.place case final place?
+            when !isMobile && inputState.hideUi == .visible)
+          SafeArea(
+            child: FreeBar(place: place, child: spacedToolbar),
+          ),
         const SafeArea(child: PagePeekLayer()),
         const SafeArea(child: CalculatorLayer()),
       ],
@@ -1313,7 +1343,13 @@ class _MainBody extends StatelessWidget {
     Widget toolbar, {
     required bool edgeAttached,
   }) {
-    final pos = settings.toolbarPosition;
+    final pos = settings.dock;
+    final joinBottom =
+        settings.kit.merged &&
+        edgeAttached &&
+        !isMobile &&
+        pos == .bottom &&
+        settings.optionsPanelPosition == .bottom;
     final optPos = settings.optionsPanelPosition;
     final showToolbar =
         (((fullScreen || settings.toolbarRows > 1) && pos == .inline ||
@@ -1326,7 +1362,7 @@ class _MainBody extends StatelessWidget {
         _toolbarAndZoomShareVerticalEdge(settings);
     final combineTopToolbarAndZoom = showToolbar && shareToolbarAndZoomEdge;
     final combineBottomToolbarAndZoom =
-        pos == .bottom && shareToolbarAndZoomEdge;
+        pos == .bottom && shareToolbarAndZoomEdge && !joinBottom;
 
     return (
       top: [
@@ -1354,11 +1390,17 @@ class _MainBody extends StatelessWidget {
                 combineTopToolbarAndZoom || combineBottomToolbarAndZoom,
           ),
           Align(
-            alignment: switch (settings.propertyPosition) {
-              .topRight => Alignment.topRight,
-              .topLeft => Alignment.topLeft,
-              .bottomRight => Alignment.bottomRight,
-              .bottomLeft => Alignment.bottomLeft,
+            alignment: switch ((settings.kit.options, pos)) {
+              (.sheet, _) || (.beside, .bottom) => Alignment.bottomCenter,
+              (.beside, .left) => Alignment.centerLeft,
+              (.beside, .right) => Alignment.centerRight,
+              (.beside, .top || .inline) => Alignment.topCenter,
+              _ => switch (settings.propertyPosition) {
+                .topRight => Alignment.topRight,
+                .topLeft => Alignment.topLeft,
+                .bottomRight => Alignment.bottomRight,
+                .bottomLeft => Alignment.bottomLeft,
+              },
             },
             child: PropertyView(
               position: settings.propertyPosition,
@@ -1367,7 +1409,7 @@ class _MainBody extends StatelessWidget {
           ),
         ],
       ),
-      bottom: [
+      bottom: _joinedIf(joinBottom, settings, [
         if (optPos == .bottom && inputState.hideUi == .visible)
           ToolbarView(edgeAttached: edgeAttached),
         if ((isMobile || pos == .bottom) && inputState.hideUi == .visible)
@@ -1378,12 +1420,29 @@ class _MainBody extends StatelessWidget {
                   edgeAttached: edgeAttached,
                 )
               : toolbar,
-      ],
+      ]),
     );
   }
 
+  /// The colours and the tools below each other as one bar.
+  List<Widget> _joinedIf(
+    bool joined,
+    ButterflySettings settings,
+    List<Widget> bars,
+  ) => !joined || bars.isEmpty
+      ? bars
+      : [
+          YieldsToPen(
+            child: JoinedBars(
+              joined: true,
+              margin: EdgeInsets.all(settings.kit.inset),
+              child: Column(mainAxisSize: .min, children: bars),
+            ),
+          ),
+        ];
+
   bool _toolbarAndZoomShareVerticalEdge(ButterflySettings settings) =>
-      switch (settings.toolbarPosition) {
+      switch (settings.dock) {
         .top =>
           settings.zoomPosition == .topLeft ||
               settings.zoomPosition == .topRight,

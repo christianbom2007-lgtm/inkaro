@@ -1,6 +1,7 @@
 import 'dart:math';
 
 import 'package:butterfly/widgets/feel.dart';
+import 'package:butterfly/widgets/bars.dart';
 import 'package:butterfly/widgets/look.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
@@ -92,6 +93,7 @@ class _EditToolbarState extends State<EditToolbar> {
             previous.inputConfiguration != current.inputConfiguration ||
             previous.toolbarSize != current.toolbarSize ||
             previous.toolbarRows != current.toolbarRows ||
+            previous.kitData != current.kitData ||
             previous.toolbarPosition != current.toolbarPosition,
         builder: (context, settings) {
           final shortcuts = settings.inputConfiguration.getShortcuts();
@@ -114,23 +116,27 @@ class _EditToolbarState extends State<EditToolbar> {
                           previous.embedding != current.embedding ||
                           previous.fullScreen != current.fullScreen,
                       builder: (context, saveState) {
-                        return GlassCard(
-                          margin: widget.edgeAttached ? EdgeInsets.zero : null,
-                          elevation: widget.edgeAttached ? 6 : 10,
-                          shape: widget.edgeAttached
-                              ? kFloatingEditorShape
-                              : null,
-                          clipBehavior: widget.edgeAttached
-                              ? Clip.antiAlias
-                              : null,
-                          child: _buildBody(
-                            state,
-                            toolState,
-                            saveState,
-                            settings,
-                            tools,
-                            shortcuts,
-                            size,
+                        return YieldsToPen(
+                          child: GlassCard(
+                            margin: widget.edgeAttached
+                                ? EdgeInsets.zero
+                                : null,
+                            elevation: widget.edgeAttached ? 6 : 10,
+                            shape: widget.edgeAttached
+                                ? kFloatingEditorShape
+                                : null,
+                            clipBehavior: widget.edgeAttached
+                                ? Clip.antiAlias
+                                : null,
+                            child: _buildBody(
+                              state,
+                              toolState,
+                              saveState,
+                              settings,
+                              tools,
+                              shortcuts,
+                              size,
+                            ),
                           ),
                         );
                       },
@@ -256,6 +262,28 @@ class _EditToolbarState extends State<EditToolbar> {
         ],
       ),
     );
+    final kit = settings.kit;
+    if (kit.folded && !isMobile) {
+      final index = currentIndex.index;
+      final tool = index == null ? null : tools.elementAtOrNull(index);
+      return SizedBox.square(
+        dimension: widget.floatingRowExtent ?? rowExtent,
+        child: BarHandle(
+          direction: direction,
+          child: IconButton(
+            tooltip: 'Werkzeuge zeigen',
+            icon: PhosphorIcon(
+              tool?.icon(filled: true) ?? PhosphorIconsLight.pencilLine,
+              size: size * 3 / 7,
+            ),
+            onPressed: () => context.read<SettingsCubit>().changeKit(
+              (kit) => kit.copyWith(folded: false),
+              remember: false,
+            ),
+          ),
+        ),
+      );
+    }
     final pinned = KeyedSubtree(
       key: const ObjectKey('add-button'),
       child: addButton,
@@ -274,6 +302,20 @@ class _EditToolbarState extends State<EditToolbar> {
           direction: direction,
           mainAxisSize: .min,
           children: [
+            if (kit.handle && !isMobile)
+              BarHandle(
+                direction: direction,
+                child: Tooltip(
+                  message: 'Ziehen: verschieben. Tippen: einklappen.',
+                  child: InkWell(
+                    onTap: () => context.read<SettingsCubit>().changeKit(
+                      (kit) => kit.copyWith(folded: true),
+                      remember: false,
+                    ),
+                    child: HandleDots(direction: direction, extent: fullSize),
+                  ),
+                ),
+              ),
             Flexible(
               child: NotificationListener<ScrollMetricsNotification>(
                 onNotification: (notification) {

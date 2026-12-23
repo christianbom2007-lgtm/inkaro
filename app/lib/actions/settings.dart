@@ -31,3 +31,9 @@ Future<void> openSettings(BuildContext context) => showSettingsLeapDialog<void>(
   context: context,
   child: const SettingsPage(inView: true),
 );
+
+/// The kit for the bars, in front of the open note.
+Future<void> openKit(BuildContext context) => showSettingsLeapDialog<void>(
+  context: context,
+  child: const SettingsDetailsPage(id: 'kit', inView: true),
+);

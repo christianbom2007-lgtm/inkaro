@@ -634,6 +634,23 @@ void main() {
     );
   }
 
+  testWidgets('a pinch answers after a short way', (tester) async {
+    await pumpViewport(tester);
+    final zoom = transform.state.size;
+    final first = await tester.startGesture(const Offset(300, 300));
+    final second = await tester.startGesture(const Offset(400, 300));
+    await second.moveTo(const Offset(406, 300));
+    await tester.pump();
+    expect(transform.state.size, zoom);
+    await second.moveTo(const Offset(412, 300));
+    await second.moveTo(const Offset(416, 300));
+    await tester.pump();
+    expect(transform.state.size, greaterThan(zoom));
+    await second.up();
+    await first.up();
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
+
   for (final deadzone in [kDefaultTouchRotationDeadzone, 0.0]) {
     testWidgets('pinch rotation respects a ${deadzone.toInt()}° deadzone', (
       tester,

@@ -7,6 +7,7 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 
 import androidx.annotation.NonNull;
@@ -30,6 +31,7 @@ public class MainActivity extends FlutterActivity {
     private Map<String, Object> importIntent;
     private String wantedSymbol;
     private TiltChannel tilt;
+    private PenButtons penButtons;
 
     @Override
     protected void onStop() {
@@ -72,7 +74,26 @@ public class MainActivity extends FlutterActivity {
     }
 
     @Override
+    public boolean dispatchTouchEvent(MotionEvent event) {
+        if (penButtons != null) {
+            penButtons.motion(event);
+        }
+        return super.dispatchTouchEvent(event);
+    }
+
+    @Override
+    public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        if (penButtons != null) {
+            penButtons.motion(event);
+        }
+        return super.dispatchGenericMotionEvent(event);
+    }
+
+    @Override
     public boolean dispatchKeyEvent(@NonNull KeyEvent event) {
+        if (penButtons != null && penButtons.key(event)) {
+            return true;
+        }
         // Function keys can arrive in touch mode with no focused Android view.
         if (getCurrentFocus() == null) {
             View flutterView = findViewById(FLUTTER_VIEW_ID);
@@ -183,6 +204,10 @@ public class MainActivity extends FlutterActivity {
             tilt.stop();
             tilt = null;
         }
+        if (penButtons != null) {
+            penButtons.stop();
+            penButtons = null;
+        }
         super.cleanUpFlutterEngine(flutterEngine);
     }
 
@@ -190,6 +215,7 @@ public class MainActivity extends FlutterActivity {
     public void configureFlutterEngine(@NonNull FlutterEngine flutterEngine) {
         super.configureFlutterEngine(flutterEngine);
         TaskChannel.attach(flutterEngine, getApplicationContext());
+        penButtons = new PenButtons(flutterEngine.getDartExecutor().getBinaryMessenger());
         tilt = new TiltChannel(this, flutterEngine.getDartExecutor().getBinaryMessenger());
         new MethodChannel(flutterEngine.getDartExecutor().getBinaryMessenger(), CHANNEL)
                 .setMethodCallHandler((call, result) -> {

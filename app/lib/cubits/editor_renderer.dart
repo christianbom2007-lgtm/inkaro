@@ -129,6 +129,12 @@ class RendererCubit(
   EditorController? _controller;
   StreamSubscription<CameraTransform>? _transformSubscription;
   Timer? _transformVisibilityTimer;
+  Timer? _stillTimer;
+  bool _stillReset = false;
+
+  /// Where was looked for elements last, and what was found then.
+  Rect? _searchedRect;
+  CameraViewport? _searchedFor;
   _RendererSpatialIndex? _spatialIndex;
   List<Renderer<PadElement>>? _indexedRenderers;
   Set<Renderer<PadElement>>? _indexedUnbaked;
@@ -145,6 +151,7 @@ class RendererCubit(
     _controller = controller;
     _transformSubscription?.cancel();
     _transformSubscription = controller.transformCubit.stream.listen((_) {
+      if (_stillTimer?.isActive ?? false) _bakeWhenStill(controller);
       // Update visibility even while the camera is moving continuously.
       _transformVisibilityTimer ??= Timer(const Duration(milliseconds: 16), () {
         _transformVisibilityTimer = null;
@@ -153,6 +160,28 @@ class RendererCubit(
         }
       });
     });
+  }
+
+  /// Draws the picture of the page anew once the camera rests. While it moves,
+  /// every new picture would be outdated before it is done and only slow down
+  /// the movement.
+  void _bakeWhenStill(EditorController controller, {bool reset = false}) {
+    _stillReset = _stillReset || reset;
+    _stillTimer?.cancel();
+    final friction = controller.transformCubit.state.friction;
+    _stillTimer = Timer(
+      Duration(milliseconds: 60 + ((friction?.duration ?? 0) * 1000).round()),
+      () {
+        if (isClosed || controller.isClosed) return;
+        if (controller.inputCubit.state.pointers.isNotEmpty) {
+          _bakeWhenStill(controller);
+          return;
+        }
+        final reset = _stillReset;
+        _stillReset = false;
+        controller.activeDocumentBloc?.delayedBake(reset: reset);
+      },
+    );
   }
 
   @override
@@ -179,6 +208,7 @@ class RendererCubit(
   }
 
   void cancelDelayedBake() {
+    _stillTimer?.cancel();
     delayedBakeRunner.cancel();
   }
 
@@ -404,7 +434,13 @@ class RendererCubit(
     if (controller.isClosed) return;
     final unbaked = state.cameraViewport.unbakedElements;
 
-    final rect = getViewportRect(controller.transformCubit);
+    var rect = getViewportRect(controller.transformCubit);
+    if (identical(_searchedFor, state.cameraViewport) &&
+        rectContains(_searchedRect!, rect)) {
+      return;
+    }
+    // Look a bit further, so that not every step finds something new.
+    rect = rect.inflate(rect.shortestSide / 4);
     final currentVisible = state.cameraViewport.visibleElements;
     final currentVisibleUnbaked = state.cameraViewport.visibleUnbakedElements;
 
@@ -429,14 +465,15 @@ class RendererCubit(
             final exposed = (renderer.expandedRect ?? screen).intersect(screen);
             return !exposed.isEmpty && !rectContains(cache, exposed);
           })) {
-        await unbake(controller, docState, unbakedElements: _indexedRenderers);
-        if (!controller.isClosed && !bloc.isClosed) bloc.delayedBake();
-        return;
+        // The painter draws what the picture does not show.
+        _bakeWhenStill(controller);
       }
     }
 
     if (sameRendererList(visible, currentVisible) &&
         sameRendererList(visibleUnbaked, currentVisibleUnbaked)) {
+      _searchedRect = rect;
+      _searchedFor = viewport;
       return;
     }
 
@@ -447,6 +484,8 @@ class RendererCubit(
     );
 
     setViewport(newViewport);
+    _searchedRect = rect;
+    _searchedFor = state.cameraViewport;
 
     if (docState is DocumentLoaded) {
       await updateOnVisible(controller, newViewport, docState);
@@ -899,9 +938,8 @@ class RendererCubit(
     // If state changed while baking (e.g. fast move submitted a newer viewport),
     // this bake output is stale and must not overwrite the latest viewport.
     final currentViewport = rendererCubit.state.cameraViewport;
-    final currentTransform = transformCubit.state;
-    if (!identical(currentViewport, startViewport) ||
-        currentTransform != startTransform) {
+    final moved = transformCubit.state != startTransform;
+    if (!identical(currentViewport, startViewport)) {
       newImage?.dispose();
       final oldBelow = startViewport.belowLayerImage;
       final oldAbove = startViewport.aboveLayerImage;
@@ -910,6 +948,10 @@ class RendererCubit(
       }
       if (!identical(aboveLayerImage, oldAbove)) {
         aboveLayerImage?.dispose();
+      }
+      if (moved) {
+        _bakeWhenStill(controller, reset: reset);
+        return;
       }
       Future.microtask(() async {
         final latestState = controller.activeDocumentState;
@@ -947,6 +989,16 @@ class RendererCubit(
     );
     rendererCubit._retainSpatialIndex(renderers, const []);
     rendererCubit.setViewport(newViewport);
+    if (moved) {
+      // The picture knows its place, so it is of use until the camera rests.
+      _bakeWhenStill(controller);
+      unawaited(
+        rendererCubit.updateVisibleElements(
+          controller,
+          controller.activeDocumentBloc,
+        ),
+      );
+    }
   });
 
   Future<ui.Image?> renderImage(
@@ -1463,6 +1515,7 @@ class RendererCubit(
     await _transformSubscription?.cancel();
     _transformSubscription = null;
     _transformVisibilityTimer?.cancel();
+    _stillTimer?.cancel();
     _transformVisibilityTimer = null;
     _controller = null;
     delayedBakeRunner.cancel();
@@ -1480,6 +1533,7 @@ class RendererCubit(
     await _transformSubscription?.cancel();
     _transformSubscription = null;
     _transformVisibilityTimer?.cancel();
+    _stillTimer?.cancel();
     _transformVisibilityTimer = null;
     _controller = null;
     _repaint.dispose();

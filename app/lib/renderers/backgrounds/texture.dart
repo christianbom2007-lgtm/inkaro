@@ -16,9 +16,10 @@ class TextureBackgroundRenderer extends Renderer<TextureBackground> {
     ColorScheme? colorScheme,
     bool foreground = false,
   ]) {
-    final viewport = transform.localToGlobalRect(
-      (Offset.zero & size).inflate(20),
-    );
+    final viewport = transform
+        .localToGlobalRect((Offset.zero & size).inflate(20))
+        .intersect(canvas.getLocalClipBounds());
+    if (viewport.isEmpty) return;
 
     drawSurfaceTextureOnCanvas(
       texture,
