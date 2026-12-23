@@ -99,8 +99,17 @@ String crystalSvg(Color accent) {
           'stroke-width="2" stroke-linejoin="round"/>',
   ].join();
   final mark = tint(0xFF2F5FD0);
+  // The ground is a very dark shade of the same colour.
+  final ground = accent == inkaroBlue
+      ? '#14161b'
+      : writeHex(
+          to
+              .withSaturation(to.saturation.clamp(0, .35))
+              .withLightness(.1)
+              .toColor(),
+        );
   return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">'
-      '<rect width="512" height="512" rx="112" fill="#14161b"/>$faces'
+      '<rect width="512" height="512" rx="112" fill="$ground"/>$faces'
       '<path d="M248 330L237 440" stroke="$mark" stroke-width="8" '
       'stroke-linecap="round"/><circle cx="248" cy="352" r="13" fill="$mark"/>'
       '</svg>';
@@ -114,6 +123,9 @@ class GlassCard extends StatelessWidget {
   final double? elevation;
   final ShapeBorder? shape;
   final Clip? clipBehavior;
+
+  /// Whether it wears the colours of the bars.
+  final bool inBars;
   const GlassCard({
     super.key,
     required this.child,
@@ -121,6 +133,7 @@ class GlassCard extends StatelessWidget {
     this.elevation,
     this.shape,
     this.clipBehavior,
+    this.inBars = true,
   });
 
   @override
@@ -142,7 +155,7 @@ class GlassCard extends StatelessWidget {
       final OutlinedBorder border => border,
       _ => RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
     };
-    final theme = barTheme(Theme.of(context), kit);
+    final theme = inBars ? barTheme(Theme.of(context), kit) : Theme.of(context);
     final colors = theme.colorScheme;
     final around =
         margin ?? CardTheme.of(context).margin ?? const EdgeInsets.all(4);
@@ -193,8 +206,8 @@ class GlassCard extends StatelessWidget {
             : elevation,
         color: line
             ? colors.surface
-            : bar && kit.bar != null
-            ? kit.bar
+            : bar && kit.bars.containsKey(Part.bar)
+            ? colors.surfaceContainerLow
             : null,
         shape: line
             ? outline.copyWith(side: edge)
@@ -255,44 +268,64 @@ class _Joined extends InheritedWidget {
   bool updateShouldNotify(_Joined old) => old.joined != joined;
 }
 
+/// The colours of the bars, made from those of the app.
+ColorScheme barScheme(ColorScheme old, Kit kit) {
+  if (kit.bars.isEmpty) return old;
+  Color? own(Part part) => kit.bars.containsKey(part)
+      ? colorOf(part, kit.bars, (part) => usualColor(old, part))
+      : null;
+  final bar = own(Part.bar);
+  final ground = bar ?? old.surfaceContainerLow;
+  // However it was chosen, a symbol never disappears completely.
+  final ink = switch (own(Part.symbol)) {
+    final chosen? => readableOn(ground, chosen, least: 1.8),
+    _ => readableOn(ground, old.onSurface, least: 7),
+  };
+  final chosenMark = own(Part.mark);
+  final mark = chosenMark ?? (bar == null ? null : old.primaryContainer);
+  Color step(double amount) => Color.lerp(ground, ink, amount)!;
+  return old.copyWith(
+    surface: bar == null ? null : ground,
+    surfaceContainerLowest: bar == null ? null : ground,
+    surfaceContainerLow: bar == null ? null : ground,
+    surfaceContainer: bar == null ? null : step(.04),
+    surfaceContainerHigh: bar == null ? null : step(.08),
+    surfaceContainerHighest: bar == null ? null : step(.14),
+    onSurface: ink,
+    onSurfaceVariant: step(.86),
+    outline: step(.5),
+    outlineVariant: step(.25),
+    primary: readableOn(ground, chosenMark ?? old.primary, least: 4.5),
+    primaryContainer: mark,
+    onPrimaryContainer: mark == null
+        ? null
+        : readableOn(
+            mark,
+            own(Part.symbol) ?? old.onPrimaryContainer,
+            least: 4.5,
+          ),
+  );
+}
+
 (ThemeData, Kit, ThemeData)? _barTheme;
 
 /// The colours inside the bars. Menus that open from a bar take them along, so
 /// every surface is made from the same two colours.
 ThemeData barTheme(ThemeData theme, Kit kit) {
-  if (kit.bar == null && kit.symbol == null && kit.mark == null) return theme;
+  if (kit.bars.isEmpty) return theme;
   if (_barTheme case (final from, final of, final made)
       when identical(from, theme) && of == kit) {
     return made;
   }
-  final old = theme.colorScheme;
-  final ground = kit.bar ?? old.surfaceContainerLow;
-  final ink = kit.symbol ?? readableOn(ground, old.onSurface, least: 7);
-  final mark = kit.mark ?? (kit.bar == null ? null : old.primaryContainer);
-  Color step(double amount) => Color.lerp(ground, ink, amount)!;
-  final colors = old.copyWith(
-    surface: kit.bar == null ? null : ground,
-    surfaceContainerLowest: kit.bar == null ? null : ground,
-    surfaceContainerLow: kit.bar == null ? null : ground,
-    surfaceContainer: kit.bar == null ? null : step(.04),
-    surfaceContainerHigh: kit.bar == null ? null : step(.08),
-    surfaceContainerHighest: kit.bar == null ? null : step(.14),
-    onSurface: ink,
-    onSurfaceVariant: step(.86),
-    outline: step(.5),
-    outlineVariant: step(.25),
-    primary: readableOn(ground, kit.mark ?? old.primary),
-    primaryContainer: mark,
-    onPrimaryContainer: mark == null
-        ? null
-        : readableOn(mark, kit.symbol ?? old.onPrimaryContainer, least: 4.5),
-  );
+  final colors = barScheme(theme.colorScheme, kit);
+  final ink = colors.onSurface;
   final menu = theme.menuTheme.style ?? const MenuStyle();
   final made = theme.copyWith(
     colorScheme: colors,
     iconTheme: theme.iconTheme.copyWith(color: ink),
     textTheme: theme.textTheme.apply(bodyColor: ink, displayColor: ink),
     dividerColor: colors.outlineVariant,
+    disabledColor: ink.withValues(alpha: .38),
     iconButtonTheme: IconButtonThemeData(
       style: (theme.iconButtonTheme.style ?? const ButtonStyle()).copyWith(
         foregroundColor: WidgetStateProperty.resolveWith(
@@ -386,6 +419,7 @@ class LookPicker extends StatelessWidget {
   final double strength;
   final ValueChanged<double> onStrength;
   final Future<Color?> Function() pickColor;
+  final Future<Trio?> Function(Trio start) pickTrio;
   const LookPicker({
     super.key,
     required this.design,
@@ -395,13 +429,16 @@ class LookPicker extends StatelessWidget {
     required this.strength,
     required this.onStrength,
     required this.pickColor,
+    required this.pickTrio,
   });
 
   @override
   Widget build(BuildContext context) {
     final current = accentOfDesign(design);
     final world = ColorWorld.of(design);
-    final own = world == null && !accents.any((e) => e.$2 == current);
+    final trio = world == null ? Trio.of(design) : null;
+    final own =
+        world == null && trio == null && !accents.any((e) => e.$2 == current);
     Widget dot(
       String name,
       Color color,
@@ -447,10 +484,22 @@ class LookPicker extends StatelessWidget {
           children: [
             for (final e in ColorWorld.values)
               _WorldTile(
-                world: e,
+                label: e.label,
+                trio: e.trio,
                 selected: e == world,
                 onTap: () => onDesign(e.design),
               ),
+            _WorldTile(
+              label: 'Eigene',
+              trio: trio,
+              selected: trio != null,
+              onTap: () async {
+                final chosen = await pickTrio(
+                  trio ?? world?.trio ?? ColorWorld.velvet.trio,
+                );
+                if (chosen != null) onDesign(chosen.design);
+              },
+            ),
           ],
         ),
         const SizedBox(height: 24),
@@ -463,7 +512,7 @@ class LookPicker extends StatelessWidget {
               dot(
                 name,
                 color,
-                world == null && color == current,
+                world == null && trio == null && color == current,
                 () => onDesign(designOfAccent(color)),
               ),
             dot(
@@ -514,13 +563,16 @@ class LookTitle extends StatelessWidget {
   );
 }
 
-/// One [ColorWorld], each colour as large as it is used.
+/// Three colours, each as large as it is used. Without any it is a place for
+/// own ones.
 class _WorldTile extends StatelessWidget {
-  final ColorWorld world;
+  final String label;
+  final Trio? trio;
   final bool selected;
   final VoidCallback onTap;
   const _WorldTile({
-    required this.world,
+    required this.label,
+    required this.trio,
     required this.selected,
     required this.onTap,
   });
@@ -531,11 +583,11 @@ class _WorldTile extends StatelessWidget {
     return Semantics(
       button: true,
       selected: selected,
-      label: 'Farbwelt ${world.label}',
+      label: 'Farbwelt $label',
       excludeSemantics: true,
       onTap: onTap,
       child: Material(
-        color: world.main,
+        color: trio?.main ?? colors.surfaceContainerHigh,
         clipBehavior: Clip.antiAlias,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(14),
@@ -556,11 +608,13 @@ class _WorldTile extends StatelessWidget {
                   child: Padding(
                     padding: const EdgeInsets.fromLTRB(12, 8, 8, 0),
                     child: Text(
-                      world.label,
+                      label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
+                      style: TextStyle(
+                        color: trio == null
+                            ? colors.onSurface
+                            : readableOn(trio!.main, Colors.white, least: 4.5),
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -568,13 +622,16 @@ class _WorldTile extends StatelessWidget {
                 ),
                 SizedBox(
                   height: 26,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Expanded(flex: 3, child: ColoredBox(color: world.paper)),
-                      Expanded(child: ColoredBox(color: world.accent)),
-                    ],
-                  ),
+                  child: switch (trio) {
+                    null => const Center(child: Icon(Icons.add, size: 20)),
+                    final trio => Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Expanded(flex: 3, child: ColoredBox(color: trio.paper)),
+                        Expanded(child: ColoredBox(color: trio.accent)),
+                      ],
+                    ),
+                  },
                 ),
               ],
             ),

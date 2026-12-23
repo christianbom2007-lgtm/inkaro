@@ -20,7 +20,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:lw_file_system/lw_file_system.dart';
 import 'package:material_leap/material_leap.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 
 import '../../main.dart';
 import '../files/view.dart';
@@ -132,24 +132,28 @@ class _HomePageState extends State<HomePage> {
                   ? NavigationBar(
                       destinations: [
                         NavigationDestination(
-                          icon: const Icon(PhosphorIconsLight.house),
-                          selectedIcon: const Icon(PhosphorIconsFill.house),
+                          icon: const PhosphorIcon(PhosphorIconsLight.house),
+                          selectedIcon: const PhosphorIcon(
+                            PhosphorIconsFill.house,
+                          ),
                           label: AppLocalizations.of(context).home,
                         ),
                         NavigationDestination(
-                          icon: const Icon(
+                          icon: const PhosphorIcon(
                             PhosphorIconsLight.folder,
                             textDirection: .ltr,
                           ),
-                          selectedIcon: const Icon(
+                          selectedIcon: const PhosphorIcon(
                             PhosphorIconsFill.folder,
                             textDirection: .ltr,
                           ),
                           label: AppLocalizations.of(context).files,
                         ),
                         NavigationDestination(
-                          icon: const Icon(PhosphorIconsLight.gear),
-                          selectedIcon: const Icon(PhosphorIconsFill.gear),
+                          icon: const PhosphorIcon(PhosphorIconsLight.gear),
+                          selectedIcon: const PhosphorIcon(
+                            PhosphorIconsFill.gear,
+                          ),
                           label: AppLocalizations.of(context).settings,
                         ),
                       ],
@@ -170,26 +174,30 @@ class _HomePageState extends State<HomePage> {
                           NavigationRail(
                             destinations: [
                               NavigationRailDestination(
-                                icon: const Icon(PhosphorIconsLight.house),
-                                selectedIcon: const Icon(
+                                icon: const PhosphorIcon(
+                                  PhosphorIconsLight.house,
+                                ),
+                                selectedIcon: const PhosphorIcon(
                                   PhosphorIconsFill.house,
                                 ),
                                 label: Text(AppLocalizations.of(context).home),
                               ),
                               NavigationRailDestination(
-                                icon: const Icon(
+                                icon: const PhosphorIcon(
                                   PhosphorIconsLight.folder,
                                   textDirection: .ltr,
                                 ),
-                                selectedIcon: const Icon(
+                                selectedIcon: const PhosphorIcon(
                                   PhosphorIconsFill.folder,
                                   textDirection: .ltr,
                                 ),
                                 label: Text(AppLocalizations.of(context).files),
                               ),
                               NavigationRailDestination(
-                                icon: const Icon(PhosphorIconsLight.gear),
-                                selectedIcon: const Icon(
+                                icon: const PhosphorIcon(
+                                  PhosphorIconsLight.gear,
+                                ),
+                                selectedIcon: const PhosphorIcon(
                                   PhosphorIconsFill.gear,
                                 ),
                                 label: Text(

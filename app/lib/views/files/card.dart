@@ -2,7 +2,7 @@ import 'dart:typed_data';
 
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 
 Offset _positionTooltipOutsideCard(TooltipPositionContext context) =>
     positionDependentBox(
@@ -58,7 +58,7 @@ class AssetCard extends StatelessWidget {
                       alignment: Alignment.center,
                       errorBuilder: (context, error, stackTrace) {
                         return Center(
-                          child: Icon(
+                          child: PhosphorIcon(
                             PhosphorIconsLight.warningCircle,
                             color: colorScheme.onSurface,
                           ),

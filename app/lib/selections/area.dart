@@ -25,7 +25,7 @@ class AreaSelection extends Selection<Area> {
         leading: selected.first.color == null
             ? null
             : IconButton(
-                icon: const Icon(PhosphorIconsLight.trash),
+                icon: const PhosphorIcon(PhosphorIconsLight.trash),
                 onPressed: () {
                   context.read<DocumentBloc>().add(
                     AreaChanged(

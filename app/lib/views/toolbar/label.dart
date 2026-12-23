@@ -12,7 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:material_leap/material_leap.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 
 import '../../bloc/document_bloc.dart';
 import '../../dialogs/packs/select.dart';
@@ -564,8 +564,10 @@ class _LabelToolbarViewState extends State<LabelToolbarView> {
                                 },
                           children: markdownParagraphTools
                               .map(
-                                (e) =>
-                                    Tooltip(message: e.$2, child: Icon(e.$1)),
+                                (e) => Tooltip(
+                                  message: e.$2,
+                                  child: PhosphorIcon(e.$1),
+                                ),
                               )
                               .toList(),
                         ),
@@ -616,8 +618,10 @@ class _LabelToolbarViewState extends State<LabelToolbarView> {
                                 },
                           children: markdownSpanTools
                               .map(
-                                (e) =>
-                                    Tooltip(message: e.$2, child: Icon(e.$1)),
+                                (e) => Tooltip(
+                                  message: e.$2,
+                                  child: PhosphorIcon(e.$1),
+                                ),
                               )
                               .toList(),
                         ),
@@ -725,7 +729,7 @@ class _LabelToolbarViewState extends State<LabelToolbarView> {
                           menuChildren: LabelMode.values
                               .map(
                                 (e) => MenuItemButton(
-                                  leadingIcon: Icon(e.icon()),
+                                  leadingIcon: PhosphorIcon(e.icon()),
                                   child: Text(e.getLocalizedName(context)),
                                   onPressed: () =>
                                       widget.onChanged(value.toMode(e)),

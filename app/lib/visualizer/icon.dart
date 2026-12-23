@@ -1,5 +1,5 @@
 import 'package:butterfly_api/butterfly_models.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 
 enum DisplayIcons {
   pen(PhosphorIconsLight.pen, PhosphorIconsFill.pen),

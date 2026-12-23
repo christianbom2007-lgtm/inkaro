@@ -16,7 +16,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_leap/material_leap.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 
 /// The thought that is being worked on.
 @immutable
@@ -875,7 +875,11 @@ class _MindmapLayerState extends State<MindmapLayer> {
       side: root || box.node.children.isNotEmpty ? 0 : box.side,
     );
     Widget button(IconData icon, String tooltip, VoidCallback onPressed) =>
-        IconButton(icon: Icon(icon), tooltip: tooltip, onPressed: onPressed);
+        IconButton(
+          icon: PhosphorIcon(icon),
+          tooltip: tooltip,
+          onPressed: onPressed,
+        );
     return ValueListenableBuilder(
       valueListenable: _text,
       builder: (context, _, child) {
@@ -935,7 +939,7 @@ class _MindmapLayerState extends State<MindmapLayer> {
                             children: [
                               for (final color in mindmapColors)
                                 IconButton(
-                                  icon: Icon(
+                                  icon: PhosphorIcon(
                                     PhosphorIconsFill.circle,
                                     color: color.toColor(),
                                   ),
@@ -954,7 +958,10 @@ class _MindmapLayerState extends State<MindmapLayer> {
                         ),
                       ],
                       builder: (context, menu, _) => IconButton(
-                        icon: Icon(PhosphorIconsFill.circle, color: box.color),
+                        icon: PhosphorIcon(
+                          PhosphorIconsFill.circle,
+                          color: box.color,
+                        ),
                         tooltip: 'Farbe',
                         onPressed: () =>
                             menu.isOpen ? menu.close() : menu.open(),
@@ -994,9 +1001,9 @@ class _MindmapLayerState extends State<MindmapLayer> {
                         ),
                       ])
                         MenuItemButton(
-                          leadingIcon: Icon(icon),
+                          leadingIcon: PhosphorIcon(icon),
                           trailingIcon: map.element.layout == layout
-                              ? const Icon(PhosphorIconsLight.check)
+                              ? const PhosphorIcon(PhosphorIconsLight.check)
                               : null,
                           onPressed: () => unawaited(
                             _apply(
@@ -1010,7 +1017,9 @@ class _MindmapLayerState extends State<MindmapLayer> {
                         ),
                       const Divider(),
                       MenuItemButton(
-                        leadingIcon: const Icon(PhosphorIconsLight.copy),
+                        leadingIcon: const PhosphorIcon(
+                          PhosphorIconsLight.copy,
+                        ),
                         onPressed: () => unawaited(
                           Clipboard.setData(
                             ClipboardData(text: map.element.root.toOutline()),
@@ -1019,7 +1028,9 @@ class _MindmapLayerState extends State<MindmapLayer> {
                         child: const Text('Als Liste kopieren'),
                       ),
                       MenuItemButton(
-                        leadingIcon: const Icon(PhosphorIconsLight.trash),
+                        leadingIcon: const PhosphorIcon(
+                          PhosphorIconsLight.trash,
+                        ),
                         onPressed: () => _remove(
                           MindmapFocus(focus.map, map.element.root.id),
                         ),
@@ -1027,7 +1038,9 @@ class _MindmapLayerState extends State<MindmapLayer> {
                       ),
                     ],
                     builder: (context, menu, _) => IconButton(
-                      icon: const Icon(PhosphorIconsLight.dotsThreeVertical),
+                      icon: const PhosphorIcon(
+                        PhosphorIconsLight.dotsThreeVertical,
+                      ),
                       tooltip: 'Anordnung und mehr',
                       onPressed: () => menu.isOpen ? menu.close() : menu.open(),
                     ),

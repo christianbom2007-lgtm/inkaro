@@ -2,7 +2,7 @@ import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 
 class ErrorTrace extends StatelessWidget {
   final StackTrace stackTrace;

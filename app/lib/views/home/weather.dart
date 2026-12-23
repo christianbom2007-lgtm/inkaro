@@ -9,7 +9,7 @@ import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/widgets/motion.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// The weather of one day, hour by hour.
@@ -70,7 +70,7 @@ class _WeatherPanelState extends State<WeatherPanel> {
               alignment: AlignmentDirectional.centerStart,
               child: FilledButton.icon(
                 onPressed: _choose,
-                icon: const Icon(PhosphorIconsLight.mapPin),
+                icon: const PhosphorIcon(PhosphorIconsLight.mapPin),
                 label: const Text('Ort wählen'),
               ),
             ),
@@ -100,7 +100,10 @@ class _WeatherPanelState extends State<WeatherPanel> {
                   alignment: AlignmentDirectional.centerEnd,
                   child: TextButton.icon(
                     onPressed: _choose,
-                    icon: const Icon(PhosphorIconsLight.mapPin, size: 18),
+                    icon: const PhosphorIcon(
+                      PhosphorIconsLight.mapPin,
+                      size: 18,
+                    ),
                     label: Text(place.name, overflow: TextOverflow.ellipsis),
                   ),
                 ),
@@ -114,7 +117,7 @@ class _WeatherPanelState extends State<WeatherPanel> {
                     padding: const EdgeInsets.symmetric(vertical: 24),
                     child: Row(
                       children: [
-                        Icon(
+                        PhosphorIcon(
                           PhosphorIconsLight.cloudSlash,
                           color: colors.error,
                         ),
@@ -131,7 +134,7 @@ class _WeatherPanelState extends State<WeatherPanel> {
           else ...[
             Row(
               children: [
-                Icon(
+                PhosphorIcon(
                   shown?.sky.icon(day: shown.day) ?? day.sky.icon(),
                   size: 44,
                   color: colors.primary,
@@ -174,7 +177,7 @@ class _WeatherPanelState extends State<WeatherPanel> {
                   padding: const EdgeInsets.only(top: 10),
                   child: Row(
                     children: [
-                      Icon(
+                      PhosphorIcon(
                         PhosphorIconsLight.scales,
                         size: 18,
                         color: colors.tertiary,
@@ -230,7 +233,7 @@ class _WeatherPanelState extends State<WeatherPanel> {
             children: [
               TextButton.icon(
                 onPressed: state.average == null ? null : _compare,
-                icon: const Icon(PhosphorIconsLight.scales, size: 18),
+                icon: const PhosphorIcon(PhosphorIconsLight.scales, size: 18),
                 label: Text(switch (state) {
                   WeatherState(:final source?) => source.label,
                   WeatherState(:final average?) when average.parts.isNotEmpty =>
@@ -261,7 +264,11 @@ class _WeatherPanelState extends State<WeatherPanel> {
   Widget _fact(IconData icon, String text) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      Icon(icon, size: 18, color: ColorScheme.of(context).onSurfaceVariant),
+      PhosphorIcon(
+        icon,
+        size: 18,
+        color: ColorScheme.of(context).onSurfaceVariant,
+      ),
       const SizedBox(width: 6),
       Text(text, style: TextTheme.of(context).bodyMedium),
     ],
@@ -323,7 +330,7 @@ class _HourChart extends StatelessWidget {
                           if (hour.time.hour % every == every ~/ 2)
                             Positioned(
                               left: hour.time.hour / 23 * size.maxWidth - 10,
-                              child: Icon(
+                              child: PhosphorIcon(
                                 hour.sky.icon(day: hour.day),
                                 size: 20,
                                 color: colors.onSurfaceVariant,
@@ -660,7 +667,9 @@ class SourceDialog extends StatelessWidget {
                 : '${expected.low.round()}° bis ${expected.high.round()}°, '
                       '${expected.sky.label}',
           ),
-          secondary: expected == null ? null : Icon(expected.sky.icon()),
+          secondary: expected == null
+              ? null
+              : PhosphorIcon(expected.sky.icon()),
         );
       }
 
@@ -805,7 +814,7 @@ class _PlaceDialogState extends State<PlaceDialog> {
             ),
           for (final place in _found ?? const <WeatherPlace>[])
             ListTile(
-              leading: const Icon(PhosphorIconsLight.mapPin),
+              leading: const PhosphorIcon(PhosphorIconsLight.mapPin),
               title: Text(place.name),
               subtitle: place.region.isEmpty ? null : Text(place.region),
               onTap: () => _take(place),

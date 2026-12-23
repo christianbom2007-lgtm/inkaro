@@ -31,7 +31,7 @@ class RulerToolSelection extends ToolSelection<RulerTool> {
         leading: tool.color == null
             ? null
             : IconButton(
-                icon: const Icon(PhosphorIconsLight.trash),
+                icon: const PhosphorIcon(PhosphorIconsLight.trash),
                 onPressed: () => update(
                   context,
                   selected.map((e) => e.copyWith(color: null)).toList(),
@@ -51,7 +51,7 @@ class RulerToolSelection extends ToolSelection<RulerTool> {
         leading: tool.foreground == null
             ? null
             : IconButton(
-                icon: const Icon(PhosphorIconsLight.trash),
+                icon: const PhosphorIcon(PhosphorIconsLight.trash),
                 onPressed: () => update(
                   context,
                   selected.map((e) => e.copyWith(foreground: null)).toList(),

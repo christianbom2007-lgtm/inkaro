@@ -9,7 +9,7 @@ import 'package:collection/collection.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_leap/material_leap.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 
 class BundledPacksDialog extends StatefulWidget {
   final VoidCallback? onRefresh;
@@ -120,7 +120,7 @@ class _BundledPacksDialogState extends State<BundledPacksDialog> {
                       widget.onRefresh?.call();
                     },
                     trailing: IconButton(
-                      icon: const Icon(PhosphorIconsLight.trash),
+                      icon: const PhosphorIcon(PhosphorIconsLight.trash),
                       onPressed: () {
                         context.read<DocumentBloc>().add(PackRemoved(name));
                       },

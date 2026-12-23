@@ -17,7 +17,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lw_file_system/lw_file_system.dart';
 import 'package:material_leap/material_leap.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 
 const noteLinkKey = 'verknuepfung';
 
@@ -130,7 +130,7 @@ Future<void> insertNoteLink(BuildContext context) async {
         SimpleDialogOption(
           onPressed: () => Navigator.pop(context, fresh),
           child: const ListTile(
-            leading: Icon(PhosphorIconsLight.plus),
+            leading: PhosphorIcon(PhosphorIconsLight.plus),
             title: Text('Neues Whiteboard'),
           ),
         ),
@@ -138,7 +138,7 @@ Future<void> insertNoteLink(BuildContext context) async {
           SimpleDialogOption(
             onPressed: () => Navigator.pop(context, note),
             child: ListTile(
-              leading: const Icon(PhosphorIconsLight.notebook),
+              leading: const PhosphorIcon(PhosphorIconsLight.notebook),
               title: Text(note.split('/').last.replaceFirst('.bfly', '')),
               subtitle: note.contains('/')
                   ? Text(note.substring(0, note.lastIndexOf('/')))

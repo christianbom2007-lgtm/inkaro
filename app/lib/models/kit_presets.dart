@@ -1,5 +1,6 @@
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/models/kit.dart';
+import 'package:butterfly/widgets/look.dart' show barScheme;
 import 'package:material_ui/material_ui.dart';
 
 /// A whole arrangement in one tap. Everything in it can be changed afterwards.
@@ -68,19 +69,25 @@ enum KitPreset {
   static KitPreset? of(ButterflySettings settings) => values
       .where(
         (e) =>
-            e.kit == settings.kit.copyWith(folded: false) &&
+            e._with(settings.kit) == settings.kit.copyWith(folded: false) &&
             e.position == settings.toolbarPosition &&
             e.panel == settings.optionsPanelPosition &&
             e.glass == settings.hasFlag('glas'),
       )
       .firstOrNull;
 
-  Future<void> choose(SettingsCubit cubit) => cubit.changeKit(
-    (_) => kit,
-    position: position,
-    panel: panel,
-    glass: glass,
+  /// An arrangement keeps the colours and symbols somebody chose.
+  Kit _with(Kit own) => kit.copyWith(
+    bars: own.bars,
+    light: own.light,
+    dark: own.dark,
+    symbols: own.symbols,
+    tempo: own.tempo,
+    otherHeadings: own.otherHeadings,
   );
+
+  Future<void> choose(SettingsCubit cubit) =>
+      cubit.changeKit(_with, position: position, panel: panel, glass: glass);
 }
 
 /// Draws an arrangement as a small picture of the page with its bars.
@@ -149,6 +156,7 @@ class KitPainter extends CustomPainter {
         ..color = colors.primary,
     );
 
+    final inside = barScheme(colors, kit);
     final inset = kit.inset / shrink, thick = 60 / shrink;
     void bar(Rect rect, int dots, {bool name = false}) {
       final box = RRect.fromRectAndRadius(
@@ -157,7 +165,7 @@ class KitPainter extends CustomPainter {
           (kit.radius / shrink).clamp(0, rect.shortestSide / 2).toDouble(),
         ),
       );
-      final ground = kit.bar ?? colors.surfaceContainerLow;
+      final ground = inside.surfaceContainerLow;
       if (kit.look == BarLook.filled && kit.shadow > 0 && !glass) {
         canvas.drawShadow(
           Path()..addRRect(box),
@@ -176,7 +184,7 @@ class KitPainter extends CustomPainter {
             },
           ),
       );
-      final symbol = kit.symbol ?? readableOn(ground, colors.onSurface);
+      final symbol = inside.onSurface;
       if (kit.look == BarLook.line || glass) {
         canvas.drawRRect(
           box,
@@ -216,7 +224,7 @@ class KitPainter extends CustomPainter {
               ),
               Radius.circular(thick * .2),
             ),
-            Paint()..color = kit.mark ?? colors.primaryContainer,
+            Paint()..color = inside.primaryContainer,
           );
         }
         canvas.drawCircle(at, thick * .15, Paint()..color = symbol);

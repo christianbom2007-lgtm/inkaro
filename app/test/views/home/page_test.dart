@@ -38,7 +38,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:lw_file_system/lw_file_system.dart';
 import 'package:material_leap/l10n/leap_localizations.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:mocktail/mocktail.dart' show Mock;
 import 'package:package_info_plus/package_info_plus.dart';

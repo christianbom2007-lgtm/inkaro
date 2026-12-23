@@ -1,6 +1,8 @@
 import 'dart:convert';
-import 'dart:math';
 import 'dart:ui';
+
+import 'package:butterfly/models/tint.dart';
+export 'package:butterfly/models/tint.dart';
 
 /// How the bars are drawn. Glass is a look of the whole app and stands in the
 /// settings on its own.
@@ -11,6 +13,17 @@ enum BarLook {
 
   final String label;
   const BarLook(this.label);
+}
+
+/// How the symbols of the app are drawn.
+enum SymbolStyle {
+  fine('Fein'),
+  bold('Kräftig'),
+  filled('Gefüllt'),
+  duo('Zweifarbig');
+
+  final String label;
+  const SymbolStyle(this.label);
 }
 
 /// What the bars do while the pen is on the page.
@@ -73,8 +86,17 @@ class Kit {
   /// The bar can be taken at its handle.
   final bool handle;
 
-  /// Null follows the colours of the app.
-  final Color? bar, symbol, mark;
+  /// Colours somebody chose. Those of the bars count always, those of the
+  /// rest of the app in the bright or in the dark look. What is missing
+  /// follows the colours of the app.
+  final Tints bars, light, dark;
+  final SymbolStyle symbols;
+
+  /// How fast everything moves, 1 is how it was made.
+  final double tempo;
+
+  /// Headings in the other font of the app.
+  final bool otherHeadings;
   final List<TitleButton> buttons;
 
   const Kit({
@@ -89,15 +111,21 @@ class Kit {
     this.upright = false,
     this.folded = false,
     this.handle = true,
-    this.bar,
-    this.symbol,
-    this.mark,
+    this.bars = const {},
+    this.light = const {},
+    this.dark = const {},
+    this.symbols = SymbolStyle.fine,
+    this.tempo = 1,
+    this.otherHeadings = false,
     this.buttons = TitleButton.values,
   });
 
   static const radiusRange = (0.0, 28.0);
   static const insetRange = (0.0, 24.0);
   static const shadowRange = (0.0, 16.0);
+  static const tempoRange = (.5, 2.0);
+
+  Tints tints(bool isDark) => isDark ? dark : light;
 
   /// Nothing of this kind is ever longer.
   static const maxLength = 20000;
@@ -130,12 +158,6 @@ class Kit {
       final bool value => value,
       _ => fallback,
     };
-    Color? color(String key) => switch (json[key]) {
-      final String s when RegExp(r'^#[0-9a-fA-F]{6}$').hasMatch(s) => Color(
-        0xFF000000 | int.parse(s.substring(1), radix: 16),
-      ),
-      _ => null,
-    };
     return Kit(
       look: one('look', BarLook.values, usual.look),
       writing: one('writing', WhileWriting.values, usual.writing),
@@ -154,9 +176,12 @@ class Kit {
       upright: flag('upright', usual.upright),
       folded: flag('folded', usual.folded),
       handle: flag('handle', usual.handle),
-      bar: color('bar'),
-      symbol: color('symbol'),
-      mark: color('mark'),
+      bars: readTints(json, Part.ofBars),
+      light: readTints(json['light'], Part.ofApp),
+      dark: readTints(json['dark'], Part.ofApp),
+      symbols: one('symbols', SymbolStyle.values, usual.symbols),
+      tempo: number('tempo', tempoRange, usual.tempo),
+      otherHeadings: flag('otherHeadings', usual.otherHeadings),
       buttons: switch (json['buttons']) {
         final List list => {
           for (final name in list)
@@ -167,28 +192,39 @@ class Kit {
     );
   }
 
+  /// Only what differs from how it was made, so that a design stays small.
   Map<String, Object?> toJson() {
-    String? hex(Color? color) => color == null
-        ? null
-        : '#${(color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0')}';
+    const usual = Kit();
+    final all = {
+      'look': (look.name, usual.look.name),
+      'writing': (writing.name, usual.writing.name),
+      'options': (options.name, usual.options.name),
+      'radius': (radius, usual.radius),
+      'inset': (inset, usual.inset),
+      'shadow': (shadow, usual.shadow),
+      'merged': (merged, usual.merged),
+      'upright': (upright, usual.upright),
+      'folded': (folded, usual.folded),
+      'handle': (handle, usual.handle),
+      'symbols': (symbols.name, usual.symbols.name),
+      'tempo': (tempo, usual.tempo),
+      'otherHeadings': (otherHeadings, usual.otherHeadings),
+    };
     return {
-      'look': look.name,
-      'writing': writing.name,
-      'options': options.name,
-      'radius': radius,
-      'inset': inset,
-      'shadow': shadow,
-      'merged': merged,
+      for (final MapEntry(:key, value: (value, normal)) in all.entries)
+        if (value != normal) key: value,
       if (place case (final x, final y)) 'place': [x, y],
-      'upright': upright,
-      'folded': folded,
-      'handle': handle,
-      'bar': ?hex(bar),
-      'symbol': ?hex(symbol),
-      'mark': ?hex(mark),
-      'buttons': [for (final button in buttons) button.name],
+      ...writeTints(bars),
+      if (light.isNotEmpty) 'light': writeTints(light),
+      if (dark.isNotEmpty) 'dark': writeTints(dark),
+      if (!_sameButtons(buttons))
+        'buttons': [for (final button in buttons) button.name],
     };
   }
+
+  static bool _sameButtons(List<TitleButton> buttons) =>
+      buttons.length == TitleButton.values.length &&
+      buttons.indexed.every((e) => e.$2.index == e.$1);
 
   @override
   String toString() => jsonEncode(toJson());
@@ -212,9 +248,12 @@ class Kit {
     bool? upright,
     bool? folded,
     bool? handle,
-    Color? Function()? bar,
-    Color? Function()? symbol,
-    Color? Function()? mark,
+    Tints? bars,
+    Tints? light,
+    Tints? dark,
+    SymbolStyle? symbols,
+    double? tempo,
+    bool? otherHeadings,
     List<TitleButton>? buttons,
   }) => Kit(
     look: look ?? this.look,
@@ -228,34 +267,14 @@ class Kit {
     upright: upright ?? this.upright,
     folded: folded ?? this.folded,
     handle: handle ?? this.handle,
-    bar: bar == null ? this.bar : bar(),
-    symbol: symbol == null ? this.symbol : symbol(),
-    mark: mark == null ? this.mark : mark(),
+    bars: bars ?? this.bars,
+    light: light ?? this.light,
+    dark: dark ?? this.dark,
+    symbols: symbols ?? this.symbols,
+    tempo: tempo ?? this.tempo,
+    otherHeadings: otherHeadings ?? this.otherHeadings,
     buttons: buttons ?? this.buttons,
   );
-}
-
-/// How well two colours can be told apart, from 1 to 21. Text needs 4.5 and
-/// symbols 3.
-double contrastOf(Color a, Color b) {
-  final x = a.computeLuminance(), y = b.computeLuminance();
-  return (max(x, y) + .05) / (min(x, y) + .05);
-}
-
-/// [color] itself if it can be seen on [ground], else the nearest shade of it
-/// that can.
-Color readableOn(Color ground, Color color, {double least = 3}) {
-  if (contrastOf(ground, color) >= least) return color;
-  final to =
-      contrastOf(ground, const Color(0xFFFFFFFF)) >
-          contrastOf(ground, const Color(0xFF000000))
-      ? const Color(0xFFFFFFFF)
-      : const Color(0xFF000000);
-  for (var i = 1; i < 20; i++) {
-    final shade = Color.lerp(color, to, i / 20)!;
-    if (contrastOf(ground, shade) >= least) return shade;
-  }
-  return to;
 }
 
 /// Where a tool bar comes to rest that was let go at [at].

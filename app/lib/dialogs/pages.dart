@@ -2,7 +2,7 @@ import 'dart:math' as math;
 
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 
 class SelectPagesDialog extends StatefulWidget {
   final List<(String name, String id)> pages;

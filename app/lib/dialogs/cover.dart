@@ -12,7 +12,7 @@ import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/widgets/motion.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 import 'package:synchronized/synchronized.dart';
 
 /// Asks what the notebook shows on the start page. Its pages stay as they are.
@@ -144,12 +144,14 @@ class _CoverDialogState extends State<CoverDialog> {
                     onPressed: _busy
                         ? null
                         : () => _takePage(first, follow: true),
-                    icon: const Icon(PhosphorIconsLight.arrowsClockwise),
+                    icon: const PhosphorIcon(
+                      PhosphorIconsLight.arrowsClockwise,
+                    ),
                     label: const Text('Immer die erste Seite'),
                   ),
                 OutlinedButton.icon(
                   onPressed: _busy ? null : _takeFile,
-                  icon: const Icon(PhosphorIconsLight.image),
+                  icon: const PhosphorIcon(PhosphorIconsLight.image),
                   label: const Text('Eigenes Bild'),
                 ),
               ],

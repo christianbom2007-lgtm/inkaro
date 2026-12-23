@@ -13,7 +13,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_leap/material_leap.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 
 part 'general.dart';
 part 'properties/texture.dart';
@@ -118,7 +118,7 @@ class _BackgroundDialogState extends State<BackgroundDialog>
                           ImageBackground() => loc.image,
                           SvgBackground() => loc.svg,
                         }),
-                        icon: Icon(switch (e) {
+                        icon: PhosphorIcon(switch (e) {
                           TextureBackground() => PhosphorIconsLight.gridFour,
                           ImageBackground() => PhosphorIconsLight.image,
                           SvgBackground() => PhosphorIconsLight.fileSvg,
@@ -127,14 +127,14 @@ class _BackgroundDialogState extends State<BackgroundDialog>
                     ),
                     HorizontalTab(
                       label: Text(AppLocalizations.of(context).add),
-                      icon: Icon(PhosphorIconsLight.plus),
+                      icon: PhosphorIcon(PhosphorIconsLight.plus),
                     ),
                   ],
                 ),
               ),
               const SizedBox(height: 4),
               IconButton(
-                icon: Icon(PhosphorIconsLight.trash),
+                icon: PhosphorIcon(PhosphorIconsLight.trash),
                 tooltip: AppLocalizations.of(context).delete,
                 onPressed: _index >= 0 && _index < _backgrounds.length
                     ? () {
@@ -147,7 +147,7 @@ class _BackgroundDialogState extends State<BackgroundDialog>
                     : null,
               ),
               IconButton(
-                icon: Icon(PhosphorIconsLight.arrowLeft),
+                icon: PhosphorIcon(PhosphorIconsLight.arrowLeft),
                 tooltip: AppLocalizations.of(context).moveLeft,
                 onPressed: _index > 0 && _index < _backgrounds.length
                     ? () => setState(() {
@@ -158,7 +158,7 @@ class _BackgroundDialogState extends State<BackgroundDialog>
                     : null,
               ),
               IconButton(
-                icon: Icon(PhosphorIconsLight.arrowRight),
+                icon: PhosphorIcon(PhosphorIconsLight.arrowRight),
                 tooltip: AppLocalizations.of(context).moveRight,
                 onPressed: _index < (_backgrounds.length - 1)
                     ? () => setState(() {

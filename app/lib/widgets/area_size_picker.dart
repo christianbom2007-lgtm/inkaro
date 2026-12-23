@@ -4,7 +4,7 @@ import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter/foundation.dart' show precisionErrorTolerance;
 import 'package:material_leap/helpers.dart' show formatNumber;
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 
 class AreaSizePicker extends StatefulWidget {
   final double width;
@@ -167,7 +167,7 @@ class _AreaSizePickerState extends State<AreaSizePicker> {
             IconButton.filledTonal(
               onPressed: _flipSize,
               tooltip: locale.swap,
-              icon: const Icon(PhosphorIconsLight.swap),
+              icon: const PhosphorIcon(PhosphorIconsLight.swap),
             ),
             const SizedBox(width: 8),
             Expanded(

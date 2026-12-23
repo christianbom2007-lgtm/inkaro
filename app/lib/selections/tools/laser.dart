@@ -62,7 +62,7 @@ class LaserToolSelection extends ToolSelection<LaserTool> {
                     .fade => 'Alles zusammen',
                     .path => 'Vom Anfang her',
                   },
-                  leadingIcon: Icon(switch (e) {
+                  leadingIcon: PhosphorIcon(switch (e) {
                     .fade => PhosphorIconsLight.circleHalf,
                     .path => PhosphorIconsLight.path,
                   }),

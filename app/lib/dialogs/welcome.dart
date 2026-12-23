@@ -12,7 +12,7 @@ import 'package:butterfly/services/favorites.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 
 Future<void> showWelcome(BuildContext context) async {
   final wantsTutorial = await openDialog<bool>(
@@ -97,7 +97,7 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(icon, size: 40),
+                  PhosphorIcon(icon, size: 40),
                   const SizedBox(height: 12),
                   Text(label, textAlign: TextAlign.center),
                   if (hint != null)
@@ -210,7 +210,7 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
           for (final (label, icon, mapping) in _penButton)
             ChoiceChip(
               label: Text(label),
-              avatar: Icon(icon, size: 18),
+              avatar: PhosphorIcon(icon, size: 18),
               showCheckmark: false,
               selected: settings.inputConfiguration.firstPenButton == mapping,
               onSelected: (_) => cubit.changeInputConfiguration(
@@ -317,12 +317,12 @@ class _WelcomeDialogState extends State<WelcomeDialog> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(driveIcon(state), size: 64),
+          PhosphorIcon(driveIcon(state), size: 64),
           const SizedBox(height: 12),
           Text(state.email ?? driveLabel(state)),
           const SizedBox(height: 20),
           FilledButton.icon(
-            icon: const Icon(PhosphorIconsLight.plugsConnected),
+            icon: const PhosphorIcon(PhosphorIconsLight.plugsConnected),
             label: const Text('Speicher und Obsidian verbinden'),
             onPressed: () => openDialog<void>(
               context: context,

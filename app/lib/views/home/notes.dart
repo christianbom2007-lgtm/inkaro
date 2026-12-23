@@ -51,7 +51,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:lw_file_system/lw_file_system.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 import 'package:synchronized/synchronized.dart';
 
 enum NotesSection {
@@ -589,7 +589,7 @@ class NotesHomeState extends State<NotesHome> {
               child: Row(
                 children: [
                   const SizedBox(width: 12),
-                  Icon(icon, size: 22, color: color),
+                  PhosphorIcon(icon, size: 22, color: color),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Text(
@@ -678,7 +678,7 @@ class NotesHomeState extends State<NotesHome> {
                     IconButton(
                       constraints: _small,
                       padding: EdgeInsets.zero,
-                      icon: const Icon(PhosphorIconsLight.gear),
+                      icon: const PhosphorIcon(PhosphorIconsLight.gear),
                       tooltip: 'Einstellungen',
                       onPressed: () => openSettings(context),
                     ),
@@ -728,7 +728,9 @@ class NotesHomeState extends State<NotesHome> {
                                 ),
                               ),
                               IconButton(
-                                icon: const Icon(PhosphorIconsLight.folderPlus),
+                                icon: const PhosphorIcon(
+                                  PhosphorIconsLight.folderPlus,
+                                ),
                                 tooltip: 'Neuer Ordner',
                                 onPressed: _createFolder,
                               ),
@@ -774,7 +776,7 @@ class NotesHomeState extends State<NotesHome> {
               BlocBuilder<DriveSync, DriveState>(
                 builder: (context, state) => ListTile(
                   contentPadding: const EdgeInsets.only(left: 24, right: 8),
-                  leading: Icon(driveIcon(state)),
+                  leading: PhosphorIcon(driveIcon(state)),
                   title: Text(
                     driveLabel(state),
                     style: const TextStyle(fontSize: 14),
@@ -823,7 +825,11 @@ class NotesHomeState extends State<NotesHome> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 48, color: ColorScheme.of(context).onSurfaceVariant),
+          PhosphorIcon(
+            icon,
+            size: 48,
+            color: ColorScheme.of(context).onSurfaceVariant,
+          ),
           const SizedBox(height: 12),
           Text(message, textAlign: TextAlign.center),
           if (action != null) ...[const SizedBox(height: 24), action],
@@ -944,7 +950,7 @@ class NotesHomeState extends State<NotesHome> {
                   textStyle: TextTheme.of(context).titleMedium,
                 ),
                 onPressed: _newNotebook,
-                icon: const Icon(PhosphorIconsLight.plus),
+                icon: const PhosphorIcon(PhosphorIconsLight.plus),
                 label: Text(
                   _files.isEmpty ? 'Erstes Notizbuch' : 'Neues Notizbuch',
                 ),
@@ -1017,7 +1023,7 @@ class NotesHomeState extends State<NotesHome> {
       children: [
         for (final entry in _trash)
           ListTile(
-            leading: Icon(
+            leading: PhosphorIcon(
               entry.isFolder
                   ? PhosphorIconsLight.folder
                   : PhosphorIconsLight.notebook,
@@ -1085,17 +1091,17 @@ class NotesHomeState extends State<NotesHome> {
           ],
         ),
       IconButton(
-        icon: const Icon(PhosphorIconsLight.arrowClockwise),
+        icon: const PhosphorIcon(PhosphorIconsLight.arrowClockwise),
         tooltip: 'Aktualisieren',
         onPressed: reload,
       ),
       IconButton(
-        icon: const Icon(PhosphorIconsLight.downloadSimple),
+        icon: const PhosphorIcon(PhosphorIconsLight.downloadSimple),
         tooltip: 'Dateien importieren',
         onPressed: _import,
       ),
       IconButton(
-        icon: const Icon(PhosphorIconsLight.qrCode),
+        icon: const PhosphorIcon(PhosphorIconsLight.qrCode),
         tooltip: 'Seite eines Ausdrucks öffnen',
         onPressed: _openPrinted,
       ),
@@ -1104,29 +1110,29 @@ class NotesHomeState extends State<NotesHome> {
           const SizedBox(width: 8),
           OutlinedButton.icon(
             onPressed: _newWhiteboard,
-            icon: const Icon(PhosphorIconsLight.graph),
+            icon: const PhosphorIcon(PhosphorIconsLight.graph),
             label: const Text('Whiteboard'),
           ),
         ] else
           IconButton(
-            icon: const Icon(PhosphorIconsLight.graph),
+            icon: const PhosphorIcon(PhosphorIconsLight.graph),
             tooltip: 'Whiteboard',
             onPressed: _newWhiteboard,
           ),
         const SizedBox(width: 8),
         FilledButton.icon(
           onPressed: _newNotebook,
-          icon: const Icon(PhosphorIconsLight.plus),
+          icon: const PhosphorIcon(PhosphorIconsLight.plus),
           label: const Text('Notizbuch'),
         ),
       ] else ...[
         IconButton(
-          icon: const Icon(PhosphorIconsLight.graph),
+          icon: const PhosphorIcon(PhosphorIconsLight.graph),
           tooltip: 'Whiteboard',
           onPressed: _newWhiteboard,
         ),
         IconButton.filled(
-          icon: const Icon(PhosphorIconsLight.plus),
+          icon: const PhosphorIcon(PhosphorIconsLight.plus),
           tooltip: 'Notizbuch',
           onPressed: _newNotebook,
         ),
@@ -1256,7 +1262,9 @@ class _ThemeSwitch extends StatelessWidget {
     return IconButton(
       constraints: _small,
       padding: EdgeInsets.zero,
-      icon: Icon(dark ? PhosphorIconsLight.sun : PhosphorIconsLight.moon),
+      icon: PhosphorIcon(
+        dark ? PhosphorIconsLight.sun : PhosphorIconsLight.moon,
+      ),
       tooltip: dark ? 'Hell' : 'Dunkel',
       onPressed: () => ThemeReveal.from(
         context,

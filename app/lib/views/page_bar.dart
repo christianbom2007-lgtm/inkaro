@@ -9,7 +9,7 @@ import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_leap/material_leap.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 
 /// A small bar at the lower edge: where you are, one page up or down, and a new
 /// sheet right behind the current one.
@@ -76,7 +76,7 @@ class PageBar extends StatelessWidget {
                 children: [
                   IconButton(
                     tooltip: 'Eine Seite zurück',
-                    icon: const Icon(PhosphorIconsLight.caretUp),
+                    icon: const PhosphorIcon(PhosphorIconsLight.caretUp),
                     onPressed: index > 0 ? () => go(index - 1) : null,
                   ),
                   Tooltip(
@@ -101,14 +101,14 @@ class PageBar extends StatelessWidget {
                   ),
                   IconButton(
                     tooltip: 'Eine Seite weiter',
-                    icon: const Icon(PhosphorIconsLight.caretDown),
+                    icon: const PhosphorIcon(PhosphorIconsLight.caretDown),
                     onPressed: index < pages.length - 1
                         ? () => go(index + 1)
                         : null,
                   ),
                   IconButton(
                     tooltip: 'Neue Seite dahinter',
-                    icon: const Icon(PhosphorIconsLight.filePlus),
+                    icon: const PhosphorIcon(PhosphorIconsLight.filePlus),
                     onPressed: () => addSheet(context, index: index + 1),
                   ),
                 ],

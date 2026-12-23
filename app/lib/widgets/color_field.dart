@@ -2,7 +2,7 @@ import 'package:butterfly/widgets/feel.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_leap/material_leap.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 
 import '../bloc/document_bloc.dart';
 import '../dialogs/packs/color_pick.dart';

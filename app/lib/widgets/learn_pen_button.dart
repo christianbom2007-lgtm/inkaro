@@ -1,6 +1,6 @@
 import 'package:butterfly/services/pen_button.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 
 /// For pens whose button the app does not know: press it once and it does.
 class LearnPenButton extends StatefulWidget {

@@ -6,7 +6,7 @@ import 'dart:ui' as ui;
 import 'package:butterfly/services/logger.dart';
 import 'package:butterfly/services/photo.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 
 enum PhotoAction { done, copy, insert }
 

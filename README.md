@@ -118,6 +118,8 @@ Mindmaps, ER-Modelle und Tabellen lassen sich mit der Schrift zusammen verschieb
 - Achtzehn Farbwelten aus je drei Farben, hell und dunkel, dazu eine frei wählbare Hauptfarbe
 - Sechs Stile für die Startseite, von flachen Titelblättern über eine schlichte Liste bis zum Regal
 - Baukasten für die Leisten: am Griff an jeden Rand oder frei auf das Blatt ziehen, verschmelzen, beim Schreiben ausweichen lassen, Rundung, Farben und Knöpfe selbst bestimmen. Acht Vorlagen als Anfang
+- Jede Farbe der Oberfläche einzeln wählen oder an eine andere koppeln, eigene Farbwelten auch aus einem Foto, vier Symbolstile, Tempo der Bewegungen. Text bleibt dabei immer lesbar, und das Logo trägt die gewählte Farbe
+- Eigene Designs unter einem Namen speichern, in der Notiz wechseln und als Datei, Link oder QR-Code weitergeben. Ein fremdes Design wird geprüft und erst gezeigt, bevor sich etwas ändert
 - Alle Effekte und Animationen einzeln oder mit einem Schalter gemeinsam abschaltbar
 
 ## Worauf es aufbaut

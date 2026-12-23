@@ -1,7 +1,7 @@
 import 'package:butterfly/widgets/motion.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 
 Widget app(Widget child, {bool still = false}) => MaterialApp(
   builder: (context, child) => MediaQuery(

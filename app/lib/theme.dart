@@ -1,3 +1,4 @@
+import 'package:butterfly/models/kit.dart';
 import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/widgets/motion.dart';
 import 'package:flex_color_scheme/flex_color_scheme.dart';
@@ -39,46 +40,29 @@ Color? _ownColor(String design) {
 
 Color accentOfDesign(String design) => design.isEmpty
     ? inkaroBlue
-    : ColorWorld.of(design)?.main ??
+    : Trio.of(design)?.main ??
           _ownColor(design) ??
           getFlexThemeColor(design, false).primary;
 
-/// Three colours that belong together: one that carries, a light one to rest on
-/// and a third, strong one that is only used where something matters.
-enum ColorWorld {
-  velvet('Samt', Color(0xFF6B587C), Color(0xFFF1ECF3), Color(0xFFF3BF4C)),
-  forest('Waldrand', Color(0xFF2D493B), Color(0xFFF3EADB), Color(0xFFFF7F50)),
-  harbour('Hafen', Color(0xFF1B274A), Color(0xFFF0E5CE), Color(0xFFF38C2B)),
-  north('Nordsee', Color(0xFF1F4E5F), Color(0xFFE3ECEB), Color(0xFFFFB35C)),
-  berry('Beere', Color(0xFF5E2342), Color(0xFFF7E9E6), Color(0xFFF4A259)),
-  coffee('Espresso', Color(0xFF4A3428), Color(0xFFF1E7DA), Color(0xFF6FC2B4)),
-  ink('Tinte', Color(0xFF23314F), Color(0xFFEAEEF6), Color(0xFF7FB4FF)),
-  wine('Bordeaux', Color(0xFF5B1A24), Color(0xFFF6EAE2), Color(0xFFE6B35A)),
-  moss('Moos', Color(0xFF474F2C), Color(0xFFF0EEDC), Color(0xFFE8B93E)),
-  lagoon('Lagune', Color(0xFF0F5257), Color(0xFFE0F0EC), Color(0xFFFF8A73)),
-  lavender('Lavendel', Color(0xFF4E4887), Color(0xFFEEEBF8), Color(0xFFFFB7A1)),
-  desert('Wüste', Color(0xFF8A4B2D), Color(0xFFF8EADB), Color(0xFF4FBDB4)),
-  glacier('Gletscher', Color(0xFF2C5F7C), Color(0xFFE6F1F6), Color(0xFFF4C95D)),
-  graphite('Graphit', Color(0xFF3A3F47), Color(0xFFECEDEF), Color(0xFFB7E04B)),
-  cherry(
-    'Kirschblüte',
-    Color(0xFF7A3B55),
-    Color(0xFFFBECEF),
-    Color(0xFF8ED1B2),
-  ),
-  fir('Tanne', Color(0xFF173F35), Color(0xFFE6F0E8), Color(0xFFE9C46A)),
-  dusk('Dämmerung', Color(0xFF3B2A5A), Color(0xFFF1EAF5), Color(0xFFFF8F6B)),
-  brass('Messing', Color(0xFF2B2B28), Color(0xFFF2EDE1), Color(0xFFD9A441));
-
-  final String label;
+/// Three colours somebody put together, kept as "welt:#main#paper#accent".
+class Trio {
   final Color main, paper, accent;
-  const ColorWorld(this.label, this.main, this.paper, this.accent);
+  const Trio(this.main, this.paper, this.accent);
 
-  /// What stands in the setting of the design.
-  String get design => 'welt:$name';
+  String get design =>
+      'welt:${writeHex(main)}${writeHex(paper)}${writeHex(accent)}';
 
-  static ColorWorld? of(String design) =>
-      values.where((e) => e.design == design).firstOrNull;
+  /// Also knows the ones that come with the app.
+  static Trio? of(String design) {
+    if (ColorWorld.of(design) case final world?) return world.trio;
+    final hex = RegExp(r'^welt:((?:#[0-9a-fA-F]{6}){3})$').firstMatch(design);
+    if (hex == null || design.length != 26) return null;
+    final [main, paper, accent] = [
+      for (var i = 0; i < 3; i++)
+        readHex(hex.group(1)!.substring(i * 7, i * 7 + 7))!,
+    ];
+    return Trio(main, paper, accent);
+  }
 
   ColorScheme scheme(bool dark) {
     Color mix(Color a, Color b, double amount) => Color.lerp(a, b, amount)!;
@@ -90,10 +74,10 @@ enum ColorWorld {
     if (!dark) {
       final ink = mix(main, Colors.black, .62);
       return scheme.copyWith(
-        primary: main,
-        onPrimary: Colors.white,
+        primary: readableOn(paper, main, least: 4.5),
+        onPrimary: readableOn(main, Colors.white, least: 4.5),
         primaryContainer: main,
-        onPrimaryContainer: Colors.white,
+        onPrimaryContainer: readableOn(main, Colors.white, least: 4.5),
         secondary: mix(main, paper, .3),
         tertiary: accent,
         onTertiary: deep,
@@ -133,6 +117,48 @@ enum ColorWorld {
       surfaceTint: Colors.transparent,
     );
   }
+}
+
+/// Three colours that belong together: one that carries, a light one to rest on
+/// and a third, strong one that is only used where something matters.
+enum ColorWorld {
+  velvet('Samt', Color(0xFF6B587C), Color(0xFFF1ECF3), Color(0xFFF3BF4C)),
+  forest('Waldrand', Color(0xFF2D493B), Color(0xFFF3EADB), Color(0xFFFF7F50)),
+  harbour('Hafen', Color(0xFF1B274A), Color(0xFFF0E5CE), Color(0xFFF38C2B)),
+  north('Nordsee', Color(0xFF1F4E5F), Color(0xFFE3ECEB), Color(0xFFFFB35C)),
+  berry('Beere', Color(0xFF5E2342), Color(0xFFF7E9E6), Color(0xFFF4A259)),
+  coffee('Espresso', Color(0xFF4A3428), Color(0xFFF1E7DA), Color(0xFF6FC2B4)),
+  ink('Tinte', Color(0xFF23314F), Color(0xFFEAEEF6), Color(0xFF7FB4FF)),
+  wine('Bordeaux', Color(0xFF5B1A24), Color(0xFFF6EAE2), Color(0xFFE6B35A)),
+  moss('Moos', Color(0xFF474F2C), Color(0xFFF0EEDC), Color(0xFFE8B93E)),
+  lagoon('Lagune', Color(0xFF0F5257), Color(0xFFE0F0EC), Color(0xFFFF8A73)),
+  lavender('Lavendel', Color(0xFF4E4887), Color(0xFFEEEBF8), Color(0xFFFFB7A1)),
+  desert('Wüste', Color(0xFF8A4B2D), Color(0xFFF8EADB), Color(0xFF4FBDB4)),
+  glacier('Gletscher', Color(0xFF2C5F7C), Color(0xFFE6F1F6), Color(0xFFF4C95D)),
+  graphite('Graphit', Color(0xFF3A3F47), Color(0xFFECEDEF), Color(0xFFB7E04B)),
+  cherry(
+    'Kirschblüte',
+    Color(0xFF7A3B55),
+    Color(0xFFFBECEF),
+    Color(0xFF8ED1B2),
+  ),
+  fir('Tanne', Color(0xFF173F35), Color(0xFFE6F0E8), Color(0xFFE9C46A)),
+  dusk('Dämmerung', Color(0xFF3B2A5A), Color(0xFFF1EAF5), Color(0xFFFF8F6B)),
+  brass('Messing', Color(0xFF2B2B28), Color(0xFFF2EDE1), Color(0xFFD9A441));
+
+  final String label;
+  final Color main, paper, accent;
+  const ColorWorld(this.label, this.main, this.paper, this.accent);
+
+  /// What stands in the setting of the design.
+  String get design => 'welt:$name';
+
+  static ColorWorld? of(String design) =>
+      values.where((e) => e.design == design).firstOrNull;
+
+  Trio get trio => Trio(main, paper, accent);
+
+  ColorScheme scheme(bool dark) => trio.scheme(dark);
 }
 
 /// The look of Inkaro with another main colour.
@@ -192,6 +218,102 @@ final inkaroLight = ColorScheme.fromSeed(seedColor: const Color(0xFF2F5FD0))
       surface: const Color(0xFFF3F6FC),
     );
 
+/// What a part of the app looks like in [colors].
+Color usualColor(ColorScheme colors, Part part) => switch (part) {
+  Part.ground => colors.surface,
+  Part.panel => colors.surfaceContainer,
+  Part.ink || Part.symbol => colors.onSurface,
+  Part.accent || Part.mark => colors.primaryContainer,
+  Part.line => colors.outlineVariant,
+  Part.bar => colors.surfaceContainerLow,
+};
+
+/// The main colour the logo and the symbol of the app wear: the own accent of
+/// the kit, else the one of the design.
+Color accentInUse(String design, Kit kit, bool dark) {
+  final tints = kit.tints(dark);
+  final usual = accentOfDesign(design);
+  if (!tints.containsKey(Part.accent)) return usual;
+  return colorOf(Part.accent, tints, (part) {
+    if (part == Part.accent) return usual;
+    final colors =
+        Trio.of(design)?.scheme(dark) ?? (dark ? inkaroDark : inkaroLight);
+    return usualColor(colors, part);
+  });
+}
+
+/// Puts chosen colours into a scheme. However they were chosen, the text can
+/// be read afterwards: nobody can lock themselves out, and no design that was
+/// sent by others can do it either.
+ColorScheme paintScheme(ColorScheme colors, Tints tints) {
+  Color color(Part part) =>
+      colorOf(part, tints, (part) => usualColor(colors, part));
+  Color mix(Color a, Color b, double amount) => Color.lerp(a, b, amount)!;
+  final ground = color(Part.ground);
+  final chosenPanel = tints.containsKey(Part.panel);
+  final chosenGround = tints.containsKey(Part.ground);
+  final ink = readableOn(ground, color(Part.ink), least: 4.5);
+  var panel = chosenPanel || !chosenGround
+      ? color(Part.panel)
+      : mix(ground, ink, .06);
+  // One text colour has to work on both.
+  for (var i = 0; i < 20 && contrastOf(panel, ink) < 4.5; i++) {
+    panel = i < 19 ? mix(panel, ground, .15) : ground;
+  }
+  final surfaces = chosenPanel || chosenGround;
+  // Raised areas move towards the text, or away from it if that is close.
+  final step = contrastOf(panel, ink) > 7.5 ? .05 : -.05;
+  Color clear(Color color) => contrastOf(color, ink) < 4.5 ? panel : color;
+
+  final accent = color(Part.accent);
+  final line = tints.containsKey(Part.line)
+      ? color(Part.line)
+      : mix(ground, ink, .2);
+  var made = colors.copyWith(
+    surface: ground,
+    onSurface: ink,
+    onSurfaceVariant: mix(ink, ground, .2),
+    outlineVariant: line,
+    outline: mix(line, ink, .35),
+    surfaceTint: Colors.transparent,
+  );
+  if (surfaces) {
+    made = made.copyWith(
+      surfaceDim: mix(ground, Colors.black, .1),
+      surfaceBright: mix(ground, Colors.white, .1),
+      surfaceContainerLowest: mix(ground, panel, -.4),
+      surfaceContainerLow: clear(mix(ground, panel, .7)),
+      surfaceContainer: panel,
+      surfaceContainerHigh: clear(mix(panel, ink, step)),
+      surfaceContainerHighest: clear(mix(panel, ink, 2 * step)),
+      primary: readableOn(ground, colors.primary, least: 4.5),
+    );
+  }
+  if (tints.containsKey(Part.accent)) {
+    final family = schemeOfAccent(accent, colors.brightness == Brightness.dark);
+    final light = readableOn(
+      panel,
+      readableOn(ground, accent, least: 4.5),
+      least: 4.5,
+    );
+    made = made.copyWith(
+      primary: light,
+      onPrimary: readableOn(light, ground, least: 4.5),
+      primaryContainer: accent,
+      onPrimaryContainer: readableOn(accent, Colors.white, least: 4.5),
+      secondary: family.secondary,
+      onSecondary: family.onSecondary,
+      secondaryContainer: family.secondaryContainer,
+      onSecondaryContainer: family.onSecondaryContainer,
+      tertiary: family.tertiary,
+      onTertiary: family.onTertiary,
+      tertiaryContainer: family.tertiaryContainer,
+      onTertiaryContainer: family.onTertiaryContainer,
+    );
+  }
+  return made;
+}
+
 const EdgeInsets settingsCardMargin = .all(8);
 const EdgeInsets settingsCardPadding = .all(16);
 const EdgeInsets settingsCardTitlePadding = .only(left: 12, top: 8, right: 12);
@@ -203,15 +325,28 @@ ThemeData getThemeData(
   ColorScheme? overridden,
   bool highContrast = false,
   AppFont appFont = AppFont.comfortaa,
+  Kit kit = const Kit(),
 ]) {
   final color = getFlexThemeColor(name, dark);
   if (name.isEmpty) overridden ??= dark ? inkaroDark : inkaroLight;
   final own = _ownColor(name);
-  final world = ColorWorld.of(name);
+  final world = Trio.of(name);
   if (world != null) overridden ??= world.scheme(dark);
   if (own != null) overridden ??= schemeOfAccent(own, dark);
+  final tints = kit.tints(dark);
+  if (tints.isNotEmpty) {
+    overridden = paintScheme(
+      overridden ??
+          (dark
+                  ? FlexThemeData.dark(colors: color, useMaterial3: true)
+                  : FlexThemeData.light(colors: color, useMaterial3: true))
+              .colorScheme,
+      tints,
+    );
+  }
   final override =
-      overridden != null && (name.isEmpty || own != null || world != null);
+      overridden != null &&
+      (name.isEmpty || own != null || world != null || tints.isNotEmpty);
   final fontFamily = appFont.family;
   final fontFamilyFallback = [
     'Noto Sans Arabic',
@@ -250,6 +385,26 @@ ThemeData getThemeData(
     ),
   );
   final edge = BorderSide(color: colors.outlineVariant);
+  final otherFont = kit.otherHeadings
+      ? (appFont == AppFont.roboto ? AppFont.comfortaa : AppFont.roboto).family
+      : null;
+  TextStyle? heading(TextStyle? style) => style?.copyWith(
+    fontFamily: otherFont,
+    fontFamilyFallback: [fontFamily, ...fontFamilyFallback],
+  );
+  TextTheme headings(TextTheme texts) => otherFont == null
+      ? texts
+      : texts.copyWith(
+          displayLarge: heading(texts.displayLarge),
+          displayMedium: heading(texts.displayMedium),
+          displaySmall: heading(texts.displaySmall),
+          headlineLarge: heading(texts.headlineLarge),
+          headlineMedium: heading(texts.headlineMedium),
+          headlineSmall: heading(texts.headlineSmall),
+          titleLarge: heading(texts.titleLarge),
+          titleMedium: heading(texts.titleMedium),
+          titleSmall: heading(texts.titleSmall),
+        );
   ButtonStyle soft(ButtonStyle? style, {bool shape = true}) =>
       (style ?? const ButtonStyle()).copyWith(
         foregroundBuilder: givingWay,
@@ -268,6 +423,7 @@ ThemeData getThemeData(
   return theme.copyWith(
     colorScheme: colors,
     shadowColor: colors.shadow,
+    textTheme: headings(theme.textTheme),
     pageTransitionsTheme: PageTransitionsTheme(
       builders: {
         for (final platform in TargetPlatform.values)
@@ -278,7 +434,7 @@ ThemeData getThemeData(
     filledButtonTheme: FilledButtonThemeData(
       // The most important button wears the third colour.
       style: soft(
-        world == null
+        world == null || tints.containsKey(Part.accent)
             ? theme.filledButtonTheme.style
             : FilledButton.styleFrom(
                 backgroundColor: world.accent,

@@ -114,12 +114,12 @@ class _StartCollaborationDialogState extends State<StartCollaborationDialog> {
           title: Text(AppLocalizations.of(context).collaboration),
           leading: IconButton.outlined(
             onPressed: _isStarting ? null : () => Navigator.pop(context),
-            icon: Icon(PhosphorIconsLight.x),
+            icon: PhosphorIcon(PhosphorIconsLight.x),
             tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
           ),
           headerActions: [
             IconButton(
-              icon: const Icon(PhosphorIconsLight.gearSix),
+              icon: const PhosphorIcon(PhosphorIconsLight.gearSix),
               tooltip: AppLocalizations.of(context).collaborationOptions,
               onPressed: _isStarting
                   ? null
@@ -155,7 +155,7 @@ class _StartCollaborationDialogState extends State<StartCollaborationDialog> {
                           .webSocket => AppLocalizations.of(context).webSocket,
                         },
                         value: e,
-                        leadingIcon: Icon(switch (e) {
+                        leadingIcon: PhosphorIcon(switch (e) {
                           .swamp => PhosphorIconsLight.globe,
                           .webSocket => PhosphorIconsLight.wifiHigh,
                         }),
@@ -362,7 +362,7 @@ class _StartCollaborationDialogState extends State<StartCollaborationDialog> {
                       dimension: 18,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : Icon(PhosphorIconsLight.play, textDirection: .ltr),
+                  : PhosphorIcon(PhosphorIconsLight.play, textDirection: .ltr),
               label: Text(
                 _isStarting
                     ? AppLocalizations.of(context).loading

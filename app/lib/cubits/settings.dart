@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:butterfly/models/design.dart';
 import 'package:butterfly/models/kit.dart';
 import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/api/window.dart';
@@ -732,6 +733,7 @@ sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
 
     /// How the bars are arranged and coloured, read by [Kit.parse].
     @Default('') String kitData,
+    @Default('') String designData,
     @Default(1) double touchSensitivity,
     @Default(1) double selectSensitivity,
     @Default(1) double scrollPanSensitivity,
@@ -908,6 +910,7 @@ sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
           kDefaultTouchRotationDeadzone,
       glassStrength: (prefs.getDouble('glass_strength') ?? .5).clamp(0, 1),
       kitData: prefs.getString('baukasten') ?? '',
+      designData: prefs.getString('eigene_designs') ?? '',
       scrollPanSensitivity: prefs.getDouble('scroll_pan_sensitivity') ?? 1,
       selectSensitivity: prefs.getDouble('select_sensitivity') ?? 1,
       rotationStep: prefs.getDouble('rotation_step') ?? kDefaultRotationStep,
@@ -1174,6 +1177,7 @@ sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
   }
 
   Kit get kit => Kit.parse(kitData);
+  List<Design> get designs => Design.parseList(designData);
 
   bool get isInline =>
       toolbarPosition == .inline && toolbarRows <= 1 && kit.place == null;
@@ -1225,6 +1229,7 @@ sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
     await prefs.setDouble('touch_rotation_deadzone', touchRotationDeadzone);
     await prefs.setDouble('glass_strength', glassStrength);
     await prefs.setString('baukasten', kitData);
+    await prefs.setString('eigene_designs', designData);
     await prefs.setDouble('scroll_pan_sensitivity', scrollPanSensitivity);
     await prefs.setDouble('select_sensitivity', selectSensitivity);
     await prefs.setDouble('rotation_step', rotationStep);
@@ -1570,7 +1575,8 @@ class SettingsCubit(SharedPreferences prefs)
   }
 
   /// Everything the kit changes, so that one step back restores all of it.
-  final _kitSteps = <ButterflySettings>[];
+  /// A design also changes the colours of the app.
+  final _kitSteps = <(ButterflySettings, bool)>[];
   bool get canUndoKit => _kitSteps.isNotEmpty;
 
   Future<void> changeKit(
@@ -1581,10 +1587,7 @@ class SettingsCubit(SharedPreferences prefs)
     bool? glass,
     bool remember = true,
   }) {
-    if (remember) {
-      _kitSteps.add(state);
-      if (_kitSteps.length > 30) _kitSteps.removeAt(0);
-    }
+    if (remember) _rememberKit();
     final kit = change(state.kit);
     emit(
       state.copyWith(
@@ -1601,6 +1604,40 @@ class SettingsCubit(SharedPreferences prefs)
               ],
       ),
     );
+    return save();
+  }
+
+  void _rememberKit([bool colors = false]) {
+    _kitSteps.add((state, colors));
+    if (_kitSteps.length > 30) _kitSteps.removeAt(0);
+  }
+
+  /// Takes over everything a design holds, in one step that can be undone.
+  Future<void> applyDesign(Design design) {
+    _rememberKit(true);
+    emit(
+      state.copyWith(
+        design: design.colors,
+        kitData: design.kit == const Kit() ? '' : design.kit.toString(),
+        theme: design.mode,
+        appFont: design.font,
+        glassStrength: design.strength,
+        toolbarPosition: design.position,
+        optionsPanelPosition: design.panel,
+        toolbarSize: design.size,
+        toolbarRows: design.rows,
+        flags: [
+          for (final flag in state.flags)
+            if (flag != 'glas') flag,
+          if (design.glass) 'glas',
+        ],
+      ),
+    );
+    return save();
+  }
+
+  Future<void> changeDesigns(List<Design> designs) {
+    emit(state.copyWith(designData: Design.writeList(designs)));
     return save();
   }
 
@@ -1623,7 +1660,7 @@ class SettingsCubit(SharedPreferences prefs)
 
   Future<void> undoKit() {
     if (_kitSteps.isEmpty) return Future.value();
-    final old = _kitSteps.removeLast();
+    final (old, colors) = _kitSteps.removeLast();
     emit(
       state.copyWith(
         kitData: old.kitData,
@@ -1631,6 +1668,11 @@ class SettingsCubit(SharedPreferences prefs)
         optionsPanelPosition: old.optionsPanelPosition,
         toolbarSize: old.toolbarSize,
         flags: old.flags,
+        design: colors ? old.design : state.design,
+        theme: colors ? old.theme : state.theme,
+        appFont: colors ? old.appFont : state.appFont,
+        glassStrength: colors ? old.glassStrength : state.glassStrength,
+        toolbarRows: colors ? old.toolbarRows : state.toolbarRows,
       ),
     );
     return save();

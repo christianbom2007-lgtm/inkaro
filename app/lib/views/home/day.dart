@@ -21,7 +21,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:notiz_sync/notiz_sync.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 String clockTime(DateTime time) => DateFormat('HH:mm').format(time);
@@ -295,7 +295,7 @@ class _Head extends StatelessWidget {
         Press(
           child: FilledButton.tonalIcon(
             onPressed: onSheet,
-            icon: const Icon(PhosphorIconsLight.pencilSimpleLine),
+            icon: const PhosphorIcon(PhosphorIconsLight.pencilSimpleLine),
             label: const Text('Tagesnotiz'),
           ),
         ),
@@ -402,7 +402,11 @@ class _DayStrip extends StatelessWidget {
                         ),
                         if (weather != null) ...[
                           const SizedBox(height: 6),
-                          Icon(weather.sky.icon(), color: ink, size: 22),
+                          PhosphorIcon(
+                            weather.sky.icon(),
+                            color: ink,
+                            size: 22,
+                          ),
                           const SizedBox(height: 4),
                           Text(
                             '${weather.high.round()}°',
@@ -635,7 +639,7 @@ class _CalendarPanelState extends State<_CalendarPanel> {
                 alignment: AlignmentDirectional.centerStart,
                 child: FilledButton.icon(
                   onPressed: _connect,
-                  icon: const Icon(PhosphorIconsLight.plugsConnected),
+                  icon: const PhosphorIcon(PhosphorIconsLight.plugsConnected),
                   label: const Text('Mit Google verbinden'),
                 ),
               ),
@@ -645,7 +649,10 @@ class _CalendarPanelState extends State<_CalendarPanel> {
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Row(
                     children: [
-                      Icon(PhosphorIconsLight.cloudSlash, color: colors.error),
+                      PhosphorIcon(
+                        PhosphorIconsLight.cloudSlash,
+                        color: colors.error,
+                      ),
                       const SizedBox(width: 12),
                       Expanded(child: Text(message)),
                       if (state.expired)
@@ -676,7 +683,7 @@ class _CalendarPanelState extends State<_CalendarPanel> {
                         children: [
                           FilledButton.icon(
                             onPressed: () => unawaited(_openPage(page)),
-                            icon: const Icon(PhosphorIconsLight.power),
+                            icon: const PhosphorIcon(PhosphorIconsLight.power),
                             label: const Text('Bei Google einschalten'),
                           ),
                           TextButton(

@@ -18,7 +18,7 @@ class SelectToolSelection extends ToolSelection<SelectTool> {
               .map(
                 (e) => DropdownMenuEntry(
                   label: e.getLocalizedName(context),
-                  leadingIcon: Icon(e.icon()),
+                  leadingIcon: PhosphorIcon(e.icon()),
                   value: e,
                 ),
               )

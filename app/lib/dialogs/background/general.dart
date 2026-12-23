@@ -43,12 +43,12 @@ class _GeneralBackgroundPropertiesViewState
               ButtonSegment(
                 value: false,
                 label: Text(AppLocalizations.of(context).lightTheme),
-                icon: const Icon(PhosphorIconsLight.sun),
+                icon: const PhosphorIcon(PhosphorIconsLight.sun),
               ),
               ButtonSegment(
                 value: true,
                 label: Text(AppLocalizations.of(context).darkTheme),
-                icon: const Icon(PhosphorIconsLight.moon),
+                icon: const PhosphorIcon(PhosphorIconsLight.moon),
               ),
             ],
             selected: {_showDark},
@@ -81,7 +81,7 @@ class _GeneralBackgroundPropertiesViewState
               }),
               _BackgroundCard(
                 title: AppLocalizations.of(context).image,
-                icon: const Icon(PhosphorIconsLight.image, size: 48),
+                icon: const PhosphorIcon(PhosphorIconsLight.image, size: 48),
                 onTap: () async {
                   final state = context.read<DocumentBloc>().state;
                   if (state is! DocumentLoaded) return;
@@ -111,7 +111,7 @@ class _GeneralBackgroundPropertiesViewState
               ),
               _BackgroundCard(
                 title: AppLocalizations.of(context).svg,
-                icon: const Icon(
+                icon: const PhosphorIcon(
                   PhosphorIconsLight.fileSvg,
                   textDirection: .ltr,
                   size: 48,

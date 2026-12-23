@@ -165,7 +165,7 @@ Future<void> showImportAssetWizard(
               hintText: AppLocalizations.of(context).svgText,
               border: OutlineInputBorder(),
               suffixIcon: IconButton(
-                icon: const Icon(PhosphorIconsLight.clipboard),
+                icon: const PhosphorIcon(PhosphorIconsLight.clipboard),
                 onPressed: () async {
                   final clipboard = await Clipboard.getData(
                     Clipboard.kTextPlain,

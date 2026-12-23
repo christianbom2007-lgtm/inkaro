@@ -20,7 +20,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:notiz_sync/notiz_sync.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// One open task, wherever it is kept.
@@ -369,6 +369,7 @@ class _TasksViewState extends State<TasksView> {
       child: Shake(
         trigger: _shake,
         child: GlassCard(
+          inBars: false,
           margin: EdgeInsets.zero,
           child: AnimatedSize(
             duration: motion(context, 220),
@@ -413,7 +414,10 @@ class _TasksViewState extends State<TasksView> {
                                 : null,
                           ),
                           onPressed: _add,
-                          icon: const Icon(PhosphorIconsBold.arrowUp, size: 20),
+                          icon: const PhosphorIcon(
+                            PhosphorIconsBold.arrowUp,
+                            size: 20,
+                          ),
                         ),
                       ),
                     ],
@@ -609,7 +613,7 @@ class _TasksViewState extends State<TasksView> {
           padding: const EdgeInsets.only(top: 12),
           child: Row(
             children: [
-              Icon(PhosphorIconsLight.cloudSlash, color: colors.error),
+              PhosphorIcon(PhosphorIconsLight.cloudSlash, color: colors.error),
               const SizedBox(width: 12),
               Expanded(child: Text(google.message!)),
               if (google.message!.contains('neu an'))
@@ -650,7 +654,7 @@ class _TasksViewState extends State<TasksView> {
           padding: const EdgeInsets.symmetric(vertical: 48),
           child: Column(
             children: [
-              Icon(
+              PhosphorIcon(
                 done > 0
                     ? PhosphorIconsLight.confetti
                     : PhosphorIconsLight.checkCircle,
@@ -714,7 +718,7 @@ class _TasksViewState extends State<TasksView> {
           alignment: AlignmentDirectional.centerStart,
           child: TextButton.icon(
             onPressed: widget.onAll,
-            icon: const Icon(PhosphorIconsLight.arrowRight, size: 16),
+            icon: const PhosphorIcon(PhosphorIconsLight.arrowRight, size: 16),
             label: Text(
               hidden > 0 ? 'Alle ansehen, $hidden mehr' : 'Alle ansehen',
             ),
@@ -729,7 +733,10 @@ class _TasksViewState extends State<TasksView> {
             icon: AnimatedRotation(
               turns: _showDone ? .25 : 0,
               duration: motion(context, 200),
-              child: const Icon(PhosphorIconsLight.caretRight, size: 16),
+              child: const PhosphorIcon(
+                PhosphorIconsLight.caretRight,
+                size: 16,
+              ),
             ),
             label: Text('Heute erledigt: $done'),
           ),
@@ -744,7 +751,7 @@ class _TasksViewState extends State<TasksView> {
                   children: [
                     for (final task in own.done.reversed)
                       ListTile(
-                        leading: Icon(
+                        leading: PhosphorIcon(
                           PhosphorIconsFill.checkCircle,
                           color: colors.primary.withValues(alpha: .6),
                         ),
@@ -759,7 +766,7 @@ class _TasksViewState extends State<TasksView> {
                             ? null
                             : IconButton(
                                 tooltip: 'Zurückholen',
-                                icon: const Icon(
+                                icon: const PhosphorIcon(
                                   PhosphorIconsLight.arrowCounterClockwise,
                                 ),
                                 onPressed: _undo(task),
@@ -826,7 +833,10 @@ class _DayRing extends StatelessWidget {
                 transitionBuilder: (child, animation) =>
                     ScaleTransition(scale: animation, child: child),
                 child: finished
-                    ? Icon(PhosphorIconsBold.check, color: colors.primary)
+                    ? PhosphorIcon(
+                        PhosphorIconsBold.check,
+                        color: colors.primary,
+                      )
                     : Text('$done/$total', key: ValueKey(done)),
               ),
             ),
@@ -870,7 +880,7 @@ class _DayChoice extends StatelessWidget {
         InputChip(
           avatar: other
               ? null
-              : const Icon(PhosphorIconsLight.calendarBlank, size: 18),
+              : const PhosphorIcon(PhosphorIconsLight.calendarBlank, size: 18),
           label: Text(other ? shortDay(due, today) : 'Datum'),
           selected: other,
           tooltip: 'Tag aussuchen',
@@ -915,7 +925,7 @@ class _ListChoice extends StatelessWidget {
       ),
     ],
     builder: (context, menu, _) => ActionChip(
-      avatar: const Icon(PhosphorIconsLight.listChecks, size: 18),
+      avatar: const PhosphorIcon(PhosphorIconsLight.listChecks, size: 18),
       label: Text(label),
       tooltip: 'Liste',
       onPressed: () => menu.isOpen ? menu.close() : menu.open(),

@@ -28,7 +28,7 @@ Widget _getBannerVisibilityWidget(
     menuChildren: BannerVisibility.values
         .map(
           (e) => MenuItemButton(
-            leadingIcon: Icon(_getIconOfBannerVisibility(e)),
+            leadingIcon: PhosphorIcon(_getIconOfBannerVisibility(e)),
             onPressed: () {
               context.read<SettingsCubit>().changeBannerVisibility(e);
             },

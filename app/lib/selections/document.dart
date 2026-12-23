@@ -167,7 +167,7 @@ class _UtilitiesViewState extends State<_UtilitiesView>
                   selector: (state) =>
                       state is DocumentLoadSuccess && state.data.isEncrypted,
                   builder: (context, isEncrypted) => ListTile(
-                    leading: Icon(
+                    leading: PhosphorIcon(
                       isEncrypted
                           ? PhosphorIconsLight.lock
                           : PhosphorIconsLight.lockOpen,

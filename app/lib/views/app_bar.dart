@@ -39,7 +39,7 @@ import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_leap/material_leap.dart';
 import 'package:networker/networker.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 import 'package:synchronized/synchronized.dart';
 
 import '../actions/export.dart';
@@ -1340,11 +1340,11 @@ class MainPopupMenu extends StatelessWidget {
                               final isOpen = state?.connection.isOpen ?? false;
                               return MenuItemButton(
                                 leadingIcon: isOpen
-                                    ? Icon(
+                                    ? PhosphorIcon(
                                         PhosphorIconsFill.users,
                                         color: ColorScheme.of(context).primary,
                                       )
-                                    : Icon(PhosphorIconsLight.users),
+                                    : PhosphorIcon(PhosphorIconsLight.users),
                                 onPressed: () =>
                                     showCollaborationDialog(context),
                                 child: Text(
@@ -1364,8 +1364,25 @@ class MainPopupMenu extends StatelessWidget {
                               PhosphorIconsLight.layout,
                             ),
                             onPressed: () => openKit(context),
-                            child: const Text('Leisten anpassen'),
+                            child: const Text('Baukasten'),
                           ),
+                          if (context.read<SettingsCubit>().state.designs
+                              case final designs when designs.isNotEmpty)
+                            SubmenuButton(
+                              leadingIcon: const PhosphorIcon(
+                                PhosphorIconsLight.swatches,
+                              ),
+                              menuChildren: [
+                                for (final design in designs)
+                                  MenuItemButton(
+                                    onPressed: () => context
+                                        .read<SettingsCubit>()
+                                        .applyDesign(design),
+                                    child: Text(design.name),
+                                  ),
+                              ],
+                              child: const Text('Design wechseln'),
+                            ),
                           MenuItemButton(
                             leadingIcon: const PhosphorIcon(
                               PhosphorIconsLight.gear,

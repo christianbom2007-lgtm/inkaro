@@ -6,7 +6,7 @@ import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_leap/material_leap.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 
 class ConnectCollaborationDialog extends StatefulWidget {
   const ConnectCollaborationDialog({super.key});
@@ -46,7 +46,7 @@ class ConnectCollaborationDialogState
       title: Text(AppLocalizations.of(context).collaboration),
       headerActions: [
         IconButton(
-          icon: const Icon(PhosphorIconsLight.gearSix),
+          icon: const PhosphorIcon(PhosphorIconsLight.gearSix),
           tooltip: AppLocalizations.of(context).collaborationOptions,
           onPressed: () => showCollaborationOptionsDialog(
             context,

@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:butterfly/dialogs/design.dart';
+import 'package:butterfly/models/design.dart';
 import 'package:butterfly/services/pen_button.dart';
 import 'package:butterfly/widgets/feel.dart';
 
@@ -30,6 +32,7 @@ import 'package:butterfly/services/sync.dart';
 import 'package:butterfly/services/backup.dart';
 import 'package:butterfly/settings/connection.dart';
 import 'package:dynamic_color/dynamic_color.dart';
+import 'package:flutter/scheduler.dart' show timeDilation;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -221,6 +224,12 @@ class ButterflyApp extends StatelessWidget {
             ),
           ),
           GoRoute(
+            path: 'design',
+            builder: (context, state) => DesignRoute(
+              design: Design.parseCode(state.uri.queryParameters['d']),
+            ),
+          ),
+          GoRoute(
             name: 'connect',
             path: 'connect',
             builder: (context, state) {
@@ -345,7 +354,8 @@ class ButterflyApp extends StatelessWidget {
                   window?.dispose();
                 });
               }
-              applyAppSymbol(accentOfDesign(settingsCubit.state.design));
+              _applySymbol(settingsCubit.state);
+              _applyTempo(settingsCubit.state);
               return settingsCubit;
             },
           ),
@@ -371,9 +381,14 @@ class ButterflyApp extends StatelessWidget {
   Widget _buildApp(ColorScheme? lightDynamic, ColorScheme? darkDynamic) {
     final virtualWindowFrameBuilder = VirtualWindowFrameInit();
     return BlocConsumer<SettingsCubit, ButterflySettings>(
-      listenWhen: (previous, current) => previous.design != current.design,
-      listener: (context, state) =>
-          applyAppSymbol(accentOfDesign(state.design)),
+      listenWhen: (previous, current) =>
+          previous.design != current.design ||
+          previous.theme != current.theme ||
+          previous.kitData != current.kitData,
+      listener: (context, state) {
+        _applySymbol(state);
+        _applyTempo(state);
+      },
       buildWhen: (previous, current) =>
           previous.theme != current.theme ||
           previous.appFont != current.appFont ||
@@ -454,7 +469,11 @@ class ButterflyApp extends StatelessWidget {
                   lazy: false,
                   child: _WindowCloseGuard(
                     child: Look(
-                      accent: accentOfDesign(state.design),
+                      accent: accentInUse(
+                        state.design,
+                        state.kit,
+                        Theme.of(context).brightness == Brightness.dark,
+                      ),
                       glass: state.hasFlag(glassFlag),
                       strength: state.glassStrength,
                       kit: state.kit,
@@ -479,6 +498,7 @@ class ButterflyApp extends StatelessWidget {
           null,
           state.highContrast,
           state.appFont,
+          state.kit,
         ),
         darkTheme: getThemeData(
           state.design,
@@ -487,10 +507,34 @@ class ButterflyApp extends StatelessWidget {
           null,
           state.highContrast,
           state.appFont,
+          state.kit,
         ),
       ),
     );
   }
+}
+
+/// The colour the symbol of the app was last made for.
+Color? _symbolOf;
+
+void _applySymbol(ButterflySettings state) {
+  final dark = switch (state.theme) {
+    ThemeMode.dark => true,
+    ThemeMode.light => false,
+    ThemeMode.system =>
+      WidgetsBinding.instance.platformDispatcher.platformBrightness ==
+          Brightness.dark,
+  };
+  final accent = accentInUse(state.design, state.kit, dark);
+  if (_symbolOf == accent) return;
+  _symbolOf = accent;
+  applyAppSymbol(accent);
+}
+
+/// Every animation runs on the same clock, so this one knob is enough.
+void _applyTempo(ButterflySettings state) {
+  final pace = 1 / state.kit.tempo;
+  if (timeDilation != pace) timeDilation = pace;
 }
 
 class _WindowCloseGuard extends StatefulWidget {

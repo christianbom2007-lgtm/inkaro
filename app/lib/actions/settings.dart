@@ -35,5 +35,9 @@ Future<void> openSettings(BuildContext context) => showSettingsLeapDialog<void>(
 /// The kit for the bars, in front of the open note.
 Future<void> openKit(BuildContext context) => showSettingsLeapDialog<void>(
   context: context,
-  child: const SettingsDetailsPage(id: 'kit', inView: true),
+  child: SettingsDetailsPage(
+    id: 'kit',
+    inView: true,
+    onClose: () => Navigator.of(context, rootNavigator: true).pop(),
+  ),
 );

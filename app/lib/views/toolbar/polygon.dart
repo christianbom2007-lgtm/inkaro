@@ -4,7 +4,7 @@ import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:butterfly/views/toolbar/color.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 
 class PolygonToolbarView extends StatelessWidget
     implements PreferredSizeWidget {
@@ -56,19 +56,22 @@ class PolygonToolbarView extends StatelessWidget
         if (hasPoints)
           IconButton(
             tooltip: AppLocalizations.of(context).delete,
-            icon: const Icon(PhosphorIconsLight.trash),
+            icon: const PhosphorIcon(PhosphorIconsLight.trash),
             onPressed: onDelete,
           ),
         if (hasPoints)
           IconButton(
             tooltip: AppLocalizations.of(context).finishShape,
-            icon: const Icon(PhosphorIconsLight.polygon),
+            icon: const PhosphorIcon(PhosphorIconsLight.polygon),
             onPressed: onFinishShape,
           ),
         if (hasPoints)
           IconButton(
             tooltip: AppLocalizations.of(context).submit,
-            icon: const Icon(PhosphorIconsLight.check, textDirection: .ltr),
+            icon: const PhosphorIcon(
+              PhosphorIconsLight.check,
+              textDirection: .ltr,
+            ),
             onPressed: onSubmit,
           ),
       ],

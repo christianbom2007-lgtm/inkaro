@@ -9,7 +9,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 
 /// Small movements of the interface. All of them stand still when the device
 /// asks for less motion, and none of them delays what was tapped.
@@ -225,7 +225,7 @@ class _HoldToConfirmState extends State<HoldToConfirm>
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(widget.icon, size: 18, color: colors.error),
+                  PhosphorIcon(widget.icon, size: 18, color: colors.error),
                   const SizedBox(width: 8),
                   Text(
                     _hint != null ? 'Gedrückt halten' : widget.label,
@@ -520,12 +520,12 @@ class _ProgressButtonState extends State<ProgressButton> {
               child: CircularProgressIndicator(strokeWidth: 2.2),
             )
           : _done != null
-          ? Icon(
+          ? PhosphorIcon(
               PhosphorIconsLight.check,
               key: const ValueKey('fertig'),
               color: ColorScheme.of(context).primary,
             )
-          : Icon(widget.icon, key: const ValueKey('knopf')),
+          : PhosphorIcon(widget.icon, key: const ValueKey('knopf')),
     ),
   );
 }
@@ -596,7 +596,7 @@ class _SearchExpandState extends State<SearchExpand> {
             dimension: 40,
             child: IconButton(
               padding: EdgeInsets.zero,
-              icon: Icon(
+              icon: PhosphorIcon(
                 _open
                     ? PhosphorIconsLight.x
                     : PhosphorIconsLight.magnifyingGlass,
@@ -1088,7 +1088,7 @@ class OriginMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => IconButton(
-    icon: Icon(icon, size: constraints == null ? 20 : null),
+    icon: PhosphorIcon(icon, size: constraints == null ? 20 : null),
     padding: constraints == null ? null : EdgeInsets.zero,
     constraints: constraints,
     tooltip: tooltip,
@@ -1178,7 +1178,7 @@ class _OriginMenuRoute extends PopupRoute<VoidCallback> {
                             child: Row(
                               children: [
                                 const SizedBox(width: 14),
-                                Icon(icon, size: 20),
+                                PhosphorIcon(icon, size: 20),
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Text(

@@ -5,6 +5,10 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:butterfly/dialogs/design.dart';
+import 'package:butterfly/dialogs/tint.dart';
+import 'package:butterfly/models/design.dart';
+import 'package:butterfly/widgets/app_picture.dart';
 import 'package:butterfly/models/kit.dart';
 import 'package:butterfly/models/kit_presets.dart';
 import 'package:butterfly/views/app_bar.dart' show titleButtonIcon;
@@ -35,7 +39,7 @@ import 'package:butterfly/services/page_effects.dart';
 import 'package:butterfly/views/home/notes.dart';
 import 'package:butterfly/widgets/learn_pen_button.dart';
 import 'package:butterfly/widgets/connection_icon_field.dart';
-import 'package:lw_sysapi/lw_sysapi.dart' show SystemFileDialogs;
+import 'package:lw_sysapi/lw_sysapi.dart' show SystemFileDialogs, supportsShare;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -49,7 +53,7 @@ import 'package:keybinder/keybinder.dart';
 import 'package:lw_file_system/lw_file_system.dart';
 import 'package:material_leap/material_leap.dart';
 import 'package:package_info_plus/package_info_plus.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 import 'package:settings_leap/settings_leap.dart';
 import 'package:talker_flutter/talker_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -147,11 +151,15 @@ class SettingsDetailsPage extends StatelessWidget {
   final String? focusedId;
   final bool inView;
 
+  /// The page is a window of its own and needs a way out.
+  final VoidCallback? onClose;
+
   const SettingsDetailsPage({
     super.key,
     required this.id,
     this.focusedId,
     this.inView = false,
+    this.onClose,
   });
 
   @override
@@ -176,7 +184,16 @@ class SettingsDetailsPage extends StatelessWidget {
       builder: (context, state) => SettingsLeapGeneratedPage<ButterflySettings>(
         page: page,
         pageId: id,
-        appBarBuilder: settingsTree.appBarBuilder,
+        appBarBuilder: (context, state, inView, title, actions) =>
+            settingsTree.appBarBuilder!(context, state, inView, title, [
+              ...?actions,
+              if (onClose case final close?)
+                IconButton(
+                  tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
+                  icon: const PhosphorIcon(PhosphorIconsLight.x),
+                  onPressed: close,
+                ),
+            ]),
         focusedId: focusedId,
         state: state,
         inView: inView,

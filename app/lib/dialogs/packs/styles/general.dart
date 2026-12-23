@@ -1,7 +1,7 @@
 import 'package:butterfly_api/butterfly_text.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:material_leap/material_leap.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 
 import '../../../widgets/font_style_field.dart';
 

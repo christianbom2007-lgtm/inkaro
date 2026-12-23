@@ -20,7 +20,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:lw_file_system/lw_file_system.dart';
 import 'package:material_leap/material_leap.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 
 import '../bloc/document_bloc.dart';
 import '../widgets/editable_list_tile.dart';
@@ -126,7 +126,7 @@ class _TemplateDialogState extends State<TemplateDialog> {
       headerActions: [
         if (bloc != null && canChangePaper(bloc.state))
           TextButton.icon(
-            icon: const Icon(PhosphorIconsLight.file),
+            icon: const PhosphorIcon(PhosphorIconsLight.file),
             label: const Text('Papier wechseln'),
             onPressed: () {
               final navigator = Navigator.of(context)..pop();
@@ -167,7 +167,7 @@ class _TemplateDialogState extends State<TemplateDialog> {
         ),
         if (bloc != null)
           IconButton(
-            icon: Icon(PhosphorIconsLight.plus),
+            icon: PhosphorIcon(PhosphorIconsLight.plus),
             onPressed: () => _showCreateDialog(bloc),
             tooltip: LeapLocalizations.of(context).create,
           ),
@@ -665,7 +665,7 @@ class _TemplateDialogState extends State<TemplateDialog> {
           ),
 
           IconButton(
-            icon: Icon(
+            icon: PhosphorIcon(
               _selectedBackground == .light
                   ? PhosphorIconsLight.sun
                   : PhosphorIconsLight.moon,
@@ -865,7 +865,7 @@ class _TemplateDetailsViewState extends State<_TemplateDetailsView> {
                   SizedBox.square(
                     dimension: 64,
                     child: OptionButton(
-                      icon: Icon(tool.icon()),
+                      icon: PhosphorIcon(tool.icon()),
                       tooltip: tool.name,
                     ),
                   ),
@@ -1086,8 +1086,8 @@ class _TemplateItem extends StatelessWidget {
               )
             else
               IconButton(
-                icon: Icon(PhosphorIconsLight.star),
-                selectedIcon: Icon(PhosphorIconsFill.star),
+                icon: PhosphorIcon(PhosphorIconsLight.star),
+                selectedIcon: PhosphorIcon(PhosphorIconsFill.star),
                 isSelected: starred,
                 onPressed: () {
                   settingsCubit.toggleFavoriteTemplate(location);
@@ -1260,8 +1260,8 @@ class _TemplateCard extends StatelessWidget {
                         top: 4,
                         right: 4,
                         child: IconButton.filledTonal(
-                          icon: Icon(PhosphorIconsLight.star),
-                          selectedIcon: Icon(PhosphorIconsFill.star),
+                          icon: PhosphorIcon(PhosphorIconsLight.star),
+                          selectedIcon: PhosphorIcon(PhosphorIconsFill.star),
                           isSelected: starred,
                           onPressed: () {
                             settingsCubit.toggleFavoriteTemplate(location);
@@ -1272,7 +1272,7 @@ class _TemplateCard extends StatelessWidget {
                       Positioned(
                         top: 4,
                         left: 4,
-                        child: Icon(PhosphorIconsLight.star, size: 16),
+                        child: PhosphorIcon(PhosphorIconsLight.star, size: 16),
                       ),
                   ],
                 ),

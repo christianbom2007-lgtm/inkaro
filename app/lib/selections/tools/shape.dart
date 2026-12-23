@@ -240,7 +240,7 @@ class _ShapeViewState extends State<ShapeView> {
                     (e) => DropdownMenuEntry(
                       label: e.key,
                       value: e.key,
-                      leadingIcon: Icon(e.value.icon()),
+                      leadingIcon: PhosphorIcon(e.value.icon()),
                     ),
                   )
                   .toList(),
@@ -425,7 +425,7 @@ class _StrokeStyleSectionState extends State<_StrokeStyleSection> {
                     (e) => DropdownMenuEntry(
                       label: e.getLocalizedName(context),
                       value: e,
-                      leadingIcon: Icon(e.icon()),
+                      leadingIcon: PhosphorIcon(e.icon()),
                     ),
                   )
                   .toList(),

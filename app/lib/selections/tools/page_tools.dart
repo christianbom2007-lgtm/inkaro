@@ -124,17 +124,17 @@ class MindmapToolSelection extends ToolSelection<MindmapTool> {
         segments: const [
           ButtonSegment(
             value: .both,
-            icon: Icon(PhosphorIconsLight.arrowsHorizontal),
+            icon: PhosphorIcon(PhosphorIconsLight.arrowsHorizontal),
             tooltip: 'Nach beiden Seiten',
           ),
           ButtonSegment(
             value: .right,
-            icon: Icon(PhosphorIconsLight.arrowRight),
+            icon: PhosphorIcon(PhosphorIconsLight.arrowRight),
             tooltip: 'Nach rechts',
           ),
           ButtonSegment(
             value: .down,
-            icon: Icon(PhosphorIconsLight.arrowDown),
+            icon: PhosphorIcon(PhosphorIconsLight.arrowDown),
             tooltip: 'Nach unten',
           ),
         ],

@@ -51,7 +51,7 @@ import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:lw_file_system/lw_file_system.dart';
 import 'package:lw_sysapi/lw_sysapi.dart' show isBrowserPasteShortcut;
 import 'package:material_leap/material_leap.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 import 'package:swamp_api/connection.dart' show SwampAuthenticationException;
 
 import '../actions/color_palette.dart';
@@ -1516,7 +1516,7 @@ class _MainBody extends StatelessWidget {
               if (inputState.hideUi == .touch)
                 FloatingActionButton.small(
                   tooltip: AppLocalizations.of(context).exit,
-                  child: const Icon(PhosphorIconsLight.door),
+                  child: const PhosphorIcon(PhosphorIconsLight.door),
                   onPressed: () {
                     context.read<EditorInputCubit>().exitHideUI();
                   },

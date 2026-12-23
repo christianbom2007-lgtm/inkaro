@@ -12,7 +12,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_leap/l10n/leap_localizations.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 
 import '../../dialogs/delete.dart';
 import '../../dialogs/pages.dart' as pages_dialog;
@@ -232,14 +232,16 @@ class _PagesViewState extends State<PagesView> {
                   mainAxisSize: .min,
                   children: [
                     IconButton(
-                      icon: const Icon(PhosphorIconsLight.listNumbers),
-                      selectedIcon: const Icon(PhosphorIconsFill.listNumbers),
+                      icon: const PhosphorIcon(PhosphorIconsLight.listNumbers),
+                      selectedIcon: const PhosphorIcon(
+                        PhosphorIconsFill.listNumbers,
+                      ),
                       isSelected: _showInternalPageNumbers,
                       tooltip: AppLocalizations.of(context).pages,
                       onPressed: _toggleInternalPageNumbers,
                     ),
                     IconButton(
-                      icon: const Icon(PhosphorIconsLight.arrowUp),
+                      icon: const PhosphorIcon(PhosphorIconsLight.arrowUp),
                       tooltip: AppLocalizations.of(context).goUp,
                       onPressed: () {
                         final paths = _locationController.text.split('/');
@@ -321,7 +323,7 @@ class _PagesViewState extends State<PagesView> {
                                 },
                                 child: ListTile(
                                   title: Text(all[index].name),
-                                  leading: Icon(
+                                  leading: PhosphorIcon(
                                     all[index].isFile
                                         ? PhosphorIconsLight.file
                                         : PhosphorIconsLight.folderSimple,
@@ -644,7 +646,7 @@ class _PageEntityListTile extends StatelessWidget {
                       page: entity.path == state.pageName ? state.page : null,
                     );
                   }
-                  return Icon(
+                  return PhosphorIcon(
                     editable
                         ? PhosphorIconsLight.file
                         : PhosphorIconsLight.folderSimple,

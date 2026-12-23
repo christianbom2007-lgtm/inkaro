@@ -14,7 +14,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:http/http.dart' show ClientException;
 import 'package:lw_sysapi/lw_sysapi.dart' show SystemFileDialogs;
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 String agoOf(DateTime? time) {
@@ -222,7 +222,7 @@ class _ConnectionsDialogState extends State<ConnectionsDialog> {
       children: [
         ListTile(
           contentPadding: EdgeInsets.zero,
-          leading: Icon(driveIcon(state)),
+          leading: PhosphorIcon(driveIcon(state)),
           title: Text(state.email ?? 'Abgleich'),
           subtitle: Text(
             signedIn
@@ -284,7 +284,7 @@ class _ConnectionsDialogState extends State<ConnectionsDialog> {
                 // Android gives apps no lasting way into any folder.
                 if (service != SyncTarget.folder || ObsidianSync.isAvailable)
                   ChoiceChip(
-                    avatar: Icon(serviceIcon(service)),
+                    avatar: PhosphorIcon(serviceIcon(service)),
                     showCheckmark: false,
                     label: Text(service.label),
                     selected: service == _service,
@@ -388,7 +388,7 @@ class _ConnectionsDialogState extends State<ConnectionsDialog> {
         ),
       FilledButton.icon(
         onPressed: _busy ? null : action,
-        icon: Icon(icon),
+        icon: PhosphorIcon(icon),
         label: Text(label),
       ),
       if (_busy && defaultTargetPlatform == TargetPlatform.android)
@@ -443,7 +443,7 @@ class _ConnectionsDialogState extends State<ConnectionsDialog> {
       children: [
         ListTile(
           contentPadding: EdgeInsets.zero,
-          leading: const Icon(PhosphorIconsLight.vault),
+          leading: const PhosphorIcon(PhosphorIconsLight.vault),
           title: Text(state.path ?? 'Obsidian'),
           subtitle: Text(
             state.path == null

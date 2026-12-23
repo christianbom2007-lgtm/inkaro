@@ -8,7 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_leap/material_leap.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:collection/collection.dart';
 
@@ -100,7 +100,7 @@ class _ToolbarsViewState extends State<ToolbarsView> {
                 const SizedBox(height: 8),
                 SearchBar(
                   hintText: AppLocalizations.of(context).search,
-                  leading: Icon(PhosphorIconsLight.magnifyingGlass),
+                  leading: PhosphorIcon(PhosphorIconsLight.magnifyingGlass),
                   controller: _searchController,
                   trailing: [
                     MenuAnchor(
@@ -135,7 +135,7 @@ class _ToolbarsViewState extends State<ToolbarsView> {
                         subtitle: Text(
                           AppLocalizations.of(context).clickToSave,
                         ),
-                        leading: const Icon(PhosphorIconsLight.wrench),
+                        leading: const PhosphorIcon(PhosphorIconsLight.wrench),
                         selected: true,
                         onTap: () async {
                           final settingsCubit = context.read<SettingsCubit>();

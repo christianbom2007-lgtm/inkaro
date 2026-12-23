@@ -19,7 +19,7 @@ import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'package:lw_file_system/lw_file_system.dart';
 import 'package:material_leap/material_leap.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 import 'package:popover/popover.dart';
 
 class FileEntityItem extends StatefulWidget {

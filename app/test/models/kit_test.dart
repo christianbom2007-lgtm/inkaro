@@ -15,11 +15,14 @@ void main() {
     }
     final own = const Kit().copyWith(
       place: () => (.25, .75),
-      bar: () => const Color(0xFF123456),
+      bars: {
+        Part.bar: const Tint(Color(0xFF123456)),
+        Part.symbol: const Tint.like(Part.accent, -20),
+      },
       buttons: [TitleButton.scan],
     );
     expect(Kit.parse(own.toString()), own);
-    expect(own.copyWith(place: () => null, bar: () => null).bar, isNull);
+    expect(own.copyWith(place: () => null, bars: {}).bars, isEmpty);
   });
 
   test('nothing wrong or foreign gets through', () {
@@ -81,7 +84,10 @@ void main() {
         contrastOf(ground, readableOn(ground, ink, least: 4.5)),
         greaterThanOrEqualTo(4.4),
       );
-      final colors = barTheme(ThemeData(), Kit(bar: ground)).colorScheme;
+      final colors = barTheme(
+        ThemeData(),
+        Kit(bars: {Part.bar: Tint(ground)}),
+      ).colorScheme;
       expect(contrastOf(ground, colors.onSurface), greaterThan(4.4));
       expect(
         contrastOf(colors.primaryContainer, colors.onPrimaryContainer),

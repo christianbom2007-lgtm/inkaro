@@ -1,4 +1,5 @@
 import 'package:butterfly/cubits/settings.dart';
+import 'package:butterfly/dialogs/trio.dart';
 import 'package:butterfly/theme.dart';
 import 'package:butterfly/widgets/app_style.dart';
 import 'package:butterfly/widgets/feel.dart';
@@ -38,6 +39,7 @@ class SettingsLookPicker extends StatelessWidget {
           onDesign: cubit.changeDesign,
           onGlass: (glass) =>
               glass ? cubit.addFlag(glassFlag) : cubit.removeFlag(glassFlag),
+          pickTrio: (start) => editTrio(context, start),
           pickColor: () => pickLookColor(context, accentOfDesign(state.design)),
         ),
       ],

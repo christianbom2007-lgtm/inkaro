@@ -37,7 +37,7 @@ class AreaToolSelection extends ToolSelection<AreaTool> {
         leading: selected.first.color == null
             ? null
             : IconButton(
-                icon: const Icon(PhosphorIconsLight.trash),
+                icon: const PhosphorIcon(PhosphorIconsLight.trash),
                 onPressed: () => update(
                   context,
                   selected.map((e) => e.copyWith(color: null)).toList(),

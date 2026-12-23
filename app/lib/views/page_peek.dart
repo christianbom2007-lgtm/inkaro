@@ -19,7 +19,7 @@ import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lw_file_system/lw_file_system.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 
 /// A page that is shown beside the one that is written on.
 class const PeekTarget({
@@ -63,7 +63,7 @@ Future<void> choosePagePeek(BuildContext context) async {
             SimpleDialogOption(
               onPressed: () => Navigator.pop(context, PeekTarget(page: id)),
               child: ListTile(
-                leading: const Icon(PhosphorIconsLight.file),
+                leading: const PhosphorIcon(PhosphorIconsLight.file),
                 title: Text(name),
               ),
             ),
@@ -72,7 +72,7 @@ Future<void> choosePagePeek(BuildContext context) async {
           SimpleDialogOption(
             onPressed: () => Navigator.pop(context, PeekTarget(path: note)),
             child: ListTile(
-              leading: const Icon(PhosphorIconsLight.notebook),
+              leading: const PhosphorIcon(PhosphorIconsLight.notebook),
               title: Text(_nameOf(note)),
               subtitle: note.contains('/')
                   ? Text(note.substring(0, note.lastIndexOf('/')))
@@ -367,7 +367,7 @@ class _PeekWindowState extends State<_PeekWindow> with WidgetsBindingObserver {
                                 ? 'Diese Seite gibt es nicht mehr'
                                 : null,
                             child: IconButton(
-                              icon: const Icon(
+                              icon: const PhosphorIcon(
                                 PhosphorIconsLight.arrowSquareOut,
                               ),
                               tooltip: 'Diese Seite öffnen',
@@ -375,7 +375,7 @@ class _PeekWindowState extends State<_PeekWindow> with WidgetsBindingObserver {
                             ),
                           ),
                           IconButton(
-                            icon: const Icon(PhosphorIconsLight.x),
+                            icon: const PhosphorIcon(PhosphorIconsLight.x),
                             tooltip: 'Schließen',
                             onPressed: () => pagePeek.value = null,
                           ),
@@ -421,7 +421,9 @@ class _PeekWindowState extends State<_PeekWindow> with WidgetsBindingObserver {
                     child: Row(
                       children: [
                         IconButton(
-                          icon: const Icon(PhosphorIconsLight.caretLeft),
+                          icon: const PhosphorIcon(
+                            PhosphorIconsLight.caretLeft,
+                          ),
                           tooltip: 'Vorige Seite',
                           onPressed: index > 0 ? () => _turn(-1) : null,
                         ),
@@ -431,7 +433,9 @@ class _PeekWindowState extends State<_PeekWindow> with WidgetsBindingObserver {
                             style: TextStyle(color: colors.onSurfaceVariant),
                           ),
                         IconButton(
-                          icon: const Icon(PhosphorIconsLight.caretRight),
+                          icon: const PhosphorIcon(
+                            PhosphorIconsLight.caretRight,
+                          ),
                           tooltip: 'Nächste Seite',
                           onPressed: index >= 0 && index < _pages.length - 1
                               ? () => _turn(1)
@@ -439,7 +443,7 @@ class _PeekWindowState extends State<_PeekWindow> with WidgetsBindingObserver {
                         ),
                         const Spacer(),
                         IconButton(
-                          icon: const Icon(PhosphorIconsLight.list),
+                          icon: const PhosphorIcon(PhosphorIconsLight.list),
                           tooltip: 'Andere Seite wählen',
                           onPressed: () => choosePagePeek(context),
                         ),
@@ -465,7 +469,7 @@ class _PeekWindowState extends State<_PeekWindow> with WidgetsBindingObserver {
                               cursor: SystemMouseCursors.resizeDownRight,
                               child: SizedBox.square(
                                 dimension: 44,
-                                child: Icon(
+                                child: PhosphorIcon(
                                   PhosphorIconsLight.notches,
                                   color: colors.onSurfaceVariant,
                                 ),

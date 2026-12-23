@@ -9,7 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:lw_sysapi/lw_sysapi.dart';
 import 'package:material_leap/material_leap.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 
 import '../../renderers/renderer.dart';
 import '../bloc/document_bloc.dart';
@@ -139,11 +139,11 @@ ContextMenuBuilder buildElementsContextMenu(
           label: AppLocalizations.of(context).delete,
         ),
         ContextMenuGroup(
-          icon: const Icon(PhosphorIconsLight.layout),
+          icon: const PhosphorIcon(PhosphorIconsLight.layout),
           children: Arrangement.values
               .map(
                 (e) => MenuItemButton(
-                  leadingIcon: Icon(e.icon()),
+                  leadingIcon: PhosphorIcon(e.icon()),
                   child: Text(e.getLocalizedName(context)),
                   onPressed: () {
                     Navigator.of(context).pop(true);

@@ -10,7 +10,7 @@ import 'package:butterfly/services/page_strip.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 
 /// Whether the open page is a sheet, so that other paper can be put under it.
 bool canChangePaper(DocumentState state) =>
@@ -305,7 +305,7 @@ class _PaperDialogState extends State<PaperDialog> {
       ),
       actions: [
         TextButton.icon(
-          icon: const Icon(PhosphorIconsLight.image),
+          icon: const PhosphorIcon(PhosphorIconsLight.image),
           onPressed: () {
             final navigator = Navigator.of(context)..pop();
             openDialog<void>(

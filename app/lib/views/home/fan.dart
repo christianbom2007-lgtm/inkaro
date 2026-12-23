@@ -8,7 +8,7 @@ import 'package:butterfly/widgets/motion.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 
 /// All pages of a notebook in the hand, like cards. Returns the chosen one.
 Future<String?> showPageFan(BuildContext context, NoteData note, String name) =>
@@ -276,7 +276,7 @@ class _PageFanState extends State<PageFan> with SingleTickerProviderStateMixin {
                               IconButton(
                                 tooltip: 'Schließen',
                                 color: Colors.white,
-                                icon: const Icon(PhosphorIconsLight.x),
+                                icon: const PhosphorIcon(PhosphorIconsLight.x),
                                 onPressed: () => Navigator.pop(context),
                               ),
                             ],

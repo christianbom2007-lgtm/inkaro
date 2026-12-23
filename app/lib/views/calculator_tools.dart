@@ -4,7 +4,7 @@ import 'package:butterfly/services/calculator.dart';
 import 'package:butterfly/services/calculator_tools.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 
 /// What the opened calculator can do besides reckoning.
 enum CalculatorMode {

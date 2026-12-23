@@ -46,7 +46,7 @@ import 'package:lw_sysapi/lw_sysapi.dart';
 import 'package:material_leap/material_leap.dart';
 import 'package:barcode/barcode.dart' hide BarcodeType;
 
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../actions/paste.dart';

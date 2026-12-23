@@ -97,7 +97,7 @@ class _ViewCollaborationDialogState extends State<ViewCollaborationDialog> {
                   Align(
                     alignment: Alignment.bottomRight,
                     child: IconButton.filledTonal(
-                      icon: const Icon(PhosphorIconsLight.copy),
+                      icon: const PhosphorIcon(PhosphorIconsLight.copy),
                       onPressed: () async {
                         exportSvg(context, svg, false);
                         if (context.mounted) {
@@ -196,7 +196,7 @@ class _ViewCollaborationDialogState extends State<ViewCollaborationDialog> {
       ),
       headerActions: [
         IconButton(
-          icon: const Icon(PhosphorIconsLight.gearSix),
+          icon: const PhosphorIcon(PhosphorIconsLight.gearSix),
           tooltip: AppLocalizations.of(context).collaborationOptions,
           onPressed: () => showCollaborationOptionsDialog(
             context,
@@ -206,7 +206,7 @@ class _ViewCollaborationDialogState extends State<ViewCollaborationDialog> {
         ),
       ],
       leading: IconButton.outlined(
-        icon: const Icon(PhosphorIconsLight.x),
+        icon: const PhosphorIcon(PhosphorIconsLight.x),
         onPressed: () => Navigator.of(context).pop(),
         tooltip: MaterialLocalizations.of(context).closeButtonTooltip,
       ),

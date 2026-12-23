@@ -9,7 +9,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:material_leap/material_leap.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 
 class CollectionsDialog extends StatefulWidget {
   const CollectionsDialog({super.key});
@@ -197,7 +197,7 @@ class _CollectionsDialogState extends State<CollectionsDialog> {
         ],
       ),
       leading: IconButton.outlined(
-        icon: const Icon(PhosphorIconsLight.x),
+        icon: const PhosphorIcon(PhosphorIconsLight.x),
         onPressed: () {
           Navigator.pop(context);
         },

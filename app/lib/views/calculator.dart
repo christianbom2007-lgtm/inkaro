@@ -6,7 +6,7 @@ import 'package:butterfly/views/calculator_tools.dart';
 import 'package:butterfly/widgets/look.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Whether the calculator floats above the page.
@@ -334,7 +334,7 @@ class _CalculatorState extends State<Calculator> {
           height: 40,
           child: Center(
             child: icon != null
-                ? Icon(icon, size: 20, color: textColor)
+                ? PhosphorIcon(icon, size: 20, color: textColor)
                 : Text(
                     label,
                     style: TextStyle(
@@ -543,7 +543,10 @@ class _CalculatorState extends State<Calculator> {
                 onPanUpdate: (details) => widget.onDrag?.call(details.delta),
                 child: Row(
                   children: [
-                    const Icon(PhosphorIconsLight.dotsSixVertical, size: 18),
+                    const PhosphorIcon(
+                      PhosphorIconsLight.dotsSixVertical,
+                      size: 18,
+                    ),
                     const SizedBox(width: 6),
                     const Expanded(child: Text('Taschenrechner')),
                     TextButton(
@@ -556,7 +559,7 @@ class _CalculatorState extends State<Calculator> {
                           : 'Alle Funktionen',
                       isSelected: _memory.expanded,
                       onPressed: _toggleExpanded,
-                      icon: Icon(
+                      icon: PhosphorIcon(
                         _memory.expanded
                             ? PhosphorIconsLight.arrowsInSimple
                             : PhosphorIconsLight.arrowsOutSimple,
@@ -566,7 +569,7 @@ class _CalculatorState extends State<Calculator> {
                     IconButton(
                       tooltip: 'Taschenrechner schließen',
                       onPressed: widget.onClose,
-                      icon: const Icon(PhosphorIconsLight.x, size: 18),
+                      icon: const PhosphorIcon(PhosphorIconsLight.x, size: 18),
                     ),
                   ],
                 ),
@@ -801,7 +804,9 @@ class _FormsKey extends StatelessWidget {
             onTap: () => menu.isOpen ? menu.close() : menu.open(),
             child: const SizedBox(
               height: 40,
-              child: Center(child: Icon(PhosphorIconsLight.swap, size: 20)),
+              child: Center(
+                child: PhosphorIcon(PhosphorIconsLight.swap, size: 20),
+              ),
             ),
           ),
         ),

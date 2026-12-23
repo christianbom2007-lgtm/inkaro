@@ -45,12 +45,13 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
             </intent-filter>
-            <!-- The QR code on a printed sheet, read by any camera app -->
+            <!-- The QR codes of printed sheets and of designs, read by any camera app -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="inkaro" android:host="blatt" />
+                <data android:scheme="inkaro" android:host="design" />
             </intent-filter>
             <!-- Custom file extension .bfly -->
             <intent-filter>

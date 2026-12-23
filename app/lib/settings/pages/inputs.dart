@@ -802,7 +802,7 @@ SettingsLeapCustomSetting<ButterflySettings> _optionalInputMappingSetting({
   builder: (context, state) {
     final mapping = read(state.inputConfiguration);
     return ListTile(
-      leading: Icon(icon),
+      leading: PhosphorIcon(icon),
       title: Text(displayName(context)),
       subtitle: InputMappingDescription(mapping: mapping),
       onTap: () => openInputMappingModal(

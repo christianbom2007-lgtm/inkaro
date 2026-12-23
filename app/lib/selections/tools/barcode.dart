@@ -16,7 +16,7 @@ class BarcodeToolSelection extends ToolSelection<BarcodeTool> {
               .map(
                 (e) => DropdownMenuEntry(
                   label: e.getLocalizedName(context),
-                  leadingIcon: Icon(e.icon()),
+                  leadingIcon: PhosphorIcon(e.icon()),
                   value: e,
                 ),
               )

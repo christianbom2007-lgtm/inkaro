@@ -8,7 +8,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:keybinder/keybinder.dart';
-import 'package:phosphor_flutter/phosphor_flutter.dart';
+import 'package:butterfly/widgets/symbol.dart';
 
 class SearchIntent extends Intent {
   const SearchIntent();
@@ -251,7 +251,7 @@ class _SearchButtonState extends State<SearchButton> {
             ),
           },
           child: IconButton(
-            icon: const Icon(PhosphorIconsLight.magnifyingGlass),
+            icon: const PhosphorIcon(PhosphorIconsLight.magnifyingGlass),
             tooltip: loc.search,
             onPressed: controller.openView,
           ),
