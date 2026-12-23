@@ -612,6 +612,10 @@ class RendererCubit(
       reset = true;
       resetAllLayers = true;
     }
+    if (cachedImage != null && cameraViewport.bakedElements.isEmpty) {
+      // The image is from before a change, so nothing may be added to it.
+      reset = true;
+    }
     final renderers = rendererCubit.renderers;
 
     void useDirectRendering(List<Renderer<PadElement>> visibleElements) {

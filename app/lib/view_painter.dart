@@ -407,10 +407,11 @@ class ViewPainter extends CustomPainter {
       canvas.clipRect(areaRect);
     }
     final image = cameraViewport.image;
+    // Without baked elements the image is from before a change. Everything is
+    // drawn directly then, and the image would show things where they were.
     if (image != null &&
         renderBaked &&
-        (cameraViewport.bakedElements.isNotEmpty ||
-            cameraViewport.visibleUnbakedElements.isNotEmpty)) {
+        cameraViewport.bakedElements.isNotEmpty) {
       // Draw our baked image, scaling it down with drawImageRect.
       try {
         canvas.drawImageRect(

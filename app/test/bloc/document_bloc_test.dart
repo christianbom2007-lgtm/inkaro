@@ -1853,6 +1853,106 @@ void main() {
     expect(viewport.unbakedElements, hasLength(2));
   });
 
+  test('a moved element leaves nothing where it was', () async {
+    await bloc.close();
+    await editorController.close();
+
+    PadElement element(double y) =>
+        PenElement(id: 'line', points: [PathPoint(10, y), PathPoint(90, y)]);
+    final renderer = Renderer<PadElement>.fromInstance(element(20), 'layer');
+    final page = DocumentPage(
+      layers: [
+        DocumentLayer(id: 'layer', content: [element(20)]),
+      ],
+    );
+    var data = NoteData(Archive());
+    final (nextData, pageName) = data.setPage(page, 'Page 1');
+    data = nextData;
+    editorController = EditorController(
+      settingsCubit,
+      TransformCubit(1),
+      CameraViewport.unbaked(
+        unbakedElements: [renderer],
+        visibleElements: [renderer],
+        visibleUnbakedElements: [renderer],
+        width: 100,
+        height: 100,
+      ),
+      embedding: Embedding(internal: true),
+    );
+    bloc = DocumentBloc(
+      fileSystem,
+      editorController,
+      windowCubit,
+      data,
+      const AssetLocation(path: 'test-note.bfly'),
+      null,
+      page,
+      pageName,
+    );
+    final state = bloc.state as DocumentLoadSuccess;
+    await renderer.setup(
+      editorController.transformCubit,
+      data,
+      state.assetService,
+      page,
+    );
+    await editorController.rendererCubit.bake(
+      editorController,
+      state,
+      viewportSize: const Size(100, 100),
+      pixelRatio: 1,
+      reset: true,
+    );
+
+    final rendererCubit = editorController.rendererCubit;
+    Future<int> inkAt(
+      ui.Image image,
+      double y, [
+      Rect rect = const Rect.fromLTWH(0, 0, 100, 100),
+    ]) async {
+      final column = ((50 - rect.left) / rect.width * image.width).round();
+      final row = ((y - rect.top) / rect.height * image.height).round();
+      final bytes = (await image.toByteData())!;
+      return bytes.getUint8((row * image.width + column) * 4 + 3);
+    }
+
+    CameraViewport viewport() => rendererCubit.state.cameraViewport;
+    expect(await inkAt(viewport().image!, 20, viewport().toRect()), 255);
+
+    final moved = Renderer<PadElement>.fromInstance(element(70), 'layer');
+    await moved.setup(
+      editorController.transformCubit,
+      data,
+      state.assetService,
+      page,
+    );
+    await rendererCubit.replaceUnbaked(editorController, state, [moved]);
+
+    // Right after the change, before anything is baked again.
+    final recorder = ui.PictureRecorder();
+    ViewPainter(
+      data,
+      page,
+      state.info,
+      cameraViewport: viewport(),
+      renderBackground: false,
+    ).paint(ui.Canvas(recorder), const Size(100, 100));
+    final shown = await recorder.endRecording().toImage(100, 100);
+    expect(await inkAt(shown, 20), 0);
+    expect(await inkAt(shown, 70), 255);
+
+    // Also a bake that would only add to the image.
+    await rendererCubit.bake(
+      editorController,
+      state,
+      viewportSize: const Size(100, 100),
+      pixelRatio: 1,
+    );
+    expect(await inkAt(viewport().image!, 20, viewport().toRect()), 0);
+    expect(await inkAt(viewport().image!, 70, viewport().toRect()), 255);
+  });
+
   test('embedded replacement rebakes the updated element', () async {
     await bloc.close();
     await editorController.close();
