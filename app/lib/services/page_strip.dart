@@ -41,7 +41,7 @@ Area? sheetAreaOf(DocumentPage page) {
 }
 
 /// Counts on from the last numbered sheet. A cover has no number.
-String _nextName(AppLocalizations loc, NoteData data) {
+String nextPageName(AppLocalizations loc, NoteData data) {
   final names = {for (final e in data.getPagesWithNames()) e.$1};
   for (var i = names.length + 1; i > 0; i--) {
     if (names.contains(loc.pageIndex(i))) return loc.pageIndex(i + 1);
@@ -76,7 +76,7 @@ void addSheet(BuildContext context, {int? index}) {
   final loc = AppLocalizations.of(context);
   final details = PageAddedDetails(
     index: index,
-    name: _nextName(loc, state.data),
+    name: nextPageName(loc, state.data),
     initialArea: area == null
         ? null
         : InitialAreaDetails(

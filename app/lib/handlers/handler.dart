@@ -18,6 +18,7 @@ import 'package:butterfly/dialogs/collections.dart';
 import 'package:butterfly/dialogs/elements.dart';
 import 'package:butterfly/dialogs/export/batch.dart';
 import 'package:butterfly/helpers/brightness.dart';
+import 'package:butterfly/helpers/guide.dart';
 import 'package:butterfly/helpers/shape_recognition.dart';
 import 'package:butterfly/helpers/scribble.dart';
 import 'package:butterfly/helpers/device_role.dart';
@@ -103,6 +104,7 @@ part 'shape.dart';
 part 'table.dart';
 part 'spacer.dart';
 part 'diagram.dart';
+part 'guide.dart';
 part 'mindmap.dart';
 part 'secret.dart';
 part 'tape.dart';
@@ -364,6 +366,7 @@ abstract class Handler<T> {
       SecretTool() => SecretHandler(tool),
       MindmapTool() => MindmapHandler(tool),
       DiagramTool() => DiagramHandler(tool),
+      GuideTool() => GuideHandler(tool),
     } as Handler<T>;
   }
 
@@ -400,6 +403,12 @@ double getPressureOfEvent(PointerEvent event) {
   if (pressure.isNaN || pressure <= 0) return 0.5;
   return pressure;
 }
+
+/// How far a pen leans. Everybody writes with a pen that leans a little, so it
+/// only counts from there on.
+double getTiltOfEvent(PointerEvent event) => event.kind == .stylus
+    ? ((event.tilt - .7) / .55).clamp(0.0, 1.0).toDouble()
+    : 0;
 
 extension ToolHandler<T extends Tool> on Handler<T> {
   void changeTool(DocumentBloc bloc, T newTool) {

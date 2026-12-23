@@ -1,3 +1,5 @@
+import 'package:butterfly/dialogs/page_templates.dart';
+import 'package:butterfly/dialogs/flashcards.dart';
 import 'package:butterfly/widgets/feel.dart';
 
 import 'dart:math';
@@ -31,6 +33,7 @@ import 'package:butterfly/services/network.dart';
 import 'package:butterfly/views/edit.dart';
 import 'package:butterfly/visualizer/asset.dart';
 import 'package:butterfly/widgets/search.dart';
+import 'package:butterfly/views/talk.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -947,6 +950,33 @@ class MainPopupMenu extends StatelessWidget {
                               ),
                               onPressed: () => showVersionsOfOpenNote(context),
                               child: const Text('Ältere Fassungen'),
+                            ),
+                          if (loaded)
+                            MenuItemButton(
+                              leadingIcon: const PhosphorIcon(
+                                PhosphorIconsLight.copy,
+                              ),
+                              onPressed: () => showPageTemplates(context),
+                              child: const Text('Seitenvorlagen'),
+                            ),
+                          if (loaded)
+                            MenuItemButton(
+                              leadingIcon: const PhosphorIcon(
+                                PhosphorIconsLight.cards,
+                              ),
+                              onPressed: () => showFlashcards(
+                                context,
+                                context.read<DocumentBloc>(),
+                              ),
+                              child: const Text('Karteikarten lernen'),
+                            ),
+                          if (loaded)
+                            MenuItemButton(
+                              leadingIcon: const PhosphorIcon(
+                                PhosphorIconsLight.monitorPlay,
+                              ),
+                              onPressed: () => startTalk(context),
+                              child: const Text('Vortrag starten'),
                             ),
                           MenuItemButton(
                             leadingIcon: const PhosphorIcon(

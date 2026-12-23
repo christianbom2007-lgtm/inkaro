@@ -232,6 +232,10 @@ DocumentEvent _$DocumentEventFromJson(
           return DarkImportsChanged.fromJson(
             json
           );
+                case 'noteExtraChanged':
+          return NoteExtraChanged.fromJson(
+            json
+          );
                 case 'toolsChanged':
           return ToolsChanged.fromJson(
             json
@@ -1487,6 +1491,84 @@ class _$DarkImportsChangedCopyWithImpl<$Res>
   return _then(DarkImportsChanged(
 null == dark ? _self.dark : dark // ignore: cast_nullable_to_non_nullable
 as bool,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class NoteExtraChanged extends DocumentEvent {
+  const NoteExtraChanged(this.key, this.value, {this.pageName,  String? $type}): $type = $type ?? 'noteExtraChanged',super._();
+  factory NoteExtraChanged.fromJson(Map<String, dynamic> json) => _$NoteExtraChangedFromJson(json);
+
+ final  String key;
+ final  Object? value;
+ final  String? pageName;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of DocumentEvent
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$NoteExtraChangedCopyWith<NoteExtraChanged> get copyWith => _$NoteExtraChangedCopyWithImpl<NoteExtraChanged>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$NoteExtraChangedToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is NoteExtraChanged&&(identical(other.key, key) || other.key == key)&&const DeepCollectionEquality().equals(other.value, value)&&(identical(other.pageName, pageName) || other.pageName == pageName));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,key,const DeepCollectionEquality().hash(value),pageName);
+}
+
+@override
+String toString() {
+    return 'DocumentEvent.noteExtraChanged(key: $key, value: $value, pageName: $pageName)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $NoteExtraChangedCopyWith<$Res> implements $DocumentEventCopyWith<$Res> {
+  factory $NoteExtraChangedCopyWith(NoteExtraChanged value, $Res Function(NoteExtraChanged) _then) = _$NoteExtraChangedCopyWithImpl;
+@useResult
+$Res call({
+ String key, Object? value, String? pageName
+});
+
+
+
+
+}
+/// @nodoc
+class _$NoteExtraChangedCopyWithImpl<$Res>
+    implements $NoteExtraChangedCopyWith<$Res> {
+  _$NoteExtraChangedCopyWithImpl(this._self, this._then);
+
+  final NoteExtraChanged _self;
+  final $Res Function(NoteExtraChanged) _then;
+
+/// Create a copy of DocumentEvent
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') $Res call({Object? key = null,Object? value = freezed,Object? pageName = freezed,}) {
+  return _then(NoteExtraChanged(
+null == key ? _self.key : key // ignore: cast_nullable_to_non_nullable
+as String,freezed == value ? _self.value : value ,pageName: freezed == pageName ? _self.pageName : pageName // ignore: cast_nullable_to_non_nullable
+as String?,
   ));
 }
 

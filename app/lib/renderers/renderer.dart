@@ -45,6 +45,7 @@ import 'package:butterfly/models/writing_lines.dart';
 import '../services/asset.dart';
 import '../services/font.dart';
 import '../services/logger.dart';
+import 'brush.dart';
 import 'textures/texture.dart';
 
 part 'renderer.freezed.dart';

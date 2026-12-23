@@ -1,3 +1,6 @@
+import 'package:butterfly/helpers/guide.dart';
+import 'package:butterfly/models/brushes.dart';
+import 'package:butterfly/widgets/brush_sample.dart';
 import 'package:butterfly/models/quick.dart';
 import 'package:butterfly/views/quick_bar.dart';
 import 'package:butterfly/dialogs/cover.dart';
@@ -65,6 +68,7 @@ part 'tools/ruler.dart';
 part 'tools/shape.dart';
 part 'tools/table.dart';
 part 'tools/page_tools.dart';
+part 'tools/guide.dart';
 part 'tools/stamp.dart';
 part 'tools/texture.dart';
 part 'tools/spacer.dart';

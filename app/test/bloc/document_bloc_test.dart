@@ -4,6 +4,8 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:archive/archive.dart';
+import 'package:butterfly/models/flashcards.dart';
+import 'package:butterfly/models/talk_notes.dart';
 import 'package:butterfly/helpers/brightness.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
@@ -407,7 +409,23 @@ void main() {
     await reach(() => state().pageName == secondPageName);
 
     // Back to where the change was made, and forth again. Nothing is lost.
+    // How well a card is known is no step, and stays when one is taken back.
+    bloc.add(const NoteExtraChanged(flashcardsKey, {'a': 1}));
+    await reach(() => state().info.extra.isNotEmpty);
+    // Neither is what the speaker wrote about a page, open or not.
+    for (final page in [first, secondPageName]) {
+      bloc.add(NoteExtraChanged(talkNotesKey, page, pageName: page));
+    }
+    String? notesOf(String page) => talkNotesOf(
+      page == state().pageName ? state().page : state().data.getPage(page),
+    );
+    await reach(() => notesOf(secondPageName) == secondPageName);
     bloc.undo();
+    expect(notesOf(first), first);
+    expect(notesOf(secondPageName), secondPageName);
+    expect(state().info.extra, {
+      flashcardsKey: {'a': 1},
+    });
     expect(state().pageName, first);
     expect(state().page.content, hasLength(before));
     expect(bloc.canUndo, isFalse);

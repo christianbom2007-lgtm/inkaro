@@ -1,5 +1,3 @@
-import 'package:butterfly/widgets/feel.dart';
-
 import 'dart:math';
 
 import 'package:butterfly/api/file_system.dart';
@@ -10,14 +8,15 @@ import 'package:butterfly/cubits/transform.dart';
 import 'package:butterfly/helpers/brightness.dart';
 import 'package:butterfly/models/defaults.dart';
 import 'package:butterfly/models/viewport.dart';
+import 'package:butterfly/dialogs/terms.dart';
 import 'package:butterfly/services/logger.dart';
+import 'package:butterfly/services/terms.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:butterfly_api/butterfly_text.dart' as text;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lw_file_system/lw_file_system.dart';
 import 'package:material_leap/material_leap.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:butterfly/widgets/symbol.dart';
 
 const noteLinkKey = 'verknuepfung';
 
@@ -31,8 +30,10 @@ PadElement createNoteLink(
   String path,
   Point<double> position, {
   required bool dark,
+  String? term,
 }) {
-  final name = path.split('/').last.replaceFirst(RegExp(r'\.bfly$'), '');
+  final name =
+      term ?? path.split('/').last.replaceFirst(RegExp(r'\.bfly$'), '');
   final color = dark
       ? const SRGBColor(0xFF9DB8FF)
       : const SRGBColor(0xFF2F5FD0);
@@ -40,7 +41,7 @@ PadElement createNoteLink(
     id: createUniqueId(),
     position: position,
     foreground: color,
-    extra: {noteLinkKey: path},
+    extra: {noteLinkKey: path, termLinkKey: ?term},
     area: text.TextArea(
       paragraph: text.TextParagraph(
         textSpans: [
@@ -121,36 +122,19 @@ Future<void> insertNoteLink(BuildContext context) async {
       .where((e) => e.replaceFirst(RegExp('^/+'), '') != own)
       .toList();
   if (!context.mounted) return;
-  const fresh = '';
-  var path = await openDialog<String>(
-    context: context,
-    builder: (context) => SimpleDialog(
-      title: const Text('Verknüpfen mit'),
-      children: [
-        SimpleDialogOption(
-          onPressed: () => Navigator.pop(context, fresh),
-          child: const ListTile(
-            leading: PhosphorIcon(PhosphorIconsLight.plus),
-            title: Text('Neues Whiteboard'),
-          ),
-        ),
-        for (final note in notes)
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(context, note),
-            child: ListTile(
-              leading: const PhosphorIcon(PhosphorIconsLight.notebook),
-              title: Text(note.split('/').last.replaceFirst('.bfly', '')),
-              subtitle: note.contains('/')
-                  ? Text(note.substring(0, note.lastIndexOf('/')))
-                  : null,
-            ),
-          ),
-      ],
+  final start = bloc.state;
+  if (start is! DocumentLoadSuccess) return;
+  final target = await showLinkDialog(
+    context,
+    notes: notes,
+    terms: start.saveData().then(
+      (open) => termsOfSubject(system, notes, own, open),
     ),
   );
-  if (path == null) return;
+  if (target == null) return;
+  var path = target.path;
   try {
-    if (path == fresh) {
+    if (path == null) {
       final template = await DocumentDefaults.createTemplate(
         backgrounds: [
           Background.texture(texture: PatternTemplate.dottedDark.create()),
@@ -178,6 +162,7 @@ Future<void> insertNoteLink(BuildContext context) async {
           path,
           Point(position.dx, position.dy),
           dark: isDarkGround(state.page.backgrounds),
+          term: target.term,
         ),
       ], pageName: state.pageName),
     );
@@ -196,13 +181,14 @@ class NoteLinkLayer extends StatelessWidget {
     final links = [
       for (final renderer in viewport.visibleElements)
         if (noteLinkOf(renderer.element) case final path?)
-          if (renderer.rect case final rect?) (path, rect),
+          if (renderer.rect case final rect?)
+            (path, renderer.element.extra[termLinkKey], rect),
     ];
     if (links.isEmpty) return const SizedBox.shrink();
     return BlocBuilder<TransformCubit, CameraTransform>(
       builder: (context, transform) => Stack(
         children: [
-          for (final (path, rect) in links)
+          for (final (path, term, rect) in links)
             Positioned.fromRect(
               rect: Rect.fromPoints(
                 transform.globalToLocal(rect.topLeft),
@@ -214,7 +200,9 @@ class NoteLinkLayer extends StatelessWidget {
                   cursor: SystemMouseCursors.click,
                   child: GestureDetector(
                     behavior: HitTestBehavior.opaque,
-                    onTap: () => openNoteLink(context, path),
+                    onTap: () => term is String && term.isNotEmpty
+                        ? showTerm(context, path, term)
+                        : openNoteLink(context, path),
                   ),
                 ),
               ),

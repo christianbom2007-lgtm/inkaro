@@ -113,6 +113,53 @@ class _TimeGridState extends State<TimeGrid> {
     super.dispose();
   }
 
+  /// What was just added has to be seen, also in the evening.
+  @override
+  void didUpdateWidget(TimeGrid old) {
+    super.didUpdateWidget(old);
+    if (identical(old.events, widget.events) ||
+        old.days.first != widget.days.first ||
+        old.days.length != widget.days.length) {
+      return;
+    }
+    final known = {for (final event in old.events) event.key};
+    final added = [
+      for (final event in widget.events)
+        if (event.own != null && !known.contains(event.key)) event,
+    ];
+    if (added.length != 1 ||
+        added.single.allDay ||
+        !widget.days.contains(dayOf(added.single.start))) {
+      return;
+    }
+    final start = added.single.start;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || _scroll?.hasClients != true) return;
+      final position = _scroll!.position;
+      final top = (start.hour + start.minute / 60) * _hour;
+      if (top > position.pixels &&
+          top + _hour < position.pixels + position.viewportDimension) {
+        return;
+      }
+      final target = (top - position.viewportDimension / 3).clamp(
+        0.0,
+        position.maxScrollExtent,
+      );
+      final duration = motion(context, 420);
+      duration == Duration.zero
+          ? _scroll!.jumpTo(target)
+          : unawaited(
+              _scroll!.animateTo(
+                target,
+                duration: duration,
+                curve: Curves.easeInOutCubic,
+              ),
+            );
+    });
+  }
+
+  double _hour = 52;
+
   static DateTime _at(DateTime day, int minutes) =>
       DateTime(day.year, day.month, day.day, 0, minutes);
 
@@ -183,7 +230,7 @@ class _TimeGridState extends State<TimeGrid> {
     final texts = TextTheme.of(context);
     final scaler = MediaQuery.textScalerOf(context);
     final gutter = scaler.scale(52);
-    final hour = max(52.0, scaler.scale(52));
+    final hour = _hour = max(52.0, scaler.scale(52));
     _scroll ??= ScrollController(initialScrollOffset: _firstHour() * hour);
     final today = dayOf(widget.now);
     final quiet = texts.bodySmall?.copyWith(color: colors.onSurfaceVariant);

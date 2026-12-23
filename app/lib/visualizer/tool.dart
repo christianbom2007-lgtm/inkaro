@@ -93,6 +93,37 @@ extension Axis2DVisualizer on Axis2D {
   };
 }
 
+extension GuideKindVisualizer on GuideKind {
+  String get title => switch (this) {
+    .mirror => 'Links und rechts',
+    .flip => 'Oben und unten',
+    .quarters => 'Vierfach',
+    .mandala => 'Mandala',
+    .onePoint => 'Ein Fluchtpunkt',
+    .twoPoints => 'Zwei Fluchtpunkte',
+    .threePoints => 'Drei Fluchtpunkte',
+    .isometric => 'Isometrie',
+    .ellipse => 'Ellipse',
+  };
+
+  PhosphorIconData icon({bool filled = false}) => switch (this) {
+    .mirror =>
+      filled
+          ? PhosphorIconsFill.flipHorizontal
+          : PhosphorIconsLight.flipHorizontal,
+    .flip =>
+      filled ? PhosphorIconsFill.flipVertical : PhosphorIconsLight.flipVertical,
+    .quarters =>
+      filled ? PhosphorIconsFill.squaresFour : PhosphorIconsLight.squaresFour,
+    .mandala =>
+      filled ? PhosphorIconsFill.flowerLotus : PhosphorIconsLight.flowerLotus,
+    .onePoint || .twoPoints || .threePoints =>
+      filled ? PhosphorIconsFill.perspective : PhosphorIconsLight.perspective,
+    .isometric => filled ? PhosphorIconsFill.cube : PhosphorIconsLight.cube,
+    .ellipse => filled ? PhosphorIconsFill.circle : PhosphorIconsLight.circle,
+  };
+}
+
 extension ToolVisualizer on Tool {
   String getDisplay(BuildContext context) {
     if (name.trim().isEmpty) return getLocalizedName(context);
@@ -128,6 +159,7 @@ extension ToolVisualizer on Tool {
       BarcodeTool() => loc.barcode,
       PolygonTool() => loc.polygon,
       TapeTool() => 'Klebeband',
+      GuideTool() => 'Zeichenhilfe',
       SecretTool() => 'Geheimtinte',
       MindmapTool() => 'Mindmap',
       DiagramTool() => 'ER-Modell',
@@ -145,6 +177,7 @@ extension ToolVisualizer on Tool {
         SvgExportOptions() => loc.svg,
       },
       ShapeTool e => e.property.shape.getLocalizedName(context),
+      GuideTool e => e.kind.title,
       BarcodeTool e => e.barcodeType.getLocalizedName(context),
       _ => '',
     };
@@ -220,6 +253,7 @@ extension ToolVisualizer on Tool {
       filled
           ? PhosphorIconsFill.treeStructure
           : PhosphorIconsLight.treeStructure,
+    GuideTool tool => tool.kind.icon(filled: filled),
     DiagramTool() =>
       filled ? PhosphorIconsFill.database : PhosphorIconsLight.database,
   };

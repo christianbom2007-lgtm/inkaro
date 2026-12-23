@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:butterfly/widgets/option_button.dart';
 import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/models/notes_column.dart';
 import 'package:butterfly/views/page_peek.dart';
@@ -88,6 +89,10 @@ class _TextInputHandler extends Handler<HandTool> {
   @override
   bool get isEditingText => editing;
 }
+
+/// The button of a tool.
+Finder _tool(String name) =>
+    find.byWidgetPredicate((e) => e is OptionButton && e.tooltip == name);
 
 void main() {
   setUpAll(() async {
@@ -734,7 +739,7 @@ void main() {
     EraserTool eraser() => state().info.tools.whereType<EraserTool>().single;
     final mode = eraser().mode;
     expect(mode, EraserMode.path);
-    final whole = find.byTooltip('Radierer: ganzer Strich');
+    final whole = _tool('Radierer: ganzer Strich');
     await tester.tap(whole);
     await tester.pumpAndSettle();
     expect(eraser().mode, mode);
@@ -742,7 +747,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(eraser().mode, EraserMode.stroke);
     expect(whole, findsNothing);
-    expect(find.byTooltip('Radierer: nur die Stelle'), findsOneWidget);
+    expect(_tool('Radierer: nur die Stelle'), findsOneWidget);
     await tester.pump(const Duration(seconds: 4));
   });
 
@@ -1406,7 +1411,7 @@ void main() {
         ),
       );
       await openEditor(tester);
-      await tester.tap(find.byTooltip('Füller').hitTestable());
+      await tester.tap(_tool('Füller').hitTestable());
       final paletteContents = find.descendant(
         of: find.byType(ColorToolbarView),
         matching: find.byType(ListView),
@@ -1489,7 +1494,7 @@ void main() {
       ),
     );
     await openEditor(tester);
-    await tester.tap(find.byTooltip('Füller').hitTestable());
+    await tester.tap(_tool('Füller').hitTestable());
     await tester.pumpAndSettle();
 
     final header = find.byType(PadAppBar);
@@ -1541,7 +1546,7 @@ void main() {
     expect(edgeInset, lessThan(8));
     expect(headerRect.right - tester.getRect(tools).right, edgeInset);
     Finder toolbarButton(String text) =>
-        find.descendant(of: tools, matching: find.byTooltip(text));
+        find.descendant(of: tools, matching: _tool(text));
     final pen = toolbarButton('Füller');
     final toolRect = tester.getRect(pen);
     final toolsRect = tester.getRect(tools);
@@ -1556,7 +1561,9 @@ void main() {
         ColorScheme.of(tester.element(pen)).primaryContainer,
       ),
     );
-    await tester.tap(toolbarButton('Add'));
+    await tester.tap(
+      find.descendant(of: tools, matching: find.byTooltip('Add')),
+    );
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 220));
     expect(find.byType(AddDialog), findsOneWidget);

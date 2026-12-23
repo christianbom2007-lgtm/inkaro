@@ -2,6 +2,7 @@ import 'dart:math' show min;
 import 'dart:async';
 import 'dart:ui';
 
+import 'package:butterfly/dialogs/flashcards.dart';
 import 'package:butterfly/services/page_strip.dart';
 import 'package:butterfly/services/pen_button.dart';
 import 'package:butterfly/widgets/bars.dart';
@@ -82,6 +83,11 @@ class ProjectPage extends StatefulWidget {
   /// opened next.
   static void openAt(String path, String page) =>
       _wantedPages[_cleanPath(path)] = page;
+
+  static final _wantedCards = <String>{};
+
+  /// Lets the note at [path] start with its flashcards when it is opened next.
+  static void learnFrom(String path) => _wantedCards.add(_cleanPath(path));
 
   final bool absolute;
   final bool isNewDocument;
@@ -767,6 +773,12 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (isCurrentLoad()) {
           _runtime?.editorController.focusNode.requestFocus();
+          final path = ProjectPage._cleanPath(widget.location?.path ?? '');
+          if (ProjectPage._wantedCards.remove(path)) {
+            if (_runtime?.bloc case final bloc?) {
+              unawaited(showFlashcards(context, bloc));
+            }
+          }
           if (swampTokenStorageFailed) {
             ScaffoldMessenger.of(context).showSnackBar(
               SnackBar(

@@ -1,3 +1,4 @@
+import 'package:butterfly/dialogs/page_templates.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/cubits/settings.dart';
@@ -106,10 +107,14 @@ class PageBar extends StatelessWidget {
                         ? () => go(index + 1)
                         : null,
                   ),
-                  IconButton(
-                    tooltip: 'Neue Seite dahinter',
-                    icon: const PhosphorIcon(PhosphorIconsLight.filePlus),
-                    onPressed: () => addSheet(context, index: index + 1),
+                  GestureDetector(
+                    onSecondaryTap: () => showPageTemplates(context),
+                    child: IconButton(
+                      tooltip: 'Neue Seite dahinter',
+                      icon: const PhosphorIcon(PhosphorIconsLight.filePlus),
+                      onPressed: () => addSheet(context, index: index + 1),
+                      onLongPress: () => showPageTemplates(context),
+                    ),
                   ),
                 ],
               ),

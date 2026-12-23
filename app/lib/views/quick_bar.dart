@@ -67,6 +67,7 @@ Future<void> keepTool(BuildContext context, Tool tool) async {
   }
   messenger?.showSnackBar(
     SnackBar(
+      persist: false,
       content: Text(
         full
             ? 'In die Favoritenleiste passen ${QuickButton.maxCount} Knöpfe.'

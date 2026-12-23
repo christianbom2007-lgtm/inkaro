@@ -9,7 +9,12 @@ enum DisplayIcons {
   highlighterCircle(
     PhosphorIconsLight.highlighterCircle,
     PhosphorIconsFill.highlighterCircle,
-  );
+  ),
+  scribble(PhosphorIconsLight.scribbleLoop, PhosphorIconsFill.scribbleLoop),
+  crayon(PhosphorIconsLight.pencilLine, PhosphorIconsFill.pencilLine),
+  paintBrush(PhosphorIconsLight.paintBrush, PhosphorIconsFill.paintBrush),
+  drop(PhosphorIconsLight.drop, PhosphorIconsFill.drop),
+  sprayBottle(PhosphorIconsLight.sprayBottle, PhosphorIconsFill.sprayBottle);
 
   final PhosphorIconData lightIcon;
   final PhosphorIconData fillIcon;
@@ -46,6 +51,11 @@ enum DisplayIcons {
         DisplayIcons.pencilSimple,
         DisplayIcons.penNib,
         DisplayIcons.highlighterCircle,
+        DisplayIcons.paintBrush,
+        DisplayIcons.crayon,
+        DisplayIcons.scribble,
+        DisplayIcons.drop,
+        DisplayIcons.sprayBottle,
       ],
       _ => const [],
     };

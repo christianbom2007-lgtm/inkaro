@@ -31,6 +31,7 @@ List<List<PathPoint>>? cutPenPointsForEraser(
       start.x + (end.x - start.x) * t,
       start.y + (end.y - start.y) * t,
       start.pressure + (end.pressure - start.pressure) * t,
+      start.tilt,
     );
   }
 

@@ -86,7 +86,9 @@ Color resolveRulerForegroundColor(RulerTool ruler, Color background) {
   return blackContrast >= whiteContrast ? Colors.black : Colors.white;
 }
 
-class RulerHandler extends Handler<RulerTool> with PointerManipulationHandler {
+class RulerHandler extends Handler<RulerTool>
+    with PointerManipulationHandler
+    implements PushableHandler {
   Offset _position = .zero;
   double _rotation = 0;
   bool _snapRotation = false;
@@ -160,12 +162,14 @@ class RulerHandler extends Handler<RulerTool> with PointerManipulationHandler {
     context.refresh();
   }
 
+  @override
   void beginTransform(Offset pointer) {
     _previousGestureRotation = 0;
     _transformStartPosition = _position;
     _transformStartPointer = pointer;
   }
 
+  @override
   void endTransform() {
     _previousGestureRotation = 0;
   }
@@ -173,6 +177,7 @@ class RulerHandler extends Handler<RulerTool> with PointerManipulationHandler {
   Offset _getDragPosition(Offset pointer) =>
       _transformStartPosition + pointer - _transformStartPointer;
 
+  @override
   void transformWithScaleUpdate(
     EventContext context,
     ScaleUpdateDetails details,
@@ -184,6 +189,7 @@ class RulerHandler extends Handler<RulerTool> with PointerManipulationHandler {
     transform(context, rotation: deltaRotation);
   }
 
+  @override
   void transformWithPointerMove(EventContext context, PointerMoveEvent event) {
     if ((event.buttons & kSecondaryMouseButton) != 0) {
       final rulerCenter = getRect(context.viewportSize).center;
@@ -272,13 +278,15 @@ class RulerHandler extends Handler<RulerTool> with PointerManipulationHandler {
         .firstWhereOrNull((e) => e.isPointerInside(position, viewportSize));
   }
 
-  static RulerHandler? getInteractiveRuler(
+  static PushableHandler? getInteractiveRuler(
     ToolRuntimeState index,
     Handler handler,
     Offset position,
     Size viewportSize, {
     bool finger = false,
   }) {
+    // The handles of a guide are small and only there to be dragged.
+    if (GuideHandler.touched(index, position) case final guide?) return guide;
     // While the pen writes, fingers move the ruler.
     if (!finger &&
         handler is! SelectHandler &&

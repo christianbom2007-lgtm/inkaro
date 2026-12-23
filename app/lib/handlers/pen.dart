@@ -19,6 +19,23 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
   Offset? lastPosit;
   Offset? localPos;
 
+  /// Where the calmed line is, while the pen may already be further.
+  final Map<int, Offset> _calm = {};
+
+  /// Where a guide for symmetry repeats what is drawn.
+  List<Mapping> _copies = const [];
+
+  List<PenElement> _copiesOf(PenElement element) => [
+    for (final copy in _copies)
+      element.copyWith(
+        id: createUniqueId(),
+        points: [
+          for (final point in element.points)
+            point.moved(copy(point.toOffset())),
+        ],
+      ),
+  ];
+
   final _scribble = ScribbleDetector();
   int? _scribblePointer;
   int _scribbleChecked = 0;
@@ -55,7 +72,13 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
             ),
           ),
         ),
-    ...[...elements.values, ..._submittedElements]
+    ...[
+          for (final element in elements.values) ...[
+            element,
+            ..._copiesOf(element),
+          ],
+          ..._submittedElements,
+        ]
         .map(
           (e) => e.points.length > 1
               ? PenRenderer(e.copyWith(id: createUniqueId()))
@@ -73,6 +96,7 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
     elements.clear();
     _elementPoints.clear();
     lastPosition.clear();
+    _calm.clear();
     points.clear();
     lastPosit = null;
     _resetScribble();
@@ -84,6 +108,7 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
     if (elements.remove(event.pointer) == null) return;
     _elementPoints.remove(event.pointer);
     lastPosition.remove(event.pointer);
+    _calm.remove(event.pointer);
     if (elements.isEmpty) {
       isDrawing = false;
       _positionCheckTimer?.cancel();
@@ -108,6 +133,7 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
       context.viewportSize,
       getPressureOfEvent(event),
       event.kind,
+      tilt: getTiltOfEvent(event),
       refresh: false,
     );
     lastPosition.remove(event.pointer);
@@ -209,6 +235,7 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
               : element.copyWith(points: List<PathPoint>.of(points));
         })
         .nonNulls
+        .expand((element) => [element, ..._copiesOf(element)])
         .toList();
     if (elements.isEmpty) return;
     _submittedElements.addAll(elements);
@@ -279,7 +306,21 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
     PointerDeviceKind kind, {
     bool refresh = true,
     bool shouldCreate = false,
+    double tilt = 0,
   }) {
+    if (data.steadiness > 0) {
+      // Lifting the pen lets the line catch up with it.
+      final before = shouldCreate || !refresh ? null : _calm[pointer];
+      if (before != null) {
+        localPos = Offset.lerp(
+          before,
+          localPos,
+          1 - pow(data.steadiness.clamp(0, 1), .4) * .94,
+        )!;
+      }
+      _calm[pointer] = localPos;
+      if (!refresh) _calm.remove(pointer);
+    }
     final bloc = context.read<DocumentBloc>();
     final editorController = context.read<EditorController>();
     final transform = context.read<TransformCubit>().state;
@@ -307,7 +348,12 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
     final createNew = !elements.containsKey(pointer);
     if (createNew && !shouldCreate) return;
     final element = elements[pointer];
-    final point = PathPoint.fromPoint(globalPos.toPoint(), pressure);
+    final point = PathPoint(
+      globalPos.dx,
+      globalPos.dy,
+      pressure,
+      data.property.tip == null || tilt == 0 ? null : tilt,
+    );
     if (element != null) {
       final points = _elementPoints[pointer] ?? element.points.toList();
       points.add(point);
@@ -348,6 +394,9 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
       return;
     }
     isDrawing = true;
+    if (elements.isEmpty) {
+      _copies = GuideHandler.of(cubit.toolCubit.state)?.copies ?? const [];
+    }
     elements.remove(event.pointer);
     _elementPoints.remove(event.pointer);
     _resetScribble();
@@ -368,6 +417,7 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
       context.viewportSize,
       getPressureOfEvent(event),
       event.kind,
+      tilt: getTiltOfEvent(event),
       shouldCreate: true,
     );
   }
@@ -402,6 +452,7 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
       context.viewportSize,
       getPressureOfEvent(event),
       event.kind,
+      tilt: getTiltOfEvent(event),
     );
     points.add(event.localPosition);
   }
@@ -437,6 +488,31 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
   );
   double _shapeZoom = 1;
 
+  /// A line is repeated by its ends, a circle by its middle.
+  static ShapeElement _copyOfShape(
+    ShapeElement shape,
+    Mapping copy,
+    double turned,
+  ) {
+    final first = shape.firstPosition.toOffset().rotate(.zero, -turned);
+    final second = shape.secondPosition.toOffset().rotate(.zero, -turned);
+    if (shape.property.shape is LineShape) {
+      return shape.copyWith(
+        id: createUniqueId(),
+        firstPosition: copy(first).toPoint(),
+        secondPosition: copy(second).toPoint(),
+      );
+    }
+    final centre = copy((first + second) / 2);
+    final radius =
+        (shape.secondPosition.toOffset() - shape.firstPosition.toOffset()) / 2;
+    return shape.copyWith(
+      id: createUniqueId(),
+      firstPosition: (centre - radius).toPoint(),
+      secondPosition: (centre + radius).toPoint(),
+    );
+  }
+
   // Detects shapes and draws them
   void _tickShapeDetection(
     int pointer,
@@ -444,6 +520,8 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
     Offset localPosition,
   ) {
     if (!data.shapeDetectionEnabled || _scribbled.isNotEmpty) return;
+    final guide = GuideHandler.of(context.getToolState());
+    if (guide?.leads ?? false) return;
     final element = elements[pointer];
     if (element == null || points.length < 2) {
       return;
@@ -467,7 +545,11 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
     final state = context.getState();
     final currentCollection = state!.currentCollection;
 
-    if (recognized == null) {
+    if (recognized == null) return;
+    // Only these look the same wherever they are repeated.
+    if (_copies.isNotEmpty &&
+        recognized.name != .line &&
+        recognized.name != .circle) {
       return;
     }
     PadElement? shapeElement;
@@ -598,7 +680,12 @@ class PenHandler extends Handler<PenTool> with ColoredHandler {
       // Add element on document
       context.getDocumentBloc().add(
         ElementsCreated(
-          [orientCreatedElement(shapeElement, transform.rotation)],
+          [
+            orientCreatedElement(shapeElement, transform.rotation),
+            if (shapeElement is ShapeElement)
+              for (final copy in _copies)
+                _copyOfShape(shapeElement, copy, transform.rotation),
+          ],
           pageName: context.getState()?.pageName,
           layer: context.getState()?.currentLayer,
         ),

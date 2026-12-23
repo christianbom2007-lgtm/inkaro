@@ -70,8 +70,7 @@ final _personalizationSettingsPage = SettingsLeapPage<ButterflySettings>(
             SettingsLeapOption(
               id: 'system',
               value: '',
-              displayName: (context) =>
-                  AppLocalizations.of(context).systemLocale,
+              displayName: (_) => _standardLocale,
             ),
             for (final locale in getLocales())
               SettingsLeapOption(
@@ -197,7 +196,10 @@ final _personalizationSettingsPage = SettingsLeapPage<ButterflySettings>(
 
 String _localeName(BuildContext context, String locale) => locale.isNotEmpty
     ? LocaleNames.of(context)?.nameOf(locale.replaceAll('-', '_')) ?? locale
-    : AppLocalizations.of(context).systemLocale;
+    : _standardLocale;
+
+/// Many texts of the app only exist in German so far.
+const _standardLocale = 'Deutsch (Standard)';
 
 class _LookSetting extends StatelessWidget {
   final ButterflySettings state;

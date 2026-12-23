@@ -16,6 +16,7 @@ _PathPoint _$PathPointFromJson(Map json) => _PathPoint(
   (json['x'] as num).toDouble(),
   (json['y'] as num).toDouble(),
   (json['pressure'] as num?)?.toDouble() ?? 1,
+  (json['tilt'] as num?)?.toDouble(),
 );
 
 Map<String, dynamic> _$PathPointToJson(_PathPoint instance) =>
@@ -23,6 +24,7 @@ Map<String, dynamic> _$PathPointToJson(_PathPoint instance) =>
       'x': instance.x,
       'y': instance.y,
       'pressure': instance.pressure,
+      'tilt': ?instance.tilt,
     };
 
 _PolygonPoint _$PolygonPointFromJson(Map json) => _PolygonPoint(

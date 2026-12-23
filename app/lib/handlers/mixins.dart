@@ -357,6 +357,7 @@ mixin PointerManipulationHandler<T> on Handler<T> {
         .whereType<PointerManipulationHandler>()
         .fold(position, (pos, handler) {
           if (handler is RulerHandler) handler.follow(strokeGoesOn);
+          if (handler is GuideHandler) handler.follow(strokeGoesOn);
           return handler.getPointerPosition(pos, viewportSize, transform);
         });
   }

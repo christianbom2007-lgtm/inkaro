@@ -126,6 +126,146 @@ class _StrokeSamplePainter extends CustomPainter {
       old.style != style || old.color != color;
 }
 
+/// What the pen draws with, how it reacts and how it looks then.
+class _BrushWorkshop extends StatelessWidget {
+  final PenTool tool;
+  final ValueChanged<PenTool Function(PenTool)> onChanged;
+  const _BrushWorkshop(this.tool, this.onChanged);
+
+  static const _tips = <(BrushKind?, String, IconData)>[
+    (null, 'Tinte', PhosphorIconsLight.pen),
+    (.pencil, 'Bleistift', PhosphorIconsLight.pencil),
+    (.charcoal, 'Kohle', PhosphorIconsLight.scribbleLoop),
+    (.chalk, 'Kreide', PhosphorIconsLight.pencilLine),
+    (.watercolor, 'Aquarell', PhosphorIconsLight.drop),
+    (.airbrush, 'Airbrush', PhosphorIconsLight.sprayBottle),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final property = tool.property;
+    final tip = property.tip;
+    void change(PenProperty Function(PenProperty) change) =>
+        onChanged((e) => e.copyWith(property: change(e.property)));
+    Widget slider(
+      String title,
+      double value,
+      double standard,
+      ValueChanged<double> onChanged,
+    ) => ExactSlider(
+      header: Text(title),
+      value: value,
+      min: 0,
+      max: 1,
+      sliderStep: .1,
+      defaultValue: standard,
+      onChangeEnd: onChanged,
+    );
+    Widget tipSlider(
+      String title,
+      double value,
+      double standard,
+      BrushTip Function(BrushTip tip, double value) set,
+    ) => slider(
+      title,
+      value,
+      standard,
+      (value) =>
+          change((e) => e.copyWith(tip: set(e.tip ?? const BrushTip(), value))),
+    );
+    return ExpansionTile(
+      key: ValueKey(('brush', tool.id)),
+      initiallyExpanded: isBrush(tool),
+      leading: const PhosphorIcon(PhosphorIconsLight.paintBrush),
+      title: const Text('Zeichnen'),
+      subtitle: const Text('Spitze, ruhige Hand und auslaufende Enden'),
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: ColorScheme.of(context).surfaceContainerHighest,
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: BrushSample(
+              property,
+              color: ColorScheme.of(context).onSurface
+                  .withValues(alpha: property.paint.previewColor.a / 255),
+            ),
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final (kind, name, icon) in _tips)
+                ChoiceChip(
+                  avatar: PhosphorIcon(icon),
+                  label: Text(name),
+                  showCheckmark: false,
+                  selected: tip?.kind == kind,
+                  onSelected: (_) => change(
+                    (e) => e.copyWith(
+                      tip: kind == null
+                          ? null
+                          : (e.tip ?? const BrushTip()).copyWith(kind: kind),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        if (tip != null) ...[
+          if (tip.kind != BrushKind.airbrush)
+            tipSlider(
+              'Papierstruktur',
+              tip.grain,
+              .45,
+              (tip, value) => tip.copyWith(grain: value),
+            ),
+          tipSlider(
+            'Weicher Rand',
+            tip.softness,
+            .4,
+            (tip, value) => tip.copyWith(softness: value),
+          ),
+          tipSlider(
+            tip.kind == BrushKind.watercolor
+                ? 'Mehr Wasser'
+                : 'Druck macht dunkler',
+            tip.flow,
+            .6,
+            (tip, value) => tip.copyWith(flow: value),
+          ),
+          if (tip.kind != BrushKind.watercolor)
+            tipSlider(
+              'Geneigt zeichnet breiter',
+              tip.tilt,
+              .5,
+              (tip, value) => tip.copyWith(tilt: value),
+            ),
+        ],
+        slider(
+          'Auslaufende Enden',
+          property.taper ?? 0,
+          0,
+          (value) =>
+              change((e) => e.copyWith(taper: value == 0 ? null : value)),
+        ),
+        slider(
+          'Ruhige Hand',
+          tool.steadiness,
+          0,
+          (value) => onChanged((e) => e.copyWith(steadiness: value)),
+        ),
+      ],
+    );
+  }
+}
+
 class PenToolSelection extends ToolSelection<PenTool> {
   final _propertySelection = PenPropertySelection();
 
@@ -199,6 +339,10 @@ class PenToolSelection extends ToolSelection<PenTool> {
       _ShapeDetectionView(selected: selected, update: update),
       const SizedBox(height: 16),
       ..._propertySelection.build(context, property, updateProperty),
+      _BrushWorkshop(
+        selected.first,
+        (change) => update(context, selected.map(change).toList()),
+      ),
     ];
   }
 

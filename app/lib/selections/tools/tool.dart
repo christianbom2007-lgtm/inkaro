@@ -25,6 +25,7 @@ class ToolSelection<T extends Tool> extends Selection<T> {
     SecretTool e => SecretToolSelection([e]),
     MindmapTool e => MindmapToolSelection([e]),
     DiagramTool e => DiagramToolSelection([e]),
+    GuideTool e => GuideToolSelection([e]),
     _ => ToolSelection<T>([selected]),
   } as ToolSelection<T>;
 

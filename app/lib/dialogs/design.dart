@@ -368,6 +368,7 @@ class _OfferDialog extends StatelessWidget {
             await cubit.applyDesign(design);
             messenger?.showSnackBar(
               SnackBar(
+                persist: false,
                 content: Text('Design „${design.name}“ ist aktiv.'),
                 action: SnackBarAction(
                   label: 'Rückgängig',

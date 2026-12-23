@@ -25,6 +25,7 @@ import 'package:butterfly/services/google_mirror.dart';
 import 'package:butterfly/services/google_tasks.dart';
 import 'package:butterfly/services/weather.dart';
 import 'package:butterfly/services/other_calendars.dart';
+import 'package:butterfly/services/day_log.dart';
 import 'package:butterfly/services/own_events.dart';
 import 'package:butterfly/services/own_tasks.dart';
 import 'package:butterfly/services/pdf_copies.dart';
@@ -414,7 +415,9 @@ class ButterflyApp extends StatelessWidget {
           previous.glassStrength != current.glassStrength,
       builder: (context, state) => MaterialApp.router(
         debugShowCheckedModeBanner: debugShowCheckedModeBanner,
-        locale: state.locale,
+        // Much of the app is only there in German. Without a choice a mix of
+        // two languages would show.
+        locale: state.locale ?? const Locale('de'),
         title: applicationName,
         restorationScopeId: 'app',
         routeInformationProvider: _router.routeInformationProvider,
@@ -458,6 +461,10 @@ class ButterflyApp extends StatelessWidget {
               BlocProvider(
                 create: (context) =>
                     OwnEvents()..start(context.read<DriveSync>().filesChanged),
+              ),
+              BlocProvider(
+                create: (context) =>
+                    DayLog()..start(context.read<DriveSync>().filesChanged),
               ),
               BlocProvider(
                 lazy: false,

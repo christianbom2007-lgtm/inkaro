@@ -1,3 +1,4 @@
+import 'package:butterfly/services/card_index.dart';
 import 'package:butterfly/dialogs/paper.dart';
 import 'package:butterfly/dialogs/cover.dart';
 import 'package:butterfly/services/note_cover.dart';
@@ -35,6 +36,7 @@ import 'package:butterfly/services/favorites.dart';
 import 'package:butterfly/services/import.dart';
 import 'package:butterfly/services/logger.dart';
 import 'package:butterfly/services/google_tasks.dart';
+import 'package:butterfly/services/day_log.dart';
 import 'package:butterfly/services/own_events.dart';
 import 'package:butterfly/services/own_tasks.dart';
 import 'package:butterfly/views/home/calendar.dart';
@@ -195,6 +197,12 @@ class NotesHomeState extends State<NotesHome> {
   final _infos = <String, Future<_Info>>{};
   final _highlighted = <String, Future<bool>>{};
   final _starOf = <String, Future<NoteStar>>{};
+  final _cardIndex = CardIndex();
+  static final _noneLearned = Future.value(const <LearnedNote>[]);
+  List<FileSystemFile<NoteFile>>? _learnedFiles;
+  Future<List<LearnedNote>> _learned = _noneLearned;
+  List<FileSystemFile<NoteFile>>? _sheetFiles;
+  Future<Set<String>> _sheets = Future.value(const {});
   List<FileSystemFile<NoteFile>>? _starFiles;
   Future<List<NoteStar>> _stars = Future.value(const []);
 
@@ -275,7 +283,8 @@ class NotesHomeState extends State<NotesHome> {
             folders.add(asset);
             collect(asset);
           } else if (asset is FileSystemFile<NoteFile> &&
-              !OwnEvents.isOurFile(asset.path)) {
+              !OwnEvents.isOurFile(asset.path) &&
+              !DayLog.isOurFile(asset.path)) {
             files.add(asset);
           }
         }
@@ -396,6 +405,59 @@ class NotesHomeState extends State<NotesHome> {
     }
     return _stars;
   }
+
+  /// The notebooks with cards. Those on a server are left alone, reading them
+  /// all would take long.
+  Future<List<LearnedNote>> _readLearned() {
+    if (widget.remote != null) return _noneLearned;
+    if (!identical(_learnedFiles, _files)) {
+      _learnedFiles = _files;
+      final files = {for (final file in _files) file.path: file};
+      _learned = _cardIndex.read(
+        [for (final e in _files) (path: e.path, version: _keyOf(e))],
+        (path) => _read(
+          files[path]!,
+          const <int>[],
+          (note) => _aside((note.data, null), readDueDays),
+        ),
+      );
+    }
+    return _learned;
+  }
+
+  bool get _showsDiary =>
+      DayPart.plan(context.read<SettingsCubit>().state.kit)
+          .any((e) => e.$1 == DayPart.diary && e.$2);
+
+  /// Which days have a page of their own.
+  Future<Set<String>> _readSheets() {
+    if (!identical(_sheetFiles, _files)) {
+      _sheetFiles = _files;
+      final file = _files
+          .where((e) => _clean(e.path) == '$dayNote.bfly')
+          .firstOrNull;
+      _sheets = file == null
+          ? Future.value(const {})
+          : _read(
+              file,
+              const <String>{},
+              (note) async => {...?note.load()?.getPages()},
+            );
+    }
+    return _sheets;
+  }
+
+  Future<void> _openOldSheet(DateTime day) => _perform(() async {
+    ProjectPage.openAt('$dayNote.bfly', dayName(day));
+    await openFile(
+      context,
+      false,
+      AssetLocation(
+        remote: widget.remote?.identifier ?? '',
+        path: '$dayNote.bfly',
+      ),
+    );
+  }, 'Die Seite konnte nicht geöffnet werden');
 
   /// Finds the page again that a sheet of paper was printed from.
   Future<void> _openPrinted() async {
@@ -1715,6 +1777,20 @@ class NotesHomeState extends State<NotesHome> {
                                           for (final file in _latest(6))
                                             _card(file),
                                         ],
+                                        sheets: _showsDiary
+                                            ? _readSheets()
+                                            : null,
+                                        onOldSheet: _openOldSheet,
+                                        learned: _readLearned(),
+                                        onLearn: (path) async {
+                                          ProjectPage.learnFrom(path);
+                                          await openFile(
+                                            context,
+                                            false,
+                                            AssetLocation.local(path),
+                                          );
+                                          if (mounted) await reload();
+                                        },
                                         favorites: [
                                           for (final file in _starred())
                                             _card(file),

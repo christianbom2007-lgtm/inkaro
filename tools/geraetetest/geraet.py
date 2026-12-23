@@ -94,7 +94,10 @@ def labels():
 
 def tap(label, exact=False, wait=2.0, tries=4, quiet=False):
     for _ in range(tries):
-        hits = [n for n in nodes() if (n[0] == label if exact else n[0].startswith(label))]
+        found = nodes()
+        # Flutter fasst nebeneinander stehende Texte zu einem Namen zusammen.
+        hits = [n for n in found if n[0] == label or not exact and n[0].startswith(label)]
+        hits = hits or [n for n in found if label in n[0].split('\n')]
         if hits:
             x, y = min(hits, key=lambda n: (n[2][2] - n[2][0]) * (n[2][3] - n[2][1]))[1]
             sh(f'input tap {x} {y}')

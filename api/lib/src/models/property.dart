@@ -144,6 +144,33 @@ class const ElementGradientStop({
   Map<String, dynamic> toJson() => _$ElementGradientStopToJson(this);
 }
 
+enum BrushKind { pencil, charcoal, chalk, watercolor, airbrush }
+
+/// The tip of a brush for drawing.
+@freezed
+abstract class BrushTip with _$BrushTip {
+  const factory BrushTip({
+    @JsonKey(unknownEnumValue: BrushKind.pencil)
+    @Default(BrushKind.pencil)
+    BrushKind kind,
+
+    /// How much of the paper shows through.
+    @Default(.5) double grain,
+
+    /// How soft the edge is.
+    @Default(.3) double softness,
+
+    /// How much pressing harder makes it darker.
+    @Default(.6) double flow,
+
+    /// How much a tilted pen draws wider.
+    @Default(.5) double tilt,
+  }) = _BrushTip;
+
+  factory BrushTip.fromJson(Map<String, dynamic> json) =>
+      _$BrushTipFromJson(json);
+}
+
 @freezed
 sealed class Property with _$Property {
   @Implements<PathProperty>()
@@ -160,6 +187,12 @@ sealed class Property with _$Property {
     /// How much the line looks written with a broad nib: thin to the upper
     /// right, wide downwards, with thin ends. From 0 to 1, null if never set.
     @JsonKey(includeIfNull: false) double? nib,
+
+    /// What the stroke is drawn with. Null is ink, as for writing.
+    @JsonKey(includeIfNull: false) BrushTip? tip,
+
+    /// How far the stroke gets thin at its ends, from 0 to 1.
+    @JsonKey(includeIfNull: false) double? taper,
   }) = PenProperty;
 
   const factory Property.shape({

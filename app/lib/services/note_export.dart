@@ -12,6 +12,8 @@ import 'package:butterfly/renderers/renderer.dart';
 import 'package:butterfly/services/asset.dart';
 import 'package:butterfly/services/logger.dart';
 import 'package:butterfly/view_painter.dart';
+import 'package:butterfly/services/terms.dart';
+import 'package:butterfly/views/note_links.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
@@ -59,6 +61,10 @@ Future<ui.Image> drawPage(
   required double Function(ui.Rect bounds) scaleFor,
   Set<String> invisibleLayers = const {},
   DocumentInfo? info,
+  ui.Rect? part,
+
+  /// Draws only what these elements cover, and a little around them.
+  bool Function(PadElement element)? around,
 }) async {
   final assets = AssetService();
   final transform = TransformCubit(1);
@@ -75,7 +81,15 @@ Future<ui.Image> drawPage(
     final sheet = isPaper(page.backgrounds) || page.areas.length == 1
         ? page.areas.firstOrNull
         : null;
-    ui.Rect? bounds = sheet?.rect;
+    ui.Rect? bounds = part ?? sheet?.rect;
+    if (around != null) {
+      ui.Rect? found;
+      for (final renderer in viewport.unbakedElements) {
+        final rect = around(renderer.element) ? renderer.expandedRect : null;
+        if (rect != null) found = found?.expandToInclude(rect) ?? rect;
+      }
+      bounds = found?.inflate(24) ?? bounds;
+    }
     if (bounds == null) {
       for (final renderer in viewport.unbakedElements) {
         final rect = renderer.expandedRect;
@@ -226,19 +240,43 @@ String _lookOf(NoteData note, String id, double quality) {
 }
 
 /// Everything that was typed, page by page.
+/// A link to another notebook or a term becomes one in Obsidian.
+String _withLink(TextElement element) {
+  final typed = element.area.paragraph.text;
+  final path = noteLinkOf(element);
+  if (path == null) return typed;
+  final note = path.replaceFirst(RegExp(r'\.bfly$'), '');
+  // These signs would end the link early.
+  if (RegExp(r'[\[\]|#^]').hasMatch(note)) return typed;
+  final term = element.extra[termLinkKey];
+  return term is String && term.isNotEmpty
+      ? '[[Inkaro/$note#${cleanTerm(term)}|${cleanTerm(term)}]]'
+      : '[[Inkaro/$note|${note.split('/').last}]]';
+}
+
+/// Terms are headings, so that others can link to them.
+String _withTerm(PadElement element, String typed, Set<String> named) {
+  final term = termOf(element);
+  if (term == null || !named.add(term)) return typed;
+  return '### ${cleanTerm(term)}\n\n$typed'.trim();
+}
+
+/// What was typed on the pages, for Obsidian.
 List<(String, String)> typedText(NoteData note) => [
   for (final (name, id) in note.getPagesWithNames())
     (
       name,
       [
-        for (final element in note.getPage(id)?.content ?? const <PadElement>[])
-          switch (element) {
-            TextElement e => e.area.paragraph.text,
-            MarkdownElement e => e.text,
-            MindmapElement e => e.root.toOutline(),
-            DiagramElement e => e.content.toOutline(),
-            _ => '',
-          },
+        for (final named in [<String>{}])
+          for (final element
+              in note.getPage(id)?.content ?? const <PadElement>[])
+            _withTerm(element, switch (element) {
+              TextElement e => _withLink(e),
+              MarkdownElement e => e.text,
+              MindmapElement e => e.root.toOutline(),
+              DiagramElement e => e.content.toOutline(),
+              _ => '',
+            }, named),
       ].where((e) => e.trim().isNotEmpty).join('\n\n'),
     ),
 ];

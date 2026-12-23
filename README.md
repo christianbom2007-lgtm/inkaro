@@ -65,6 +65,7 @@ Wer den Stift am Ende eines Strichs kurz still hält, bekommt eine gerade Linie 
 ![Aus freihändigen Strichen werden Linie, Kreis und Dreieck](docs/bilder/clip-formen.webp)
 
 - A3-Papier mit Rand als Standard, dazu viele andere Papiere und Whiteboards ohne Rand
+- Eigene Seiten als Vorlage speichern und wiederverwenden
 - Alle Blätter eines Notizbuchs laufen durchgehend von oben nach unten
 - Gestrichelte und gepunktete Linien, gefüllte Formen, Lineal und Geodreieck
 - Getippter Text genau auf den Linien des Papiers
@@ -72,6 +73,12 @@ Wer den Stift am Ende eines Strichs kurz still hält, bekommt eine gerade Linie 
 ### Lernen und Rechnen
 
 ![Geodreieck und wissenschaftlicher Taschenrechner](docs/bilder/clip-geodreieck.webp)
+
+- Karteikarten aus Klebeband und aus allem, was sich auswählen lässt, mit Wiederholung nach Abstand und den fälligen Karten auf der Tagesseite
+- Funktionen eintippen und als Schaubild auf das Blatt legen, mit Nullstellen und Extrempunkten
+- Kleine Programme in Python oder JavaScript schreiben, ausführen und mit ihrer Ausgabe auf das Blatt legen. Sie laufen in einem eigenen, abgeschotteten Interpreter ohne Zugriff auf Dateien und Internet, und nur auf Knopfdruck
+- Begriffe einmal erklären und von jeder Stelle aus nachschlagen
+- Vortragsansicht: Der zweite Bildschirm zeigt die Seite, das eigene Gerät Notizen, Uhr und nächste Seite
 
 Klebeband verdeckt die Antwort, bis man darauf tippt:
 
@@ -100,6 +107,7 @@ Mindmaps, ER-Modelle und Tabellen lassen sich mit der Schrift zusammen verschieb
 - Das Wetter ist der Durchschnitt aus vier Wetterdiensten. Sind sie sich uneins, steht es dabei
 - Eigene Aufgabenliste, auch mit Google Tasks und Aufgaben aus Obsidian
 - Sechs Widgets für den Android-Startbildschirm: Aufgaben, Kalender, Monat, Tage bis zur nächsten Klausur, Schnellstart und zuletzt geöffnete Notizbücher
+- Gewohnheiten zum Abhaken und ein Tagebuch, beides auf Wunsch auf der Tagesseite
 - Landkarte aller Notizen und ihrer Verknüpfungen
 
 ### Sicher und überall

@@ -1,11 +1,14 @@
 import 'dart:async';
 import 'dart:math';
 
+import 'package:butterfly/services/card_index.dart';
+import 'package:butterfly/views/home/cards.dart';
 import 'package:butterfly/dialogs/calendars.dart';
 import 'package:butterfly/dialogs/sidebar.dart';
 import 'package:butterfly/models/kit.dart';
 import 'package:butterfly/models/order.dart';
 import 'package:butterfly/views/home/deadlines.dart';
+import 'package:butterfly/views/home/diary.dart';
 import 'package:butterfly/services/all_events.dart';
 import 'package:butterfly/services/own_events.dart';
 import 'package:butterfly/views/home/calendar.dart';
@@ -72,7 +75,10 @@ enum DayPart {
   tasks('Aufgaben', PhosphorIconsLight.checkSquare),
   recent('Weiterschreiben', PhosphorIconsLight.clockCounterClockwise),
   deadlines('Fristen', PhosphorIconsLight.hourglassMedium),
-  favorites('Favoriten', PhosphorIconsLight.heart);
+  favorites('Favoriten', PhosphorIconsLight.heart),
+  cards('Karteikarten', PhosphorIconsLight.cards),
+  habits('Gewohnheiten', PhosphorIconsLight.listChecks),
+  diary('Tagebuch', PhosphorIconsLight.smiley);
 
   final String label;
   final PhosphorIconData icon;
@@ -81,7 +87,7 @@ enum DayPart {
   static List<(DayPart, bool)> plan(Kit kit) => orderOf(
     kit.dayParts,
     values,
-    hiddenAtFirst: const {deadlines, favorites},
+    hiddenAtFirst: const {deadlines, favorites, habits, diary},
   );
 }
 
@@ -90,6 +96,14 @@ class DayView extends StatefulWidget {
   final VoidCallback onTasks, onSheet;
   final VoidCallback? onCalendar;
   final List<Widget> recent, favorites;
+
+  /// The notebooks somebody learns from, and how to start with one.
+  final Future<List<LearnedNote>>? learned;
+  final ValueChanged<String>? onLearn;
+
+  /// The names of the day pages there are, and how to open an old one.
+  final Future<Set<String>>? sheets;
+  final ValueChanged<DateTime>? onOldSheet;
   final DateTime Function() now;
   const DayView({
     super.key,
@@ -98,6 +112,10 @@ class DayView extends StatefulWidget {
     this.onCalendar,
     this.recent = const [],
     this.favorites = const [],
+    this.learned,
+    this.onLearn,
+    this.sheets,
+    this.onOldSheet,
     this.now = DateTime.now,
   });
 
@@ -112,11 +130,37 @@ class _DayViewState extends State<DayView> with WidgetsBindingObserver {
   /// Days from today, so that the page moves on at midnight.
   int _ahead = 0;
 
+  List<LearnedNote> _learned = const [];
+  Set<String> _sheets = const {};
+
+  Future<void> _readSheets() async {
+    final asked = widget.sheets;
+    final sheets = await asked;
+    if (sheets == null || !mounted || asked != widget.sheets) return;
+    setState(() => _sheets = sheets);
+  }
+
+  Future<void> _readLearned() async {
+    final asked = widget.learned;
+    final notes = await asked;
+    if (notes == null || !mounted || asked != widget.learned) return;
+    setState(() => _learned = notes);
+  }
+
+  @override
+  void didUpdateWidget(DayView old) {
+    super.didUpdateWidget(old);
+    if (old.learned != widget.learned) unawaited(_readLearned());
+    if (old.sheets != widget.sheets) unawaited(_readSheets());
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     _start();
+    unawaited(_readLearned());
+    unawaited(_readSheets());
   }
 
   void _start() {
@@ -200,6 +244,18 @@ class _DayViewState extends State<DayView> with WidgetsBindingObserver {
       widget.favorites,
     ),
     DayPart.deadlines => DeadlinesPanel(today: dayOf(_now)),
+    DayPart.cards when _learned.isNotEmpty => CardsPanel(
+      today: dayOf(_now),
+      notes: _learned,
+      onLearn: (path) => widget.onLearn?.call(path),
+    ),
+    // Nothing can be done tomorrow yet.
+    DayPart.habits => HabitsPanel(day: dayOf(_now)),
+    DayPart.diary => DiaryPanel(
+      day: dayOf(_now),
+      sheets: _sheets,
+      onSheet: widget.onOldSheet,
+    ),
     _ => null,
   };
 

@@ -171,6 +171,7 @@ PenTool _$PenToolFromJson(Map json) => PenTool(
   shapeDetectionEnabled: json['shapeDetectionEnabled'] as bool? ?? false,
   combinePaths: json['combinePaths'] as bool? ?? false,
   fillShapes: json['fillShapes'] as bool? ?? false,
+  steadiness: (json['steadiness'] as num?)?.toDouble() ?? 0,
   property: json['property'] == null
       ? const PenProperty()
       : PenProperty.fromJson(
@@ -188,6 +189,7 @@ Map<String, dynamic> _$PenToolToJson(PenTool instance) => <String, dynamic>{
   'shapeDetectionEnabled': instance.shapeDetectionEnabled,
   'combinePaths': instance.combinePaths,
   'fillShapes': instance.fillShapes,
+  'steadiness': instance.steadiness,
   'property': instance.property.toJson(),
   'type': instance.$type,
 };
@@ -779,4 +781,42 @@ const _$DiagramShapeEnumMap = {
   DiagramShape.multiAttribute: 'multiAttribute',
   DiagramShape.derivedAttribute: 'derivedAttribute',
   DiagramShape.generalization: 'generalization',
+};
+
+GuideTool _$GuideToolFromJson(Map json) => GuideTool(
+  name: json['name'] as String? ?? '',
+  displayIcon: json['displayIcon'] as String? ?? '',
+  id: const IdJsonConverter().fromJson(json['id'] as String?),
+  kind:
+      $enumDecodeNullable(
+        _$GuideKindEnumMap,
+        json['kind'],
+        unknownValue: GuideKind.mirror,
+      ) ??
+      GuideKind.mirror,
+  parts: (json['parts'] as num?)?.toInt() ?? 8,
+  snap: json['snap'] as bool? ?? true,
+  $type: json['type'] as String?,
+);
+
+Map<String, dynamic> _$GuideToolToJson(GuideTool instance) => <String, dynamic>{
+  'name': instance.name,
+  'displayIcon': instance.displayIcon,
+  'id': const IdJsonConverter().toJson(instance.id),
+  'kind': _$GuideKindEnumMap[instance.kind]!,
+  'parts': instance.parts,
+  'snap': instance.snap,
+  'type': instance.$type,
+};
+
+const _$GuideKindEnumMap = {
+  GuideKind.mirror: 'mirror',
+  GuideKind.flip: 'flip',
+  GuideKind.quarters: 'quarters',
+  GuideKind.mandala: 'mandala',
+  GuideKind.onePoint: 'onePoint',
+  GuideKind.twoPoints: 'twoPoints',
+  GuideKind.threePoints: 'threePoints',
+  GuideKind.isometric: 'isometric',
+  GuideKind.ellipse: 'ellipse',
 };

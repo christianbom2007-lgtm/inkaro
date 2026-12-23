@@ -4,6 +4,8 @@ import 'dart:isolate';
 import 'dart:math';
 
 import 'package:bloc_concurrency/bloc_concurrency.dart';
+import 'package:butterfly/models/flashcards.dart';
+import 'package:butterfly/models/talk_notes.dart';
 import 'package:butterfly/bloc/history.dart';
 import 'package:butterfly/helpers/brightness.dart';
 import 'package:butterfly/services/note_cover.dart';
@@ -180,7 +182,51 @@ class DocumentBloc extends HistoryBloc<DocumentEvent, DocumentState> {
   bool _turningPage = false;
 
   @override
-  bool isStep(DocumentState before, DocumentState after) => !_turningPage;
+  bool isStep(DocumentState before, DocumentState after) =>
+      !_turningPage && !_changesExtra;
+
+  bool _changesExtra = false;
+
+  /// How well something is learned already is not forgotten when the last
+  /// stroke is taken back.
+  @override
+  DocumentState restored(DocumentState old) {
+    final now = state;
+    if (old is! DocumentLoadSuccess || now is! DocumentLoadSuccess) return old;
+    if (_talkNotesChanged) old = _withTalkNotes(old, now);
+    final kept = now.info.extra[flashcardsKey];
+    if (identical(kept, old.info.extra[flashcardsKey])) return old;
+    return old.copyWith(
+      info: old.info.copyWith(extra: {...old.info.extra, flashcardsKey: ?kept}),
+    );
+  }
+
+  bool _talkNotesChanged = false;
+
+  /// What the speaker wrote about the pages of [now], put into [old].
+  static DocumentLoadSuccess _withTalkNotes(
+    DocumentLoadSuccess old,
+    DocumentLoadSuccess now,
+  ) {
+    DocumentPage? pageOf(DocumentLoadSuccess state, String name) =>
+        name == state.pageName ? state.page : state.data.getPage(name);
+    for (final name in now.data.getPages(true)) {
+      final before = pageOf(old, name);
+      final notes = talkNotesOf(pageOf(now, name));
+      if (before == null || talkNotesOf(before) == notes) continue;
+      final page = before.copyWith(
+        extra: {
+          for (final MapEntry(:key, :value) in before.extra.entries)
+            if (key != talkNotesKey) key: value,
+          if (notes.isNotEmpty) talkNotesKey: notes,
+        },
+      );
+      old = name == old.pageName
+          ? old.copyWith(page: page)
+          : old.copyWith(data: old.data.setPage(page, name).$1);
+    }
+    return old;
+  }
 
   final _elementEdits = Lock();
   final _historyReloadRunner = CoalescedAsyncRunner(
@@ -902,6 +948,39 @@ class DocumentBloc extends HistoryBloc<DocumentEvent, DocumentState> {
         ),
         unbake: true,
       );
+    });
+    on<NoteExtraChanged>((event, emit) {
+      final current = state;
+      if (current is! DocumentLoadSuccess) return;
+      if (!(embedding?.editable ?? true)) return;
+      if (event.pageName != null) {
+        final onPage = _getPageState(event.pageName);
+        if (onPage == null) return;
+        final extra = {...onPage.page.extra}..remove(event.key);
+        if (event.value case final value?) extra[event.key] = value;
+        _talkNotesChanged |= event.key == talkNotesKey;
+        _changesExtra = true;
+        try {
+          _savePageState(
+            emit,
+            state: onPage.copyWith(page: onPage.page.copyWith(extra: extra)),
+          );
+        } finally {
+          _changesExtra = false;
+        }
+        return;
+      }
+      final extra = {...current.info.extra}..remove(event.key);
+      if (event.value case final value?) extra[event.key] = value;
+      _changesExtra = true;
+      try {
+        _saveState(
+          emit,
+          state: current.copyWith(info: current.info.copyWith(extra: extra)),
+        );
+      } finally {
+        _changesExtra = false;
+      }
     });
     on<ToolCreated>((event, emit) {
       final current = state;

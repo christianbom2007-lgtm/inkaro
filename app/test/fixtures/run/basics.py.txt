@@ -1,0 +1,31 @@
+1-2.5-x-None-True-[1, 'a', (1,), {2: 3}, {1}]!
+3 -4 1 2 -2 0.5 -4.0 1024 0.5 1267650600228229401496703205376 2.5 1e+16 1000000000000000.0 1e-05 0.0001 0.3333333333333333 -0.0
+0.30000000000000004 2 4 2.67 1200 2 -2 inf
+42 3 -3 1000.0 12a 255 False True
+1 [2, 3, 4] 5
+[1, 9, 25, 49, 81] [81, 49, 25, 9, 1] [9, 25] [49, 81] [1, 25, 81]
+[1, 9, 9, 9, 49, 81]
+[9, 9, 9, 49, 81]
+a 1
+b 2
+c 3
+dict_keys(['a', 'b', 'c']) dict_values([1, 2, 3]) dict_items([('a', 1), ('b', 2), ('c', 3)]) True 0 {'a': 2, 'b': 4, 'c': 6}
+(1, 2, (), 3, {}) (1, 3, (4, 5), 6, {'d': 7}) (1, 2, (), 9, {})
+A(3) B! A(3) 5 True 6 s B [A(1), A(3)] A(5) True
+err division by zero
+fin
+'k' KeyError('k')
+list index out of range
+invalid literal for int() with base 10: 'x'
+can only concatenate str (not "int") to str
+[1, 2, 3, 4] 10
+0 1 1 2 3 5 8 13 21 34
+3.14 00042     a|b    |  c  | 1,234,567 25.6% ff 0b11111111 [9, 9, 9, 49, 81] 1e+10 1
+ 3.14 7 x ab   |00042 2 1    2.500|1
+HELLO WORLD hello world hELLO wORLD ['Hello', 'World'] HeLLo WorLd 4 7 3 dlroW olleH *****Hello World***** Hello World True ['a', 'b', '', 'c'] a,b,c x| 00042 True ['a', 'b c']
+else 2
+4
+['c', 'b', 'A'] [('a', 1), ('b', 2)] [(1, 'a'), (2, 'b')] [1, 2, 3] True True 1 1
+{1, 2, 3} {2} {1} True set()
+True False False 0 x 2 True
+ok

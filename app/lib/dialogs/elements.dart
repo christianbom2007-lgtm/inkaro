@@ -1,3 +1,8 @@
+import 'package:butterfly/dialogs/flashcards.dart';
+import 'package:butterfly/dialogs/code.dart';
+import 'package:butterfly/dialogs/graph.dart';
+import 'package:butterfly/dialogs/terms.dart';
+import 'package:butterfly/services/terms.dart';
 import 'package:butterfly/dialogs/area/context.dart';
 import 'package:butterfly/handlers/handler.dart';
 import 'package:butterfly/services/export.dart';
@@ -60,6 +65,26 @@ ContextMenuBuilder buildElementsContextMenu(
           label: AppLocalizations.of(context).paste,
         ),
       ] else ...[
+        if (renderers.length == 1 && graphIn(renderers.first.element) != null)
+          ContextMenuItem(
+            onPressed: () {
+              final root = Navigator.of(context, rootNavigator: true).context;
+              Navigator.of(context).pop(true);
+              showGraphDialog(root, cubit, bloc, renderers.first.element);
+            },
+            icon: const PhosphorIcon(PhosphorIconsLight.function),
+            label: 'Funktion ändern',
+          ),
+        if (renderers.length == 1 && codeIn(renderers.first.element) != null)
+          ContextMenuItem(
+            onPressed: () {
+              final root = Navigator.of(context, rootNavigator: true).context;
+              Navigator.of(context).pop(true);
+              showCodeDialog(root, cubit, bloc, renderers.first.element);
+            },
+            icon: const PhosphorIcon(PhosphorIconsLight.code),
+            label: 'Code ändern und ausführen',
+          ),
         if (renderers.length == 1 && canCrop(renderers.first))
           ContextMenuItem(
             onPressed: () {
@@ -72,6 +97,26 @@ ContextMenuBuilder buildElementsContextMenu(
                 ? 'Zuschneiden'
                 : 'Aus der Seite kopieren',
           ),
+        ContextMenuItem(
+          onPressed: () {
+            final root = Navigator.of(context, rootNavigator: true).context;
+            Navigator.of(context).pop(true);
+            showNewCardDialog(root, bloc, renderers);
+          },
+          icon: const PhosphorIcon(PhosphorIconsLight.cards),
+          label: 'Als Karteikarte',
+        ),
+        ContextMenuItem(
+          onPressed: () {
+            final root = Navigator.of(context, rootNavigator: true).context;
+            Navigator.of(context).pop(true);
+            showNameTerm(root, bloc, renderers);
+          },
+          icon: const PhosphorIcon(PhosphorIconsLight.bookOpen),
+          label: renderers.any((e) => termOf(e.element) != null)
+              ? 'Begriff ändern'
+              : 'Als Begriff merken',
+        ),
         ContextMenuItem(
           onPressed: () {
             Navigator.of(context).pop(true);

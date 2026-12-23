@@ -281,6 +281,9 @@ void main() {
       DayPart.calendar,
       DayPart.recent,
       DayPart.favorites,
+      DayPart.cards,
+      DayPart.habits,
+      DayPart.diary,
     ]);
     await picture(tester, 'tag_geordnet');
     await tester.scrollUntilVisible(

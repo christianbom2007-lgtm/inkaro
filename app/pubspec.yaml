@@ -182,6 +182,11 @@ flutter:
         - asset: fonts/Roboto-Variable.ttf
         - asset: fonts/Roboto-Italic-Variable.ttf
           style: italic
+    - family: RobotoMono
+      fonts:
+        - asset: fonts/RobotoMono-Variable.ttf
+        - asset: fonts/RobotoMono-Bold.ttf
+          weight: 700
     # Copies of Phosphor. Under their own names all symbols stay in the app.
     - family: InkaroSymbolsBold
       fonts:

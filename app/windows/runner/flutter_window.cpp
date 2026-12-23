@@ -44,6 +44,8 @@ bool FlutterWindow::OnCreate() {
   }
   RegisterPlugins(flutter_controller_->engine());
   RegisterWindowChannel();
+  projector_ = std::make_unique<Projector>(
+      flutter_controller_->engine()->messenger(), GetHandle());
   SetChildContent(flutter_controller_->view()->GetNativeWindow());
 
   flutter_controller_->engine()->SetNextFrameCallback([this, maximize]() {
@@ -115,6 +117,7 @@ void FlutterWindow::SavePlacement(HWND window) {
 
 void FlutterWindow::OnDestroy() {
   window_channel_ = nullptr;
+  projector_ = nullptr;
   if (flutter_controller_) {
     flutter_controller_ = nullptr;
   }
@@ -241,6 +244,11 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   }
 
   switch (message) {
+    case WM_DISPLAYCHANGE:
+      if (projector_) {
+        projector_->ScreensChanged();
+      }
+      break;
     case WM_FONTCHANGE:
       if (flutter_controller_) {
         flutter_controller_->engine()->ReloadSystemFonts();

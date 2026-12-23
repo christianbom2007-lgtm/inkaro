@@ -32,10 +32,13 @@ extension PathPointHelper on PathPoint {
   Offset toOffset() => Offset(x, y);
 
   PathPoint scale(double zoom, Offset center) =>
-      .fromPoint(toOffset().scaleFromCenter(zoom, center).toPoint(), pressure);
+      moved(toOffset().scaleFromCenter(zoom, center));
+
+  /// The same touch at another place.
+  PathPoint moved(Offset place) =>
+      PathPoint(place.dx, place.dy, pressure, tilt);
 
   PathPoint rotate(Offset center, double radians) {
-    final rotated = toOffset().rotate(center, radians);
-    return PathPoint(rotated.dx, rotated.dy, pressure);
+    return moved(toOffset().rotate(center, radians));
   }
 }

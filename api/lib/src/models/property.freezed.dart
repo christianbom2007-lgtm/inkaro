@@ -773,6 +773,167 @@ as SRGBColor,
 
 
 
+
+/// @nodoc
+mixin _$BrushTip {
+
+@JsonKey(unknownEnumValue: BrushKind.pencil) BrushKind get kind;/// How much of the paper shows through.
+ double get grain;/// How soft the edge is.
+ double get softness;/// How much pressing harder makes it darker.
+ double get flow;/// How much a tilted pen draws wider.
+ double get tilt;
+/// Create a copy of BrushTip
+/// with the given fields replaced by the non-null parameter values.
+@JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$BrushTipCopyWith<BrushTip> get copyWith => _$BrushTipCopyWithImpl<BrushTip>(this as BrushTip, _$identity);
+
+  /// Serializes this BrushTip to a JSON map.
+  Map<String, dynamic> toJson();
+
+
+@override
+bool operator ==(Object other) {
+  final _this = this as BrushTip;
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is BrushTip&&(identical(other.kind, _this.kind) || other.kind == _this.kind)&&(identical(other.grain, _this.grain) || other.grain == _this.grain)&&(identical(other.softness, _this.softness) || other.softness == _this.softness)&&(identical(other.flow, _this.flow) || other.flow == _this.flow)&&(identical(other.tilt, _this.tilt) || other.tilt == _this.tilt));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+  final _this = this as BrushTip;
+  return Object.hash(runtimeType,_this.kind,_this.grain,_this.softness,_this.flow,_this.tilt);
+}
+
+@override
+String toString() {
+  final _this = this as BrushTip;
+  return 'BrushTip(kind: ${_this.kind}, grain: ${_this.grain}, softness: ${_this.softness}, flow: ${_this.flow}, tilt: ${_this.tilt})';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $BrushTipCopyWith<$Res>  {
+  factory $BrushTipCopyWith(BrushTip value, $Res Function(BrushTip) _then) = _$BrushTipCopyWithImpl;
+@useResult
+$Res call({
+@JsonKey(unknownEnumValue: BrushKind.pencil) BrushKind kind, double grain, double softness, double flow, double tilt
+});
+
+
+
+
+}
+/// @nodoc
+class _$BrushTipCopyWithImpl<$Res>
+    implements $BrushTipCopyWith<$Res> {
+  _$BrushTipCopyWithImpl(this._self, this._then);
+
+  final BrushTip _self;
+  final $Res Function(BrushTip) _then;
+
+/// Create a copy of BrushTip
+/// with the given fields replaced by the non-null parameter values.
+@pragma('vm:prefer-inline') @override $Res call({Object? kind = null,Object? grain = null,Object? softness = null,Object? flow = null,Object? tilt = null,}) {
+  return _then(BrushTip(
+kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
+as BrushKind,grain: null == grain ? _self.grain : grain // ignore: cast_nullable_to_non_nullable
+as double,softness: null == softness ? _self.softness : softness // ignore: cast_nullable_to_non_nullable
+as double,flow: null == flow ? _self.flow : flow // ignore: cast_nullable_to_non_nullable
+as double,tilt: null == tilt ? _self.tilt : tilt // ignore: cast_nullable_to_non_nullable
+as double,
+  ));
+}
+
+}
+
+
+
+/// @nodoc
+@JsonSerializable()
+
+class _BrushTip implements BrushTip {
+  const _BrushTip({@JsonKey(unknownEnumValue: BrushKind.pencil) this.kind = BrushKind.pencil, this.grain = .5, this.softness = .3, this.flow = .6, this.tilt = .5});
+  factory _BrushTip.fromJson(Map<String, dynamic> json) => _$BrushTipFromJson(json);
+
+@override@JsonKey(unknownEnumValue: BrushKind.pencil) final  BrushKind kind;
+/// How much of the paper shows through.
+@override@JsonKey() final  double grain;
+/// How soft the edge is.
+@override@JsonKey() final  double softness;
+/// How much pressing harder makes it darker.
+@override@JsonKey() final  double flow;
+/// How much a tilted pen draws wider.
+@override@JsonKey() final  double tilt;
+
+/// Create a copy of BrushTip
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+_$BrushTipCopyWith<_BrushTip> get copyWith => __$BrushTipCopyWithImpl<_BrushTip>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$BrushTipToJson(this, );
+}
+
+@override
+bool operator ==(Object other) {
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _BrushTip&&(identical(other.kind, kind) || other.kind == kind)&&(identical(other.grain, grain) || other.grain == grain)&&(identical(other.softness, softness) || other.softness == softness)&&(identical(other.flow, flow) || other.flow == flow)&&(identical(other.tilt, tilt) || other.tilt == tilt));
+}
+
+@JsonKey(includeFromJson: false, includeToJson: false)
+@override
+int get hashCode {
+    return Object.hash(runtimeType,kind,grain,softness,flow,tilt);
+}
+
+@override
+String toString() {
+    return 'BrushTip(kind: $kind, grain: $grain, softness: $softness, flow: $flow, tilt: $tilt)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class _$BrushTipCopyWith<$Res> implements $BrushTipCopyWith<$Res> {
+  factory _$BrushTipCopyWith(_BrushTip value, $Res Function(_BrushTip) _then) = __$BrushTipCopyWithImpl;
+@override @useResult
+$Res call({
+@JsonKey(unknownEnumValue: BrushKind.pencil) BrushKind kind, double grain, double softness, double flow, double tilt
+});
+
+
+
+
+}
+/// @nodoc
+class __$BrushTipCopyWithImpl<$Res>
+    implements _$BrushTipCopyWith<$Res> {
+  __$BrushTipCopyWithImpl(this._self, this._then);
+
+  final _BrushTip _self;
+  final $Res Function(_BrushTip) _then;
+
+/// Create a copy of BrushTip
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? kind = null,Object? grain = null,Object? softness = null,Object? flow = null,Object? tilt = null,}) {
+  return _then(_BrushTip(
+kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
+as BrushKind,grain: null == grain ? _self.grain : grain // ignore: cast_nullable_to_non_nullable
+as double,softness: null == softness ? _self.softness : softness // ignore: cast_nullable_to_non_nullable
+as double,flow: null == flow ? _self.flow : flow // ignore: cast_nullable_to_non_nullable
+as double,tilt: null == tilt ? _self.tilt : tilt // ignore: cast_nullable_to_non_nullable
+as double,
+  ));
+}
+
+
+}
+
 Property _$PropertyFromJson(
   Map<String, dynamic> json
 ) {
@@ -884,7 +1045,7 @@ $ElementPaintCopyWith<$Res> get paint {
 @JsonSerializable()
 
 class PenProperty implements Property, PathProperty {
-  const PenProperty({this.strokeWidth = 5, this.thinning = 0.4, this.paint = const ElementPaint.solid(), this.fillPaint = const ElementPaint.solid(color: SRGBColor.transparent), this.smoothing = 0.5, this.streamline = 0.3, this.strokeStyle = StrokeStyle.solid, @JsonKey(includeIfNull: false) this.nib,  String? $type}): $type = $type ?? 'pen';
+  const PenProperty({this.strokeWidth = 5, this.thinning = 0.4, this.paint = const ElementPaint.solid(), this.fillPaint = const ElementPaint.solid(color: SRGBColor.transparent), this.smoothing = 0.5, this.streamline = 0.3, this.strokeStyle = StrokeStyle.solid, @JsonKey(includeIfNull: false) this.nib, @JsonKey(includeIfNull: false) this.tip, @JsonKey(includeIfNull: false) this.taper,  String? $type}): $type = $type ?? 'pen';
   factory PenProperty.fromJson(Map<String, dynamic> json) => _$PenPropertyFromJson(json);
 
 @override@JsonKey() final  double strokeWidth;
@@ -897,6 +1058,10 @@ class PenProperty implements Property, PathProperty {
 /// How much the line looks written with a broad nib: thin to the upper
 /// right, wide downwards, with thin ends. From 0 to 1, null if never set.
 @JsonKey(includeIfNull: false) final  double? nib;
+/// What the stroke is drawn with. Null is ink, as for writing.
+@JsonKey(includeIfNull: false) final  BrushTip? tip;
+/// How far the stroke gets thin at its ends, from 0 to 1.
+@JsonKey(includeIfNull: false) final  double? taper;
 
 @JsonKey(name: 'type')
 final String $type;
@@ -915,18 +1080,18 @@ Map<String, dynamic> toJson() {
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is PenProperty&&(identical(other.strokeWidth, strokeWidth) || other.strokeWidth == strokeWidth)&&(identical(other.thinning, thinning) || other.thinning == thinning)&&(identical(other.paint, paint) || other.paint == paint)&&(identical(other.fillPaint, fillPaint) || other.fillPaint == fillPaint)&&(identical(other.smoothing, smoothing) || other.smoothing == smoothing)&&(identical(other.streamline, streamline) || other.streamline == streamline)&&(identical(other.strokeStyle, strokeStyle) || other.strokeStyle == strokeStyle)&&(identical(other.nib, nib) || other.nib == nib));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is PenProperty&&(identical(other.strokeWidth, strokeWidth) || other.strokeWidth == strokeWidth)&&(identical(other.thinning, thinning) || other.thinning == thinning)&&(identical(other.paint, paint) || other.paint == paint)&&(identical(other.fillPaint, fillPaint) || other.fillPaint == fillPaint)&&(identical(other.smoothing, smoothing) || other.smoothing == smoothing)&&(identical(other.streamline, streamline) || other.streamline == streamline)&&(identical(other.strokeStyle, strokeStyle) || other.strokeStyle == strokeStyle)&&(identical(other.nib, nib) || other.nib == nib)&&(identical(other.tip, tip) || other.tip == tip)&&(identical(other.taper, taper) || other.taper == taper));
 }
 
 @JsonKey(includeFromJson: false, includeToJson: false)
 @override
 int get hashCode {
-    return Object.hash(runtimeType,strokeWidth,thinning,paint,fillPaint,smoothing,streamline,strokeStyle,nib);
+    return Object.hash(runtimeType,strokeWidth,thinning,paint,fillPaint,smoothing,streamline,strokeStyle,nib,tip,taper);
 }
 
 @override
 String toString() {
-    return 'Property.pen(strokeWidth: $strokeWidth, thinning: $thinning, paint: $paint, fillPaint: $fillPaint, smoothing: $smoothing, streamline: $streamline, strokeStyle: $strokeStyle, nib: $nib)';
+    return 'Property.pen(strokeWidth: $strokeWidth, thinning: $thinning, paint: $paint, fillPaint: $fillPaint, smoothing: $smoothing, streamline: $streamline, strokeStyle: $strokeStyle, nib: $nib, tip: $tip, taper: $taper)';
 }
 
 
@@ -937,11 +1102,11 @@ abstract mixin class $PenPropertyCopyWith<$Res> implements $PropertyCopyWith<$Re
   factory $PenPropertyCopyWith(PenProperty value, $Res Function(PenProperty) _then) = _$PenPropertyCopyWithImpl;
 @override @useResult
 $Res call({
- double strokeWidth, double thinning, ElementPaint paint, ElementPaint fillPaint, double smoothing, double streamline, StrokeStyle strokeStyle,@JsonKey(includeIfNull: false) double? nib
+ double strokeWidth, double thinning, ElementPaint paint, ElementPaint fillPaint, double smoothing, double streamline, StrokeStyle strokeStyle,@JsonKey(includeIfNull: false) double? nib,@JsonKey(includeIfNull: false) BrushTip? tip,@JsonKey(includeIfNull: false) double? taper
 });
 
 
-@override $ElementPaintCopyWith<$Res> get paint;$ElementPaintCopyWith<$Res> get fillPaint;
+@override $ElementPaintCopyWith<$Res> get paint;$ElementPaintCopyWith<$Res> get fillPaint;$BrushTipCopyWith<$Res>? get tip;
 
 }
 /// @nodoc
@@ -954,7 +1119,7 @@ class _$PenPropertyCopyWithImpl<$Res>
 
 /// Create a copy of Property
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? strokeWidth = null,Object? thinning = null,Object? paint = null,Object? fillPaint = null,Object? smoothing = null,Object? streamline = null,Object? strokeStyle = null,Object? nib = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? strokeWidth = null,Object? thinning = null,Object? paint = null,Object? fillPaint = null,Object? smoothing = null,Object? streamline = null,Object? strokeStyle = null,Object? nib = freezed,Object? tip = freezed,Object? taper = freezed,}) {
   return _then(PenProperty(
 strokeWidth: null == strokeWidth ? _self.strokeWidth : strokeWidth // ignore: cast_nullable_to_non_nullable
 as double,thinning: null == thinning ? _self.thinning : thinning // ignore: cast_nullable_to_non_nullable
@@ -964,6 +1129,8 @@ as ElementPaint,smoothing: null == smoothing ? _self.smoothing : smoothing // ig
 as double,streamline: null == streamline ? _self.streamline : streamline // ignore: cast_nullable_to_non_nullable
 as double,strokeStyle: null == strokeStyle ? _self.strokeStyle : strokeStyle // ignore: cast_nullable_to_non_nullable
 as StrokeStyle,nib: freezed == nib ? _self.nib : nib // ignore: cast_nullable_to_non_nullable
+as double?,tip: freezed == tip ? _self.tip : tip // ignore: cast_nullable_to_non_nullable
+as BrushTip?,taper: freezed == taper ? _self.taper : taper // ignore: cast_nullable_to_non_nullable
 as double?,
   ));
 }
@@ -985,6 +1152,18 @@ $ElementPaintCopyWith<$Res> get fillPaint {
   
   return $ElementPaintCopyWith<$Res>(_self.fillPaint, (value) {
     return _then(_self.copyWith(fillPaint: value));
+  });
+}/// Create a copy of Property
+/// with the given fields replaced by the non-null parameter values.
+@override
+@pragma('vm:prefer-inline')
+$BrushTipCopyWith<$Res>? get tip {
+    if (_self.tip == null) {
+    return null;
+  }
+
+  return $BrushTipCopyWith<$Res>(_self.tip!, (value) {
+    return _then(_self.copyWith(tip: value));
   });
 }
 }

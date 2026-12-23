@@ -25,7 +25,7 @@ class _ViewportInputCoordinator {
   int _gesturePointerCount = 0;
   bool? _handlerHandlesScaleGesture;
   Handler? _gestureHandler;
-  RulerHandler? _ruler;
+  PushableHandler? _ruler;
   int? _rulerPointer;
   ({int pointer, Offset center, Offset previous})? _rotationDrag;
   bool _cameraRotationGesture = false;

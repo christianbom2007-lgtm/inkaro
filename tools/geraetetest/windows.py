@@ -75,7 +75,8 @@ def tap(label, exact=False, wait=2.0, tries=4, quiet=False):
 
 
 def seen(label):
-    return any(name.startswith(label) for name, _ in elements())
+    # Flutter fasst Texte, die beieinander stehen, zu einem zusammen.
+    return any(label in name for name, _ in elements())
 
 
 def running():

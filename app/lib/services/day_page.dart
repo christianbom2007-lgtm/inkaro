@@ -169,22 +169,42 @@ Future<({String path, String page})> preparePage(
   required String name,
   required Paper paper,
   required DocumentPage Function() build,
+}) async => (
+  path: await changeNotebook(
+    system,
+    note: note,
+    path: path,
+    paper: paper,
+    change: (data) => data.resolvePageId(name) == null
+        ? data.addPage(build(), name, addNumber: false).$1
+        : data,
+  ),
+  page: name,
+);
+
+/// Changes the notebook at [path] or the one called [note]. If there is none,
+/// it starts with the pages that [change] adds. Returns where it lies.
+Future<String> changeNotebook(
+  TypedDirectoryFileSystem<NoteFile> system, {
+  required String note,
+  String? path,
+  required Paper paper,
+  required NoteData Function(NoteData data) change,
 }) async {
   final known = resolveNoteLink(path ?? '$note.bfly', await noteFiles(system));
   if (known == null) {
     final template = await DocumentDefaults.createPaperTemplate(paper);
-    var created = template.createDocument(
+    final created = template.createDocument(
       name: note,
       createdAt: DateTime.now(),
     );
     final first = created.getPages(true).first;
-    created = created.addPage(build(), name, addNumber: false).$1;
     final file = await system.createFileWithName(
       name: note,
       suffix: '.bfly',
-      created.removePage(first).toFile(),
+      change(created).removePage(first).toFile(),
     );
-    return (path: file.pathWithoutLeadingSlash, page: name);
+    return file.pathWithoutLeadingSlash;
   }
   final asset = await system.getAsset(known);
   final file = asset is FileSystemFile<NoteFile> ? asset.data : null;
@@ -192,11 +212,9 @@ Future<({String path, String page})> preparePage(
   if (data == null) {
     throw StateError('Das Notizbuch „$known“ ist nicht lesbar.');
   }
-  if (data.resolvePageId(name) == null) {
-    await system.updateFile(
-      known,
-      data.addPage(build(), name, addNumber: false).$1.toFile(),
-    );
+  final changed = change(data);
+  if (!identical(changed, data)) {
+    await system.updateFile(known, changed.toFile());
   }
-  return (path: known, page: name);
+  return known;
 }

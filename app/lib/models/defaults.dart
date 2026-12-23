@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:archive/archive.dart';
+import 'package:butterfly/models/brushes.dart';
 import 'package:butterfly/helpers/color.dart';
 import 'package:butterfly/helpers/device_role.dart';
 import 'package:butterfly/models/paper.dart';
@@ -157,6 +158,9 @@ class DocumentDefaults {
     for (final type in BarcodeType.values)
       'barcode-${type.name}': Tool.barcode(barcodeType: type),
     'table': Tool.table(),
+    ...createBrushes(),
+    'guide': Tool.guide(),
+    'guide-perspective': Tool.guide(kind: GuideKind.twoPoints),
   };
 
   // The original preset order is kept here only for reading existing paths.

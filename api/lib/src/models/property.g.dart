@@ -161,6 +161,36 @@ Json? _$JsonConverterToJson<Json, Value>(
   Json? Function(Value value) toJson,
 ) => value == null ? null : toJson(value);
 
+_BrushTip _$BrushTipFromJson(Map json) => _BrushTip(
+  kind:
+      $enumDecodeNullable(
+        _$BrushKindEnumMap,
+        json['kind'],
+        unknownValue: BrushKind.pencil,
+      ) ??
+      BrushKind.pencil,
+  grain: (json['grain'] as num?)?.toDouble() ?? .5,
+  softness: (json['softness'] as num?)?.toDouble() ?? .3,
+  flow: (json['flow'] as num?)?.toDouble() ?? .6,
+  tilt: (json['tilt'] as num?)?.toDouble() ?? .5,
+);
+
+Map<String, dynamic> _$BrushTipToJson(_BrushTip instance) => <String, dynamic>{
+  'kind': _$BrushKindEnumMap[instance.kind]!,
+  'grain': instance.grain,
+  'softness': instance.softness,
+  'flow': instance.flow,
+  'tilt': instance.tilt,
+};
+
+const _$BrushKindEnumMap = {
+  BrushKind.pencil: 'pencil',
+  BrushKind.charcoal: 'charcoal',
+  BrushKind.chalk: 'chalk',
+  BrushKind.watercolor: 'watercolor',
+  BrushKind.airbrush: 'airbrush',
+};
+
 PenProperty _$PenPropertyFromJson(Map json) => PenProperty(
   strokeWidth: (json['strokeWidth'] as num?)?.toDouble() ?? 5,
   thinning: (json['thinning'] as num?)?.toDouble() ?? 0.4,
@@ -178,6 +208,10 @@ PenProperty _$PenPropertyFromJson(Map json) => PenProperty(
       $enumDecodeNullable(_$StrokeStyleEnumMap, json['strokeStyle']) ??
       StrokeStyle.solid,
   nib: (json['nib'] as num?)?.toDouble(),
+  tip: json['tip'] == null
+      ? null
+      : BrushTip.fromJson(Map<String, dynamic>.from(json['tip'] as Map)),
+  taper: (json['taper'] as num?)?.toDouble(),
   $type: json['type'] as String?,
 );
 
@@ -191,6 +225,8 @@ Map<String, dynamic> _$PenPropertyToJson(PenProperty instance) =>
       'streamline': instance.streamline,
       'strokeStyle': _$StrokeStyleEnumMap[instance.strokeStyle]!,
       'nib': ?instance.nib,
+      'tip': ?instance.tip?.toJson(),
+      'taper': ?instance.taper,
       'type': instance.$type,
     };
 

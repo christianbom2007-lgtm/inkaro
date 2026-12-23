@@ -10,6 +10,7 @@
 #include <memory>
 #include <vector>
 
+#include "projector.h"
 #include "win32_window.h"
 
 // A window that does nothing but host a Flutter view.
@@ -36,6 +37,7 @@ class FlutterWindow : public Win32Window {
   // Receives the symbol of the window in the colour the person chose.
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>>
       window_channel_;
+  std::unique_ptr<Projector> projector_;
   HICON small_icon_ = nullptr;
   HICON big_icon_ = nullptr;
 

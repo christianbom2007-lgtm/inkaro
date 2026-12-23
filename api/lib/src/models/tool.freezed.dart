@@ -132,6 +132,10 @@ Tool _$ToolFromJson(
           return DiagramTool.fromJson(
             json
           );
+                case 'guide':
+          return GuideTool.fromJson(
+            json
+          );
         
           default:
             throw CheckedFromJsonException(
@@ -684,7 +688,7 @@ $NamedItemCopyWith<TextStyleSheet, $Res>? get styleSheet {
 @JsonSerializable()
 
 class PenTool extends Tool {
-   PenTool({this.name = '', this.displayIcon = '', @IdJsonConverter() this.id, this.zoomDependent = false, this.shapeDetectionTime = 0.5, this.shapeDetectionEnabled = false, this.combinePaths = false, this.fillShapes = false, this.property = const PenProperty(),  String? $type}): $type = $type ?? 'pen',super._();
+   PenTool({this.name = '', this.displayIcon = '', @IdJsonConverter() this.id, this.zoomDependent = false, this.shapeDetectionTime = 0.5, this.shapeDetectionEnabled = false, this.combinePaths = false, this.fillShapes = false, this.steadiness = 0, this.property = const PenProperty(),  String? $type}): $type = $type ?? 'pen',super._();
   factory PenTool.fromJson(Map<String, dynamic> json) => _$PenToolFromJson(json);
 
 @override@JsonKey() final  String name;
@@ -695,6 +699,8 @@ class PenTool extends Tool {
 @JsonKey() final  bool shapeDetectionEnabled;
 @JsonKey() final  bool combinePaths;
 @JsonKey() final  bool fillShapes;
+/// How calm the line follows the hand, from 0 to 1.
+@JsonKey() final  double steadiness;
 @JsonKey() final  PenProperty property;
 
 @JsonKey(name: 'type')
@@ -716,7 +722,7 @@ Map<String, dynamic> toJson() {
 
 @override
 String toString() {
-    return 'Tool.pen(name: $name, displayIcon: $displayIcon, id: $id, zoomDependent: $zoomDependent, shapeDetectionTime: $shapeDetectionTime, shapeDetectionEnabled: $shapeDetectionEnabled, combinePaths: $combinePaths, fillShapes: $fillShapes, property: $property)';
+    return 'Tool.pen(name: $name, displayIcon: $displayIcon, id: $id, zoomDependent: $zoomDependent, shapeDetectionTime: $shapeDetectionTime, shapeDetectionEnabled: $shapeDetectionEnabled, combinePaths: $combinePaths, fillShapes: $fillShapes, steadiness: $steadiness, property: $property)';
 }
 
 
@@ -727,7 +733,7 @@ abstract mixin class $PenToolCopyWith<$Res> implements $ToolCopyWith<$Res> {
   factory $PenToolCopyWith(PenTool value, $Res Function(PenTool) _then) = _$PenToolCopyWithImpl;
 @override @useResult
 $Res call({
- String name, String displayIcon,@IdJsonConverter() String? id, bool zoomDependent, double shapeDetectionTime, bool shapeDetectionEnabled, bool combinePaths, bool fillShapes, PenProperty property
+ String name, String displayIcon,@IdJsonConverter() String? id, bool zoomDependent, double shapeDetectionTime, bool shapeDetectionEnabled, bool combinePaths, bool fillShapes, double steadiness, PenProperty property
 });
 
 
@@ -744,7 +750,7 @@ class _$PenToolCopyWithImpl<$Res>
 
 /// Create a copy of Tool
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? displayIcon = null,Object? id = freezed,Object? zoomDependent = null,Object? shapeDetectionTime = null,Object? shapeDetectionEnabled = null,Object? combinePaths = null,Object? fillShapes = null,Object? property = freezed,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? displayIcon = null,Object? id = freezed,Object? zoomDependent = null,Object? shapeDetectionTime = null,Object? shapeDetectionEnabled = null,Object? combinePaths = null,Object? fillShapes = null,Object? steadiness = null,Object? property = freezed,}) {
   return _then(PenTool(
 name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String,displayIcon: null == displayIcon ? _self.displayIcon : displayIcon // ignore: cast_nullable_to_non_nullable
@@ -754,7 +760,8 @@ as bool,shapeDetectionTime: null == shapeDetectionTime ? _self.shapeDetectionTim
 as double,shapeDetectionEnabled: null == shapeDetectionEnabled ? _self.shapeDetectionEnabled : shapeDetectionEnabled // ignore: cast_nullable_to_non_nullable
 as bool,combinePaths: null == combinePaths ? _self.combinePaths : combinePaths // ignore: cast_nullable_to_non_nullable
 as bool,fillShapes: null == fillShapes ? _self.fillShapes : fillShapes // ignore: cast_nullable_to_non_nullable
-as bool,property: freezed == property ? _self.property : property // ignore: cast_nullable_to_non_nullable
+as bool,steadiness: null == steadiness ? _self.steadiness : steadiness // ignore: cast_nullable_to_non_nullable
+as double,property: freezed == property ? _self.property : property // ignore: cast_nullable_to_non_nullable
 as PenProperty,
   ));
 }
@@ -2463,6 +2470,84 @@ as String,displayIcon: null == displayIcon ? _self.displayIcon : displayIcon // 
 as String,id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String?,shape: null == shape ? _self.shape : shape // ignore: cast_nullable_to_non_nullable
 as DiagramShape,
+  ));
+}
+
+
+}
+
+/// @nodoc
+@JsonSerializable()
+
+class GuideTool extends Tool {
+   GuideTool({this.name = '', this.displayIcon = '', @IdJsonConverter() this.id, @JsonKey(unknownEnumValue: GuideKind.mirror) this.kind = GuideKind.mirror, this.parts = 8, this.snap = true,  String? $type}): $type = $type ?? 'guide',super._();
+  factory GuideTool.fromJson(Map<String, dynamic> json) => _$GuideToolFromJson(json);
+
+@override@JsonKey() final  String name;
+@override@JsonKey() final  String displayIcon;
+@override@IdJsonConverter() final  String? id;
+@JsonKey(unknownEnumValue: GuideKind.mirror) final  GuideKind kind;
+/// How often a mandala repeats a stroke.
+@JsonKey() final  int parts;
+/// Whether the lines lead the pen or can only be seen.
+@JsonKey() final  bool snap;
+
+@JsonKey(name: 'type')
+final String $type;
+
+
+/// Create a copy of Tool
+/// with the given fields replaced by the non-null parameter values.
+@override @JsonKey(includeFromJson: false, includeToJson: false)
+@pragma('vm:prefer-inline')
+$GuideToolCopyWith<GuideTool> get copyWith => _$GuideToolCopyWithImpl<GuideTool>(this, _$identity);
+
+@override
+Map<String, dynamic> toJson() {
+  return _$GuideToolToJson(this, );
+}
+
+
+
+@override
+String toString() {
+    return 'Tool.guide(name: $name, displayIcon: $displayIcon, id: $id, kind: $kind, parts: $parts, snap: $snap)';
+}
+
+
+}
+
+/// @nodoc
+abstract mixin class $GuideToolCopyWith<$Res> implements $ToolCopyWith<$Res> {
+  factory $GuideToolCopyWith(GuideTool value, $Res Function(GuideTool) _then) = _$GuideToolCopyWithImpl;
+@override @useResult
+$Res call({
+ String name, String displayIcon,@IdJsonConverter() String? id,@JsonKey(unknownEnumValue: GuideKind.mirror) GuideKind kind, int parts, bool snap
+});
+
+
+
+
+}
+/// @nodoc
+class _$GuideToolCopyWithImpl<$Res>
+    implements $GuideToolCopyWith<$Res> {
+  _$GuideToolCopyWithImpl(this._self, this._then);
+
+  final GuideTool _self;
+  final $Res Function(GuideTool) _then;
+
+/// Create a copy of Tool
+/// with the given fields replaced by the non-null parameter values.
+@override @pragma('vm:prefer-inline') $Res call({Object? name = null,Object? displayIcon = null,Object? id = freezed,Object? kind = null,Object? parts = null,Object? snap = null,}) {
+  return _then(GuideTool(
+name: null == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
+as String,displayIcon: null == displayIcon ? _self.displayIcon : displayIcon // ignore: cast_nullable_to_non_nullable
+as String,id: freezed == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
+as String?,kind: null == kind ? _self.kind : kind // ignore: cast_nullable_to_non_nullable
+as GuideKind,parts: null == parts ? _self.parts : parts // ignore: cast_nullable_to_non_nullable
+as int,snap: null == snap ? _self.snap : snap // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

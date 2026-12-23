@@ -23,7 +23,8 @@ class PenRenderer extends Renderer<PenElement> {
   /// ink, so that writing and printed text stay fully readable.
   bool get isHighlighter {
     final paint = element.property.paint;
-    return paint is SolidElementPaint &&
+    return element.property.tip == null &&
+        paint is SolidElementPaint &&
         paint.blur == 0 &&
         paint.color.a > 0 &&
         paint.color.a < 0xE0 &&
@@ -76,6 +77,8 @@ class PenRenderer extends Renderer<PenElement> {
     return _cachedStrokePath;
   }
 
+  BrushPainter? _brush;
+
   Path? _cachedFillPath;
   Path? _cachedStrokePath;
   Rect? _paintBounds;
@@ -105,6 +108,8 @@ class PenRenderer extends Renderer<PenElement> {
   }
 
   void _clearCachedPaths() {
+    _brush?.dispose();
+    _brush = null;
     _cachedFillPath = null;
     _cachedStrokePath = null;
     _cachedHitCalculator = null;
@@ -120,7 +125,8 @@ class PenRenderer extends Renderer<PenElement> {
         points.length != old.length ||
         other._cachedFillPath == null && other._cachedStrokePath == null ||
         element.zoom != other.element.zoom ||
-        element.property != other.element.property) {
+        element.property != other.element.property ||
+        element.property.tip != null) {
       return;
     }
     final offset = points.first.toOffset() - old.first.toOffset();
@@ -183,7 +189,22 @@ class PenRenderer extends Renderer<PenElement> {
         : stroke?.expandToInclude(fill) ?? fill;
     _cachedFillPath = fillPath?.shift(origin);
     _cachedStrokePath = strokePath?.shift(origin);
-    return _paintBounds = bounds?.shift(origin) ?? _pointRect;
+    final all = bounds?.shift(origin) ?? _pointRect;
+    if (property.tip case final tip? when property.paint.previewColor.a > 0) {
+      _brush?.dispose();
+      _brush = BrushPainter(
+        points,
+        tip: tip,
+        width: max(.1, property.strokeWidth),
+        thinning: property.thinning.clamp(0, 1),
+        streamline: property.streamline,
+        taper: property.taper ?? 0,
+        color: property.paint.previewColor.toColor(),
+        outline: all,
+      );
+      return _paintBounds = _brush!.bounds;
+    }
+    return _paintBounds = all;
   }
 
   bool shouldSimulatePressure() {
@@ -209,6 +230,7 @@ class PenRenderer extends Renderer<PenElement> {
     await Future.wait([
       _strokePaint.setup(property.paint, document, assetService),
       _fillPaint.setup(property.fillPaint, document, assetService),
+      if (property.tip case final tip?) BrushPainter.load(tip),
     ]);
     await super.setup(transformCubit, document, assetService, page);
   }
@@ -253,6 +275,9 @@ class PenRenderer extends Renderer<PenElement> {
     _build(canvas);
   }
 
+  /// Without a page, for samples.
+  void draw(Canvas canvas) => _build(canvas);
+
   void buildCombined(Canvas canvas) {
     _build(canvas, combined: true);
   }
@@ -269,7 +294,14 @@ class PenRenderer extends Renderer<PenElement> {
         ..strokeCap = StrokeCap.round;
       _drawPath(canvas, _cachedFillPath!, paint, combined: combined);
     }
-    if (property.paint.previewColor.a > 0 && _cachedStrokePath != null) {
+    if (_brush case final brush? when !isHidden) {
+      brush.paint(
+        canvas,
+        _cachedStrokePath,
+        property.paint.previewColor.toColor(),
+        property.strokeWidth,
+      );
+    } else if (property.paint.previewColor.a > 0 && _cachedStrokePath != null) {
       final paint = _strokePaint.build(property.paint, rect, style: .fill)
         ..strokeCap = StrokeCap.round;
       // A trace is left, or nobody would find it again.
@@ -400,6 +432,8 @@ class PenRenderer extends Renderer<PenElement> {
           smoothing: property.smoothing.clamp(0, 1),
           streamline: property.streamline.clamp(.1, 1),
           simulatePressure: false,
+          start: _end(even),
+          end: _end(even),
         ),
       );
       return [for (final point in outline) point / currentZoom];
@@ -418,10 +452,29 @@ class PenRenderer extends Renderer<PenElement> {
         smoothing: property.smoothing.clamp(0, 1),
         streamline: property.streamline.clamp(.1, 1),
         simulatePressure: !even && shouldSimulatePressure(),
+        start: _end(even),
+        end: _end(even),
       ),
     );
 
     return [for (final point in outlinePoints) point / currentZoom];
+  }
+
+  freehand.StrokeEndOptions? _end(bool even) {
+    final taper = element.property.taper ?? 0;
+    if (even || taper <= 0) return null;
+    var length = 0.0;
+    for (var i = 1; i < element.points.length; i++) {
+      length +=
+          (element.points[i].toOffset() - element.points[i - 1].toOffset())
+              .distance;
+    }
+    return freehand.StrokeEndOptions.start(
+      taperEnabled: true,
+      customTaper:
+          taperReach(length, element.property.strokeWidth, taper) *
+          (element.zoom ?? kMaxZoom),
+    );
   }
 
   Iterable<(Offset, Offset)> _outlineCurves(List<Offset> points) sync* {
@@ -474,7 +527,18 @@ class PenRenderer extends Renderer<PenElement> {
       final attributes = _strokePaint._svgAttributes(
         svg,
         'fill',
-        property.paint,
+        // A file of lines has no paper to show through. Lighter comes closest.
+        property.tip == null
+            ? property.paint
+            : property.paint.withAlpha(
+                (property.paint.previewColor.a *
+                        switch (property.tip!.kind) {
+                          BrushKind.airbrush => .35,
+                          BrushKind.watercolor => .5,
+                          _ => .75,
+                        })
+                    .round(),
+              ),
         rect,
         document,
       );

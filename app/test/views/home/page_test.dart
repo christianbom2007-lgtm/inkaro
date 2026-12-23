@@ -26,6 +26,7 @@ import 'package:butterfly/services/google_tasks.dart';
 import 'package:butterfly/services/weather.dart';
 import 'package:butterfly/services/google_mirror.dart';
 import 'package:butterfly/services/other_calendars.dart';
+import 'package:butterfly/services/day_log.dart';
 import 'package:butterfly/services/own_events.dart';
 import 'package:butterfly/services/own_tasks.dart';
 import 'package:butterfly/services/pdf_copies.dart';
@@ -210,6 +211,7 @@ void main() {
             BlocProvider(create: (_) => DriveSync()),
             BlocProvider(create: (_) => ObsidianSync()),
             BlocProvider(create: (_) => OwnTasks()),
+            BlocProvider(create: (_) => DayLog(folder: () async => calendars)),
             BlocProvider(
               create: (_) => OwnEvents(folder: () async => calendars),
             ),

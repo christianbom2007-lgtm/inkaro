@@ -216,6 +216,21 @@ DarkImportsChanged _$DarkImportsChangedFromJson(Map json) =>
 Map<String, dynamic> _$DarkImportsChangedToJson(DarkImportsChanged instance) =>
     <String, dynamic>{'dark': instance.dark, 'type': instance.$type};
 
+NoteExtraChanged _$NoteExtraChangedFromJson(Map json) => NoteExtraChanged(
+  json['key'] as String,
+  json['value'],
+  pageName: json['pageName'] as String?,
+  $type: json['type'] as String?,
+);
+
+Map<String, dynamic> _$NoteExtraChangedToJson(NoteExtraChanged instance) =>
+    <String, dynamic>{
+      'key': instance.key,
+      'value': instance.value,
+      'pageName': instance.pageName,
+      'type': instance.$type,
+    };
+
 ToolsChanged _$ToolsChangedFromJson(Map json) => ToolsChanged(
   (json['tools'] as List<dynamic>)
       .map((e) => Tool.fromJson(Map<String, dynamic>.from(e as Map)))

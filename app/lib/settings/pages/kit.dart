@@ -610,6 +610,7 @@ class _KitDesigns extends StatelessWidget {
                                           context,
                                         ).showSnackBar(
                                           SnackBar(
+                                            persist: false,
                                             content: Text(
                                               '„${design.name}“ gelöscht.',
                                             ),

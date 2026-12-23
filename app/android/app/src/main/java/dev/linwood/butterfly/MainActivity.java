@@ -31,6 +31,7 @@ public class MainActivity extends FlutterActivity {
     private Map<String, Object> importIntent;
     private String wantedSymbol;
     private TiltChannel tilt;
+    private Projector projector;
     private PenButtons penButtons;
 
     @Override
@@ -211,6 +212,10 @@ public class MainActivity extends FlutterActivity {
             tilt.stop();
             tilt = null;
         }
+        if (projector != null) {
+            projector.close();
+            projector = null;
+        }
         if (penButtons != null) {
             penButtons.stop();
             penButtons = null;
@@ -224,6 +229,7 @@ public class MainActivity extends FlutterActivity {
         TaskChannel.attach(flutterEngine, getApplicationContext());
         penButtons = new PenButtons(flutterEngine.getDartExecutor().getBinaryMessenger());
         tilt = new TiltChannel(this, flutterEngine.getDartExecutor().getBinaryMessenger());
+        projector = new Projector(this, flutterEngine.getDartExecutor().getBinaryMessenger());
         new MethodChannel(flutterEngine.getDartExecutor().getBinaryMessenger(), CHANNEL)
                 .setMethodCallHandler((call, result) -> {
                     if (call.method.equals("getImportIntent")) {

@@ -1,6 +1,10 @@
 import 'dart:convert';
 
+import 'package:butterfly/models/brushes.dart';
+import 'package:butterfly/widgets/brush_sample.dart';
 import 'package:butterfly/widgets/feel.dart';
+import 'package:butterfly/dialogs/code.dart';
+import 'package:butterfly/dialogs/graph.dart';
 import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/cubits/settings.dart';
@@ -26,6 +30,7 @@ enum _Group {
   pens('Stifte', PhosphorIconsLight.pen),
   shapes('Formen', PhosphorIconsLight.shapes),
   helpers('Hilfen', PhosphorIconsLight.ruler),
+  drawing('Zeichnen', PhosphorIconsLight.paintBrush),
   more('Weitere Werkzeuge', PhosphorIconsLight.dotsThree);
 
   final String title;
@@ -33,6 +38,8 @@ enum _Group {
   const _Group(this.title, this.icon);
 
   static _Group of(Tool tool) => switch (tool) {
+    PenTool() when isBrush(tool) => drawing,
+    GuideTool() => drawing,
     PenTool() || EraserTool() || TapeTool() || SecretTool() => pens,
     ShapeTool() || PolygonTool() => shapes,
     ImportTool() ||
@@ -381,11 +388,22 @@ class _AddDialogState extends State<AddDialog> {
               ),
         icon: Padding(
           padding: const EdgeInsets.all(4),
-          child: PhosphorIcon(
-            handler.getIcon(bloc) ?? tool.icon(),
-            color: status == .disabled ? Theme.of(context).disabledColor : null,
-            textDirection: .ltr,
-          ),
+          child: isBrush(tool)
+              ? SizedBox(
+                  width: 72,
+                  child: BrushSample(
+                    (tool as PenTool).property,
+                    color: ColorScheme.of(context).onSurface,
+                    height: 32,
+                  ),
+                )
+              : PhosphorIcon(
+                  handler.getIcon(bloc) ?? tool.icon(),
+                  color: status == .disabled
+                      ? Theme.of(context).disabledColor
+                      : null,
+                  textDirection: .ltr,
+                ),
         ),
         leading: showFavorite
             ? IconButton(
@@ -435,6 +453,22 @@ class _AddDialogState extends State<AddDialog> {
         },
       );
     }
+
+    /// Things that open a window of their own instead of becoming a tool.
+    final extras = [
+      (
+        'Funktion zeichnen',
+        PhosphorIconsLight.function,
+        const ['graph', 'plotter', 'mathe', 'kurve', 'formel'],
+        (BuildContext root) => showGraphDialog(root, editorController, bloc),
+      ),
+      (
+        'Code',
+        PhosphorIconsLight.code,
+        const ['programm', 'python', 'javascript', 'informatik', 'ausführen'],
+        (BuildContext root) => showCodeDialog(root, editorController, bloc),
+      ),
+    ];
 
     return Material(
       key: ValueKey(('add-dialog-body', _packFilter)),
@@ -503,9 +537,26 @@ class _AddDialogState extends State<AddDialog> {
                     context,
                     title: group.title,
                     icon: group.icon,
-                    folded: group == .more && search.isEmpty,
+                    folded:
+                        (group == .more || group == .drawing) && search.isEmpty,
                     children: [
-                      if (group == .insert) ...importItems,
+                      if (group == .insert) ...[
+                        ...importItems,
+                        if (_packFilter == null)
+                          for (final (title, icon, words, open) in extras)
+                            if (title.toLowerCase().contains(search) ||
+                                words.any((e) => e.startsWith(search)))
+                              BoxTile(
+                                size: _tileSize,
+                                title: Text(title, textAlign: .center),
+                                icon: PhosphorIcon(icon),
+                                onTap: () {
+                                  final root = Navigator.of(context).context;
+                                  Navigator.of(context).pop();
+                                  open(root);
+                                },
+                              ),
+                      ],
                       ...groups[group]!.map(buildTool),
                     ],
                   ),

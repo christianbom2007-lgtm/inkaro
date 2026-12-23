@@ -120,6 +120,14 @@ sealed class DocumentEvent extends ReplayEvent with _$DocumentEvent {
   const factory DocumentEvent.darkImportsChanged(bool dark) =
       DarkImportsChanged;
 
+  /// Keeps [value] under [key] with the whole note, or with the page
+  /// [pageName]. Null takes it out.
+  const factory DocumentEvent.noteExtraChanged(
+    String key,
+    Object? value, {
+    String? pageName,
+  }) = NoteExtraChanged;
+
   const factory DocumentEvent.toolsChanged(List<Tool> tools) = ToolsChanged;
 
   const factory DocumentEvent.toolsRemoved(List<String> tools) = ToolsRemoved;

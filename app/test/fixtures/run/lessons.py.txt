@@ -1,0 +1,15 @@
+[1, 2, 5, 9]
+A -> B
+A -> C
+B -> C
+der       2
+und       2
+die       1
+hund      1
+katze     1
+vogel     1
+15
+3
+Fehler: Betrag muss positiv sein
+Kreis 3.14
+Q 4

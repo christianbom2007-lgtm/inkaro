@@ -77,6 +77,20 @@ enum EraserMode { stroke, path }
 /// A straight edge or a set square with a protractor.
 enum RulerShape { ruler, setSquare }
 
+/// What helps with drawing: the first four repeat every stroke, the others
+/// lead the pen.
+enum GuideKind {
+  mirror,
+  flip,
+  quarters,
+  mandala,
+  onePoint,
+  twoPoints,
+  threePoints,
+  isometric,
+  ellipse,
+}
+
 @Freezed(equal: false)
 sealed class Tool extends PackAsset with _$Tool {
   Tool._();
@@ -142,6 +156,9 @@ sealed class Tool extends PackAsset with _$Tool {
     @Default(false) bool shapeDetectionEnabled,
     @Default(false) bool combinePaths,
     @Default(false) bool fillShapes,
+
+    /// How calm the line follows the hand, from 0 to 1.
+    @Default(0) double steadiness,
     @Default(PenProperty()) PenProperty property,
   }) = PenTool;
 
@@ -344,6 +361,22 @@ sealed class Tool extends PackAsset with _$Tool {
     @Default(DiagramShape.entity) DiagramShape shape,
   }) = DiagramTool;
 
+  /// Helps with drawing while it lies on the page.
+  factory Tool.guide({
+    @Default('') String name,
+    @Default('') String displayIcon,
+    @IdJsonConverter() String? id,
+    @JsonKey(unknownEnumValue: GuideKind.mirror)
+    @Default(GuideKind.mirror)
+    GuideKind kind,
+
+    /// How often a mandala repeats a stroke.
+    @Default(8) int parts,
+
+    /// Whether the lines lead the pen or can only be seen.
+    @Default(true) bool snap,
+  }) = GuideTool;
+
   factory Tool.fromJson(Map<String, dynamic> json) => _$ToolFromJson(json);
 
   /// Asset sources referenced by this tool.
@@ -387,5 +420,6 @@ sealed class Tool extends PackAsset with _$Tool {
     SecretTool() => .surface,
     MindmapTool() => .surface,
     DiagramTool() => .surface,
+    GuideTool() => .view,
   };
 }

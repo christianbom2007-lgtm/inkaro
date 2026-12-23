@@ -1,11 +1,11 @@
 part of 'handler.dart';
 
-const _tapeKey = 'klebeband';
+const tapeKey = 'klebeband';
 const _tapeOpenKey = 'offen';
 
 /// Whether [element] is a strip of tape that covers something.
 bool isTape(PadElement element) =>
-    element is ShapeElement && element.extra[_tapeKey] == true;
+    element is ShapeElement && element.extra[tapeKey] == true;
 
 bool isTapeOpen(PadElement element) =>
     isTape(element) && (element as ShapeElement).extra[_tapeOpenKey] == true;
@@ -51,7 +51,7 @@ ShapeElement? createTape(
     secondPosition: rect.bottomRight.toPoint(),
     rotation: angle * 180 / pi,
     collection: collection,
-    extra: const {_tapeKey: true},
+    extra: const {tapeKey: true},
     property: ShapeProperty(
       strokeWidth: 1,
       shape: const RectangleShape(),
