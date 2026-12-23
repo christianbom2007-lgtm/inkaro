@@ -390,7 +390,7 @@ class WebDavRemote implements RemoteStore {
       if ((await stat(path))?.md5 != md5) throw const RemoteChangedException();
       return RemoteStat(md5, 0);
     }
-    await _written(path, response, md5);
+    await _written(path, response, md5, data.length);
     return RemoteStat(md5, 0);
   }
 
@@ -415,17 +415,32 @@ class WebDavRemote implements RemoteStore {
     if (response.statusCode >= 400) {
       if ((await stat(id))?.md5 != md5) throw const RemoteChangedException();
     } else {
-      await _written(id, response, md5);
+      await _written(id, response, md5, data.length);
     }
     return RemoteWrite(RemoteStat(md5, 0));
   }
 
-  Future<void> _written(String path, http.Response response, String md5) async {
+  /// Nextcloud does not check the condition and write in one step. Of two
+  /// uploads at the same instant both can be accepted, and the loser is even
+  /// told the mark of the winner's file. So look at what is there now.
+  Future<void> _written(
+    String path,
+    http.Response response,
+    String md5,
+    int size,
+  ) async {
     _last = null;
+    final now = (await _properties(path, children: false))?.self;
+    if (now == null || now.size != null && now.size != size) {
+      _known.remove(path);
+      throw const RemoteChangedException();
+    }
     final etag = response.headers['oc-etag'] ?? response.headers['etag'] ?? '';
-    // Without the mark in the answer, asking for it could return the mark of
-    // another device's file. The content is then compared the next time.
-    if (etag.startsWith('"')) await _remember(path, etag, md5);
+    // Without the mark in the answer, the one seen now could belong to another
+    // device's file. The content is then compared the next time.
+    if (etag.startsWith('"') && now.etag == etag) {
+      await _remember(path, etag, md5);
+    }
   }
 
   /// Moves only the state that the last [stat] has seen.

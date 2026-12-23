@@ -508,6 +508,21 @@ void main() {
         expect(pc.contents(), tablet.contents());
       });
 
+      for (final first in [true, false]) {
+        test('zwei Uploads im selben Augenblick, neu: $first', () async {
+          if (!first) {
+            tablet.write('a.bfly', '0');
+            await both();
+          }
+          server.rival = utf8.encode('Fassung vom Tablet');
+          pc.write('a.bfly', 'PC');
+          await pc.engine.sync();
+          await both();
+          expect(pc.contents().values.toSet(), {'Fassung vom Tablet', 'PC'});
+          expect(pc.contents(), tablet.contents());
+        });
+      }
+
       test('Löschen lässt eine Kopie im Papierkorb des Servers', () async {
         tablet.write('a.bfly', 'eins');
         await both();

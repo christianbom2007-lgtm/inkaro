@@ -21,6 +21,9 @@ class _Node {
 class FakeWebDav extends FakeCloud {
   final bool nextcloud;
   bool ignoresConditions = false;
+
+  /// Another upload that is accepted at the same instant and wins.
+  Uint8List? rival;
   final nodes = <String, _Node>{'': _Node(null, 0)};
   int _mark = 0;
 
@@ -145,7 +148,8 @@ class FakeWebDav extends FakeCloud {
         );
       case 'PUT':
         if (!nodes.containsKey(_parent(path))) return http.Response('', 409);
-        nodes[path] = _Node(request.bodyBytes, 0);
+        nodes[path] = _Node(rival ?? request.bodyBytes, 0);
+        rival = null;
         _touch(path);
         return http.Response(
           '',
