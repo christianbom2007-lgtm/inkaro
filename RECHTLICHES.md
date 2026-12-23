@@ -32,6 +32,10 @@ Butterfly und Linwood, Google, Google Drive, Google Tasks und Android, Amazon un
 
 Für Dokumente, die man einscannt, einfügt oder weitergibt, ist man selbst verantwortlich, zum Beispiel bei Skripten und Büchern, an denen andere Rechte haben.
 
+## Einsatz von KI
+
+Quelltext, Texte und Bilder des Projekts sind zum großen Teil mit KI (Claude Code) entstanden und werden mit automatischen Tests geprüft. Die Stimmen in den Videos sind künstlich erzeugt, die 3D-Szenen gerechnet. Was auf den Bildschirmen zu sehen ist, sind Aufnahmen der App. Die App selbst enthält keine KI und schickt keine Notizen an KI-Dienste.
+
 ## Rechte verletzt oder Fehler gefunden?
 
 Bitte ein [Issue](https://github.com/christianbom2007-lgtm/inkaro/issues) öffnen. Berechtigte Hinweise werden geprüft und behoben. Sicherheitslücken bitte nicht öffentlich beschreiben, siehe [SECURITY.md](SECURITY.md).
