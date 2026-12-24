@@ -476,6 +476,34 @@ void main() {
     await tester.pump(const Duration(seconds: 4));
   });
 
+  testWidgets('Strg+A und Entf leeren die Seite ohne einen Klick', (
+    tester,
+  ) async {
+    final editor = await openEditor(tester);
+    final bloc = observer.lastDocumentBloc!;
+    int count() => (bloc.state as DocumentLoadSuccess).page.content.length;
+    final before = count();
+    bloc.add(
+      ElementsCreated([
+        MindmapElement(
+          id: 'map',
+          position: const Point(100, 100),
+          root: const MindmapNode(id: '1', text: 'Mitte'),
+        ),
+      ]),
+    );
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    expect(count(), before + 1);
+    editor.focusNode.requestFocus();
+    await tester.pumpAndSettle();
+    await pressControlKey(tester, LogicalKeyboardKey.keyA);
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    await tester.sendKeyEvent(LogicalKeyboardKey.delete);
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    expect(count(), 0);
+    await tester.pump(const Duration(seconds: 4));
+  });
+
   testWidgets('fast typing never loses a letter in maps and models', (
     tester,
   ) async {

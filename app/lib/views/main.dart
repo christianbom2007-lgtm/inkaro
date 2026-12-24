@@ -1073,6 +1073,10 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
       TogglePresentationIntent: TogglePresentationAction(context),
       PasteIntent: PasteAction(context),
       SelectAllIntent: SelectAllAction(context),
+      DeleteCharacterIntent: SelectionKeyAction<DeleteCharacterIntent>(context),
+      CopySelectionTextIntent: SelectionKeyAction<CopySelectionTextIntent>(
+        context,
+      ),
       ZoomIntent: ZoomAction(context),
       RotateIntent: RotateAction(context),
       RotateDragIntent: CallbackAction<RotateDragIntent>(onInvoke: (_) => null),
