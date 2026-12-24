@@ -16,6 +16,7 @@ import 'package:butterfly/handlers/handler.dart';
 import 'package:butterfly/models/viewport.dart';
 import 'package:butterfly/renderers/renderer.dart';
 import 'package:butterfly/renderers/foregrounds/select.dart';
+import 'package:butterfly/services/note_cover.dart';
 import 'package:butterfly/services/asset.dart';
 import 'package:butterfly/view_painter.dart';
 import 'package:butterfly_api/butterfly_api.dart';
@@ -434,6 +435,61 @@ void main() {
     bloc.add(PageChanged(secondPageName));
     await reach(() => state().pageName == secondPageName);
     expect(state().data.getPage(first)!.content, hasLength(before + 1));
+  });
+
+  test('das Titelbild zeigt auch, was gerade erst gezeichnet wurde', () async {
+    await bloc.close();
+    await editorController.close();
+    editorController = EditorController(
+      settingsCubit,
+      TransformCubit(1),
+      CameraViewport.unbaked(),
+    );
+    const page = DocumentPage(layers: [DocumentLayer(id: 'a')]);
+    final (note, first) = NoteData(Archive())
+        .setMetadata(
+          const FileMetadata(type: NoteFileType.document, name: 'Tafel'),
+        )
+        .setPage(page, 'Seite');
+    bloc = DocumentBloc(
+      fileSystem,
+      editorController,
+      windowCubit,
+      note,
+      const AssetLocation(path: 'tafel.bfly'),
+      null,
+      page,
+      first,
+    );
+    DocumentLoadSuccess state() => bloc.state as DocumentLoadSuccess;
+    Future<void> reach(bool Function() done) async {
+      for (var i = 0; i < 200 && !done(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(done(), isTrue);
+    }
+
+    bloc.add(
+      ElementsCreated([
+        ShapeElement(
+          id: 'neu',
+          firstPosition: const Point(0, 0),
+          secondPosition: const Point(10, 10),
+          property: ShapeProperty(shape: RectangleShape()),
+        ),
+      ]),
+    );
+    await reach(() => state().page.content.isNotEmpty);
+    editorController.saveCubit.setSaveState(saved: SaveState.saved);
+    try {
+      await bloc.captureAutomaticThumbnail();
+    } catch (_) {
+      // There is no real place to save to.
+    }
+    final data = state().data;
+    expect(data.getThumbnail(), isNotNull);
+    expect(data.getPage(first)!.content.single.id, 'neu');
+    expect(await refreshCover(await state().saveData()), isNull);
   });
 
   test('Stiftwechsel sind kein Schritt, ein gelöschter Stift schon', () async {

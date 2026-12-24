@@ -125,6 +125,9 @@ class _MindmapLayerState extends State<MindmapLayer> {
 
   bool _finishing = false;
 
+  /// The thought that was finished with Enter, until another key follows.
+  MindmapFocus? _done;
+
   /// Keys for a thought that is still being made.
   final List<_Key> _ahead = [];
   Timer? _saving;
@@ -267,7 +270,9 @@ class _MindmapLayerState extends State<MindmapLayer> {
     _finishing = true;
     final open = await _letters(editing);
     _finishing = false;
-    if (open) mindmapFocus.value = MindmapFocus(editing.map, editing.node);
+    if (open) {
+      mindmapFocus.value = _done = MindmapFocus(editing.map, editing.node);
+    }
     _takeAhead();
   }
 
@@ -469,6 +474,8 @@ class _MindmapLayerState extends State<MindmapLayer> {
     MindmapRenderer? map,
   ) {
     final key = pressed.key;
+    final wasDone = _done == focus;
+    _done = null;
     if (key == .tab || key == .insert) {
       unawaited(_add(focus, sibling: false));
     } else if (key == .enter || key == .numpadEnter) {
@@ -509,6 +516,11 @@ class _MindmapLayerState extends State<MindmapLayer> {
       if (best != null) {
         mindmapFocus.value = MindmapFocus(focus.map, best.node.id);
       }
+    } else if (pressed.letter != null && wasDone) {
+      // Whoever types on after Enter wants the next thought, not to lose the
+      // one just written.
+      _ahead.insert(0, pressed);
+      unawaited(_add(focus, sibling: true));
     } else if (pressed.letter case final letter?) {
       // The whole text is chosen, so the first letter replaces it.
       mindmapFocus.value = MindmapFocus(focus.map, focus.node, edit: true);

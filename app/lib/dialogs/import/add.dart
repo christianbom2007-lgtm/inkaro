@@ -377,11 +377,18 @@ class _AddDialogState extends State<AddDialog> {
       final caption = tool.getLocalizedCaption(context);
       final status = handler.getStatus(bloc);
       final useCoreLayout = preset.pack.parent != null;
-      final title = useCoreLayout ? tool.getDisplay(context) : preset.key;
+      // „Kreis“ says enough, „Kreis Form“ does not say more.
+      final namedByCaption =
+          useCoreLayout && tool is ShapeTool && caption.isNotEmpty;
+      final title = namedByCaption
+          ? caption
+          : useCoreLayout
+          ? tool.getDisplay(context)
+          : preset.key;
       final type = tool.getLocalizedName(context);
       final details = [
         if (!useCoreLayout && type != title) type,
-        if (caption.isNotEmpty) caption,
+        if (caption.isNotEmpty && !namedByCaption) caption,
       ].join(' - ');
 
       return BoxTile(

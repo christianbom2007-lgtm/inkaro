@@ -541,6 +541,18 @@ void main() {
       state().page.content.whereType<MindmapElement>().map((e) => e.root.text),
       ['klausur', 'neu'],
     );
+    // Whoever types on after Enter gets the next thought.
+    await type('idee');
+    await settle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await settle();
+    await type('rest');
+    await settle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await settle();
+    final second = state().page.content.whereType<MindmapElement>().last.root;
+    expect(second.text, 'neu');
+    expect(second.children.map((e) => e.text), ['idee', 'rest']);
     mindmapFocus.value = null;
     await settle();
 

@@ -2405,15 +2405,18 @@ class DocumentBloc extends HistoryBloc<DocumentEvent, DocumentState> {
   Future<void> captureAutomaticThumbnail() async {
     final persistence =
         editorController.settingsCubit.state.documentStatePersistence;
-    final data = state.data;
+    final current = state;
+    final data = current.data;
     if (!persistence.autoThumbnail ||
+        current is! DocumentLoaded ||
         data == null ||
         embedding != null ||
         data.type != NoteFileType.document ||
         editorController.saveCubit.state.saved != SaveState.saved) {
       return;
     }
-    final changed = await refreshCover(data);
+    // The open page gets into the data only when somebody leaves it.
+    final changed = await refreshCover(await current.saveData());
     if (changed != null) await _saveCover(data, changed);
   }
 

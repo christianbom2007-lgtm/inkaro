@@ -18,6 +18,11 @@ import 'package:material_ui/material_ui.dart';
 
 const _codeKey = 'programm';
 
+bool get _hasKeyboard => switch (defaultTargetPlatform) {
+  .windows || .linux || .macOS => true,
+  _ => false,
+};
+
 /// The program a picture on the page shows, or null.
 CodeNote? codeIn(PadElement element) =>
     element is SvgElement ? CodeNote.fromJson(element.extra[_codeKey]) : null;
@@ -549,7 +554,8 @@ class _CodeDialogState extends State<CodeDialog> {
                   child: TextField(
                     controller: _code,
                     focusNode: _node,
-                    autofocus: widget.isNew,
+                    // On a tablet the keyboard would cover what is there.
+                    autofocus: widget.isNew || _hasKeyboard,
                     minLines: 8,
                     maxLines: null,
                     keyboardType: TextInputType.multiline,

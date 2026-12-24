@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:butterfly/bloc/document_bloc.dart';
+import 'package:butterfly/dialogs/code.dart';
 import 'package:butterfly/services/logger.dart';
 import 'package:butterfly/services/pdf_search.dart';
 import 'package:butterfly/visualizer/element.dart';
@@ -212,6 +213,7 @@ class _SearchButtonState extends State<SearchButton> {
   }
 
   PhosphorIconData _getIcon(SearchResult item) => switch (item) {
+    ElementResult e when codeIn(e.element) != null => PhosphorIconsLight.code,
     ElementResult e => e.element.icon(),
     WaypointResult _ => PhosphorIconsLight.mapPin,
     AreaResult _ => PhosphorIconsLight.selection,
@@ -221,6 +223,7 @@ class _SearchButtonState extends State<SearchButton> {
 
   String _getLocalizedName(SearchResult item, BuildContext context) =>
       switch (item) {
+        ElementResult e when codeIn(e.element) != null => 'Programm',
         ElementResult e => e.element.getLocalizedName(context),
         WaypointResult _ => AppLocalizations.of(context).waypoint,
         AreaResult _ => AppLocalizations.of(context).area,
