@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:convert';
 import 'dart:math';
 import 'dart:typed_data';
@@ -152,7 +153,11 @@ void main() {
       expect(has(end, 300, 0), isTrue);
       expect(has(end, 800, 2), isTrue);
 
-      final gif = img.decodeGif(await encodeReel(reel, 2))!;
+      final bytes = await encodeReel(reel, 2);
+      if (Platform.environment['BILDER'] case final folder?) {
+        File('$folder/zeitraffer.gif').writeAsBytesSync(bytes);
+      }
+      final gif = img.decodeGif(bytes)!;
       expect(gif.numFrames, reel.length + 1);
       expect(max(gif.width, gif.height), 720);
       final last = gif.getFrame(gif.numFrames - 1);

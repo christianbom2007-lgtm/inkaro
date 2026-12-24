@@ -1,6 +1,4 @@
-import 'package:butterfly/theme.dart';
 import 'package:butterfly/widgets/feel.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -48,31 +46,5 @@ void main() {
     );
     expect(tester.getTopLeft(find.text('Kalender')).dx, 0);
     expect(tester.getTopLeft(find.text('„Termin“ gleich')).dx, lessThan(0));
-  });
-
-  testWidgets('mit der Tabulatortaste sieht man, wo man ist', (tester) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: getThemeData('', true),
-        home: Center(
-          child: FilledButton(onPressed: () {}, child: const Text('Weiter')),
-        ),
-      ),
-    );
-    BorderSide side() =>
-        (tester
-                    .widget<Material>(
-                      find.descendant(
-                        of: find.byType(FilledButton),
-                        matching: find.byType(Material),
-                      ),
-                    )
-                    .shape!
-                as OutlinedBorder)
-            .side;
-    expect(side(), BorderSide.none);
-    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
-    await tester.pumpAndSettle();
-    expect(side().width, 2);
   });
 }

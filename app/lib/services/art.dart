@@ -1,4 +1,5 @@
 import 'dart:math';
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:archive/archive.dart';
@@ -360,24 +361,101 @@ Future<Uint8List> encodeReel(Reel reel, double seconds) async {
   return compute(_encodeGif, (frames, width, height, each));
 }
 
+/// One palette for all frames, and in every frame only what is new. That is
+/// quick to write, and small enough to be sent around.
 Uint8List _encodeGif((List<Uint8List>, int, int, int) input) {
   final (frames, width, height, each) = input;
-  final encoder = img.GifEncoder(
-    quantizerType: img.QuantizerType.octree,
-    dither: img.DitherKernel.none,
-  );
+  final size = width * height;
+  final picks = {frames.length - 1, frames.length ~/ 2, frames.length ~/ 4};
+  final sample = img.Image(width: width, height: height * picks.length);
+  final sampled = sample.toUint8List();
+  var to = 0;
+  for (final pick in picks) {
+    final frame = frames[pick];
+    for (var i = 0; i < frame.length; i += 4) {
+      sampled[to++] = frame[i];
+      sampled[to++] = frame[i + 1];
+      sampled[to++] = frame[i + 2];
+    }
+  }
+  // The last place is for what stays as it was.
+  const same = 255;
+  final quantizer = img.OctreeQuantizer(sample, numberOfColors: same);
+  final palette = img.PaletteUint8(256, 4);
+  for (var i = 0; i < min(same, quantizer.palette.numColors); i++) {
+    palette.setRgba(
+      i,
+      quantizer.palette.getRed(i),
+      quantizer.palette.getGreen(i),
+      quantizer.palette.getBlue(i),
+      255,
+    );
+  }
+  for (var i = quantizer.palette.numColors; i < same; i++) {
+    palette.setRgba(i, 0, 0, 0, 255);
+  }
+  palette.setRgba(same, 0, 0, 0, 0);
+
+  final known = <int, int>{};
+  final encoder = img.GifEncoder(dither: img.DitherKernel.none);
+  Uint32List? before;
   for (final (index, frame) in frames.indexed) {
+    final now = frame.buffer.asUint32List(frame.offsetInBytes, size);
+    final image = img.Image(
+      width: width,
+      height: height,
+      numChannels: 1,
+      withPalette: true,
+      palette: palette,
+    );
+    final places = image.toUint8List();
+    for (var i = 0; i < size; i++) {
+      final color = now[i];
+      places[i] = before != null && before[i] == color
+          ? same
+          : known[color] ??= quantizer.getColorIndexRgb(
+              frame[i * 4],
+              frame[i * 4 + 1],
+              frame[i * 4 + 2],
+            );
+    }
+    before = now;
     encoder.addFrame(
-      img.Image.fromBytes(
-        width: width,
-        height: height,
-        bytes: frame.buffer,
-        numChannels: 4,
-      ).convert(numChannels: 3),
+      image,
       duration: index == frames.length - 1 ? max(each, 200) : each,
     );
   }
-  return encoder.finish()!;
+  final gif = encoder.finish()!;
+  keepGifFrames(gif);
+  return gif;
+}
+
+/// Lets every frame of [gif] stay below the next one. The encoder asks for an
+/// empty ground each time.
+@visibleForTesting
+void keepGifFrames(Uint8List gif) {
+  int table(int flags) => flags & 0x80 == 0 ? 0 : 3 * (2 << (flags & 7));
+  var at = 13 + table(gif[10]);
+  void skipBlocks() {
+    while (gif[at] != 0) {
+      at += gif[at] + 1;
+    }
+    at++;
+  }
+
+  while (at < gif.length) {
+    switch (gif[at]) {
+      case 0x21:
+        if (gif[at + 1] == 0xF9) gif[at + 3] = gif[at + 3] & 0xE3 | 1 << 2;
+        at += 2;
+        skipBlocks();
+      case 0x2C:
+        at += 11 + table(gif[at + 9]);
+        skipBlocks();
+      default:
+        return;
+    }
+  }
 }
 
 /// Every layer as its own clear picture, all of the same size.

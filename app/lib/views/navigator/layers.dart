@@ -341,8 +341,6 @@ class _LayersViewState extends State<LayersView> {
                         child: FloatingActionButton.extended(
                           label: Text(LeapLocalizations.of(context).create),
                           icon: const PhosphorIcon(PhosphorIconsLight.plus),
-                          backgroundColor: ColorScheme.of(context).secondary,
-                          foregroundColor: ColorScheme.of(context).onSecondary,
                           onPressed: () async {
                             final bloc = context.read<DocumentBloc>();
                             final state = bloc.state;

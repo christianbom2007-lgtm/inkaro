@@ -312,10 +312,6 @@ class _WaypointsViewState extends State<WaypointsView> {
                             child: Padding(
                               padding: const EdgeInsets.all(8.0),
                               child: FloatingActionButton.extended(
-                                backgroundColor: ColorScheme.of(context)
-                                    .secondary,
-                                foregroundColor: ColorScheme.of(context)
-                                    .onSecondary,
                                 label: Text(AppLocalizations.of(context).add),
                                 icon: const PhosphorIcon(
                                   PhosphorIconsLight.plus,

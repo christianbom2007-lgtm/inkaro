@@ -125,6 +125,8 @@ def errors(since=''):
         or re.search(r'Fatal signal|E/flutter|AndroidRuntime.*(inkaro|flutter)', line)
         or 'Force finishing activity' in line and APP in line
     ]
+    # The keyboard of the emulator falls over by itself now and then.
+    bad = [line for line in bad if 'putmethod.latin' not in line]
     check(f'keine Abstürze {since}'.strip(), log and not bad)
     for line in bad[:25]:
         print('   ', line[:300])

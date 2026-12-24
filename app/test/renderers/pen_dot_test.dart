@@ -39,4 +39,23 @@ void main() {
       });
     }
   }
+
+  for (final width in [6.0, 20.0, 40.0]) {
+    test('ein schnell gezogener Strich hat glatte Ränder: $width', () async {
+      final recorder = PictureRecorder();
+      PenRenderer(
+        PenElement(
+          points: [for (var x = 0; x <= 10; x++) PathPoint(50 + x * 40.0, 50)],
+          property: PenProperty(strokeWidth: width, thinning: 0),
+        ),
+      ).buildCombined(Canvas(recorder));
+      final image = await recorder.endRecording().toImage(500, 100);
+      final data = (await image.toByteData())!;
+      // Just inside the upper edge.
+      final y = (50 - width / 2 + 1).ceil();
+      for (var x = 80; x < 420; x++) {
+        expect(data.getUint8((y * 500 + x) * 4 + 3), 255, reason: 'x $x');
+      }
+    });
+  }
 }

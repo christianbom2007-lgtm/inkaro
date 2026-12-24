@@ -521,26 +521,28 @@ class ViewPainter extends CustomPainter {
       );
     }
     final areaRect = currentArea?.rect;
+    final scheme = colorScheme;
     final areaSelectionWidth = 5 / transform.size;
-    if (areaRect != null && (strip != null || isPaper(page.backgrounds))) {
-      canvas.clipRect(areaRect);
-    } else if (areaRect != null) {
-      final visibleRect = transform.localToGlobalRect(Offset.zero & size);
-      final currentAreaColor = currentArea?.color?.toColor();
-      final paint = Paint()
-        ..style = PaintingStyle.stroke
-        ..color = currentAreaColor ?? colorScheme?.primary ?? Colors.green
-        ..strokeWidth = areaSelectionWidth;
-      canvas.drawRect(areaRect.inflate(areaSelectionWidth / 2), paint);
-      for (final area in page.areas) {
-        if (area == currentArea || !area.rect.overlaps(visibleRect)) continue;
-        if (areaRect.overlaps(area.rect)) continue;
-        final areaPaint = Paint()
+    if (areaRect != null) {
+      // The frame helps while working and has no place in what is saved or
+      // sent.
+      if (scheme != null && strip == null && !isPaper(page.backgrounds)) {
+        final visibleRect = transform.localToGlobalRect(Offset.zero & size);
+        final currentAreaColor = currentArea?.color?.toColor();
+        final paint = Paint()
           ..style = PaintingStyle.stroke
-          ..color =
-              area.color?.toColor() ?? colorScheme?.secondary ?? Colors.grey
+          ..color = currentAreaColor ?? scheme.primary
           ..strokeWidth = areaSelectionWidth;
-        canvas.drawRect(area.rect.inflate(areaSelectionWidth / 2), areaPaint);
+        canvas.drawRect(areaRect.inflate(areaSelectionWidth / 2), paint);
+        for (final area in page.areas) {
+          if (area == currentArea || !area.rect.overlaps(visibleRect)) continue;
+          if (areaRect.overlaps(area.rect)) continue;
+          final areaPaint = Paint()
+            ..style = PaintingStyle.stroke
+            ..color = area.color?.toColor() ?? scheme.secondary
+            ..strokeWidth = areaSelectionWidth;
+          canvas.drawRect(area.rect.inflate(areaSelectionWidth / 2), areaPaint);
+        }
       }
       canvas.clipRect(areaRect);
     }

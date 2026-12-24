@@ -402,12 +402,18 @@ class PenRenderer extends Renderer<PenElement> {
     return bounds.longestSide;
   }
 
+  /// How much larger an outline of [width] is computed. The package takes the
+  /// bends of a wide line for corners, from 128 on even a straight one, and
+  /// puts a cap of 26 points with a notch on every one of them.
+  double _outlineScale(double width) =>
+      min(element.zoom ?? kMaxZoom, 32 / max(width, .01));
+
   List<Offset> _getOutlinePoints(List<PathPoint> source, {bool even = false}) {
-    final currentZoom = element.zoom ?? kMaxZoom;
     final property = element.property;
     final center = _pointRect.center;
     final nib = even ? 0.0 : (property.nib ?? 0).clamp(0.0, 1.0);
     if (nib > 0 && source.length > 1) {
+      final currentZoom = _outlineScale(property.strokeWidth * 1.4);
       final points = fillGaps(source, property.strokeWidth * .4);
       final widths = nibWidths(
         points,
@@ -432,12 +438,13 @@ class PenRenderer extends Renderer<PenElement> {
           smoothing: property.smoothing.clamp(0, 1),
           streamline: property.streamline.clamp(.1, 1),
           simulatePressure: false,
-          start: _end(even),
-          end: _end(even),
+          start: _end(even, currentZoom),
+          end: _end(even, currentZoom),
         ),
       );
       return [for (final point in outline) point / currentZoom];
     }
+    final currentZoom = _outlineScale(property.strokeWidth);
     var outlinePoints = freehand.getStroke(
       [
         for (final point in source)
@@ -452,15 +459,15 @@ class PenRenderer extends Renderer<PenElement> {
         smoothing: property.smoothing.clamp(0, 1),
         streamline: property.streamline.clamp(.1, 1),
         simulatePressure: !even && shouldSimulatePressure(),
-        start: _end(even),
-        end: _end(even),
+        start: _end(even, currentZoom),
+        end: _end(even, currentZoom),
       ),
     );
 
     return [for (final point in outlinePoints) point / currentZoom];
   }
 
-  freehand.StrokeEndOptions? _end(bool even) {
+  freehand.StrokeEndOptions? _end(bool even, double scale) {
     final taper = element.property.taper ?? 0;
     if (even || taper <= 0) return null;
     var length = 0.0;
@@ -472,8 +479,7 @@ class PenRenderer extends Renderer<PenElement> {
     return freehand.StrokeEndOptions.start(
       taperEnabled: true,
       customTaper:
-          taperReach(length, element.property.strokeWidth, taper) *
-          (element.zoom ?? kMaxZoom),
+          taperReach(length, element.property.strokeWidth, taper) * scale,
     );
   }
 

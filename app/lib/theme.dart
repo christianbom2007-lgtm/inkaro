@@ -79,6 +79,7 @@ class Trio {
         primaryContainer: main,
         onPrimaryContainer: readableOn(main, Colors.white, least: 4.5),
         secondary: mix(main, paper, .3),
+        onSecondary: readableOn(mix(main, paper, .3), Colors.white, least: 4.5),
         tertiary: accent,
         onTertiary: deep,
         surface: mix(paper, Colors.white, .3),
@@ -102,6 +103,7 @@ class Trio {
       primaryContainer: mix(main, Colors.white, .06),
       onPrimaryContainer: Colors.white,
       secondary: mix(main, Colors.white, .55),
+      onSecondary: readableOn(mix(main, Colors.white, .55), deep, least: 4.5),
       tertiary: accent,
       onTertiary: deep,
       surface: ground,
@@ -409,15 +411,6 @@ ThemeData getThemeData(
       (style ?? const ButtonStyle()).copyWith(
         foregroundBuilder: givingWay,
         shape: shape ? softShape : null,
-        // Whoever moves with the Tab key sees where they are.
-        side: WidgetStateProperty.resolveWith(
-          (states) =>
-              states.contains(WidgetState.focused) &&
-                  FocusManager.instance.highlightMode ==
-                      FocusHighlightMode.traditional
-              ? BorderSide(color: colors.onSurface, width: 2)
-              : style?.side?.resolve(states),
-        ),
         animationDuration: const Duration(milliseconds: 160),
       );
   return theme.copyWith(

@@ -632,7 +632,15 @@ class _ReelDialogState extends State<ReelDialog>
               : null,
           child: OutlinedButton.icon(
             onPressed: reel == null || _saving ? null : _save,
-            icon: const PhosphorIcon(PhosphorIconsLight.export),
+            icon: AnimatedSwitcher(
+              duration: motion(context, 160),
+              child: _saving
+                  ? const SizedBox.square(
+                      dimension: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    )
+                  : const PhosphorIcon(PhosphorIconsLight.export),
+            ),
             label: Text(
               _saving ? 'Film wird geschrieben' : 'Als GIF speichern',
             ),
