@@ -46,6 +46,8 @@ class SelectAllAction extends Action<SelectAllIntent> {
       temporaryState: TemporaryState.removeAfterClick,
     );
     if (handler is! SelectHandler) return;
+    // Delete goes to whatever has the keys.
+    cubit.focusNode.requestFocus();
     handler.selectAll(bloc);
   }
 }

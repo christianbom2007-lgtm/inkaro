@@ -320,7 +320,15 @@ class _SearchButtonState extends State<SearchButton> {
       ),
       shrinkWrap: true,
       textInputAction: TextInputAction.search,
-      viewOnOpen: _forget,
+      viewOnOpen: () {
+        _forget();
+        // The last word is still there, and the next one replaces it.
+        final last = widget.controller.text;
+        widget.controller.selection = TextSelection(
+          baseOffset: 0,
+          extentOffset: last.length,
+        );
+      },
       viewOnSubmitted: (_) => _submit(bloc),
       builder: (BuildContext context, SearchController controller) {
         final searchButton = Actions(

@@ -584,6 +584,18 @@ void main() {
     final second = state().page.content.whereType<MindmapElement>().last.root;
     expect(second.text, 'neu');
     expect(second.children.map((e) => e.text), ['idee', 'Rest']);
+    // The same without a pause, while the next field is still opening.
+    for (final word in ['acht', 'neun', 'zehn']) {
+      await type(word);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    }
+    await settle();
+    expect(
+      state().page.content.whereType<MindmapElement>().last.root.children.map(
+        (e) => e.text,
+      ),
+      ['idee', 'Rest', 'acht', 'neun', 'zehn'],
+    );
     mindmapFocus.value = null;
     await settle();
 

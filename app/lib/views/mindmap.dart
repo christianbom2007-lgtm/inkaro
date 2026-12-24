@@ -248,7 +248,9 @@ class _MindmapLayerState extends State<MindmapLayer> {
     } else if (key.key == .tab) {
       unawaited(_add(focus, sibling: false));
     } else if (_isOwn(key)) {
-      mindmapFocus.value = MindmapFocus(focus.map, focus.node);
+      final done = MindmapFocus(focus.map, focus.node);
+      if (key.key != .escape) _done = done;
+      mindmapFocus.value = done;
     } else {
       return .ignored;
     }
@@ -474,7 +476,7 @@ class _MindmapLayerState extends State<MindmapLayer> {
     MindmapRenderer? map,
   ) {
     final key = pressed.key;
-    final wasDone = _done == focus;
+    final done = _done, wasDone = done == focus;
     _done = null;
     if (key == .tab || key == .insert) {
       unawaited(_add(focus, sibling: false));
@@ -527,7 +529,7 @@ class _MindmapLayerState extends State<MindmapLayer> {
       typeInto(_text, letter);
     } else {
       // Shift alone comes before every capital letter.
-      if (wasDone) _done = focus;
+      _done = done;
       return .ignored;
     }
     return .handled;
