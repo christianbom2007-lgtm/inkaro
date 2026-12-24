@@ -574,13 +574,16 @@ void main() {
     await settle();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await settle();
-    await type('rest');
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyR, character: 'R');
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await type('est');
     await settle();
     await tester.sendKeyEvent(LogicalKeyboardKey.enter);
     await settle();
     final second = state().page.content.whereType<MindmapElement>().last.root;
     expect(second.text, 'neu');
-    expect(second.children.map((e) => e.text), ['idee', 'rest']);
+    expect(second.children.map((e) => e.text), ['idee', 'Rest']);
     mindmapFocus.value = null;
     await settle();
 

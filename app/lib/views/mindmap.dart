@@ -526,6 +526,8 @@ class _MindmapLayerState extends State<MindmapLayer> {
       mindmapFocus.value = MindmapFocus(focus.map, focus.node, edit: true);
       typeInto(_text, letter);
     } else {
+      // Shift alone comes before every capital letter.
+      if (wasDone) _done = focus;
       return .ignored;
     }
     return .handled;
