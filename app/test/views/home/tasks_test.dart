@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:butterfly/services/drive_sync.dart';
 import 'package:butterfly/services/google_auth.dart';
 import 'package:butterfly/services/google_tasks.dart';
+import 'package:butterfly/services/obsidian.dart';
 import 'package:butterfly/services/obsidian_sync.dart';
 import 'package:butterfly/services/own_tasks.dart';
 import 'package:butterfly/views/home/tasks.dart';
@@ -128,6 +129,21 @@ void main() {
         ).readAsBytes().then(ByteData.sublistView),
       );
     await loader.load();
+  });
+
+  testWidgets('liest den Tag aus einer Aufgabe in Obsidian', (tester) async {
+    await open(tester);
+    final sync = tester.element(find.byType(TasksView)).read<ObsidianSync>();
+    final line = 'Bericht abgeben 📅 ${day(1).substring(0, 10)}';
+    sync.emit(
+      sync.state.copyWith(
+        tasks: [ObsidianTask('Uni.md', 3, '- [ ] $line', line)],
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Bericht abgeben'), findsOneWidget);
+    expect(find.text('Ohne Datum'), findsNothing);
+    expect(find.text('Morgen'), findsOneWidget);
   });
 
   testWidgets('ordnet nach Tagen und legt mit getipptem Datum an', (

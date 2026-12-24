@@ -6,6 +6,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:butterfly/services/day_page.dart';
 import 'package:butterfly/services/drive_sync.dart';
 import 'package:butterfly/services/google_auth.dart';
 import 'package:butterfly/services/google_tasks.dart';
@@ -53,10 +54,13 @@ class _Item {
       obsidian = null;
 
   _Item.obsidian(ObsidianTask task)
+    : this._obsidian(task, obsidianTask(task.text));
+
+  _Item._obsidian(ObsidianTask task, DayTask read)
     : key = 'obsidian:${task.file}:${task.number}:${task.text}',
-      title = task.text,
+      title = read.title,
       notes = '',
-      due = null,
+      due = read.due,
       place = 'Obsidian',
       own = null,
       google = null,

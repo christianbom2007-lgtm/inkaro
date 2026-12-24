@@ -702,6 +702,23 @@ void main() {
     bloc.add(PageChanged(state().data.getPages(true).last));
     await settle();
 
+    // Removed pages leave gaps in the numbers, but behind stays behind.
+    bloc.add(PageRemoved(state().data.getPages(true).first));
+    await settle();
+    final open = state().data.getPages(true).first;
+    bloc.add(PageChanged(open));
+    await settle();
+    final others = state().data.getPages(true).length;
+    await tester.tap(find.byTooltip('Neue Seite dahinter'));
+    await settle();
+    expect(state().data.getPages(true), hasLength(others + 1));
+    expect(state().data.getPages(true).first, open);
+    expect(state().data.getPages(true)[1], state().pageName);
+    bloc.add(PageRemoved(state().pageName));
+    await settle();
+    bloc.add(PageChanged(state().data.getPages(true).last));
+    await settle();
+
     // A PDF lies behind the open sheet and opens at its first page.
     const column = NotesColumn(), pdfSize = Size(794, 1123);
     DocumentPage pdfPage(int i) => DocumentPage(
@@ -723,12 +740,17 @@ void main() {
       areas: [column.areaFor(pdfSize, 'Skript $i')],
     );
     final sheets = state().data.getPages(true);
+    final behind = state().data.getPageIndex(sheets.first)! + 1;
     bloc.add(PageChanged(sheets.first));
     await settle();
     bloc.add(
       PagesAdded([
         for (final i in [0, 1, 2])
-          PageAddedDetails(page: pdfPage(i), name: 'Skript $i', index: 1 + i),
+          PageAddedDetails(
+            page: pdfPage(i),
+            name: 'Skript $i',
+            index: behind + i,
+          ),
       ]),
     );
     await settle();

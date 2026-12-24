@@ -291,7 +291,7 @@ class _EventDialogState extends State<_EventDialog> {
             DropdownMenu<_Pattern>(
               key: ValueKey(pattern),
               initialSelection: pattern,
-              width: 250,
+              width: MediaQuery.textScalerOf(context).scale(280),
               requestFocusOnTap: false,
               leadingIcon: const PhosphorIcon(PhosphorIconsLight.repeat),
               dropdownMenuEntries: [

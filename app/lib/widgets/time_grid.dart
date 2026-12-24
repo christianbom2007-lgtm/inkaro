@@ -794,6 +794,8 @@ class EventTile extends StatelessWidget {
               final title = fits < 1
                   ? style?.copyWith(
                       fontSize: (style.fontSize ?? 14) * max(fits, _leastScale),
+                      letterSpacing:
+                          (style.letterSpacing ?? 0) * max(fits, _leastScale),
                     )
                   : style;
               final placeStyle = texts.bodySmall?.copyWith(

@@ -49,6 +49,14 @@ String nextPageName(AppLocalizations loc, NoteData data) {
   return loc.pageIndex(names.length + 1);
 }
 
+/// The number for a page right behind the open one. Numbers have gaps after a
+/// page was removed, so the position in the list is something else.
+int? indexBehind(DocumentLoadSuccess state) =>
+    switch (state.data.getPageIndex(state.pageName)) {
+      final index? => index + 1,
+      null => null,
+    };
+
 /// Adds a sheet that looks like the current one. Behind the title page it looks
 /// like the first sheet.
 void addSheet(BuildContext context, {int? index}) {

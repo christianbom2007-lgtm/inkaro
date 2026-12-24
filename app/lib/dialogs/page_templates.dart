@@ -63,18 +63,17 @@ Future<void> showPageTemplates(BuildContext context) async {
   final page = note.getPage(id);
   if (page == null) return;
   final pages = state.data.getPages(true);
-  final index = pages.indexOf(state.pageName) + 1;
   bloc.add(
     PagesAdded([
       PageAddedDetails(
-        index: index,
+        index: indexBehind(state),
         name: nextPageName(loc, state.data),
         page: fillTemplate(
           packPage(note, page),
           templateFields(
             course: state.metadata.name,
             now: DateTime.now(),
-            number: index + 1,
+            number: pages.indexOf(state.pageName) + 2,
           ),
         ),
       ),

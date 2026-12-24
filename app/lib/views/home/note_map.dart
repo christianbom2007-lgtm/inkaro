@@ -25,6 +25,9 @@ class _NoteMapState extends State<NoteMap> with TickerProviderStateMixin {
   int? _chosen;
   Size? _fitted;
 
+  /// How much larger each star may get without touching the next one.
+  List<double> _room = const [];
+
   @override
   void initState() {
     super.initState();
@@ -47,6 +50,18 @@ class _NoteMapState extends State<NoteMap> with TickerProviderStateMixin {
     final first = _sky == null;
     setState(() {
       _sky = sky;
+      _room = [
+        for (final (index, place) in sky.places.indexed)
+          max(
+            1,
+            [
+                  400.0,
+                  for (final (other, to) in sky.places.indexed)
+                    if (other != index) place.distanceTo(to),
+                ].reduce(min) /
+                140,
+          ),
+      ];
       _chosen = null;
       _fitted = null;
     });
@@ -84,6 +99,10 @@ class _NoteMapState extends State<NoteMap> with TickerProviderStateMixin {
       )
       ..scaleByDouble(scale, scale, 1, 1);
   }
+
+  /// Far away the names keep their size on the screen as long as there is room.
+  double _growth(int index) =>
+      (1 / _view.value.entry(0, 0)).clamp(1, _room[index]).toDouble();
 
   static double _sizeOf(NoteStar star) =>
       5 + 3.2 * min(4, log(star.pages.toDouble()) + .4);
@@ -136,6 +155,8 @@ class _NoteMapState extends State<NoteMap> with TickerProviderStateMixin {
                               painter: _SkyPainter(
                                 sky,
                                 _rise,
+                                _view,
+                                growth: _growth,
                                 chosen: chosen,
                                 colors: colors,
                                 colorOf: colorOf,
@@ -148,20 +169,29 @@ class _NoteMapState extends State<NoteMap> with TickerProviderStateMixin {
                             left: sky.places[index].x - 70,
                             top: sky.places[index].y - 28,
                             width: 140,
-                            child: _Star(
-                              star: star,
-                              size: _sizeOf(star),
-                              faded: near != null && !near.contains(index),
-                              rise: _rise,
-                              start: index / sky.stars.length * .6,
-                              onChosen: (on) => setState(
-                                () => _chosen = on
-                                    ? index
-                                    : _chosen == index
-                                    ? null
-                                    : _chosen,
+                            child: ListenableBuilder(
+                              listenable: _view,
+                              builder: (context, child) => Transform.scale(
+                                scale: _growth(index),
+                                alignment: Alignment.topLeft,
+                                origin: const Offset(70, 28),
+                                child: child,
                               ),
-                              onOpen: () => widget.onOpen(star.path),
+                              child: _Star(
+                                star: star,
+                                size: _sizeOf(star),
+                                faded: near != null && !near.contains(index),
+                                rise: _rise,
+                                start: index / sky.stars.length * .6,
+                                onChosen: (on) => setState(
+                                  () => _chosen = on
+                                      ? index
+                                      : _chosen == index
+                                      ? null
+                                      : _chosen,
+                                ),
+                                onOpen: () => widget.onOpen(star.path),
+                              ),
                             ),
                           ),
                       ],
@@ -253,16 +283,19 @@ class _Star extends StatelessWidget {
 class _SkyPainter extends CustomPainter {
   final Sky sky;
   final Animation<double> rise;
+  final double Function(int index) growth;
   final int? chosen;
   final ColorScheme colors;
   final Color Function(String folder) colorOf;
   _SkyPainter(
     this.sky,
-    this.rise, {
+    this.rise,
+    Listenable view, {
+    required this.growth,
     required this.chosen,
     required this.colors,
     required this.colorOf,
-  }) : super(repaint: rise);
+  }) : super(repaint: Listenable.merge([rise, view]));
 
   Offset _at(int index) => Offset(sky.places[index].x, sky.places[index].y);
 
@@ -310,7 +343,10 @@ class _SkyPainter extends CustomPainter {
       if (grown <= 0) continue;
       final faded = near != null && !near.contains(index);
       final radius =
-          _NoteMapState._sizeOf(star) * grown * (index == chosen ? 1.3 : 1);
+          _NoteMapState._sizeOf(star) *
+          growth(index) *
+          grown *
+          (index == chosen ? 1.3 : 1);
       final color = colorOf(star.folder);
       final center = _at(index);
       if (dark && !faded) {

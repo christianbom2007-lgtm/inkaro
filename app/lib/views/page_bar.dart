@@ -117,7 +117,8 @@ class PageBar extends StatelessWidget {
                     child: IconButton(
                       tooltip: 'Neue Seite dahinter',
                       icon: const PhosphorIcon(PhosphorIconsLight.filePlus),
-                      onPressed: () => addSheet(context, index: index + 1),
+                      onPressed: () =>
+                          addSheet(context, index: indexBehind(state)),
                       onLongPress: () => showPageTemplates(context),
                     ),
                   ),

@@ -27,8 +27,18 @@ void main() {
   }
 
   testWidgets('a narrow lesson never breaks a word in two', (tester) async {
-    for (final width in [44.0, 60.0, 74.0, 96.0, 113.0, 160.0]) {
-      for (final title in ['Mathematik', 'Geschichte', 'Lineare Algebra']) {
+    for (final width in [
+      44.0,
+      for (var i = 50.0; i < 100; i++) i,
+      113.0,
+      160.0,
+    ]) {
+      for (final title in [
+        'Mathematik',
+        'Geschichte',
+        'Lineare Algebra',
+        'Informatik',
+      ]) {
         final start = DateTime(2026, 12, 21, 8, 15);
         await tester.pumpWidget(
           MaterialApp(
