@@ -809,7 +809,7 @@
   "syncModeManualDescription": "Only syncs when you start it yourself.",
   "search": "Search",
   "searchDocument": "Search this document",
-  "searchDocumentHelp": "Find pages, text, areas, waypoints, and tools.",
+  "searchDocumentHelp": "Search typed text, mind maps, code and PDFs, pages and tools.",
   "searchNoResults": "No results found",
   "searchNoResultsHelp": "Try a different word or phrase.",
   "searchFailed": "Search couldn't be completed",

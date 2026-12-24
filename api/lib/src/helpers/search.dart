@@ -48,16 +48,45 @@ sealed class SearchResult with _$SearchResult {
 }
 
 extension ElementSearchHelper on PadElement {
+  /// Everything somebody typed for this element, and where it is.
+  (Point<double>, List<String>)? get _typed => switch (this) {
+    LabelElement e => (e.position, [e.text]),
+    MindmapElement e => (e.position, [..._thoughts(e.root)]),
+    DiagramElement e => (
+      e.position,
+      [
+        for (final node in e.content.nodes) node.text,
+        for (final edge in e.content.edges) edge.text,
+      ],
+    ),
+    // The app keeps a program beside its picture.
+    SvgElement e => (
+      e.position,
+      switch (e.extra['programm']) {
+        {'q': final String source} => [source],
+        _ => const [],
+      },
+    ),
+    ImageElement e => (e.position, const []),
+    PdfElement e => (e.position, const []),
+    _ => null,
+  };
+
+  static Iterable<String> _thoughts(MindmapNode node) sync* {
+    yield node.text;
+    for (final child in node.children) {
+      yield* _thoughts(child);
+    }
+  }
+
   ElementResult? matches(Pattern query) {
-    return switch (this) {
-      LabelElement e when e.text.contains(query) => ElementResult(
-        e.text,
-        '',
-        e.position,
-        this,
-      ),
-      _ => null,
-    };
+    final (position, texts) = _typed ?? (null, const <String>[]);
+    if (position == null) return null;
+    final term = extra['begriff'];
+    for (final text in [...texts, if (term is String) term]) {
+      if (text.contains(query)) return ElementResult(text, '', position, this);
+    }
+    return null;
   }
 }
 

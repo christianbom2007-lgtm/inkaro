@@ -1,4 +1,7 @@
 import 'package:butterfly/models/edition.dart';
+import 'package:butterfly/services/google_calendar.dart';
+import 'package:butterfly/services/other_calendars.dart';
+import 'package:butterfly/services/weather.dart';
 import 'package:butterfly/services/card_index.dart';
 import 'package:butterfly/dialogs/paper.dart';
 import 'package:butterfly/dialogs/cover.dart';
@@ -280,6 +283,14 @@ class NotesHomeState extends State<NotesHome> {
     _highlighted.clear();
     _starOf.clear();
     reload();
+  }
+
+  /// The files and what the day page and the calendar show.
+  void _reloadAll() {
+    unawaited(reload());
+    unawaited(context.read<Weather>().refresh());
+    unawaited(context.read<GoogleCalendar>().refresh());
+    unawaited(context.read<OtherCalendars>().refresh());
   }
 
   Future<void> reload() async {
@@ -801,7 +812,7 @@ class NotesHomeState extends State<NotesHome> {
       (HomeKeys.find, () => _find.value++),
       (keybinder.getActivator(searchShortcut.id), () => _find.value++),
       (HomeKeys.import, _import),
-      (HomeKeys.reload, reload),
+      (HomeKeys.reload, _reloadAll),
       (HomeKeys.settings, () => openSettings(context)),
       (
         keybinder.getActivator(settingsShortcut.id),
@@ -1652,7 +1663,7 @@ class NotesHomeState extends State<NotesHome> {
       IconButton(
         icon: const PhosphorIcon(PhosphorIconsLight.arrowClockwise),
         tooltip: 'Aktualisieren',
-        onPressed: reload,
+        onPressed: _reloadAll,
       ),
       IconButton(
         icon: const PhosphorIcon(PhosphorIconsLight.downloadSimple),

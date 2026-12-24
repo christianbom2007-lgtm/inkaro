@@ -10,7 +10,7 @@ import '../helpers/weather.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  final now = DateTime(2027, 3, 1, 9, 30);
+  var now = DateTime(2027, 3, 1, 9, 30);
   const place = WeatherPlace('Kiel', 'Schleswig-Holstein', 54.32133, 10.13489);
   var offline = false;
   final asked = <Uri>[];
@@ -80,6 +80,19 @@ void main() {
     expect(again.state.place!.name, 'Kiel');
     expect(again.state.forecast!.hoursOf(now), hasLength(24));
     expect(again.state.message, contains('nicht erreichbar'));
+    // Asks again soon, not only after the usual half hour.
+    addTearDown(() => now = DateTime(2027, 3, 1, 9, 30));
+    const usual = Duration(minutes: 30);
+    final before = asked.length;
+    await again.refresh(usual);
+    expect(asked, hasLength(before));
+    now = now.add(const Duration(minutes: 3));
+    offline = false;
+    await again.refresh(usual);
+    expect(again.state.message, isNull);
+    now = now.add(const Duration(minutes: 3));
+    await again.refresh(usual);
+    expect(asked, hasLength(before + 1));
     await again.choose(null);
     expect(again.state.place, isNull);
     final prefs = await SharedPreferences.getInstance();

@@ -52,6 +52,7 @@
 - [x] Klebeband zum Abdecken und Aufdecken
 - [x] Wissenschaftlicher Taschenrechner, Bedienung wie bei Schulrechnern (Brüche, Wurzeln, Ans, Grad und Bogenmaß)
 - [x] Animationen, abschaltbar über „Animationen reduzieren“ des Geräts: Farbwechsel vom Schalter aus, Halten zum Löschen, gleitende Markierung, Platzhalter beim Laden, Knopf mit Fortschritt, Menü aus dem Knopf, aufklappende Suche, geneigte Karten, Herz für Favoriten
+- [x] Suche im Notizbuch durch getippten Text, Text in PDFs, Mindmaps, ER-Modelle, Quelltext und Begriffe (Strg+F)
 - [x] Hauptfarbe frei wählbar, Logo in der App färbt sich mit; Glas-Look zum Einschalten
 - [ ] Symbol auf dem Startbildschirm in der gewählten Farbe (eingebaut, noch nicht auf echten Geräten gesehen)
 - [x] 82 Titelblätter für Schulfächer und Studiengänge, nach Fachrichtung sortiert, jedes in fünf Stilen

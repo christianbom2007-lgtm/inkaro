@@ -80,6 +80,54 @@ void main() {
     );
   });
 
+  test('search also reads mind maps, diagrams, programs and terms', () {
+    final page = DocumentPage(
+      layers: [
+        DocumentLayer(
+          id: 'a',
+          content: [
+            MindmapElement(
+              root: const MindmapNode(
+                id: '1',
+                text: 'Mitte',
+                children: [MindmapNode(id: '2', text: 'Zellkern')],
+              ),
+            ),
+            DiagramElement(
+              content: const DiagramContent(
+                nodes: [DiagramNode(id: '1', text: 'Kunde')],
+              ),
+            ),
+            SvgElement(
+              source: '',
+              width: 1,
+              height: 1,
+              extra: const {
+                'programm': {'q': 'zahlen = [1, 2]'},
+              },
+            ),
+            ImageElement(
+              source: '',
+              width: 1,
+              height: 1,
+              extra: const {'begriff': 'Parabel'},
+            ),
+          ],
+        ),
+      ],
+    );
+    for (final (word, type) in [
+      ('Zellkern', MindmapElement),
+      ('Kunde', DiagramElement),
+      ('zahlen', SvgElement),
+      ('Parabel', ImageElement),
+    ]) {
+      final hit = page.search(word).single as ElementResult;
+      expect(hit.element.runtimeType, type);
+      expect(hit.text, contains(word));
+    }
+  });
+
   test('page navigation keeps camera destinations local', () {
     const event = PageChanged('Notes', position: Point(10, 20), zoom: 1.75);
 

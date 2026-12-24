@@ -813,7 +813,7 @@
   "syncModeManualDescription": "Gleicht nur ab, wenn du es selbst startest.",
   "search": "Suchen",
   "searchDocument": "Dieses Dokument durchsuchen",
-  "searchDocumentHelp": "Suche nach Seiten, Texten, Bereichen, Wegpunkten und Werkzeugen.",
+  "searchDocumentHelp": "Suche in getippten Texten, Mindmaps, Code und PDFs, nach Seiten und Werkzeugen.",
   "searchNoResults": "Keine Ergebnisse gefunden",
   "searchNoResultsHelp": "Versuche es mit einem anderen Wort.",
   "searchFailed": "Suche konnte nicht abgeschlossen werden",

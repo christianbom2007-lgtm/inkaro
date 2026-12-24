@@ -353,6 +353,7 @@ class Weather extends Cubit<WeatherState> {
       _answer = 'weather_answer',
       _source = 'weather_source';
   static const days = 7;
+  static const _retry = Duration(minutes: 2);
 
   final http.Client client;
   final DateTime Function() now;
@@ -474,7 +475,9 @@ class Weather extends Cubit<WeatherState> {
   Future<void> refresh([Duration age = Duration.zero]) async {
     final asked = _asked;
     if (state.place == null) return;
-    if (asked != null && now().difference(asked).abs() < age) return;
+    // After a hiccup the next try comes soon.
+    final wait = state.message == null || age < _retry ? age : _retry;
+    if (asked != null && now().difference(asked).abs() < wait) return;
     await (_loading ??= _load().whenComplete(() => _loading = null));
   }
 

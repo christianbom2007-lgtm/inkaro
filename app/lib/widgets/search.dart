@@ -1,4 +1,9 @@
+import 'dart:async';
+import 'dart:math';
+
 import 'package:butterfly/bloc/document_bloc.dart';
+import 'package:butterfly/services/logger.dart';
+import 'package:butterfly/services/pdf_search.dart';
 import 'package:butterfly/visualizer/element.dart';
 import 'package:butterfly/visualizer/tool.dart';
 import 'package:butterfly_api/butterfly_api.dart';
@@ -17,21 +22,74 @@ class SearchIntent extends Intent {
 const searchShortcut = ShortcutDefinition(
   id: 'search',
   intent: SearchIntent(),
-  defaultActivator: SingleActivator(LogicalKeyboardKey.keyK, control: true),
+  defaultActivator: SingleActivator(LogicalKeyboardKey.keyF, control: true),
 );
 
-Future<List<SearchResult>> _searchIsolate(
-  NoteData noteData,
-  String currentPage,
-  DocumentPage page,
-  String query,
-) => compute(
-  (e) => e.$1
-      .search(RegExp(RegExp.escape(e.$2), caseSensitive: false), e.$3, e.$4)
-      .take(20)
-      .toList(),
-  (noteData, query, currentPage, page),
-);
+typedef _Sheets = List<(String, PdfElement)>;
+
+/// Searches what was typed, and lists the sheets of PDFs to look at next.
+(List<SearchResult>, _Sheets) _searchNote(
+  (NoteData, String, String, DocumentPage) e,
+) {
+  final (note, query, currentName, current) = e;
+  return (
+    note.search(searchPattern(query), currentName, current).take(20).toList(),
+    [
+      for (final id in note.getPages(true))
+        for (final element
+            in (id == currentName ? current : note.getPage(id))?.content ??
+                const <PadElement>[])
+          if (element is PdfElement) (id, element),
+    ],
+  );
+}
+
+/// One query with everything that was found so far.
+class _Search extends ChangeNotifier {
+  static const most = 30;
+
+  final String query;
+  final DocumentLoaded state;
+  final results = <SearchResult>[];
+  var done = false, failed = false, _over = false;
+
+  _Search(this.query, this.state);
+
+  Future<void> run(PdfSearch pdfs) async {
+    // The next letter usually comes right away.
+    await Future<void>.delayed(const Duration(milliseconds: 150));
+    if (_over) return;
+    try {
+      final (typed, sheets) = await compute(_searchNote, (
+        state.data.setInfo(state.info),
+        query,
+        state.pageName,
+        state.page,
+      ));
+      if (_over) return;
+      results.addAll(typed);
+      if (results.isNotEmpty) notifyListeners();
+      await for (final hit in pdfs.find(state, sheets, query)) {
+        if (_over) return;
+        results.add(hit);
+        notifyListeners();
+        if (results.length >= most) break;
+      }
+    } catch (error, stackTrace) {
+      talker.warning('Suche', error, stackTrace);
+      failed = results.isEmpty;
+    }
+    if (_over) return;
+    done = true;
+    notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _over = true;
+    super.dispose();
+  }
+}
 
 class SearchButton extends StatefulWidget {
   final SearchController controller;
@@ -53,32 +111,35 @@ class SearchButton extends StatefulWidget {
 }
 
 class _SearchButtonState extends State<SearchButton> {
-  ({String query, DocumentLoaded state, Future<List<SearchResult>> results})?
-  _search;
+  final _pdfs = PdfSearch();
+  _Search? _search;
 
-  Future<List<SearchResult>> _getResults(DocumentLoaded state, String query) {
+  void _forget() {
+    // The list still listens until it is built again.
+    final old = _search;
+    _search = null;
+    if (old == null) return;
+    old._over = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+  }
+
+  @override
+  void dispose() {
+    _forget();
+    super.dispose();
+  }
+
+  _Search _getSearch(DocumentLoaded state, String query) {
     final search = _search;
     if (search != null &&
         search.query == query &&
         identical(search.state, state)) {
-      return search.results;
+      return search;
     }
-    final results = Future<List<SearchResult>>.delayed(
-      const Duration(milliseconds: 150),
-      () {
-        if (!mounted || widget.controller.text.trim() != query) {
-          return <SearchResult>[];
-        }
-        return _searchIsolate(
-          state.data.setInfo(state.info),
-          state.pageName,
-          state.page,
-          query,
-        );
-      },
-    );
-    _search = (query: query, state: state, results: results);
-    return results;
+    _forget();
+    final next = _search = _Search(query, state);
+    unawaited(next.run(_pdfs));
+    return next;
   }
 
   void _openResult(SearchResult result) {
@@ -100,34 +161,54 @@ class _SearchButtonState extends State<SearchButton> {
       return;
     }
     final page = result.getPage();
-    if (page != null) {
-      bloc.add(
-        PageChanged(
-          page,
-          position: result.getPosition(),
-          zoom: result is WaypointResult ? result.waypoint.scale : null,
-        ),
+    if (page == null) return;
+    var position = result.getPosition();
+    if (position != null && result is ElementResult) {
+      // Not into the corner, where the bars are.
+      final transform = bloc.transformCubit;
+      final camera = transform.state;
+      final view = MediaQuery.sizeOf(context) / camera.size;
+      final left = camera.position.dx;
+      final stays =
+          (transform.strip?.active ?? false) &&
+          position.x >= left &&
+          position.x < left + view.width * .9;
+      position = Point(
+        stays ? left : position.x - view.width * .25,
+        position.y - view.height * .35,
       );
     }
+    bloc.add(
+      PageChanged(
+        page,
+        position: position,
+        zoom: result is WaypointResult ? result.waypoint.scale : null,
+      ),
+    );
   }
 
   Future<void> _submit(DocumentBloc bloc) async {
     final query = widget.controller.text.trim();
     final state = bloc.state;
     if (query.isEmpty || state is! DocumentLoaded) return;
-    final List<SearchResult> results;
-    try {
-      results = await _getResults(state, query);
-    } catch (_) {
-      return;
+    final search = _getSearch(state, query);
+    if (search.results.isEmpty && !search.done) {
+      final found = Completer<void>();
+      void look() {
+        if (!found.isCompleted) found.complete();
+      }
+
+      search.addListener(look);
+      await found.future;
+      search.removeListener(look);
     }
     if (!mounted ||
         !widget.controller.isOpen ||
-        widget.controller.text.trim() != query ||
-        results.isEmpty) {
+        _search != search ||
+        search.results.isEmpty) {
       return;
     }
-    _openResult(results.first);
+    _openResult(search.results.first);
   }
 
   PhosphorIconData _getIcon(SearchResult item) => switch (item) {
@@ -167,7 +248,7 @@ class _SearchButtonState extends State<SearchButton> {
         ? kind
         : '$kind · ${pageName.isEmpty ? AppLocalizations.of(context).untitled : pageName}';
     final text = _getDisplay(result, context).replaceAll(RegExp(r'\s+'), ' ');
-    final pattern = RegExp(RegExp.escape(query), caseSensitive: false);
+    final pattern = searchPattern(query);
     final firstMatch = pattern.firstMatch(text);
     final start = firstMatch == null || firstMatch.start < 48
         ? 0
@@ -236,9 +317,7 @@ class _SearchButtonState extends State<SearchButton> {
       ),
       shrinkWrap: true,
       textInputAction: TextInputAction.search,
-      viewOnOpen: () {
-        _search = null;
-      },
+      viewOnOpen: _forget,
       viewOnSubmitted: (_) => _submit(bloc),
       builder: (BuildContext context, SearchController controller) {
         final searchButton = Actions(
@@ -263,7 +342,7 @@ class _SearchButtonState extends State<SearchButton> {
         final query = controller.text.trim();
         final state = bloc.state;
         if (query.isEmpty) {
-          _search = null;
+          _forget();
           return [
             _SearchMessage(
               icon: PhosphorIconsLight.magnifyingGlass,
@@ -273,34 +352,34 @@ class _SearchButtonState extends State<SearchButton> {
           ];
         }
         if (state is! DocumentLoaded) return const <Widget>[];
+        final search = _getSearch(state, query);
         return [
-          FutureBuilder<List<SearchResult>>(
-            future: _getResults(state, query),
-            builder: (context, snapshot) {
-              if (snapshot.connectionState != ConnectionState.done) {
-                return Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      const SizedBox.square(
-                        dimension: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                      const SizedBox(width: 12),
-                      Text(loc.loading),
-                    ],
-                  ),
-                );
-              }
-              if (snapshot.hasError) {
+          ListenableBuilder(
+            listenable: search,
+            builder: (context, _) {
+              final results = search.results;
+              final waiting = Padding(
+                padding: EdgeInsets.all(results.isEmpty ? 24 : 12),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                    const SizedBox(width: 12),
+                    Text(loc.loading),
+                  ],
+                ),
+              );
+              if (search.failed) {
                 return _SearchMessage(
                   icon: PhosphorIconsLight.warningCircle,
                   title: loc.searchFailed,
                   message: loc.searchFailedHelp,
                 );
               }
-              final results = snapshot.data ?? const <SearchResult>[];
+              if (results.isEmpty && !search.done) return waiting;
               if (results.isEmpty) {
                 return _SearchMessage(
                   icon: PhosphorIconsLight.magnifyingGlass,
@@ -312,9 +391,11 @@ class _SearchButtonState extends State<SearchButton> {
                 padding: const EdgeInsets.symmetric(vertical: 6),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
-                  children: results
-                      .map((result) => _buildResult(context, result, query))
-                      .toList(),
+                  children: [
+                    for (final result in results)
+                      _buildResult(context, result, query),
+                    if (!search.done) waiting,
+                  ],
                 ),
               );
             },

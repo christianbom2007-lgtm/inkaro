@@ -59,6 +59,7 @@ Das Wichtigste in Kürze:
 - Word, PowerPoint, Excel, OpenDocument, RTF und CSV werden beim Import auf dem Gerät in PDF umgewandelt
 - Quelltext mit Zeilennummern und Farben, Jupyter-Notizbücher mit ihren gespeicherten Ergebnissen
 - Marker, der unter der Schrift liegt, auch auf dunklen PDFs
+- Suche mit Strg+F: findet Wörter auch im Text der eingefügten PDFs, in Mindmaps, ER-Modellen und Quelltext und springt an die Stelle
 - Eine zweite Seite im kleinen Fenster daneben, etwa die Formelsammlung
 - Laserpointer, dessen Spur nach einem Moment verglüht
 
