@@ -183,21 +183,70 @@ class DocumentBloc extends HistoryBloc<DocumentEvent, DocumentState> {
 
   @override
   bool isStep(DocumentState before, DocumentState after) =>
-      !_turningPage && !_changesExtra;
+      !_turningPage && !_noStep;
 
-  bool _changesExtra = false;
+  bool _noStep = false;
+
+  /// Shows the next state without making it a step to take back.
+  void _withoutStep(VoidCallback save) {
+    _noStep = true;
+    try {
+      save();
+    } finally {
+      _noStep = false;
+    }
+  }
 
   /// How well something is learned already is not forgotten when the last
-  /// stroke is taken back.
+  /// stroke is taken back, and the pens stay as they are in the hand.
   @override
-  DocumentState restored(DocumentState old) {
+  DocumentState restored(DocumentState old, DocumentState replaced) {
     final now = state;
     if (old is! DocumentLoadSuccess || now is! DocumentLoadSuccess) return old;
     if (_talkNotesChanged) old = _withTalkNotes(old, now);
+    if (replaced is DocumentLoadSuccess) old = _withTools(old, replaced, now);
     final kept = now.info.extra[flashcardsKey];
     if (identical(kept, old.info.extra[flashcardsKey])) return old;
     return old.copyWith(
       info: old.info.copyWith(extra: {...old.info.extra, flashcardsKey: ?kept}),
+    );
+  }
+
+  /// The tools of [now] put into [old]. Only what the step itself removed or
+  /// brought comes back or goes.
+  static DocumentLoadSuccess _withTools(
+    DocumentLoadSuccess old,
+    DocumentLoadSuccess replaced,
+    DocumentLoadSuccess now,
+  ) {
+    if (identical(old.info.tools, now.info.tools)) return old;
+    Set<String?> idsOf(DocumentLoadSuccess state) => {
+      for (final tool in state.info.tools) tool.id,
+    };
+    final before = idsOf(old), after = idsOf(replaced);
+    var tools = now.info.tools;
+    if (before.length != after.length || !before.containsAll(after)) {
+      final current = {for (final tool in tools) tool.id: tool};
+      tools = [
+        for (final tool in old.info.tools)
+          ?current[tool.id] ?? (after.contains(tool.id) ? null : tool),
+        for (final tool in tools)
+          if (!before.contains(tool.id) && !after.contains(tool.id)) tool,
+      ];
+    }
+    var data = old.data;
+    for (final source in tools.expand((tool) => tool.sources)) {
+      final uri = Uri.tryParse(source);
+      if (uri == null || uri.scheme != '' || data.getAsset(uri.path) != null) {
+        continue;
+      }
+      if (now.data.getAsset(uri.path) case final asset?) {
+        data = data.setAsset(uri.path, asset);
+      }
+    }
+    return old.copyWith(
+      data: data,
+      info: old.info.copyWith(tools: tools),
     );
   }
 
@@ -960,39 +1009,40 @@ class DocumentBloc extends HistoryBloc<DocumentEvent, DocumentState> {
         final extra = {...onPage.page.extra}..remove(event.key);
         if (event.value case final value?) extra[event.key] = value;
         _talkNotesChanged |= event.key == talkNotesKey;
-        _changesExtra = true;
+        _noStep = true;
         try {
           _savePageState(
             emit,
             state: onPage.copyWith(page: onPage.page.copyWith(extra: extra)),
           );
         } finally {
-          _changesExtra = false;
+          _noStep = false;
         }
         return;
       }
       final extra = {...current.info.extra}..remove(event.key);
       if (event.value case final value?) extra[event.key] = value;
-      _changesExtra = true;
-      try {
-        _saveState(
+      _withoutStep(
+        () => _saveState(
           emit,
           state: current.copyWith(info: current.info.copyWith(extra: extra)),
-        );
-      } finally {
-        _changesExtra = false;
-      }
+        ),
+      );
     });
     on<ToolCreated>((event, emit) {
       final current = state;
       if (current is! DocumentLoadSuccess) return;
       if (!(embedding?.editable ?? true)) return;
-      _saveState(
-        emit,
-        state: current.copyWith(
-          info: current.info.copyWith(
-            tools: List.from(current.info.tools)
-              ..add(event.tool.copyWith(id: event.tool.id ?? createUniqueId())),
+      _withoutStep(
+        () => _saveState(
+          emit,
+          state: current.copyWith(
+            info: current.info.copyWith(
+              tools: List.from(current.info.tools)
+                ..add(
+                  event.tool.copyWith(id: event.tool.id ?? createUniqueId()),
+                ),
+            ),
           ),
         ),
       );
@@ -1011,48 +1061,52 @@ class DocumentBloc extends HistoryBloc<DocumentEvent, DocumentState> {
       };
       Tool? updatedCurrent;
       Tool? updatedTemporary;
-      _saveState(
-        emit,
-        state: current.copyWith(
-          info: current.info.copyWith(
-            tools: List<Tool>.from(current.info.tools).mapIndexed((
-              index,
-              tool,
-            ) {
-              var updated = tool.id == null ? null : changedToolsById[tool.id];
-              if (updated == null) {
-                final selectionIndex = selection?.selected.indexWhere(
-                  (selected) => identical(selected, tool),
-                );
-                if (selectionIndex != null &&
-                    selectionIndex >= 0 &&
-                    selectionIndex < changedTools.length) {
-                  updated = changedTools[selectionIndex];
-                }
-              }
-              if (updated == null) {
-                return tool;
-              }
-              selection = _updateSelection(selection, tool, updated);
-              final currentTool = editorController.toolCubit.state.handler.data;
-              if (currentTool is Tool &&
-                  (currentTool.id != null && currentTool.id == tool.id ||
-                      identical(currentTool, tool) ||
-                      editorController.toolCubit.state.index == index)) {
-                updatedCurrent = updated;
-              }
-              final tempHandler =
-                  editorController.toolCubit.state.temporaryHandler;
-              if (tempHandler != null &&
-                  (tempHandler.data.id != null &&
-                          tempHandler.data.id == tool.id ||
-                      identical(tempHandler.data, tool) ||
-                      editorController.toolCubit.state.temporaryIndex ==
-                          index)) {
-                updatedTemporary = updated;
-              }
-              return updated;
-            }).toList(),
+      _withoutStep(
+        () => _saveState(
+          emit,
+          state: current.copyWith(
+            info: current.info.copyWith(
+              tools: List<Tool>.from(current.info.tools)
+                  .mapIndexed((index, tool) {
+                    var updated = tool.id == null
+                        ? null
+                        : changedToolsById[tool.id];
+                    if (updated == null) {
+                      final selectionIndex = selection?.selected.indexWhere(
+                        (selected) => identical(selected, tool),
+                      );
+                      if (selectionIndex != null &&
+                          selectionIndex >= 0 &&
+                          selectionIndex < changedTools.length) {
+                        updated = changedTools[selectionIndex];
+                      }
+                    }
+                    if (updated == null) {
+                      return tool;
+                    }
+                    selection = _updateSelection(selection, tool, updated);
+                    final currentTool =
+                        editorController.toolCubit.state.handler.data;
+                    if (currentTool is Tool &&
+                        (currentTool.id != null && currentTool.id == tool.id ||
+                            identical(currentTool, tool) ||
+                            editorController.toolCubit.state.index == index)) {
+                      updatedCurrent = updated;
+                    }
+                    final tempHandler =
+                        editorController.toolCubit.state.temporaryHandler;
+                    if (tempHandler != null &&
+                        (tempHandler.data.id != null &&
+                                tempHandler.data.id == tool.id ||
+                            identical(tempHandler.data, tool) ||
+                            editorController.toolCubit.state.temporaryIndex ==
+                                index)) {
+                      updatedTemporary = updated;
+                    }
+                    return updated;
+                  })
+                  .toList(),
+            ),
           ),
         ),
       );
@@ -1149,9 +1203,11 @@ class DocumentBloc extends HistoryBloc<DocumentEvent, DocumentState> {
         }
         cubit.toolCubit.setIndex(nextToolIndex);
       }
-      _saveState(
-        emit,
-        state: current.copyWith(info: current.info.copyWith(tools: tools)),
+      _withoutStep(
+        () => _saveState(
+          emit,
+          state: current.copyWith(info: current.info.copyWith(tools: tools)),
+        ),
       );
     });
     on<DocumentBackgroundsChanged>((event, emit) {

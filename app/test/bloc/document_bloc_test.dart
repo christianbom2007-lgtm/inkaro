@@ -436,6 +436,44 @@ void main() {
     expect(state().data.getPage(first)!.content, hasLength(before + 1));
   });
 
+  test('Stiftwechsel sind kein Schritt, ein gelöschter Stift schon', () async {
+    DocumentLoadSuccess state() => bloc.state as DocumentLoadSuccess;
+    Future<void> reach(bool Function() done) async {
+      for (var i = 0; i < 200 && !done(); i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(done(), isTrue);
+    }
+
+    Tool? tool(String id) =>
+        state().info.tools.where((e) => e.id == id).firstOrNull;
+    final before = state().page.content.length;
+    bloc.add(ToolCreated(Tool.pen(id: 'stift', name: 'alt')));
+    await reach(() => tool('stift') != null);
+    expect(bloc.canUndo, isFalse);
+    bloc.add(ElementsCreated([ShapeElement(id: 'neu')]));
+    await reach(() => state().page.content.length == before + 1);
+    bloc.add(ToolsChanged([Tool.pen(id: 'stift', name: 'neu')]));
+    await reach(() => tool('stift')?.name == 'neu');
+
+    bloc.undo();
+    expect(state().page.content, hasLength(before));
+    expect(tool('stift')?.name, 'neu');
+    bloc.redo();
+    expect(state().page.content, hasLength(before + 1));
+
+    bloc.add(ToolsRemoved(['stift']));
+    await reach(() => tool('stift') == null);
+    bloc.add(ToolCreated(Tool.pen(id: 'zweiter')));
+    await reach(() => tool('zweiter') != null);
+    bloc.undo();
+    expect(tool('stift')?.name, 'neu');
+    expect(tool('zweiter'), isNotNull);
+    bloc.redo();
+    expect(tool('stift'), isNull);
+    expect(tool('zweiter'), isNotNull);
+  });
+
   test('rectangle ray casts rotate around their center and preserve spacer queries', () async {
     bloc.add(
       ElementsCreated([

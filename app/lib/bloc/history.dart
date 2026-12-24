@@ -18,9 +18,10 @@ abstract class HistoryBloc<Event, State> extends Bloc<Event, State> {
   @protected
   bool isStep(State before, State after) => true;
 
-  /// What to show when going back to [old]. Some things stay as they are now.
+  /// What to show when going back to [old], which had become [replaced]. Some
+  /// things stay as they are now.
   @protected
-  State restored(State old) => old;
+  State restored(State old, State replaced) => old;
 
   bool get canUndo => _undo.isNotEmpty;
   bool get canRedo => _redo.isNotEmpty;
@@ -44,7 +45,7 @@ abstract class HistoryBloc<Event, State> extends Bloc<Event, State> {
     if (!canUndo) return;
     final step = _undo.removeLast();
     _redo.add(step);
-    _show(restored(step.$1));
+    _show(restored(step.$1, step.$2));
   }
 
   @mustCallSuper
@@ -52,7 +53,7 @@ abstract class HistoryBloc<Event, State> extends Bloc<Event, State> {
     if (!canRedo) return;
     final step = _redo.removeLast();
     _undo.add(step);
-    _show(restored(step.$2));
+    _show(restored(step.$2, step.$1));
   }
 
   void clearHistory() {

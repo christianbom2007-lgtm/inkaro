@@ -170,6 +170,9 @@ void main() {
     );
     expect(own.state.events.map((e) => e.title), contains('Sprechstunde'));
 
+    // The new one may be late in the evening, with the morning scrolled away.
+    await tester.ensureVisible(find.text('Mathe').first);
+    await tester.pump();
     await tester.tap(find.text('Mathe').first);
     await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.text('Löschen'));
