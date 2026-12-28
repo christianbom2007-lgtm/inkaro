@@ -99,44 +99,50 @@ class PageBar extends StatelessWidget {
             shape: const StadiumBorder(),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    tooltip: 'Eine Seite zurück',
-                    icon: const PhosphorIcon(PhosphorIconsLight.caretUp),
-                    onPressed: index > 0 ? () => go(index - 1) : null,
-                  ),
-                  Tooltip(
-                    message: 'Alle Seiten zeigen',
-                    child: TextButton(
-                      onPressed: () => toggle(.pages),
-                      child: Text('${index + 1} / ${pages.length}'),
+              // Five buttons are too many for the narrowest phones.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: 'Eine Seite zurück',
+                      icon: const PhosphorIcon(PhosphorIconsLight.caretUp),
+                      onPressed: index > 0 ? () => go(index - 1) : null,
                     ),
-                  ),
-                  IconButton(
-                    tooltip: 'Eine Seite weiter',
-                    icon: const PhosphorIcon(PhosphorIconsLight.caretDown),
-                    onPressed: index < pages.length - 1
-                        ? () => go(index + 1)
-                        : null,
-                  ),
-                  IconButton(
-                    tooltip: 'Kapitel',
-                    icon: const PhosphorIcon(PhosphorIconsLight.bookmarkSimple),
-                    onPressed: () => toggle(.chapters),
-                  ),
-                  GestureDetector(
-                    onSecondaryTap: () => showPageTemplates(context),
-                    child: IconButton(
-                      tooltip: 'Neue Seite dahinter',
-                      icon: const PhosphorIcon(PhosphorIconsLight.filePlus),
-                      onPressed: () =>
-                          addSheet(context, index: indexBehind(state)),
-                      onLongPress: () => showPageTemplates(context),
+                    Tooltip(
+                      message: 'Alle Seiten zeigen',
+                      child: TextButton(
+                        onPressed: () => toggle(.pages),
+                        child: Text('${index + 1} / ${pages.length}'),
+                      ),
                     ),
-                  ),
-                ],
+                    IconButton(
+                      tooltip: 'Eine Seite weiter',
+                      icon: const PhosphorIcon(PhosphorIconsLight.caretDown),
+                      onPressed: index < pages.length - 1
+                          ? () => go(index + 1)
+                          : null,
+                    ),
+                    IconButton(
+                      tooltip: 'Kapitel',
+                      icon: const PhosphorIcon(
+                        PhosphorIconsLight.bookmarkSimple,
+                      ),
+                      onPressed: () => toggle(.chapters),
+                    ),
+                    GestureDetector(
+                      onSecondaryTap: () => showPageTemplates(context),
+                      child: IconButton(
+                        tooltip: 'Neue Seite dahinter',
+                        icon: const PhosphorIcon(PhosphorIconsLight.filePlus),
+                        onPressed: () =>
+                            addSheet(context, index: indexBehind(state)),
+                        onLongPress: () => showPageTemplates(context),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
