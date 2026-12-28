@@ -80,22 +80,36 @@ class DocumentDefaults {
     animation: LaserAnimation.path,
   );
 
+  /// New notebooks start with what everybody needs. The rest is behind the
+  /// plus.
+  static bool shortBar = false;
+
   static List<Tool> createTools([SRGBColor? background]) =>
       [
-            // What the device is used for comes first.
-            if (!isWritingDevice) ...[
-              HandTool(id: createUniqueId()),
+            if (shortBar) ...[
+              // A mouse has no finger to push the page with.
+              if (!isWritingDevice) HandTool(id: createUniqueId()),
+              fountainPen,
+              highlighter,
+              EraserTool(id: createUniqueId(), mode: EraserMode.path),
+              SelectTool(mode: SelectMode.lasso, id: createUniqueId()),
               LabelTool(id: createUniqueId()),
-            ],
-            fountainPen,
-            ballpointPen,
-            highlighter,
-            EraserTool(id: createUniqueId(), mode: EraserMode.path),
-            SelectTool(mode: SelectMode.lasso, id: createUniqueId()),
-            laserPointer,
-            if (isWritingDevice) ...[
-              LabelTool(id: createUniqueId()),
-              HandTool(id: createUniqueId()),
+            ] else ...[
+              // What the device is used for comes first.
+              if (!isWritingDevice) ...[
+                HandTool(id: createUniqueId()),
+                LabelTool(id: createUniqueId()),
+              ],
+              fountainPen,
+              ballpointPen,
+              highlighter,
+              EraserTool(id: createUniqueId(), mode: EraserMode.path),
+              SelectTool(mode: SelectMode.lasso, id: createUniqueId()),
+              laserPointer,
+              if (isWritingDevice) ...[
+                LabelTool(id: createUniqueId()),
+                HandTool(id: createUniqueId()),
+              ],
             ],
             UndoTool(id: createUniqueId()),
             RedoTool(id: createUniqueId()),

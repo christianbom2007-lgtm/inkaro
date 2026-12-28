@@ -1,3 +1,4 @@
+import 'package:butterfly/services/usage.dart';
 import 'package:butterfly/models/edition.dart';
 import 'package:butterfly/dialogs/bars.dart';
 import 'package:butterfly/dialogs/page_templates.dart';
@@ -743,7 +744,7 @@ class _AppBarTitleState extends State<_AppBarTitle> {
               ),
             ),
           if (!widget.isMobile)
-            for (final button in settings.kit.buttons)
+            for (final button in settings.titleButtons)
               if (!button.isOn(settings))
                 const SizedBox.shrink()
               else if (button == TitleButton.calculator)
@@ -753,7 +754,7 @@ class _AppBarTitleState extends State<_AppBarTitle> {
                     icon: PhosphorIcon(titleButtonIcon(button)),
                     isSelected: open,
                     tooltip: button.label,
-                    onPressed: () => calculatorOpen.value = !open,
+                    onPressed: () => pressTitleButton(context, button),
                   ),
                 )
               else if (!state.absolute)
@@ -801,14 +802,21 @@ IconData titleButtonIcon(TitleButton button) => switch (button) {
   .calculator => PhosphorIconsLight.calculator,
 };
 
-void pressTitleButton(BuildContext context, TitleButton button) =>
-    switch (button) {
-      .link => insertNoteLink(context),
-      .import => importIntoNote(context),
-      .scan => scanIntoNote(context),
-      .peek => choosePagePeek(context),
-      .calculator => calculatorOpen.value = !calculatorOpen.value,
-    };
+void pressTitleButton(BuildContext context, TitleButton button) {
+  Usage.press(Usage.ofButton(button));
+  switch (button) {
+    case .link:
+      insertNoteLink(context);
+    case .import:
+      importIntoNote(context);
+    case .scan:
+      scanIntoNote(context);
+    case .peek:
+      choosePagePeek(context);
+    case .calculator:
+      calculatorOpen.value = !calculatorOpen.value;
+  }
+}
 
 /// Tablets have no keys to show.
 MenuSerializableShortcut? _keys(MenuSerializableShortcut shortcut) =>
@@ -886,7 +894,7 @@ class MainPopupMenu extends StatelessWidget {
         collaboration: state.hasFlag('collaboration'),
         history: state.history,
         navigationRail: state.navigationRail,
-        buttons: state.kit.buttons,
+        buttons: state.titleButtons,
         calculator: AppPart.calculator.isOn(state),
         cards: AppPart.cards.isOn(state),
         talk: AppPart.talk.isOn(state),

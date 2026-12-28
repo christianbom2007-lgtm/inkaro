@@ -67,6 +67,7 @@ import 'package:butterfly/models/kit.dart';
 import 'package:butterfly/models/order.dart';
 import 'package:butterfly/models/time_groups.dart';
 import 'package:butterfly/services/folder_looks.dart';
+import 'package:butterfly/services/worlds.dart';
 import 'package:butterfly/views/home/leaves.dart';
 import 'package:butterfly/widgets/symbol.dart';
 import 'package:synchronized/synchronized.dart';
@@ -264,6 +265,7 @@ class NotesHomeState extends State<NotesHome> {
   void dispose() {
     HardwareKeyboard.instance.removeHandler(_onKey);
     wanted.removeListener(_goWanted);
+    scheduleMicrotask(() => Worlds.folder.value = null);
     _find.dispose();
     _changes.cancel();
     super.dispose();
@@ -939,6 +941,7 @@ class NotesHomeState extends State<NotesHome> {
     _picked.clear();
     _section = section;
     _folder = folder;
+    Worlds.folder.value = folder;
   });
 
   Widget _entry(

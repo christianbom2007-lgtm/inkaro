@@ -3,9 +3,9 @@ import 'package:butterfly/services/page_effects.dart';
 import 'package:butterfly/views/home/shelf.dart';
 import 'package:butterfly/widgets/look.dart';
 import 'package:butterfly/widgets/motion.dart';
+import 'package:butterfly/widgets/symbol.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:butterfly/widgets/symbol.dart';
 
 /// How the notebooks are shown on the start page.
 enum BookView {

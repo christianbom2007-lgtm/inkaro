@@ -1,0 +1,28 @@
+name: settings_leap
+description: Flutter helpers for building searchable, expandable settings views.
+version: 0.1.0
+repository: https://github.com/LinwoodDev/dart_pkgs
+publish_to: none
+
+environment:
+  sdk: '>=3.11.0 <4.0.0'
+  flutter: '>=1.17.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_leap:
+    git:
+      url: https://github.com/LinwoodDev/dart_pkgs.git
+      path: packages/material_leap
+      ref: fa99dec12b1ee483c45caf11820df097d4536411
+  phosphor_flutter:
+    git:
+      url: https://github.com/CodeDoctorDE/phosphor-flutter.git
+      ref: 571650ac818f95a6c1f48f1bf3d33a010505d2c9
+
+  material_ui: ^1.11.1
+dev_dependencies:
+  flutter_lints: ^6.0.0
+  flutter_test:
+    sdk: flutter

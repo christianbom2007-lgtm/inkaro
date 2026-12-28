@@ -3,6 +3,7 @@ part of '../home.dart';
 final _generalSettingsPage = SettingsLeapPage<ButterflySettings>(
   displayName: (context) => AppLocalizations.of(context).general,
   icon: PhosphorIconsLight.gear,
+  children: {'logs': _logsSettingsPage},
   sections: {
     'update': SettingsLeapSection(
       displayName: (context) => AppLocalizations.of(context).update,
@@ -34,6 +35,12 @@ final _generalSettingsPage = SettingsLeapPage<ButterflySettings>(
           displayName: (context) => AppLocalizations.of(context).reportBug,
           icon: PhosphorIconsLight.bug,
           onTap: showBugReportDialog,
+        ),
+        _further(
+          'general.logs',
+          'Protokolle',
+          'Was die App zuletzt getan hat',
+          PhosphorIconsLight.listMagnifyingGlass,
         ),
       ],
     ),

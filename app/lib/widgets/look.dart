@@ -1,11 +1,12 @@
 import 'dart:ui' as ui;
 
-import 'package:butterfly/models/edition.dart';
-import 'package:butterfly/services/own_pictures.dart';
-import 'package:butterfly/widgets/backdrop.dart';
 import 'package:butterfly/main.dart';
+import 'package:butterfly/models/edition.dart';
 import 'package:butterfly/models/kit.dart';
+import 'package:butterfly/services/own_pictures.dart';
 import 'package:butterfly/theme.dart';
+import 'package:butterfly/widgets/backdrop.dart';
+import 'package:butterfly/widgets/world_picker.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -482,6 +483,8 @@ class LookPicker extends StatelessWidget {
   final ValueChanged<double> onStrength;
   final Future<Color?> Function() pickColor;
   final Future<Trio?> Function(Trio start) pickTrio;
+  final bool seasons;
+  final ValueChanged<bool> onSeasons;
   const LookPicker({
     super.key,
     required this.design,
@@ -492,6 +495,8 @@ class LookPicker extends StatelessWidget {
     required this.onStrength,
     required this.pickColor,
     required this.pickTrio,
+    required this.seasons,
+    required this.onSeasons,
   });
 
   @override
@@ -540,29 +545,12 @@ class LookPicker extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const LookTitle('Farbwelt'),
-        Wrap(
-          spacing: 12,
-          runSpacing: 12,
-          children: [
-            for (final e in ColorWorld.values)
-              _WorldTile(
-                label: e.label,
-                trio: e.trio,
-                selected: e == world,
-                onTap: () => onDesign(e.design),
-              ),
-            _WorldTile(
-              label: 'Eigene',
-              trio: trio,
-              selected: trio != null,
-              onTap: () async {
-                final chosen = await pickTrio(
-                  trio ?? world?.trio ?? ColorWorld.velvet.trio,
-                );
-                if (chosen != null) onDesign(chosen.design);
-              },
-            ),
-          ],
+        WorldPicker(
+          design: design,
+          onDesign: onDesign,
+          pickTrio: pickTrio,
+          seasons: seasons,
+          onSeasons: onSeasons,
         ),
         const SizedBox(height: 24),
         const LookTitle('Oder eine einzelne Farbe'),
@@ -575,7 +563,10 @@ class LookPicker extends StatelessWidget {
                 name,
                 color,
                 world == null && trio == null && color == current,
-                () => onDesign(designOfAccent(color)),
+                () {
+                  if (seasons) onSeasons(false);
+                  onDesign(designOfAccent(color));
+                },
               ),
             dot(
               'Eigene Farbe',
@@ -623,85 +614,6 @@ class LookTitle extends StatelessWidget {
     padding: const EdgeInsets.only(bottom: 12),
     child: Text(text, style: TextTheme.of(context).titleSmall),
   );
-}
-
-/// Three colours, each as large as it is used. Without any it is a place for
-/// own ones.
-class _WorldTile extends StatelessWidget {
-  final String label;
-  final Trio? trio;
-  final bool selected;
-  final VoidCallback onTap;
-  const _WorldTile({
-    required this.label,
-    required this.trio,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = ColorScheme.of(context);
-    return Semantics(
-      button: true,
-      selected: selected,
-      label: 'Farbwelt $label',
-      excludeSemantics: true,
-      onTap: onTap,
-      child: Material(
-        color: trio?.main ?? colors.surfaceContainerHigh,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(
-            color: selected ? colors.onSurface : colors.outlineVariant,
-            width: selected ? 3 : 1,
-          ),
-        ),
-        child: InkWell(
-          onTap: onTap,
-          child: SizedBox(
-            width: 124,
-            height: 76,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 8, 8, 0),
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: trio == null
-                            ? colors.onSurface
-                            : readableOn(trio!.main, Colors.white, least: 4.5),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
-                SizedBox(
-                  height: 26,
-                  child: switch (trio) {
-                    null => const Center(child: Icon(Icons.add, size: 20)),
-                    final trio => Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Expanded(flex: 3, child: ColoredBox(color: trio.paper)),
-                        Expanded(child: ColoredBox(color: trio.accent)),
-                      ],
-                    ),
-                  },
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// Counts the open windows, so that the page behind them can turn soft.

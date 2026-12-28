@@ -1,5 +1,6 @@
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/dialogs/trio.dart';
+import 'package:butterfly/services/worlds.dart';
 import 'package:butterfly/theme.dart';
 import 'package:butterfly/widgets/app_style.dart';
 import 'package:butterfly/widgets/feel.dart';
@@ -40,6 +41,10 @@ class SettingsLookPicker extends StatelessWidget {
           onGlass: (glass) =>
               glass ? cubit.addFlag(glassFlag) : cubit.removeFlag(glassFlag),
           pickTrio: (start) => editTrio(context, start),
+          seasons: state.hasFlag(Worlds.seasonFlag),
+          onSeasons: (on) => on
+              ? cubit.addFlag(Worlds.seasonFlag)
+              : cubit.removeFlag(Worlds.seasonFlag),
           pickColor: () => pickLookColor(context, accentOfDesign(state.design)),
         ),
       ],

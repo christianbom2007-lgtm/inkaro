@@ -25,6 +25,7 @@ final _inputsSettingsPage = SettingsLeapPage<ButterflySettings>(
     'touch': _touchSettingsPage,
     'keyboard': _keyboardSettingsPage,
     'stylus': _stylusSettingsPage,
+    'behaviors': _behaviorsSettingsPage,
   },
   sections: {
     'devices': SettingsLeapSection(
@@ -48,6 +49,12 @@ final _inputsSettingsPage = SettingsLeapPage<ButterflySettings>(
           displayName: (context) => AppLocalizations.of(context).stylus,
           icon: PhosphorIconsLight.pen,
           onTap: (context) => openSettingsPage(context, 'inputs.stylus'),
+        ),
+        _further(
+          'inputs.behaviors',
+          'Verhalten',
+          'Speichern, Start, Import und Auflösung',
+          PhosphorIconsLight.faders,
         ),
       ],
     ),

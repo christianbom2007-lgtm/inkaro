@@ -137,7 +137,8 @@ Mindmaps, ER-Modelle und Tabellen lassen sich mit der Schrift zusammen verschieb
 
 - 82 Titelblätter für Schulfächer und Studiengänge, jedes in fünf Stilen: flächig, Tafel, Blaupause, Scherenschnitt und Siebdruck
 - Auf der Startseite liegt jedes Notizbuch mit seiner ersten Seite, einer anderen Seite, einem eigenen Bild oder einem gestalteten Titelblatt
-- Achtzehn Farbwelten aus je drei Farben, hell und dunkel, dazu eine frei wählbare Hauptfarbe
+- Zwei Stufen: „Einfach“ zeigt Stift, Marker, Radierer, Lasso und Text, „Alles“ jeden Knopf und jede Einstellung. Die Suche findet in beiden alles
+- Sechzig Farbwelten aus je drei Farben, hell und dunkel, nach Stimmung geordnet, mit Favoriten, Zufall und Wechsel nach Jahreszeit. Jeder Ordner kann seine eigene tragen, dazu kommt eine frei wählbare Hauptfarbe
 - Sechs Ansichten für die Startseite: flache Titelblätter in drei Größen, Regal, Kacheln, Liste, Zeitstrahl nach Tagen und Monaten, Seitenvorschau mit allen Blättern eines Notizbuchs in einer Reihe
 - Seitenleiste und Tagesseite lassen sich ordnen, was man nicht braucht, blendet man aus. Ordner bekommen eine Farbe und ein Symbol
 - Eigene Farben für Titelblätter mischen, mit Vorschau

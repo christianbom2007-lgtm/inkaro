@@ -6,11 +6,11 @@ import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/models/kit.dart';
 import 'package:butterfly/widgets/look.dart';
 import 'package:butterfly/widgets/motion.dart';
+import 'package:butterfly/widgets/symbol.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:butterfly/widgets/symbol.dart';
 
 /// Where on the screen something is being written right now. It turns null
 /// shortly after the pen left the page, so that the bars do not flicker

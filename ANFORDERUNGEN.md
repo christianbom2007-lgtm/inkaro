@@ -56,7 +56,8 @@
 - [x] Hauptfarbe frei wählbar, Logo in der App färbt sich mit; Glas-Look zum Einschalten
 - [ ] Symbol auf dem Startbildschirm in der gewählten Farbe (eingebaut, noch nicht auf echten Geräten gesehen)
 - [x] 82 Titelblätter für Schulfächer und Studiengänge, nach Fachrichtung sortiert, jedes in fünf Stilen
-- [ ] Einstellungen: mehr zum Anpassen, aber übersichtlich geordnet
+- [x] Einstellungen: mehr zum Anpassen, aber übersichtlich geordnet in fünf Gruppen, mit Suche
+- [x] Stufen „Einfach“ und „Alles“, kurze Leiste, oft Benutztes zuerst, Vorschlag zum Ausblenden ungenutzter Knöpfe nach vier Wochen
 - [ ] Weitere Dienste für den Abgleich: Nextcloud, WebDAV, unter Windows ein eigener Ordner, der auch in OneDrive oder Dropbox liegen kann (eingebaut, Server noch nie mit einem echten Konto geprüft)
 - [x] Android: fester Schlüssel, damit Updates ohne Neuinstallation gehen
 
@@ -86,7 +87,7 @@
 - [x] Laserpointer mit verglühender Spur
 - [x] Himmel auf der Tagesseite, der Uhrzeit und Wetter folgt
 - [x] Bücherregal mit Buchrücken, Buch klappt beim Öffnen auf; Seitenfächer, Gebrauchsspuren und Geheimtinte zum Einschalten
-- [x] Achtzehn Farbwelten aus je drei Farben, hell und dunkel, Lesbarkeit jeder Kombination geprüft
+- [x] Sechzig Farbwelten aus je drei Farben, hell und dunkel, Lesbarkeit jeder Kombination geprüft; Suche, Favoriten, Zufall, Jahreszeiten, eigene Farbwelt je Ordner
 - [x] Design-Details: sichtbarer Fokus mit der Tabulatortaste, ausblendende Ränder bei seitlichem Scrollen, hängende Anführungszeichen, farbige Schatten, eine gemeinsame linke Kante
 - [x] Sechs Stile für die ganze App; ab Werk flache Titelblätter, dazu Liste und Regal
 - [x] Titelblatt frei wählbar: erste Seite, andere Seite, eigenes Bild oder Vorlage

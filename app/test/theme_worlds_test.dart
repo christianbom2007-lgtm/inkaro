@@ -11,8 +11,23 @@ double _contrast(Color a, Color b) {
 
 void main() {
   test('jede Farbwelt ist eine eigene', () {
-    expect(ColorWorld.values.map((e) => e.main).toSet(), hasLength(18));
-    expect(ColorWorld.values.map((e) => e.label).toSet(), hasLength(18));
+    expect(ColorWorld.values.map((e) => e.main).toSet(), hasLength(60));
+    expect(ColorWorld.values.map((e) => e.label).toSet(), hasLength(60));
+  });
+
+  test('Überrasch mich bleibt immer lesbar', () {
+    for (var seed = 0; seed < 300; seed++) {
+      final trio = Trio.surprise(Random(seed));
+      expect(trio.isReadable, isTrue);
+      expect(Trio.of(trio.design)?.main, isNotNull);
+    }
+  });
+
+  test('jeder Monat hat eine Farbwelt', () {
+    expect({
+      for (var month = 1; month <= 12; month++)
+        ColorWorld.ofSeason(DateTime(2026, month)),
+    }, hasLength(4));
   });
 
   test('in jeder Farbwelt bleibt alles lesbar, hell und dunkel', () {

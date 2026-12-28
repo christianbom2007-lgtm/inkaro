@@ -14,6 +14,7 @@ import 'package:butterfly/helpers/brightness.dart';
 import 'package:butterfly/helpers/color.dart';
 import 'package:butterfly/services/import.dart';
 import 'package:butterfly/services/page_effects.dart';
+import 'package:butterfly/services/usage.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:butterfly/visualizer/tool.dart';
 import 'package:butterfly_api/butterfly_api.dart';
@@ -371,6 +372,9 @@ class _AddDialogState extends State<AddDialog> {
       Navigator.of(context).pop();
     }
 
+    String keyOf(PackItem<Tool> preset) =>
+        'werkzeug:${preset.location.namespace}/${preset.location.key}';
+
     Widget buildTool(PackItem<Tool> preset, {bool showFavorite = true}) {
       final tool = preset.item;
       final handler = Handler.fromTool(tool);
@@ -443,7 +447,10 @@ class _AddDialogState extends State<AddDialog> {
                 tooltip: AppLocalizations.of(context).play,
               )
             : null,
-        onTap: () => addTool(tool),
+        onTap: () {
+          Usage.press(keyOf(preset));
+          addTool(tool);
+        },
       );
     }
 
@@ -463,6 +470,7 @@ class _AddDialogState extends State<AddDialog> {
         onTap: () async {
           final bloc = context.read<DocumentBloc>();
           final importService = context.read<ImportService>();
+          Usage.press('import:${type.name}');
 
           Navigator.of(context).pop();
           await showImportAssetWizard(type, context, bloc, importService);
@@ -542,7 +550,29 @@ class _AddDialogState extends State<AddDialog> {
                 groups[_Group.of(preset.item)]!.add(preset);
               }
 
+              // What was taken before is taken again. Without a search word
+              // it stands in front.
+              final counts = Usage.counts.value;
+              final often = <(int, Widget Function())>[
+                if (search.isEmpty && _packFilter == null) ...[
+                  for (final preset in toolPresets)
+                    if (counts[keyOf(preset)] case final count?)
+                      if (!isFavorite(preset)) (count, () => buildTool(preset)),
+                  for (final type in imports)
+                    if (counts['import:${type.name}'] case final count?)
+                      (count, () => buildImport(type)),
+                ],
+              ]..sort((a, b) => b.$1.compareTo(a.$1));
+              final simple = !settings.showsEverything;
+
               final sections = <Widget>[
+                if (often.length > 1)
+                  _buildSection(
+                    context,
+                    title: 'Oft benutzt',
+                    icon: PhosphorIconsLight.clockCounterClockwise,
+                    children: [for (final e in often.take(6)) e.$2()],
+                  ),
                 if (favoriteTiles.isNotEmpty)
                   _buildSection(
                     context,
@@ -556,7 +586,11 @@ class _AddDialogState extends State<AddDialog> {
                     title: group.title,
                     icon: group.icon,
                     folded:
-                        (group == .more || group == .drawing) && search.isEmpty,
+                        (group == .more ||
+                            group == .drawing ||
+                            // Simple means one row to choose from.
+                            simple && group != .insert) &&
+                        search.isEmpty,
                     children: [
                       if (group == .insert) ...[
                         ...importItems,
@@ -569,6 +603,7 @@ class _AddDialogState extends State<AddDialog> {
                                 title: Text(title, textAlign: .center),
                                 icon: PhosphorIcon(icon),
                                 onTap: () {
+                                  Usage.press('fenster:$title');
                                   final root = Navigator.of(context).context;
                                   Navigator.of(context).pop();
                                   open(root);

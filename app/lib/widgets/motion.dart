@@ -3,13 +3,13 @@ import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:butterfly/widgets/look.dart';
+import 'package:butterfly/widgets/symbol.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:butterfly/widgets/symbol.dart';
 
 /// Small movements of the interface. All of them stand still when the device
 /// asks for less motion, and none of them delays what was tapped.

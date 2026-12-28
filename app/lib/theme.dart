@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:butterfly/models/kit.dart';
 import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/widgets/motion.dart';
@@ -64,6 +66,56 @@ class Trio {
     return Trio(main, paper, accent);
   }
 
+  /// Whether everything that is written in these colours can be read, bright
+  /// and dark.
+  bool get isReadable => [true, false].every((dark) {
+    Color mix(Color a, Color b, double amount) => Color.lerp(a, b, amount)!;
+    final colors = scheme(dark);
+    return [
+      (colors.onSurface, colors.surface),
+      (colors.onSurface, colors.surfaceContainerHigh),
+      (colors.onSurfaceVariant, colors.surface),
+      (colors.onSurfaceVariant, colors.surfaceContainerHigh),
+      (colors.onPrimary, colors.primary),
+      (colors.onPrimaryContainer, colors.primaryContainer),
+      (colors.primary, colors.surface),
+      (colors.primary, colors.surfaceContainerHigh),
+      (mix(main, Colors.black, .82), accent),
+    ].every((e) => contrastOf(e.$1, e.$2) > 4.5);
+  });
+
+  /// Three colours nobody chose. They follow the rules of the ones that come
+  /// with the app: a dark one, a pale one next to it and a bright one from the
+  /// other side.
+  static Trio surprise(Random random) {
+    double between(double a, double b) => a + (b - a) * random.nextDouble();
+    for (var i = 0; i < 200; i++) {
+      final hue = between(0, 360);
+      final trio = Trio(
+        HSLColor.fromAHSL(
+          1,
+          hue,
+          between(.2, .72),
+          between(.14, .36),
+        ).toColor(),
+        HSLColor.fromAHSL(
+          1,
+          (hue + between(-40, 40)) % 360,
+          between(.2, .6),
+          between(.9, .95),
+        ).toColor(),
+        HSLColor.fromAHSL(
+          1,
+          (hue + between(110, 250)) % 360,
+          between(.6, .92),
+          between(.58, .72),
+        ).toColor(),
+      );
+      if (trio.isReadable) return trio;
+    }
+    return ColorWorld.velvet.trio;
+  }
+
   ColorScheme scheme(bool dark) {
     Color mix(Color a, Color b, double amount) => Color.lerp(a, b, amount)!;
     final deep = mix(main, Colors.black, .82);
@@ -121,36 +173,442 @@ class Trio {
   }
 }
 
+/// Where a world of colours is found.
+enum Mood {
+  calm('Ruhig'),
+  strong('Kräftig'),
+  nature('Natur'),
+  night('Nacht'),
+  retro('Retro');
+
+  final String label;
+  const Mood(this.label);
+}
+
 /// Three colours that belong together: one that carries, a light one to rest on
 /// and a third, strong one that is only used where something matters.
 enum ColorWorld {
-  velvet('Samt', Color(0xFF6B587C), Color(0xFFF1ECF3), Color(0xFFF3BF4C)),
-  forest('Waldrand', Color(0xFF2D493B), Color(0xFFF3EADB), Color(0xFFFF7F50)),
-  harbour('Hafen', Color(0xFF1B274A), Color(0xFFF0E5CE), Color(0xFFF38C2B)),
-  north('Nordsee', Color(0xFF1F4E5F), Color(0xFFE3ECEB), Color(0xFFFFB35C)),
-  berry('Beere', Color(0xFF5E2342), Color(0xFFF7E9E6), Color(0xFFF4A259)),
-  coffee('Espresso', Color(0xFF4A3428), Color(0xFFF1E7DA), Color(0xFF6FC2B4)),
-  ink('Tinte', Color(0xFF23314F), Color(0xFFEAEEF6), Color(0xFF7FB4FF)),
-  wine('Bordeaux', Color(0xFF5B1A24), Color(0xFFF6EAE2), Color(0xFFE6B35A)),
-  moss('Moos', Color(0xFF474F2C), Color(0xFFF0EEDC), Color(0xFFE8B93E)),
-  lagoon('Lagune', Color(0xFF0F5257), Color(0xFFE0F0EC), Color(0xFFFF8A73)),
-  lavender('Lavendel', Color(0xFF4E4887), Color(0xFFEEEBF8), Color(0xFFFFB7A1)),
-  desert('Wüste', Color(0xFF8A4B2D), Color(0xFFF8EADB), Color(0xFF4FBDB4)),
-  glacier('Gletscher', Color(0xFF2C5F7C), Color(0xFFE6F1F6), Color(0xFFF4C95D)),
-  graphite('Graphit', Color(0xFF3A3F47), Color(0xFFECEDEF), Color(0xFFB7E04B)),
+  velvet(
+    'Samt',
+    .calm,
+    Color(0xFF6B587C),
+    Color(0xFFF1ECF3),
+    Color(0xFFF3BF4C),
+  ),
+  ink('Tinte', .calm, Color(0xFF23314F), Color(0xFFEAEEF6), Color(0xFF7FB4FF)),
+  glacier(
+    'Gletscher',
+    .calm,
+    Color(0xFF2C5F7C),
+    Color(0xFFE6F1F6),
+    Color(0xFFF4C95D),
+  ),
+  graphite(
+    'Graphit',
+    .calm,
+    Color(0xFF3A3F47),
+    Color(0xFFECEDEF),
+    Color(0xFFB7E04B),
+  ),
+  lavender(
+    'Lavendel',
+    .calm,
+    Color(0xFF4E4887),
+    Color(0xFFEEEBF8),
+    Color(0xFFFFB7A1),
+  ),
+  coffee(
+    'Espresso',
+    .calm,
+    Color(0xFF4A3428),
+    Color(0xFFF1E7DA),
+    Color(0xFF6FC2B4),
+  ),
+  linen(
+    'Leinen',
+    .calm,
+    Color(0xFF6A6152),
+    Color(0xFFF4EFE4),
+    Color(0xFFE0A96D),
+  ),
+  fog('Nebel', .calm, Color(0xFF4F5B66), Color(0xFFECF0F2), Color(0xFFF2B8A0)),
+  porcelain(
+    'Porzellan',
+    .calm,
+    Color(0xFF3B5B7A),
+    Color(0xFFF3F5F4),
+    Color(0xFFE8B4B8),
+  ),
+  sage(
+    'Salbei',
+    .calm,
+    Color(0xFF4F6354),
+    Color(0xFFEDF1E8),
+    Color(0xFFE9C38A),
+  ),
+  slate(
+    'Schiefer',
+    .calm,
+    Color(0xFF38444D),
+    Color(0xFFE9ECEB),
+    Color(0xFF8FD0D6),
+  ),
+  chai(
+    'Milchtee',
+    .calm,
+    Color(0xFF7A5C48),
+    Color(0xFFF6EDE2),
+    Color(0xFFA9C9A4),
+  ),
+  berry(
+    'Beere',
+    .strong,
+    Color(0xFF5E2342),
+    Color(0xFFF7E9E6),
+    Color(0xFFF4A259),
+  ),
+  wine(
+    'Bordeaux',
+    .strong,
+    Color(0xFF5B1A24),
+    Color(0xFFF6EAE2),
+    Color(0xFFE6B35A),
+  ),
   cherry(
     'Kirschblüte',
+    .strong,
     Color(0xFF7A3B55),
     Color(0xFFFBECEF),
     Color(0xFF8ED1B2),
   ),
-  fir('Tanne', Color(0xFF173F35), Color(0xFFE6F0E8), Color(0xFFE9C46A)),
-  dusk('Dämmerung', Color(0xFF3B2A5A), Color(0xFFF1EAF5), Color(0xFFFF8F6B)),
-  brass('Messing', Color(0xFF2B2B28), Color(0xFFF2EDE1), Color(0xFFD9A441));
+  cobalt(
+    'Kobalt',
+    .strong,
+    Color(0xFF1F3FA8),
+    Color(0xFFE8EDFB),
+    Color(0xFFFFC83D),
+  ),
+  flame(
+    'Flamme',
+    .strong,
+    Color(0xFFA3301A),
+    Color(0xFFFDEBE3),
+    Color(0xFFFFC247),
+  ),
+  emerald(
+    'Smaragd',
+    .strong,
+    Color(0xFF0B6148),
+    Color(0xFFE2F4EC),
+    Color(0xFFFFB84D),
+  ),
+  magenta(
+    'Magenta',
+    .strong,
+    Color(0xFF8E1B63),
+    Color(0xFFFBE8F3),
+    Color(0xFF5FD6D0),
+  ),
+  citrus(
+    'Zitrus',
+    .strong,
+    Color(0xFF5C6A12),
+    Color(0xFFF5F6DC),
+    Color(0xFFFFA63D),
+  ),
+  ruby(
+    'Rubin',
+    .strong,
+    Color(0xFF8B1533),
+    Color(0xFFFBE8EA),
+    Color(0xFFF6C453),
+  ),
+  peacock(
+    'Pfau',
+    .strong,
+    Color(0xFF075E73),
+    Color(0xFFE0F2F4),
+    Color(0xFFF58FB0),
+  ),
+  mango(
+    'Mango',
+    .strong,
+    Color(0xFF96480C),
+    Color(0xFFFEF0DD),
+    Color(0xFF7BD3A8),
+  ),
+  iris(
+    'Iris',
+    .strong,
+    Color(0xFF4B2FA3),
+    Color(0xFFECE8FB),
+    Color(0xFF9BE15D),
+  ),
+  forest(
+    'Waldrand',
+    .nature,
+    Color(0xFF2D493B),
+    Color(0xFFF3EADB),
+    Color(0xFFFF7F50),
+  ),
+  north(
+    'Nordsee',
+    .nature,
+    Color(0xFF1F4E5F),
+    Color(0xFFE3ECEB),
+    Color(0xFFFFB35C),
+  ),
+  moss(
+    'Moos',
+    .nature,
+    Color(0xFF474F2C),
+    Color(0xFFF0EEDC),
+    Color(0xFFE8B93E),
+  ),
+  lagoon(
+    'Lagune',
+    .nature,
+    Color(0xFF0F5257),
+    Color(0xFFE0F0EC),
+    Color(0xFFFF8A73),
+  ),
+  desert(
+    'Wüste',
+    .nature,
+    Color(0xFF8A4B2D),
+    Color(0xFFF8EADB),
+    Color(0xFF4FBDB4),
+  ),
+  fir(
+    'Tanne',
+    .nature,
+    Color(0xFF173F35),
+    Color(0xFFE6F0E8),
+    Color(0xFFE9C46A),
+  ),
+  meadow(
+    'Blumenwiese',
+    .nature,
+    Color(0xFF3C6B2F),
+    Color(0xFFEEF6E3),
+    Color(0xFFF7A8C4),
+  ),
+  autumn(
+    'Herbstlaub',
+    .nature,
+    Color(0xFF7C3A1B),
+    Color(0xFFF8ECDD),
+    Color(0xFFE7B73C),
+  ),
+  reef(
+    'Korallenriff',
+    .nature,
+    Color(0xFF136074),
+    Color(0xFFE4F3F2),
+    Color(0xFFFF9584),
+  ),
+  wheat(
+    'Kornfeld',
+    .nature,
+    Color(0xFF6B5418),
+    Color(0xFFF9F2DB),
+    Color(0xFF86BDEB),
+  ),
+  rock(
+    'Felsküste',
+    .nature,
+    Color(0xFF4A4F55),
+    Color(0xFFEEEDE8),
+    Color(0xFF62C4C3),
+  ),
+  snow(
+    'Schneewald',
+    .nature,
+    Color(0xFF2F4F63),
+    Color(0xFFEFF5F8),
+    Color(0xFFF08A7C),
+  ),
+  harbour(
+    'Hafen',
+    .night,
+    Color(0xFF1B274A),
+    Color(0xFFF0E5CE),
+    Color(0xFFF38C2B),
+  ),
+  dusk(
+    'Dämmerung',
+    .night,
+    Color(0xFF3B2A5A),
+    Color(0xFFF1EAF5),
+    Color(0xFFFF8F6B),
+  ),
+  midnight(
+    'Mitternacht',
+    .night,
+    Color(0xFF111B3D),
+    Color(0xFFE7EAF6),
+    Color(0xFF9DB2FF),
+  ),
+  aurora(
+    'Polarlicht',
+    .night,
+    Color(0xFF12343B),
+    Color(0xFFE2F2EE),
+    Color(0xFF6FF0B0),
+  ),
+  neon(
+    'Neonlicht',
+    .night,
+    Color(0xFF2A1146),
+    Color(0xFFF3E8FB),
+    Color(0xFFFF6EC7),
+  ),
+  moon(
+    'Mondschein',
+    .night,
+    Color(0xFF2B3040),
+    Color(0xFFEEEFF3),
+    Color(0xFFF3E3A3),
+  ),
+  space(
+    'Weltraum',
+    .night,
+    Color(0xFF1D1638),
+    Color(0xFFEBE8F6),
+    Color(0xFF7DE3F4),
+  ),
+  lantern(
+    'Laterne',
+    .night,
+    Color(0xFF33211A),
+    Color(0xFFF8EBDD),
+    Color(0xFFFFB547),
+  ),
+  deepsea(
+    'Tiefsee',
+    .night,
+    Color(0xFF06303F),
+    Color(0xFFDDEFF1),
+    Color(0xFF53E0D0),
+  ),
+  ember(
+    'Glut',
+    .night,
+    Color(0xFF3A1512),
+    Color(0xFFF9E9E2),
+    Color(0xFFFF8552),
+  ),
+  orchid(
+    'Nachtorchidee',
+    .night,
+    Color(0xFF3A1D3F),
+    Color(0xFFF7EAF4),
+    Color(0xFFF0A6E0),
+  ),
+  comet(
+    'Komet',
+    .night,
+    Color(0xFF20303F),
+    Color(0xFFE8EFF4),
+    Color(0xFFD6F25C),
+  ),
+  brass(
+    'Messing',
+    .retro,
+    Color(0xFF2B2B28),
+    Color(0xFFF2EDE1),
+    Color(0xFFD9A441),
+  ),
+  arcade(
+    'Spielhalle',
+    .retro,
+    Color(0xFF2D1B69),
+    Color(0xFFEDE7FB),
+    Color(0xFFFFE14D),
+  ),
+  cassette(
+    'Kassette',
+    .retro,
+    Color(0xFF6E3B2E),
+    Color(0xFFF5E9D6),
+    Color(0xFFF0B24A),
+  ),
+  diner(
+    'Diner',
+    .retro,
+    Color(0xFF9B2335),
+    Color(0xFFE9F5F1),
+    Color(0xFF7FD1C7),
+  ),
+  seventies(
+    'Siebziger',
+    .retro,
+    Color(0xFF7A4A12),
+    Color(0xFFF9EBCB),
+    Color(0xFFF4904A),
+  ),
+  polaroid(
+    'Sofortbild',
+    .retro,
+    Color(0xFF3F5E6B),
+    Color(0xFFF7F3E8),
+    Color(0xFFF29C6B),
+  ),
+  typewriter(
+    'Schreibmaschine',
+    .retro,
+    Color(0xFF2F3B36),
+    Color(0xFFF1EFE4),
+    Color(0xFFE58A7B),
+  ),
+  jukebox(
+    'Jukebox',
+    .retro,
+    Color(0xFF7B1E4B),
+    Color(0xFFFBEFE0),
+    Color(0xFFFFC64A),
+  ),
+  terminal(
+    'Terminal',
+    .retro,
+    Color(0xFF12291B),
+    Color(0xFFE6F2E6),
+    Color(0xFF63E07F),
+  ),
+  poster(
+    'Plakat',
+    .retro,
+    Color(0xFF1E4A6D),
+    Color(0xFFF6E8CC),
+    Color(0xFFF2803F),
+  ),
+  caravan(
+    'Wohnwagen',
+    .retro,
+    Color(0xFF2E6B66),
+    Color(0xFFF8EFDC),
+    Color(0xFFF6AE8E),
+  ),
+  racer(
+    'Rennrad',
+    .retro,
+    Color(0xFF24415F),
+    Color(0xFFF5EFE0),
+    Color(0xFFF2C230),
+  );
 
   final String label;
+  final Mood mood;
   final Color main, paper, accent;
-  const ColorWorld(this.label, this.main, this.paper, this.accent);
+  const ColorWorld(this.label, this.mood, this.main, this.paper, this.accent);
+
+  /// The one that suits the time of the year.
+  static ColorWorld ofSeason(DateTime day) => switch (day.month) {
+    3 || 4 || 5 => meadow,
+    6 || 7 || 8 => reef,
+    9 || 10 || 11 => autumn,
+    _ => snow,
+  };
 
   /// What stands in the setting of the design.
   String get design => 'welt:$name';

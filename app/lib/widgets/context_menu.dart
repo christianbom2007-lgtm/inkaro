@@ -2,12 +2,12 @@ import 'dart:async';
 import 'dart:math';
 
 import 'package:animations/animations.dart';
-import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/cubits/settings.dart';
-import 'package:material_ui/material_ui.dart';
+import 'package:butterfly/widgets/feel.dart';
+import 'package:butterfly/widgets/symbol.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_leap/material_leap.dart';
-import 'package:butterfly/widgets/symbol.dart';
+import 'package:material_ui/material_ui.dart';
 
 typedef ContextMenuBuilder = List<ContextMenuEntry> Function(
   BuildContext context,

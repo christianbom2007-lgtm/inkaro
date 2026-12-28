@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:butterfly/models/defaults.dart';
 import 'package:butterfly/services/own_pictures.dart';
 import 'package:butterfly/dialogs/design.dart';
 import 'package:butterfly/models/design.dart';
@@ -19,6 +20,8 @@ import 'package:butterfly/widgets/focus_ring.dart';
 import 'package:butterfly/widgets/motion.dart';
 import 'package:butterfly/services/favorites.dart';
 import 'package:butterfly/services/folder_looks.dart';
+import 'package:butterfly/services/usage.dart';
+import 'package:butterfly/services/worlds.dart';
 import 'package:butterfly/services/drive_sync.dart';
 import 'package:butterfly/services/google_calendar.dart';
 import 'package:butterfly/services/google_mirror.dart';
@@ -80,6 +83,8 @@ Future<void> main([List<String> args = const []]) async {
   final prefs = await SharedPreferences.getInstance();
   Favorites.load(prefs);
   FolderLooks.load(prefs);
+  Worlds.load(prefs);
+  Usage.load(prefs);
   final settingsCubit = SettingsCubit(prefs)..followClock();
   unawaited(OwnPicture.loadAll());
   await connectionEncryptionPasswordStorage.preload(
@@ -397,6 +402,8 @@ class ButterflyApp extends StatelessWidget {
     return BlocConsumer<SettingsCubit, ButterflySettings>(
       listenWhen: (previous, current) =>
           previous.design != current.design ||
+          previous.hasFlag(Worlds.seasonFlag) !=
+              current.hasFlag(Worlds.seasonFlag) ||
           previous.theme != current.theme ||
           previous.kitData != current.kitData,
       listener: (context, state) {
@@ -412,141 +419,152 @@ class ButterflyApp extends StatelessWidget {
           previous.highContrast != current.highContrast ||
           previous.hasFlag(glassFlag) != current.hasFlag(glassFlag) ||
           previous.kitData != current.kitData ||
+          previous.showsEverything != current.showsEverything ||
           previous.glassStrength != current.glassStrength,
-      builder: (context, state) => MaterialApp.router(
-        debugShowCheckedModeBanner: debugShowCheckedModeBanner,
-        // Much of the app is only there in German. Without a choice a mix of
-        // two languages would show.
-        locale: state.locale ?? const Locale('de'),
-        title: applicationName,
-        restorationScopeId: 'app',
-        routeInformationProvider: _router.routeInformationProvider,
-        routeInformationParser: _router.routeInformationParser,
-        routerDelegate: _router.routerDelegate,
-        localizationsDelegates: const [
-          AppLocalizations.delegate,
-          LocaleNamesLocalizationsDelegate(),
-          LeapLocalizations.delegate,
-          KeybinderLocalizations.delegate,
-          ...GlobalMaterialLocalizations.delegates,
-        ],
-        builder: (context, child) {
-          if (!kIsWeb && isWindow && !state.nativeTitleBar) {
-            child = virtualWindowFrameBuilder(context, child);
-          }
-          child = MultiBlocProvider(
-            providers: [
-              BlocProvider(lazy: false, create: (_) => DriveSync()..start()),
-              BlocProvider(lazy: false, create: (_) => ObsidianSync()..start()),
-              BlocProvider(
-                lazy: false,
-                create: (context) => GoogleTasks(
-                  secrets: context.read<DriveSync>().secrets,
-                  client: context.read<DriveSync>().client,
-                  googleClient: () => context.read<DriveSync>().googleClient,
-                )..start(),
-              ),
-              BlocProvider(
-                create: (context) => GoogleCalendar(
-                  secrets: context.read<DriveSync>().secrets,
-                  client: context.read<DriveSync>().client,
-                  googleClient: () => context.read<DriveSync>().googleClient,
-                )..start(),
-              ),
-              BlocProvider(
-                create: (context) =>
-                    Weather(client: context.read<DriveSync>().client)..start(),
-              ),
-              BlocProvider(lazy: false, create: (_) => OwnTasks()..load()),
-              BlocProvider(
-                create: (context) =>
-                    OwnEvents()..start(context.read<DriveSync>().filesChanged),
-              ),
-              BlocProvider(
-                create: (context) =>
-                    DayLog()..start(context.read<DriveSync>().filesChanged),
-              ),
-              BlocProvider(
-                lazy: false,
-                create: (context) => GoogleMirror(
-                  own: context.read<OwnEvents>(),
-                  secrets: context.read<DriveSync>().secrets,
-                  client: context.read<DriveSync>().client,
-                  googleClient: () => context.read<DriveSync>().googleClient,
-                )..start(),
-              ),
-              BlocProvider(
-                create: (context) => OtherCalendars(
-                  secrets: context.read<DriveSync>().secrets,
-                  client: context.read<DriveSync>().client,
-                )..start(),
-              ),
-              BlocProvider(
-                lazy: false,
-                create: (context) =>
-                    PdfCopies(context.read<DriveSync>())..start(),
-              ),
-            ],
-            child: TaskWidgetLink(child: child ?? Container()),
-          );
-          PenRenderer.hidesSecrets = PageEffect.secret.isOn(state);
-          return RepositoryProvider(
-            create: ButterflyFileSystem.build,
-            dispose: (fileSystem) => fileSystem.dispose(),
-            child: RepositoryProvider(
-              create: (context) =>
-                  FontService(context.read<ButterflyFileSystem>()),
+      // Some folders bring their own colours along.
+      builder: (context, state) => ListenableBuilder(
+        listenable: Worlds.changes,
+        builder: (context, _) => MaterialApp.router(
+          debugShowCheckedModeBanner: debugShowCheckedModeBanner,
+          // Much of the app is only there in German. Without a choice a mix of
+          // two languages would show.
+          locale: state.locale ?? const Locale('de'),
+          title: applicationName,
+          restorationScopeId: 'app',
+          routeInformationProvider: _router.routeInformationProvider,
+          routeInformationParser: _router.routeInformationParser,
+          routerDelegate: _router.routerDelegate,
+          localizationsDelegates: const [
+            AppLocalizations.delegate,
+            LocaleNamesLocalizationsDelegate(),
+            LeapLocalizations.delegate,
+            KeybinderLocalizations.delegate,
+            ...GlobalMaterialLocalizations.delegates,
+          ],
+          builder: (context, child) {
+            if (!kIsWeb && isWindow && !state.nativeTitleBar) {
+              child = virtualWindowFrameBuilder(context, child);
+            }
+            child = MultiBlocProvider(
+              providers: [
+                BlocProvider(lazy: false, create: (_) => DriveSync()..start()),
+                BlocProvider(
+                  lazy: false,
+                  create: (_) => ObsidianSync()..start(),
+                ),
+                BlocProvider(
+                  lazy: false,
+                  create: (context) => GoogleTasks(
+                    secrets: context.read<DriveSync>().secrets,
+                    client: context.read<DriveSync>().client,
+                    googleClient: () => context.read<DriveSync>().googleClient,
+                  )..start(),
+                ),
+                BlocProvider(
+                  create: (context) => GoogleCalendar(
+                    secrets: context.read<DriveSync>().secrets,
+                    client: context.read<DriveSync>().client,
+                    googleClient: () => context.read<DriveSync>().googleClient,
+                  )..start(),
+                ),
+                BlocProvider(
+                  create: (context) =>
+                      Weather(client: context.read<DriveSync>().client)
+                        ..start(),
+                ),
+                BlocProvider(lazy: false, create: (_) => OwnTasks()..load()),
+                BlocProvider(
+                  create: (context) =>
+                      OwnEvents()
+                        ..start(context.read<DriveSync>().filesChanged),
+                ),
+                BlocProvider(
+                  create: (context) =>
+                      DayLog()..start(context.read<DriveSync>().filesChanged),
+                ),
+                BlocProvider(
+                  lazy: false,
+                  create: (context) => GoogleMirror(
+                    own: context.read<OwnEvents>(),
+                    secrets: context.read<DriveSync>().secrets,
+                    client: context.read<DriveSync>().client,
+                    googleClient: () => context.read<DriveSync>().googleClient,
+                  )..start(),
+                ),
+                BlocProvider(
+                  create: (context) => OtherCalendars(
+                    secrets: context.read<DriveSync>().secrets,
+                    client: context.read<DriveSync>().client,
+                  )..start(),
+                ),
+                BlocProvider(
+                  lazy: false,
+                  create: (context) =>
+                      PdfCopies(context.read<DriveSync>())..start(),
+                ),
+              ],
+              child: TaskWidgetLink(child: child ?? Container()),
+            );
+            PenRenderer.hidesSecrets = PageEffect.secret.isOn(state);
+            DocumentDefaults.shortBar = !state.showsEverything;
+            return RepositoryProvider(
+              create: ButterflyFileSystem.build,
+              dispose: (fileSystem) => fileSystem.dispose(),
               child: RepositoryProvider(
                 create: (context) =>
-                    SyncService(context, context.read<ButterflyFileSystem>()),
-                dispose: (service) => service.dispose(),
-                lazy: false,
+                    FontService(context.read<ButterflyFileSystem>()),
                 child: RepositoryProvider(
                   create: (context) =>
-                      BackupService(context.read<ButterflyFileSystem>()),
+                      SyncService(context, context.read<ButterflyFileSystem>()),
                   dispose: (service) => service.dispose(),
                   lazy: false,
-                  child: _WindowCloseGuard(
-                    child: Look(
-                      accent: accentInUse(
-                        state.design,
-                        state.kit,
-                        Theme.of(context).brightness == Brightness.dark,
-                      ),
-                      glass: state.hasFlag(glassFlag),
-                      strength: state.glassStrength,
-                      kit: state.kit,
-                      child: ThemeReveal(
-                        child: FocusRing(
-                          child: TapOrigin(child: GlassTheme(child: child)),
+                  child: RepositoryProvider(
+                    create: (context) =>
+                        BackupService(context.read<ButterflyFileSystem>()),
+                    dispose: (service) => service.dispose(),
+                    lazy: false,
+                    child: _WindowCloseGuard(
+                      child: Look(
+                        accent: accentInUse(
+                          Worlds.designOf(state),
+                          state.kit,
+                          Theme.of(context).brightness == Brightness.dark,
+                        ),
+                        glass: state.hasFlag(glassFlag),
+                        strength: state.glassStrength,
+                        kit: state.kit,
+                        child: ThemeReveal(
+                          child: FocusRing(
+                            child: TapOrigin(child: GlassTheme(child: child)),
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
-          );
-        },
-        supportedLocales: getLocales(),
-        themeMode: state.theme,
-        theme: getThemeData(
-          state.design,
-          false,
-          state.density.toFlutter(),
-          null,
-          state.highContrast,
-          state.appFont,
-          state.kit,
-        ),
-        darkTheme: getThemeData(
-          state.design,
-          true,
-          state.density.toFlutter(),
-          null,
-          state.highContrast,
-          state.appFont,
-          state.kit,
+            );
+          },
+          supportedLocales: getLocales(),
+          themeMode: state.theme,
+          theme: getThemeData(
+            Worlds.designOf(state),
+            false,
+            state.density.toFlutter(),
+            null,
+            state.highContrast,
+            state.appFont,
+            state.kit,
+          ),
+          darkTheme: getThemeData(
+            Worlds.designOf(state),
+            true,
+            state.density.toFlutter(),
+            null,
+            state.highContrast,
+            state.appFont,
+            state.kit,
+          ),
         ),
       ),
     );
@@ -564,7 +582,7 @@ void _applySymbol(ButterflySettings state) {
       WidgetsBinding.instance.platformDispatcher.platformBrightness ==
           Brightness.dark,
   };
-  final accent = accentInUse(state.design, state.kit, dark);
+  final accent = accentInUse(Worlds.usualDesign(state), state.kit, dark);
   if (_symbolOf == accent) return;
   _symbolOf = accent;
   applyAppSymbol(accent);

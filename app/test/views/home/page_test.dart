@@ -515,6 +515,10 @@ void main() {
     ).ignore();
     await settle(tester);
     await picture(tester, 'auswahl');
+    await tester.ensureVisible(find.text('Natur'));
+    await tester.tap(find.text('Natur'));
+    await settle(tester);
+    await picture(tester, 'auswahl_natur');
     await tester.ensureVisible(find.text('Waldrand'));
     await tester.tap(find.text('Waldrand'));
     await settle(tester);

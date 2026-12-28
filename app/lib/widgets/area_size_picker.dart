@@ -1,10 +1,10 @@
-import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:butterfly/helpers/number.dart';
+import 'package:butterfly/src/generated/i18n/app_localizations.dart';
+import 'package:butterfly/widgets/symbol.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter/foundation.dart' show precisionErrorTolerance;
 import 'package:material_leap/helpers.dart' show formatNumber;
 import 'package:material_ui/material_ui.dart';
-import 'package:butterfly/widgets/symbol.dart';
 
 class AreaSizePicker extends StatefulWidget {
   final double width;

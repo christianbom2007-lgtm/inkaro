@@ -1,14 +1,13 @@
-import 'package:butterfly/widgets/feel.dart';
-
 import 'dart:typed_data';
 
-import 'package:butterfly/dialogs/bug_report.dart';
 import 'package:butterfly/api/connection_icon.dart';
 import 'package:butterfly/api/open.dart';
+import 'package:butterfly/dialogs/bug_report.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
+import 'package:butterfly/widgets/feel.dart';
+import 'package:butterfly/widgets/symbol.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:butterfly/widgets/symbol.dart';
 
 class ConnectionIconField extends StatelessWidget {
   final Uint8List? value;

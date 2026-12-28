@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:butterfly/theme.dart';
 import 'package:butterfly/widgets/symbol.dart';
 import 'package:flutter/widgets.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -46,7 +47,8 @@ enum FolderSymbol {
   const FolderSymbol(this.label, this.icon);
 }
 
-typedef FolderLook = ({FolderColor? color, FolderSymbol symbol});
+/// [world] is the design the app wears in this folder.
+typedef FolderLook = ({FolderColor? color, FolderSymbol symbol, String? world});
 
 /// Colour and symbol of the folders, by their path on this device.
 class FolderLooks {
@@ -54,11 +56,22 @@ class FolderLooks {
   static const usual = (
     color: null as FolderColor?,
     symbol: FolderSymbol.folder,
+    world: null as String?,
   );
 
   static final all = ValueNotifier<Map<String, FolderLook>>(const {});
 
   static FolderLook of(String path) => all.value[path] ?? usual;
+
+  /// The world of the closest folder around [path] that has one.
+  static String? worldAt(String? path) {
+    while (path != null) {
+      if (all.value[path]?.world case final world?) return world;
+      final cut = path.lastIndexOf('/');
+      path = cut < 0 ? null : path.substring(0, cut);
+    }
+    return null;
+  }
 
   static void load(SharedPreferences prefs) =>
       all.value = read(prefs.getString(_key) ?? '');
@@ -82,6 +95,10 @@ class FolderLooks {
                       .where((e) => e.name == value['symbol'])
                       .firstOrNull ??
                   FolderSymbol.folder,
+              world: switch (value['world']) {
+                final String design when Trio.of(design) != null => design,
+                _ => null,
+              },
             ),
     };
   }
@@ -95,7 +112,11 @@ class FolderLooks {
       _key,
       jsonEncode({
         for (final e in all.value.entries)
-          e.key: {'color': ?e.value.color?.name, 'symbol': e.value.symbol.name},
+          e.key: {
+            'color': ?e.value.color?.name,
+            'symbol': e.value.symbol.name,
+            'world': ?e.value.world,
+          },
       }),
     );
   }

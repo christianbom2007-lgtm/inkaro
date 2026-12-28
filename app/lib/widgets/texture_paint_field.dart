@@ -4,11 +4,11 @@ import 'package:butterfly/helpers/color.dart';
 import 'package:butterfly/helpers/point.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:butterfly/widgets/color_field.dart';
+import 'package:butterfly/widgets/symbol.dart';
 import 'package:butterfly_api/butterfly_api.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_leap/material_leap.dart';
-import 'package:butterfly/widgets/symbol.dart';
+import 'package:material_ui/material_ui.dart';
 
 enum _PaintKind { solid, gradient, image, svg }
 

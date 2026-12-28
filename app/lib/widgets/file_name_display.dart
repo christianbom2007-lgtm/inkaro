@@ -1,7 +1,7 @@
 import 'package:butterfly/cubits/settings.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lw_file_system/lw_file_system.dart';
+import 'package:material_ui/material_ui.dart';
 
 class FileNameDisplay extends StatelessWidget {
   final FileSystemEntity<dynamic> entity;

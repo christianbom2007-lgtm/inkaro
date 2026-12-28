@@ -1,6 +1,6 @@
 import 'package:butterfly/widgets/motion.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:butterfly/widgets/symbol.dart';
+import 'package:material_ui/material_ui.dart';
 
 class OptionButton extends StatefulWidget {
   final Widget icon;

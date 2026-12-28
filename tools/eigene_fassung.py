@@ -33,7 +33,8 @@ RES = APP / "android/app/src/main/res"
 BLEIBT = (
     "README.md", "ANFORDERUNGEN.md", "RECHTLICHES.md", "DATENSCHUTZ.md",
     "SECURITY.md", "CHANGELOG.md", "LICENSE", "docs/", "fassung.json",
-    "tools/eigene_fassung.py", "api/", "packages/material_leap/", "app/designs/",
+    "tools/eigene_fassung.py", "api/", "packages/material_leap/", "packages/settings_leap/",
+    "app/designs/",
     "app/lib/models/origin.dart",
 )
 TEXT = {

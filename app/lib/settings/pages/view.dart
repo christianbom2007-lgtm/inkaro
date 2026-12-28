@@ -249,7 +249,7 @@ Widget _imageScaleSetting(BuildContext context, ButterflySettings state) {
 }
 
 void _openPersistenceSettings(BuildContext context) =>
-    openSettingsPage(context, 'behaviors.persistence');
+    openSettingsPage(context, 'inputs.behaviors.persistence');
 
 Widget _toolbarRowsSetting(BuildContext context, ButterflySettings state) {
   return ExactSlider(

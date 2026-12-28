@@ -5,16 +5,16 @@ import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/dialogs/code.dart';
 import 'package:butterfly/services/logger.dart';
 import 'package:butterfly/services/pdf_search.dart';
+import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:butterfly/visualizer/element.dart';
 import 'package:butterfly/visualizer/tool.dart';
+import 'package:butterfly/widgets/symbol.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter/foundation.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:keybinder/keybinder.dart';
-import 'package:butterfly/widgets/symbol.dart';
+import 'package:material_ui/material_ui.dart';
 
 class SearchIntent extends Intent {
   const SearchIntent();

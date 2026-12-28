@@ -1,7 +1,10 @@
 import 'package:butterfly/services/folder_looks.dart';
+import 'package:butterfly/dialogs/trio.dart';
+import 'package:butterfly/theme.dart';
 import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/widgets/motion.dart';
 import 'package:butterfly/widgets/symbol.dart';
+import 'package:butterfly/widgets/world_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Colour and symbol of a folder. What is touched is seen in the sidebar at
@@ -34,7 +37,7 @@ class _FolderLookDialog extends StatelessWidget {
           ],
         ),
         content: SizedBox(
-          width: 360,
+          width: 440,
           child: SingleChildScrollView(
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -49,6 +52,7 @@ class _FolderLookDialog extends StatelessWidget {
                         onTap: () => FolderLooks.put(path, (
                           color: color,
                           symbol: look.symbol,
+                          world: look.world,
                         )),
                         child: CircleAvatar(
                           radius: 13,
@@ -73,10 +77,41 @@ class _FolderLookDialog extends StatelessWidget {
                         onTap: () => FolderLooks.put(path, (
                           color: look.color,
                           symbol: symbol,
+                          world: look.world,
                         )),
                         child: PhosphorIcon(symbol.icon, color: tint, size: 26),
                       ),
                   ],
+                ),
+                const Divider(height: 28),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Eigene Farbwelt'),
+                  subtitle: const Text(
+                    'Gilt in diesem Ordner und in seinen Notizbüchern',
+                  ),
+                  value: look.world != null,
+                  onChanged: (on) => FolderLooks.put(path, (
+                    color: look.color,
+                    symbol: look.symbol,
+                    world: on ? ColorWorld.forest.design : null,
+                  )),
+                ),
+                AnimatedSize(
+                  duration: motion(context, 220),
+                  curve: Curves.easeOutCubic,
+                  alignment: Alignment.topCenter,
+                  child: look.world == null
+                      ? const SizedBox(width: double.infinity)
+                      : WorldPicker(
+                          design: look.world!,
+                          pickTrio: (start) => editTrio(context, start),
+                          onDesign: (design) => FolderLooks.put(path, (
+                            color: look.color,
+                            symbol: look.symbol,
+                            world: design,
+                          )),
+                        ),
                 ),
               ],
             ),

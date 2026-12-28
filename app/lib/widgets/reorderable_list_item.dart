@@ -1,5 +1,5 @@
-import 'package:material_ui/material_ui.dart';
 import 'package:butterfly/widgets/symbol.dart';
+import 'package:material_ui/material_ui.dart';
 
 class ReorderableListItem extends StatelessWidget {
   const ReorderableListItem({

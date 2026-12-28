@@ -82,14 +82,12 @@ part 'pages/personalization.dart';
 part 'pages/view.dart';
 
 final settingsTree = SettingsLeapTree<ButterflySettings>({
+  // Few groups. What is rarely needed is a page further inside.
   'personalization': _personalizationSettingsPage,
-  'kit': _kitSettingsPage,
   'view': _viewSettingsPage,
   'inputs': _inputsSettingsPage,
   'data': _dataSettingsPage,
-  'behaviors': _behaviorsSettingsPage,
   'general': _generalSettingsPage,
-  'logs': _logsSettingsPage,
 }, appBarBuilder: settingsLeapWindowAppBar<SettingsCubit, ButterflySettings>);
 
 void _resetSettingsPage(
@@ -102,6 +100,21 @@ void _resetSettingsPage(
 ) {
   context.read<SettingsCubit>().resetSettings(reset);
 }
+
+/// A line that leads to a page further inside.
+SettingsLeapActionSetting<ButterflySettings> _further(
+  String page,
+  String name,
+  String hint,
+  IconData icon,
+) => SettingsLeapActionSetting(
+  displayName: (context) => name,
+  hintBuilder: (context) => hint,
+  icon: icon,
+  // Searching finds it at every level.
+  enabled: (context, state) => state.showsEverything,
+  onTap: (context) => openSettingsPage(context, page),
+);
 
 void openSettingsPage(BuildContext context, String id) {
   if (!SettingsLeapDialogNavigator.maybePush(
@@ -133,6 +146,7 @@ class SettingsPage extends StatelessWidget {
         state: state,
         title: (context) => AppLocalizations.of(context).settings,
         searchHint: (context) => AppLocalizations.of(context).search,
+        emptySearchText: 'Nichts gefunden. Versuche ein anderes Wort.',
         isDialog: inView,
         onOpenPage: inView
             ? null

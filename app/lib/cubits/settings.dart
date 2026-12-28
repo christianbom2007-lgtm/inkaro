@@ -529,6 +529,7 @@ enum ToolbarPosition {
 
 /// Experiments of the original program that Inkaro replaced or left out.
 /// Floating bars made of glass.
+const everythingFlag = 'alles';
 const _flagsAtStart = ['floatingEditor', 'glas'];
 
 const _removedFlags = {
@@ -1076,6 +1077,13 @@ sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
             !(prefs.getBool('glass_seen') ?? false) &&
             !(prefs.getStringList('flags') ?? const []).contains('glas'))
           'glas',
+        // Who has used the app before finds everything where it was.
+        if (prefs.containsKey('flags') &&
+            !(prefs.getBool('stufe_gesehen') ?? false) &&
+            !(prefs.getStringList('flags') ?? const []).contains(
+              everythingFlag,
+            ))
+          everythingFlag,
       ],
       spreadPages: prefs.getBool('spread_pages') ?? false,
       highContrast: prefs.getBool('high_contrast') ?? false,
@@ -1323,6 +1331,7 @@ sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
     );
     await prefs.setStringList('flags', flags);
     await prefs.setBool('glass_seen', true);
+    await prefs.setBool('stufe_gesehen', true);
     await prefs.setBool('spread_pages', spreadPages);
     await prefs.setBool('high_contrast', highContrast);
     await prefs.setBool('grid_view', gridView);
@@ -1403,6 +1412,19 @@ sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
   }
 
   bool hasFlag(String s) => flags.contains(s);
+
+  /// The app starts simple. Everything else is one switch away.
+  bool get showsEverything => hasFlag(everythingFlag);
+
+  /// The buttons beside the title. The simple level keeps the two that bring
+  /// something onto the page, the others stand in the menu.
+  List<TitleButton> get titleButtons => showsEverything
+      ? kit.buttons
+      : [
+          for (final button in kit.buttons)
+            if (button == TitleButton.import || button == TitleButton.scan)
+              button,
+        ];
 
   DarkHours? get darkHours => flags.map(DarkHours.parse).nonNulls.firstOrNull;
 

@@ -22,7 +22,37 @@ final _personalizationSettingsPage = SettingsLeapPage<ButterflySettings>(
       ],
     ),
   ),
+  children: {'kit': _kitSettingsPage},
   sections: {
+    'level': SettingsLeapSection(
+      settings: [
+        SettingsLeapEnumSetting(
+          id: 'level',
+          displayName: (context) => 'Umfang',
+          hintBuilder: (context) =>
+              context.read<SettingsCubit>().state.showsEverything
+              ? 'Jeder Knopf und jede Einstellung ist zu sehen'
+              : 'Nur das Wichtigste, der Rest steht in den Menüs',
+          keywords: const ['Einfach', 'Alles', 'Stufe', 'Übersicht'],
+          icon: PhosphorIconsLight.stairs,
+          values: const [false, true],
+          read: (state) => state.showsEverything,
+          write: (context, value) => value
+              ? context.read<SettingsCubit>().addFlag(everythingFlag)
+              : context.read<SettingsCubit>().removeFlag(everythingFlag),
+          valueLabel: (context, value) => value ? 'Alles' : 'Einfach',
+          valueDescription: (context, value) => value
+              ? 'Alle Knöpfe, alle Einstellungen'
+              : 'Stift, Marker, Radierer, Lasso und Text',
+        ),
+        _further(
+          'personalization.kit',
+          'Baukasten',
+          'Leisten, Farben, Symbole und eigene Designs',
+          PhosphorIconsLight.layout,
+        ),
+      ],
+    ),
     'content': SettingsLeapSection(
       settings: [
         SettingsLeapEnumSetting(

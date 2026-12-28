@@ -1,3 +1,4 @@
+import 'package:butterfly/dialogs/unused.dart';
 import 'package:butterfly/widgets/feel.dart';
 
 import 'dart:async';
@@ -55,7 +56,12 @@ class _HomePageState extends State<HomePage> {
     _documentClosed = context
         .read<ButterflyFileSystem>()
         .onDocumentClosed
-        .listen((_) => _reloadFiles());
+        .listen((_) {
+          _reloadFiles();
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) offerToTidy(context);
+          });
+        });
   }
 
   @override

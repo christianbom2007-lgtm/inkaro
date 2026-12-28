@@ -5,6 +5,8 @@ import 'dart:ui';
 import 'package:butterfly/dialogs/flashcards.dart';
 import 'package:butterfly/services/page_strip.dart';
 import 'package:butterfly/services/pen_button.dart';
+import 'package:butterfly/services/usage.dart';
+import 'package:butterfly/services/worlds.dart';
 import 'package:butterfly/widgets/bars.dart';
 import 'package:butterfly/widgets/look.dart';
 import 'package:butterfly/models/cover.dart';
@@ -181,7 +183,17 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
     _closeSubscription = onPreventClose(context, _preventClose);
     PenButton.instance.locked.addListener(_tellPenButton);
+    Usage.open();
+    final path = widget.location?.path;
+    if (path != null) _wear(_notePath = ProjectPage._cleanPath(path));
   }
+
+  String? _notePath;
+
+  /// The app takes the colours of the folder. Not while a frame is built.
+  static void _wear(String? path) => scheduleMicrotask(() {
+    Worlds.note.value = path;
+  });
 
   /// A click on the pen changes nothing that can be seen until it touches the
   /// page, so it is said in words.
@@ -806,6 +818,7 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    if (Worlds.note.value == _notePath) _wear(null);
     WidgetsBinding.instance.removeObserver(this);
     PenButton.instance.locked.removeListener(_tellPenButton);
     PenButton.instance.reset();
