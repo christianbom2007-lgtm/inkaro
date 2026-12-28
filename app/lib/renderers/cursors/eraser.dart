@@ -8,8 +8,12 @@ import '../renderer.dart';
 class EraserInfo {
   final double strokeWidth;
 
-  EraserInfo(this.strokeWidth);
-  EraserInfo.fromEraser(EraserTool tool) : strokeWidth = tool.strokeWidth;
+  /// The ink stays. The cursor shows it, so nobody wonders why.
+  final bool onlyMarkers;
+
+  EraserInfo(this.strokeWidth, {this.onlyMarkers = false});
+  EraserInfo.fromEraser(EraserTool tool, {this.onlyMarkers = false})
+    : strokeWidth = tool.strokeWidth;
 }
 
 class EraserCursor extends Renderer<ToolCursorData<EraserInfo>> {
@@ -28,6 +32,13 @@ class EraserCursor extends Renderer<ToolCursorData<EraserInfo>> {
   ]) {
     final radius = element.tool.strokeWidth;
     final position = transform.localToGlobal(element.position);
+    if (element.tool.onlyMarkers) {
+      canvas.drawCircle(
+        position,
+        radius,
+        Paint()..color = const Color(0x55FFD54A),
+      );
+    }
     // Keep both edges visible over light, dark, and transparent backgrounds,
     // even when the document is zoomed out.
     final paint = Paint()

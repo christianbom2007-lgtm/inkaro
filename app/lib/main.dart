@@ -20,6 +20,7 @@ import 'package:butterfly/widgets/focus_ring.dart';
 import 'package:butterfly/widgets/motion.dart';
 import 'package:butterfly/services/favorites.dart';
 import 'package:butterfly/services/folder_looks.dart';
+import 'package:butterfly/services/open_tabs.dart';
 import 'package:butterfly/services/usage.dart';
 import 'package:butterfly/services/worlds.dart';
 import 'package:butterfly/services/claude_chapters.dart';
@@ -86,6 +87,7 @@ Future<void> main([List<String> args = const []]) async {
   FolderLooks.load(prefs);
   Worlds.load(prefs);
   Usage.load(prefs);
+  OpenTabs.load(prefs);
   final settingsCubit = SettingsCubit(prefs)..followClock();
   unawaited(OwnPicture.loadAll());
   await connectionEncryptionPasswordStorage.preload(

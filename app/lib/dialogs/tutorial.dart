@@ -44,6 +44,8 @@ const _chapters = [
     'Der Radierer nimmt entweder den ganzen Strich oder nur die Stelle, über '
         'die du fährst.',
     'Tippe zweimal auf den Radierer, um zu wechseln.',
+    'Mit „Nur Marker“ verschwinden nur Markierungen, die Schrift bleibt '
+        'stehen.',
   ], _drawErase),
   _Chapter('Auswählen mit dem Lasso', [
     'Kreise ein, was du verschieben, vergrößern oder umfärben willst.',
