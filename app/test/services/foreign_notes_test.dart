@@ -2,18 +2,25 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
+import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/dialogs/import/foreign_notes.dart';
 import 'package:butterfly/models/defaults.dart';
+import 'package:butterfly/models/paper.dart';
 import 'package:butterfly/services/convert/file_check.dart';
 import 'package:butterfly/services/convert/notes/build.dart';
 import 'package:butterfly/services/convert/notes/foreign_notes.dart';
 import 'package:butterfly/services/convert/notes/goodnotes.dart';
+import 'package:butterfly/services/import.dart';
 import 'package:butterfly/services/note_export.dart';
+import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pdfrx/pdfrx.dart';
+
+import '../helpers/mocks.dart';
 
 Uint8List _file(String name) =>
     File('test/fixtures/import/$name').readAsBytesSync();
@@ -321,6 +328,53 @@ void main() {
       () => unpackAppleLz4(packed([0x33, 97, 98, 99, 9, 0], 10)),
       throwsFormatException,
     );
+  });
+
+  testWidgets('opened, it becomes a notebook that begins with its own page', (
+    tester,
+  ) async {
+    late BuildContext context;
+    await tester.pumpWidget(
+      RepositoryProvider<ButterflyFileSystem>.value(
+        value: MockButterflyFileSystem(),
+        child: MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Builder(
+            builder: (value) {
+              context = value;
+              return const SizedBox();
+            },
+          ),
+        ),
+      ),
+    );
+    ImportResult? result;
+    var done = false;
+    final importing = ImportService(context, useDefaultStorage: false)
+        .load(
+          type: 'goodnotes',
+          data: _file('goodnotes.goodnotes'),
+          document: DocumentDefaults.createDocument(name: 'Analysis'),
+        )
+        .then((value) {
+          result = value;
+          done = true;
+        });
+    for (var i = 0; i < 200 && !done; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await importing;
+    final note = (await tester.runAsync(() => result!.export()))!;
+    expect(note.name, 'Analysis');
+    final page = note.getPage(note.getPages(true).single)!;
+    final pdf = page.content.whereType<PdfElement>().single;
+    expect(note.getAsset(pdf.source), isNotNull);
+    expect(page.content.whereType<PenElement>(), isNotEmpty);
+    expect(isPaper(page.backgrounds), isTrue);
   });
 
   testWidgets('the dialog names what is missing', (tester) async {
