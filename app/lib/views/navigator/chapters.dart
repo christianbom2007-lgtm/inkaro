@@ -178,11 +178,12 @@ class _ChaptersViewState extends State<ChaptersView> {
       key: ValueKey((chapter.page, chapter.name)),
       initialValue: chapter.name,
       showEditIcon: false,
+      maxLines: 2,
       selected: selected,
       contentPadding: EdgeInsets.only(left: chapter.sub ? 32 : 12, right: 4),
       textStyle: chapter.sub
-          ? null
-          : const TextStyle(fontWeight: FontWeight.w600),
+          ? const TextStyle(height: 1.25)
+          : const TextStyle(fontWeight: FontWeight.w600, height: 1.25),
       leading: Row(
         mainAxisSize: MainAxisSize.min,
         spacing: 4,

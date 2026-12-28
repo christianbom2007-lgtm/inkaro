@@ -7,6 +7,7 @@ import 'package:butterfly/services/page_strip.dart';
 import 'package:butterfly/views/navigator/view.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:material_leap/material_leap.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Shows where the chapters of the open page begin, and lets them be pulled up
@@ -22,7 +23,11 @@ class ChapterFlags extends StatelessWidget {
     final flags = state.page.waypoints
         .where((e) => e.name?.isNotEmpty ?? false)
         .toList();
-    if (sheet == null || flags.isEmpty) return const SizedBox.shrink();
+    // Without room at the side the list is a dialog, not open next to the sheet.
+    final aside = MediaQuery.sizeOf(context).width >= LeapBreakpoints.expanded;
+    if (sheet == null || flags.isEmpty || !aside) {
+      return const SizedBox.shrink();
+    }
     return BlocBuilder<EditorViewCubit, EditorViewState>(
       builder: (context, view) =>
           !view.navigatorEnabled || view.navigatorPage != NavigatorPage.chapters
@@ -112,7 +117,6 @@ class _FlagState extends State<_Flag> {
           onVerticalDragCancel: () => setState(() => _pulled = null),
           child: Container(
             constraints: const BoxConstraints(maxWidth: 200),
-            alignment: Alignment.centerLeft,
             padding: const EdgeInsets.fromLTRB(8, 0, 14, 0),
             decoration: BoxDecoration(
               color: flag.sub ? colors.secondaryContainer : colors.primary,
@@ -120,14 +124,17 @@ class _FlagState extends State<_Flag> {
                 right: Radius.circular(_height / 2),
               ),
             ),
-            child: Text(
-              flag.name ?? '',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextTheme.of(context).labelLarge?.copyWith(
-                color: flag.sub
-                    ? colors.onSecondaryContainer
-                    : colors.onPrimary,
+            child: Center(
+              widthFactor: 1,
+              child: Text(
+                flag.name ?? '',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextTheme.of(context).labelLarge?.copyWith(
+                  color: flag.sub
+                      ? colors.onSecondaryContainer
+                      : colors.onPrimary,
+                ),
               ),
             ),
           ),

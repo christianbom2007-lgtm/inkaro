@@ -28,7 +28,13 @@ class JumpBackButton extends StatelessWidget {
           alignment: Alignment.bottomCenter,
           child: SafeArea(
             // Above the page bar, which also needs the lower edge on a phone.
-            minimum: EdgeInsets.fromLTRB(8, 8, 8, 64 + below),
+            minimum: EdgeInsets.fromLTRB(
+              8,
+              8,
+              8,
+              // The bars themselves stand above the edge the system takes.
+              64 + below + MediaQuery.paddingOf(context).bottom,
+            ),
             child: YieldsToPen(
               child: GlassCard(
                 margin: EdgeInsets.zero,
