@@ -111,23 +111,31 @@ class SystemInformation {
           <String>[],
         ),
       };
+}
 
-  Uri bugReportUri({required bool includeSystemInfo, String diagnostics = ''}) {
-    final text = [
-      'Was ist passiert?',
-      '',
-      '',
-      if (includeSystemInfo) ...[
-        'Gerät und Version',
+/// Opens a new issue that already holds [report].
+Uri bugReportUri(String report, {String comment = ''}) =>
+    Uri.https('github.com', '/christianbom2007-lgtm/inkaro/issues/new', {
+      'body': [
+        'Was ist passiert?',
+        '',
+        _excerpt(comment.trim(), 2000),
+        '',
         '```',
-        details,
-        if (diagnostics.trim().isNotEmpty) diagnostics.trim(),
+        _excerpt(report, 4500),
         '```',
-      ],
-    ].join('\n');
-    return Uri.https('github.com', '/christianbom2007-lgtm/inkaro/issues/new', {
-      // Longer addresses are refused by GitHub.
-      'body': text.length > 4000 ? '${text.substring(0, 4000)}\n```' : text,
+      ].join('\n'),
     });
+
+/// Longer addresses are refused by GitHub, and there has to be room for its
+/// sign-in. What counts is the length within the address.
+String _excerpt(String text, int budget) {
+  final result = StringBuffer();
+  for (final rune in text.runes) {
+    final character = String.fromCharCode(rune);
+    budget -= Uri.encodeQueryComponent(character).length;
+    if (budget < 0) return '$result…';
+    result.write(character);
   }
+  return result.toString();
 }
