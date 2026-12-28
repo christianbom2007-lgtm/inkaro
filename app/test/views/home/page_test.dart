@@ -33,11 +33,8 @@ import 'package:butterfly/services/own_events.dart';
 import 'package:butterfly/services/own_tasks.dart';
 import 'package:butterfly/services/pdf_copies.dart';
 import 'package:butterfly/services/obsidian_sync.dart';
-import 'package:butterfly/settings/home.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:butterfly/theme.dart';
-import 'package:butterfly/views/files/recent.dart';
-import 'package:butterfly/views/files/view.dart';
 import 'package:butterfly/views/home/calendar.dart';
 import 'package:butterfly/views/home/day.dart';
 import 'package:butterfly/views/home/leaves.dart';
@@ -306,29 +303,102 @@ void main() {
     expect(find.text('Anlegen'), findsOneWidget);
   });
 
-  testWidgets('mobile navigation opens Files and Settings and returns home', (
-    tester,
-  ) async {
-    await openHome(tester, const Size(400, 800));
-    expect(find.byType(RecentFilesView), findsOneWidget);
+  Finder tab(String name) => find.descendant(
+    of: find.byType(NavigationBar),
+    matching: find.text(name),
+  );
 
-    Finder tab(String name) => find.descendant(
-      of: find.byType(NavigationBar),
-      matching: find.text(name),
+  testWidgets('am Handy führt die Leiste unten überall hin', (tester) async {
+    await openHome(
+      tester,
+      const Size(390, 844),
+      books: books,
+      world: ColorWorld.velvet,
     );
-    await tester.tap(tab('Files'));
-    await tester.pumpAndSettle();
-    expect(find.byType(FilesView), findsOneWidget);
+    expect(tab('Notizen'), findsOneWidget);
+    expect(find.text('Analysis'), findsWidgets);
+    expect(tester.takeException(), isNull);
+    await picture(tester, 'handy-notizen');
 
-    await tester.tap(tab('Settings'));
-    await tester.pumpAndSettle();
-    expect(find.byType(SettingsPage), findsOneWidget);
-    expect(find.byType(FilesView), findsNothing);
+    await tester.tap(tab('Heute'));
+    await settle(tester);
+    expect(find.byType(DayView), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await picture(tester, 'handy-heute');
 
-    await tester.tap(tab('Home'));
-    await tester.pumpAndSettle();
-    expect(find.byType(RecentFilesView), findsOneWidget);
+    await tester.tap(tab('Lernen'));
+    await settle(tester);
+    expect(find.text('Noch keine Karteikarten'), findsOneWidget);
+    await picture(tester, 'handy-lernen-leer');
+
+    await tester.tap(tab('Mehr'));
+    await settle(tester);
+    expect(find.text('Papierkorb'), findsOneWidget);
+    await picture(tester, 'handy-mehr');
+    await tester.tap(find.text('Kalender'));
+    await settle(tester);
+    expect(find.byType(CalendarView), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await picture(tester, 'handy-kalender');
+
+    // Back goes the same way, and the app only closes at the notebooks.
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(find.text('Papierkorb'), findsOneWidget);
+    await tester.tap(find.text('Aufgaben'));
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+    await picture(tester, 'handy-aufgaben');
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(find.text('Analysis'), findsWidgets);
+
+    await tester.tap(tab('Neu'));
+    await settle(tester);
+    expect(find.text('Schnellnotiz'), findsOneWidget);
+    expect(find.text('Foto ins Notizbuch'), findsOneWidget);
+    await picture(tester, 'handy-neu');
+    await tester.tap(find.text('Schnellnotiz'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField), 'Übungsblatt bis Freitag');
+    await settle(tester);
+    expect(find.text('Kommt in „Schnellnotizen“'), findsOneWidget);
+    await picture(tester, 'handy-schnellnotiz');
+    await tester.tap(find.byType(ActionChip));
+    await settle(tester);
+    await picture(tester, 'handy-wohin');
+    await tester.tap(find.text('Statistik').last);
+    await settle(tester);
+    expect(find.text('Kommt in „Statistik“'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
+
+  for (final size in const [Size(320, 568), Size(844, 390), Size(568, 320)]) {
+    testWidgets('am Handy passt alles auf $size', (tester) async {
+      await openHome(tester, size, books: books);
+      expect(tester.takeException(), isNull);
+      await picture(tester, 'handy-${size.width.round()}');
+      final icons = [
+        PhosphorIconsLight.sunHorizon,
+        PhosphorIconsLight.cards,
+        PhosphorIconsLight.list,
+      ];
+      for (final icon in icons) {
+        await tester.tap(
+          find.descendant(
+            of: size.width > size.height
+                ? find.byType(NavigationRail)
+                : find.byType(NavigationBar),
+            matching: find.byIcon(icon),
+          ),
+        );
+        await settle(tester);
+        expect(tester.takeException(), isNull);
+      }
+    });
+  }
 
   testWidgets('reloading after the editor closed causes no error', (
     tester,
