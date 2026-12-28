@@ -116,3 +116,4 @@
 - [x] Ein grauer Knopf sagt beim Antippen, was fehlt
 - [ ] Stift, Neigung und Widget auf dem echten Tablet prüfen
 - [ ] Handy-Ansicht: Leiste unten, Schnellnotiz, Foto ins Notizbuch, Karteikarten im Vollbild, Skripte als Text (in Handygröße am Rechner geprüft, noch nicht auf einem echten Handy)
+- [ ] Karteikarten: Abstände passen sich an (FSRS), Ausgabe nach Anki (mit Anki 26.11 am Rechner eingelesen, noch nicht mit AnkiDroid auf einem echten Gerät)
