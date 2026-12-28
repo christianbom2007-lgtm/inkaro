@@ -1,5 +1,6 @@
 import 'package:butterfly/services/usage.dart';
 import 'package:butterfly/models/edition.dart';
+import 'package:butterfly/dialogs/ai_help.dart';
 import 'package:butterfly/dialogs/bars.dart';
 import 'package:butterfly/dialogs/page_templates.dart';
 import 'package:butterfly/dialogs/flashcards.dart';
@@ -907,6 +908,7 @@ class MainPopupMenu extends StatelessWidget {
         List<TitleButton> buttons,
         bool calculator,
         bool cards,
+        bool ai,
         bool talk,
       })
     >(
@@ -917,6 +919,7 @@ class MainPopupMenu extends StatelessWidget {
         buttons: state.titleButtons,
         calculator: AppPart.calculator.isOn(state),
         cards: AppPart.cards.isOn(state),
+        ai: AppPart.ai.isOn(state),
         talk: AppPart.talk.isOn(state),
       ),
       builder: (context, settings) {
@@ -1035,6 +1038,14 @@ class MainPopupMenu extends StatelessWidget {
                                 context.read<DocumentBloc>(),
                               ),
                               child: const Text('Karteikarten lernen'),
+                            ),
+                          if (loaded && settings.ai)
+                            MenuItemButton(
+                              leadingIcon: const PhosphorIcon(
+                                PhosphorIconsLight.sparkle,
+                              ),
+                              onPressed: () => showAiHelp(context),
+                              child: const Text('KI-Hilfe'),
                             ),
                           if (loaded && isPhone(context))
                             MenuItemButton(
