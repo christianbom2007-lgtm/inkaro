@@ -112,6 +112,21 @@ jobs:
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
           image='system-images;android-${{ matrix.api }};google_apis;x86_64'
           yes | "$tools/sdkmanager" --install "$image" platform-tools emulator > sdk.log 2>&1 || tail -20 sdk.log
+          # Der Emulator 37.3 bricht in seiner eigenen Grafikausgabe ab. Eine
+          # ältere Fassung nehmen, die neueste, die es noch gibt.
+          "$ANDROID_HOME/emulator/emulator" -version | head -1
+          for build in 14214601 13823996 13701740 13610412 13591040 13278158 13025442 12990079 12658423 12325540; do
+            code=$(curl -sIo /dev/null -w '%{http_code}' "https://dl.google.com/android/repository/emulator-linux_x64-$build.zip")
+            echo "Emulator $build: $code"
+            [ "$code" = 200 ] || continue
+            curl -sSLo emulator.zip "https://dl.google.com/android/repository/emulator-linux_x64-$build.zip"
+            cp "$ANDROID_HOME/emulator/package.xml" package.xml
+            rm -rf "$ANDROID_HOME/emulator"
+            unzip -q emulator.zip -d "$ANDROID_HOME" && rm emulator.zip
+            cp package.xml "$ANDROID_HOME/emulator/"
+            "$ANDROID_HOME/emulator/emulator" -version | head -1
+            break
+          done
           echo no | "$tools/avdmanager" create avd -n tablet -k "$image" -d pixel_tablet
           # Gleiche Fläche wie das Tablet, aber weniger Pixel: Hier rechnet kein Grafikchip.
           printf '%s\n' hw.lcd.width=1600 hw.lcd.height=1000 hw.lcd.density=200 hw.gpu.enabled=yes >> "$ANDROID_AVD_HOME/tablet.avd/config.ini"
