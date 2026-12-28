@@ -1,7 +1,5 @@
 import 'dart:convert';
-import 'dart:math';
 
-import 'package:barcode/barcode.dart';
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/models/design.dart';
 import 'package:butterfly/models/kit_presets.dart';
@@ -10,6 +8,7 @@ import 'package:butterfly/theme.dart';
 import 'package:butterfly/widgets/app_picture.dart';
 import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/widgets/motion.dart';
+import 'package:butterfly/widgets/qr_picture.dart';
 import 'package:butterfly/widgets/symbol.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -149,19 +148,8 @@ class _CodeDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final link = design.toLink();
-    List<BarcodeBar>? bars;
-    try {
-      // More would be too fine for a camera.
-      if (link.length <= 1200) {
-        bars = Barcode.qrCode(errorCorrectLevel: BarcodeQRCorrectionLevel.low)
-            .make(link, width: 1000, height: 1000)
-            .whereType<BarcodeBar>()
-            .where((bar) => bar.black)
-            .toList();
-      }
-    } catch (error) {
-      talker.warning('QR-Code eines Designs', error);
-    }
+    // More would be too fine for a camera.
+    final bars = link.length > 1200 ? null : qrBarsOf(link);
     return AlertDialog(
       title: Text(design.name),
       content: SizedBox(
@@ -171,24 +159,7 @@ class _CodeDialog extends StatelessWidget {
           spacing: 16,
           children: [
             if (bars case final bars?)
-              Semantics(
-                label: 'QR-Code des Designs',
-                child: Container(
-                  width: 360,
-                  height: 360,
-                  padding: const EdgeInsets.all(20),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: CustomPaint(
-                    painter: _CodePainter(
-                      bars,
-                      MediaQuery.devicePixelRatioOf(context),
-                    ),
-                  ),
-                ),
-              ),
+              QrPicture(bars, label: 'QR-Code des Designs'),
             Text(
               bars == null
                   ? 'Dieses Design ist für einen QR-Code zu groß. Als Datei '
@@ -213,42 +184,6 @@ class _CodeDialog extends StatelessWidget {
       ],
     );
   }
-}
-
-class _CodePainter extends CustomPainter {
-  final List<BarcodeBar> bars;
-  final double pixels;
-  const _CodePainter(this.bars, this.pixels);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    // Squares of whole pixels are all equally large and sharp.
-    final module = bars.map((bar) => bar.width).reduce(min);
-    final count = (1000 / module).round();
-    final square =
-        max(1, (size.width * pixels / count).floorToDouble()) / pixels;
-    final edge =
-        ((size.width - square * count) / 2 * pixels).roundToDouble() / pixels;
-    double at(double value) => edge + (value / module).round() * square;
-    final paint = Paint()
-      ..color = Colors.black
-      ..isAntiAlias = false;
-    for (final bar in bars) {
-      canvas.drawRect(
-        Rect.fromLTRB(
-          at(bar.left),
-          at(bar.top),
-          at(bar.left + bar.width),
-          at(bar.top + bar.height),
-        ),
-        paint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(_CodePainter old) =>
-      old.bars != bars || old.pixels != pixels;
 }
 
 /// Reads a design from a file and shows it before anything changes.

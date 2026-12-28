@@ -29,6 +29,7 @@ import 'package:butterfly/cubits/transform.dart';
 import 'package:butterfly/dialogs/collaboration/dialog.dart';
 import 'package:butterfly/dialogs/export/batch.dart';
 import 'package:butterfly/dialogs/hand_in.dart';
+import 'package:butterfly/dialogs/share_link.dart';
 import 'package:butterfly/dialogs/versions.dart';
 import 'package:butterfly/helpers/brightness.dart';
 import 'package:butterfly/services/import.dart';
@@ -1220,6 +1221,14 @@ class MainPopupMenu extends StatelessWidget {
                                   ),
                                   onPressed: () => showHandInDialog(context),
                                   child: const Text('Abgabe als PDF'),
+                                ),
+                              if (loaded && !kIsWeb)
+                                MenuItemButton(
+                                  leadingIcon: const PhosphorIcon(
+                                    PhosphorIconsLight.link,
+                                  ),
+                                  onPressed: () => shareOpenNote(context),
+                                  child: const Text('Als Link teilen'),
                                 ),
                               MenuItemButton(
                                 leadingIcon: const PhosphorIcon(

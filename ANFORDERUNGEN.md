@@ -112,3 +112,4 @@
 - [x] Ein grauer Knopf sagt beim Antippen, was fehlt
 - [ ] Stift, Neigung und Widget auf dem echten Tablet prüfen
 - [ ] Handy-Ansicht: Leiste unten, Schnellnotiz, Foto ins Notizbuch, Karteikarten im Vollbild, Skripte als Text (in Handygröße am Rechner geprüft, noch nicht auf einem echten Handy)
+- [ ] Notizbuch als Link teilen, zum Ansehen ohne Inkaro, jederzeit zu beenden (mit nachgebautem Google Drive geprüft, noch nicht mit einem echten Konto)

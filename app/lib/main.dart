@@ -31,6 +31,7 @@ import 'package:butterfly/services/other_calendars.dart';
 import 'package:butterfly/services/day_log.dart';
 import 'package:butterfly/services/own_events.dart';
 import 'package:butterfly/services/own_tasks.dart';
+import 'package:butterfly/services/note_shares.dart';
 import 'package:butterfly/services/pdf_copies.dart';
 import 'package:butterfly/services/task_widget.dart';
 import 'package:butterfly/services/obsidian_sync.dart';
@@ -501,6 +502,11 @@ class ButterflyApp extends StatelessWidget {
                   lazy: false,
                   create: (context) =>
                       PdfCopies(context.read<DriveSync>())..start(),
+                ),
+                BlocProvider(
+                  lazy: false,
+                  create: (context) =>
+                      NoteShares(context.read<DriveSync>())..start(),
                 ),
               ],
               child: TaskWidgetLink(child: child ?? Container()),

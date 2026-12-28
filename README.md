@@ -134,6 +134,7 @@ Mindmaps, ER-Modelle und Tabellen lassen sich mit der Schrift zusammen verschieb
 - Laufender Abgleich mit Google Drive, Nextcloud, WebDAV oder einem Ordner. Ändern sich zwei Geräte gleichzeitig, bleiben beide Fassungen erhalten
 - Ältere Fassungen ansehen und zurückholen, Papierkorb für Gelöschtes
 - Notizbücher zusätzlich als lesbare PDFs in Google Drive und im Obsidian-Vault
+- Ein Notizbuch als Link teilen, zum Ansehen im Browser auch ohne Inkaro. Dahinter liegt ein PDF im eigenen Google Drive, das Teilen lässt sich jederzeit beenden
 - Seiten oder ganze Notizbücher als PDF oder Bild ausgeben, mit wählbarer Dateigröße
 - Abgabe als PDF: gewählte Seiten mit Name, Matrikelnummer, Fach und Seitenzahl im Kopf, Dateiname nach eigenem Muster, dunkle Blätter auf Wunsch weiß
 

@@ -296,6 +296,12 @@ class DriveSync extends Cubit<DriveState> with WidgetsBindingObserver {
       rootName: 'Inkaro PDF',
       mark: 'inkaropdf',
     );
+    _shares = DriveRemote(
+      client: client,
+      token: token,
+      rootName: 'Inkaro geteilt',
+      mark: 'inkarolink',
+    );
     await _connect(
       SyncTarget.google,
       account.email,
@@ -309,6 +315,10 @@ class DriveSync extends Cubit<DriveState> with WidgetsBindingObserver {
   /// other services and while nobody is signed in.
   DriveRemote? pdfRemote() => _engine == null ? null : _pdfs;
   DriveRemote? _pdfs;
+
+  /// The third folder in Google Drive, with what others can open by a link.
+  DriveRemote? shareRemote() => _engine == null ? null : _shares;
+  DriveRemote? _shares;
 
   Future<void> _useServer(
     SyncTarget service,
@@ -350,7 +360,7 @@ class DriveSync extends Cubit<DriveState> with WidgetsBindingObserver {
     await _running;
     _remote = remote;
     final store = await openStore();
-    if (service != SyncTarget.google) _pdfs = null;
+    if (service != SyncTarget.google) _pdfs = _shares = null;
     _service = service;
     _account = name;
     _engine = SyncEngine(

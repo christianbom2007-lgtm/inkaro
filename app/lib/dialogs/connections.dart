@@ -5,10 +5,12 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:butterfly/api/open.dart';
+import 'package:butterfly/dialogs/share_link.dart';
 import 'package:butterfly/services/drive_sync.dart';
 import 'package:butterfly/services/google_auth.dart';
 import 'package:butterfly/services/logger.dart';
 import 'package:butterfly/services/obsidian_sync.dart';
+import 'package:butterfly/services/note_shares.dart';
 import 'package:butterfly/services/pdf_copies.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -376,6 +378,22 @@ class _ConnectionsDialogState extends State<ConnectionsDialog> {
               ),
               value: pdfs.on,
               onChanged: context.read<PdfCopies>().turn,
+            ),
+          ),
+        if (signedIn && state.service == SyncTarget.google)
+          BlocBuilder<NoteShares, Map<String, SharedPlace>>(
+            builder: (context, shared) => ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text('Geteilte Notizbücher'),
+              subtitle: Text(
+                shared.isEmpty
+                    ? 'Zeigt, was andere über einen Link öffnen können.'
+                    : '${shared.length == 1 ? 'Ein Link ist' : '${shared.length} Links sind'} '
+                          'offen, auch nach dem Abmelden. Hier beendest du '
+                          'das Teilen.',
+              ),
+              trailing: const PhosphorIcon(PhosphorIconsLight.caretRight),
+              onTap: () => showShareLinkDialog(context),
             ),
           ),
         if (!signedIn) ...[
