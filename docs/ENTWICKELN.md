@@ -40,7 +40,7 @@ Der erste Aufruf zeigt nur, welche Dateien betroffen sind, der zweite ändert si
 | `logo` | Quadratisches PNG ab 512 Pixeln, leer für den Kristall |
 | `ohne` | Bereiche, die es nicht geben soll |
 
-Abschalten lassen sich `calculator`, `cards`, `talk`, `graph`, `code`, `mindmap`, `diagram`, `drawing`, `tasks`, `calendar` und `map`. Sie verschwinden aus Menüs und Einstellungen. Was damit schon gemacht wurde, bleibt in den Notizbüchern sichtbar.
+Abschalten lassen sich `calculator`, `cards`, `ai`, `talk`, `graph`, `code`, `mindmap`, `diagram`, `drawing`, `tasks`, `calendar` und `map`. Sie verschwinden aus Menüs und Einstellungen. Was damit schon gemacht wurde, bleibt in den Notizbüchern sichtbar.
 
 Die Lizenz verlangt, dass du den Quelltext deiner Fassung offenlegst, wenn du sie weitergibst, und dass die Hinweise auf Inkaro und Butterfly stehen bleiben.
 

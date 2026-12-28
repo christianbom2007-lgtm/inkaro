@@ -7,7 +7,7 @@ Stand: 23. Dezember 2026. Diese Seite beschreibt die Inkaro-App für Android und
 ## Was auf deinem Gerät bleibt
 
 - Notizbücher, Bilder, Scans und Einstellungen liegen im Speicher der App oder in dem Ordner, den du ausgewählt hast.
-- Das Fehlerprotokoll entsteht nur auf dem Gerät. Es kann Dateinamen enthalten. Weitergegeben wird es erst, wenn du es selbst kopierst oder teilst.
+- Das Fehlerprotokoll entsteht nur auf dem Gerät. Es kann Dateinamen enthalten. Weitergegeben wird es erst, wenn du es selbst kopierst oder teilst. Der Problembericht unter „Fehler melden“ nimmt Inhalte, Namen von Notizen, Konten und Adressen heraus und verlässt das Gerät ebenfalls erst, wenn du ihn weitergibst. Lies ihn vorher durch, denn die Filter arbeiten automatisch.
 - Die Kamera läuft nur, solange der Scanner offen ist. Ton nimmt die App nicht auf.
 - Der QR-Code auf einem Ausdruck enthält den Namen des Notizbuchs und der Seite. Wer das Blatt scannt, kann beides lesen, den Inhalt des Notizbuchs aber nicht. Ohne das Häkchen beim Export gibt es keinen Code.
 - Den Ort für das Wetter wählst du selbst, eine Stadt oder einen Stadtteil. Nach dem Standort des Geräts fragt die App nicht. Ort und letzte Vorhersage liegen auf dem Gerät.

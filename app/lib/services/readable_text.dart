@@ -1,3 +1,4 @@
+import 'package:butterfly/renderers/renderer.dart';
 import 'package:butterfly/services/asset.dart';
 import 'package:butterfly/services/logger.dart';
 import 'package:butterfly/services/note_export.dart';
@@ -8,10 +9,13 @@ import 'package:butterfly_api/butterfly_api.dart';
 ///
 /// It has everything that was typed and the text of imported PDFs. Where
 /// somebody wrote by hand it points to the page of the PDF.
+///
+/// With [only] just these pages, counted from 0. They keep their numbers.
 Future<String> notebookMarkdown(
   NoteData note,
   String title, {
   Future<void> Function()? between,
+  bool Function(int index)? only,
 }) async {
   final assets = AssetService();
   final text = StringBuffer()
@@ -23,6 +27,7 @@ Future<String> notebookMarkdown(
   try {
     final typed = typedText(note);
     for (final (index, (name, id)) in note.getPagesWithNames().indexed) {
+      if (only != null && !only(index)) continue;
       final number = index + 1;
       text
         ..writeln()
@@ -52,7 +57,11 @@ Future<String> notebookMarkdown(
           );
       }
       final drawn = [
-        if (content.any((e) => e is PenElement)) 'Handschrift',
+        // A marker says nothing itself.
+        if (content.any(
+          (e) => e is PenElement && !PenRenderer(e).isHighlighter,
+        ))
+          'Handschrift',
         if (content.any((e) => e is ImageElement)) 'Bilder',
       ];
       if (drawn.isNotEmpty) {

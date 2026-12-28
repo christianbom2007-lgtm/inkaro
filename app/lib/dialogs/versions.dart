@@ -1,9 +1,11 @@
 import 'package:butterfly/widgets/feel.dart';
 
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:butterfly/api/open.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
+import 'package:butterfly/dialogs/compare.dart';
 import 'package:butterfly/services/logger.dart';
 import 'package:butterfly/services/note_export.dart';
 import 'package:butterfly/services/trash.dart';
@@ -116,6 +118,23 @@ class _VersionsDialogState extends State<VersionsDialog> {
   Future<bool> _restore(VersionEntry version) async =>
       (await openNoteStore()).restoreVersion(widget.path, version);
 
+  Future<void> _compare(List<VersionEntry> versions) async {
+    final now = (await openNoteStore()).absolute(widget.path);
+    if (!mounted) return;
+    await showCompareDialog(
+      context,
+      versions: [
+        NoteVersion(label: 'Jetzt', read: () => File(now).readAsBytes()),
+        for (final version in versions)
+          NoteVersion(
+            label: _format(version.time),
+            read: () => version.file.readAsBytes(),
+          ),
+      ],
+      before: versions.indexOf(_selected!) + 1,
+    );
+  }
+
   Future<void> _copy(VersionEntry version) async {
     setState(() {
       _busy = true;
@@ -223,6 +242,12 @@ class _VersionsDialogState extends State<VersionsDialog> {
           builder: (context, snapshot) => Wrap(
             spacing: 8,
             children: [
+              TextButton(
+                onPressed: _busy || _selected == null
+                    ? null
+                    : () => _compare(snapshot.data!),
+                child: const Text('Vergleichen'),
+              ),
               TextButton(
                 onPressed: _busy || _selected == null
                     ? null

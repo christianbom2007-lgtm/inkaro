@@ -7,4 +7,4 @@ about: Etwas funktioniert nicht oder fehlt
 
 **Wie lässt es sich nachstellen?**
 
-**Gerät und Version** (in der App unter Einstellungen, Allgemein, „Systeminformationen kopieren“)
+**Gerät und Version** (in der App unter Einstellungen, Allgemein, „Fehler melden“, „Bericht kopieren“)
