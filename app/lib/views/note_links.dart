@@ -12,6 +12,7 @@ import 'package:butterfly/models/defaults.dart';
 import 'package:butterfly/models/viewport.dart';
 import 'package:butterfly/dialogs/page_link.dart';
 import 'package:butterfly/dialogs/terms.dart';
+import 'package:butterfly/services/jump_back.dart';
 import 'package:butterfly/services/logger.dart';
 import 'package:butterfly/services/note_export.dart';
 import 'package:butterfly/services/terms.dart';
@@ -175,11 +176,15 @@ Future<void> openNoteLink(
         );
         return;
       }
+      if (id != (state as DocumentLoadSuccess).pageName) rememberJump(bloc);
       bloc.add(PageChanged(id));
       return;
     }
     if (page != null) ProjectPage.openAt(target, page);
+    final place = rememberJump(context.read<DocumentBloc>());
     await openFile(context, false, AssetLocation.local(target));
+    // This notebook stayed below the other one, which is closed again.
+    if (place != null) forgetJump(place);
   } catch (error, stackTrace) {
     talker.error('Verknüpfung öffnen', error, stackTrace);
   }

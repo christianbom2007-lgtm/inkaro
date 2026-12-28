@@ -117,7 +117,9 @@ Mindmaps, ER-Modelle und Tabellen lassen sich mit der Schrift zusammen verschieb
 - Eigene Aufgabenliste, auch mit Google Tasks und Aufgaben aus Obsidian
 - Sechs Widgets für den Android-Startbildschirm: Aufgaben, Kalender, Monat, Tage bis zur nächsten Klausur, Schnellstart und zuletzt geöffnete Notizbücher
 - Gewohnheiten zum Abhaken und ein Tagebuch, beides auf Wunsch auf der Tagesseite
-- Landkarte aller Notizen und ihrer Verknüpfungen
+- Landkarte aller Notizen: jeder Ordner eine Galaxie, mit Vorschau, Zeitreise und Vorschlägen. Verbindungen lassen sich von Stern zu Stern ziehen
+- Links auf einzelne Seiten, auf Wunsch mit Bild. Gedrückt halten zeigt die Seite oder stellt sie daneben, ein Knopf führt zurück
+- Schlagwörter für Notizbücher, im Menü vergeben oder als `#klausur` auf die Seite getippt
 
 ### Sicher und überall
 
@@ -125,7 +127,7 @@ Mindmaps, ER-Modelle und Tabellen lassen sich mit der Schrift zusammen verschieb
 
 - Laufender Abgleich mit Google Drive, Nextcloud, WebDAV oder einem Ordner. Ändern sich zwei Geräte gleichzeitig, bleiben beide Fassungen erhalten
 - Ältere Fassungen ansehen und zurückholen, Papierkorb für Gelöschtes
-- Notizbücher zusätzlich als lesbare PDFs in Google Drive und im Obsidian-Vault
+- Notizbücher zusätzlich als lesbare PDFs in Google Drive und im Obsidian-Vault, am Computer und auf dem Tablet. In Obsidian dazu die Landkarte als Canvas, die Karteikarten für das Plugin „Spaced Repetition“ und eine Liste aller Begriffe
 - Seiten oder ganze Notizbücher als PDF oder Bild ausgeben, mit wählbarer Dateigröße
 - Abgabe als PDF: gewählte Seiten mit Name, Matrikelnummer, Fach und Seitenzahl im Kopf, Dateiname nach eigenem Muster, dunkle Blätter auf Wunsch weiß
 
