@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:math';
 import 'dart:ui' as ui;
 
@@ -7,6 +8,7 @@ import 'package:butterfly/services/asset.dart';
 import 'package:butterfly/services/note_export.dart';
 import 'package:butterfly/services/page_strip.dart';
 import 'package:butterfly_api/butterfly_api.dart';
+import 'package:crypto/crypto.dart';
 import 'package:dart_leap/dart_leap.dart';
 
 /// The part of the page a card asks for, covered or with its [answer].
@@ -68,3 +70,12 @@ Future<ui.Image> drawCard(
     assets: assets,
   );
 }
+
+/// Changes whenever the pictures of [card] would look different.
+String cardLook(NoteData note, Flashcard card) => md5
+    .convert([
+      ...?note.getRawPage(card.page),
+      ...utf8.encode('${card.rect}${card.question}'),
+    ])
+    .toString()
+    .substring(0, 12);

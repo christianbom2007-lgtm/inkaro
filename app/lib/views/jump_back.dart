@@ -1,16 +1,34 @@
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/services/jump_back.dart';
+import 'package:butterfly/views/app_bar.dart';
 import 'package:butterfly/views/page_bar.dart';
 import 'package:butterfly/widgets/bars.dart';
 import 'package:butterfly/widgets/look.dart';
 import 'package:butterfly/widgets/symbol.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Leads back to the place somebody jumped away from. Only there after a jump.
 class JumpBackButton extends StatelessWidget {
   const JumpBackButton({super.key});
+
+  /// The name of the notebook that a link was followed from, if it still lies
+  /// open right below this one.
+  static String? _noteBehind(BuildContext context) {
+    final place = jumpPlaces.value.lastOrNull;
+    final all = GoRouter.maybeOf(context)?.routerDelegate.currentConfiguration;
+    if (place == null || all == null || all.matches.length < 2) return null;
+    final behind = all.matches[all.matches.length - 2];
+    final parameters = behind is ImperativeRouteMatch
+        ? behind.matches.pathParameters
+        : all.pathParameters;
+    return all.matches.last is ImperativeRouteMatch &&
+            parameters['path'] == place.note
+        ? place.note.split('/').last.replaceFirst(RegExp(r'\.bfly$'), '')
+        : null;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -23,7 +41,8 @@ class JumpBackButton extends StatelessWidget {
       valueListenable: jumpPlaces,
       builder: (context, _, _) {
         final page = jumpBackPage(bloc);
-        if (page == null) return const SizedBox.shrink();
+        final other = page == null ? _noteBehind(context) : null;
+        if (page == null && other == null) return const SizedBox.shrink();
         return Align(
           alignment: Alignment.bottomCenter,
           child: SafeArea(
@@ -44,12 +63,21 @@ class JumpBackButton extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      TextButton.icon(
-                        icon: const PhosphorIcon(
-                          PhosphorIconsLight.arrowUUpLeft,
+                      Flexible(
+                        child: TextButton.icon(
+                          icon: const PhosphorIcon(
+                            PhosphorIconsLight.arrowUUpLeft,
+                          ),
+                          label: Text(
+                            page == null
+                                ? 'Zurück zu „$other“'
+                                : 'Zurück zu Seite ${page + 1}',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          onPressed: () => page == null
+                              ? leaveNote(context)
+                              : jumpBack(bloc),
                         ),
-                        label: Text('Zurück zu Seite ${page + 1}'),
-                        onPressed: () => jumpBack(bloc),
                       ),
                       IconButton(
                         tooltip: 'Hier bleiben',

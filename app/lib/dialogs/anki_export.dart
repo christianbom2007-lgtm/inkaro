@@ -4,7 +4,7 @@ import 'package:butterfly/api/save.dart';
 import 'package:butterfly/models/flashcards.dart';
 import 'package:butterfly/services/anki/anki_package.dart';
 import 'package:butterfly/services/asset.dart';
-import 'package:butterfly/services/card_picture.dart';
+import 'package:butterfly/services/card_pictures.dart';
 import 'package:butterfly/services/logger.dart';
 import 'package:butterfly/services/note_export.dart';
 import 'package:butterfly/widgets/feel.dart';

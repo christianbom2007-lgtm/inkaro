@@ -21,9 +21,10 @@ const _most = 20;
 String _noteOf(DocumentBloc bloc) =>
     bloc.editorController.saveCubit.state.location.pathWithoutLeadingSlash;
 
-void rememberJump(DocumentBloc bloc) {
+/// Returns the place, or null if there is none to go back to.
+JumpPlace? rememberJump(DocumentBloc bloc) {
   final state = bloc.state;
-  if (state is! DocumentLoadSuccess) return;
+  if (state is! DocumentLoadSuccess) return null;
   final camera = bloc.transformCubit.state;
   final place = (
     note: _noteOf(bloc),
@@ -32,8 +33,15 @@ void rememberJump(DocumentBloc bloc) {
     size: camera.size,
   );
   final places = jumpPlaces.value;
-  if (places.lastOrNull == place) return;
+  if (places.lastOrNull == place) return place;
   jumpPlaces.value = [...places.skip(places.length < _most ? 0 : 1), place];
+  return place;
+}
+
+/// Somebody is back at [place] in another way, and so are all jumps after it.
+void forgetJump(JumpPlace place) {
+  final index = jumpPlaces.value.lastIndexOf(place);
+  if (index >= 0) jumpPlaces.value = jumpPlaces.value.sublist(0, index);
 }
 
 /// The index of the page to go back to. Null if the last jump came from another

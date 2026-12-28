@@ -7,7 +7,7 @@ import 'package:butterfly/dialogs/anki_export.dart';
 import 'package:butterfly/helpers/device_role.dart';
 import 'package:butterfly/models/flashcards.dart';
 import 'package:butterfly/renderers/renderer.dart';
-import 'package:butterfly/services/card_picture.dart';
+import 'package:butterfly/services/card_pictures.dart';
 import 'package:butterfly/services/logger.dart';
 import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/widgets/motion.dart';

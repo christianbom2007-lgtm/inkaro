@@ -62,7 +62,7 @@ import 'package:butterfly/services/trash.dart';
 import 'package:butterfly/widgets/app_style.dart';
 import 'package:butterfly/widgets/motion.dart';
 import 'package:butterfly_api/butterfly_api.dart';
-import 'package:flutter/foundation.dart' show compute, kIsWeb;
+import 'package:flutter/foundation.dart' show compute, kIsWeb, mapEquals;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -71,13 +71,17 @@ import 'package:lw_sysapi/lw_sysapi.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:butterfly/dialogs/folder_look.dart';
 import 'package:butterfly/dialogs/sidebar.dart';
+import 'package:butterfly/dialogs/tags.dart';
 import 'package:butterfly/models/kit.dart';
 import 'package:butterfly/models/order.dart';
 import 'package:butterfly/models/time_groups.dart';
 import 'package:butterfly/services/folder_looks.dart';
+import 'package:butterfly/services/tags.dart';
 import 'package:butterfly/services/worlds.dart';
+import 'package:butterfly/views/note_links.dart';
 import 'package:butterfly/views/home/leaves.dart';
 import 'package:butterfly/widgets/symbol.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:synchronized/synchronized.dart';
 
 part 'phone.dart';
@@ -264,6 +268,7 @@ class NotesHomeState extends State<NotesHome> {
     _changes = context.read<DriveSync>().filesChanged.listen((_) => reload());
     _connect();
     unawaited(BookUse.load());
+    unawaited(_loadRefused());
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!await Favorites.isWelcomeDone && mounted) await showWelcome(context);
       _goWanted();
@@ -344,6 +349,7 @@ class NotesHomeState extends State<NotesHome> {
         _folders = folders;
         _loading = false;
         _error = null;
+        if (_search.isNotEmpty) unawaited(_readTags());
       });
       await _loadTrash(run);
     } catch (error, stackTrace) {
@@ -448,6 +454,25 @@ class NotesHomeState extends State<NotesHome> {
       ]);
     }
     return _stars;
+  }
+
+  /// The tags of each notebook, as soon as somebody searches.
+  Map<String, List<String>> _tags = const {};
+
+  void _searchFor(String value) {
+    setState(() => _search = value);
+    if (value.isNotEmpty) unawaited(_readTags());
+  }
+
+  Future<void> _readTags() async {
+    final reading = _readStars();
+    final stars = await reading;
+    if (!mounted || !identical(reading, _stars)) return;
+    final tags = {
+      for (final star in stars)
+        if (star.tags.isNotEmpty) star.path: star.tags,
+    };
+    if (!mapEquals(tags, _tags)) setState(() => _tags = tags);
   }
 
   /// The notebooks with cards. Those on a server are left alone, reading them
@@ -626,6 +651,91 @@ class NotesHomeState extends State<NotesHome> {
         );
       }, 'Das Titelblatt ließ sich nicht ändern');
 
+  /// Changes what a notebook knows about itself, not its pages.
+  Future<void> _changeExtra(
+    FileSystemFile<NoteFile> file,
+    Map<String, dynamic> Function(Map<String, dynamic> extra) change,
+  ) async {
+    final asset = await _system.getAsset(file.path);
+    final note = asset is FileSystemFile<NoteFile> ? asset.data : null;
+    if (note == null || note.isEncrypted()) {
+      return _say('Dieses Notizbuch ist geschützt.');
+    }
+    final data = note.load();
+    if (data == null) throw StateError('${file.path} ist nicht lesbar');
+    final info = data.getInfo() ?? const DocumentInfo();
+    await _system.updateFile(
+      file.path,
+      data.setInfo(info.copyWith(extra: change(info.extra))).toFile(),
+    );
+  }
+
+  Future<void> _chooseTags(FileSystemFile<NoteFile> file) => _perform(() async {
+    final stars = await _readStars();
+    final star = stars.where((e) => e.path == _clean(file.path)).firstOrNull;
+    if (!mounted) return;
+    final tags = await showTagsDialog(
+      context,
+      name: file.fileNameWithoutExtension,
+      own: [...?star?.tags.take(star.ownTags)],
+      typed: [...?star?.tags.skip(star.ownTags)],
+      known: uniqueTags([for (final star in stars) ...star.tags]),
+    );
+    if (tags == null) return;
+    await _changeExtra(file, (extra) => withTags(extra, tags));
+  }, 'Die Schlagwörter ließen sich nicht ändern');
+
+  FileSystemFile<NoteFile>? _fileAt(String path) =>
+      _files.where((e) => _clean(e.path) == path).firstOrNull;
+
+  /// A line on the map stands in one of both notebooks. To part them, both are
+  /// looked at.
+  Future<void> _connectNotes(String from, String to, bool connect) =>
+      _perform(() async {
+        final a = _fileAt(from), b = _fileAt(to);
+        if (a == null || b == null) return;
+        if (connect) {
+          await _changeExtra(a, (e) => withBonds(e, [...bondsIn(e), to]));
+        } else {
+          final stars = await _readStars();
+          for (final (file, other) in [(a, to), (b, from)]) {
+            final star = stars.where((e) => e.path == _clean(file.path)).first;
+            bool isOther(String bond) =>
+                resolveNoteLink(bond, stars.map((e) => e.path)) == other;
+            if (!star.bonds.any(isOther)) continue;
+            await _changeExtra(
+              file,
+              (e) => withBonds(e, bondsIn(e).where((bond) => !isOther(bond))),
+            );
+          }
+        }
+        _say(
+          connect
+              ? '„${a.fileNameWithoutExtension}“ und '
+                    '„${b.fileNameWithoutExtension}“ sind verbunden.'
+              : 'Die Verbindung ist gelöst.',
+          SnackBarAction(
+            label: 'Rückgängig',
+            onPressed: () => _connectNotes(from, to, !connect),
+          ),
+        );
+      }, 'Die Verbindung ließ sich nicht ändern');
+
+  static const _refusedKey = 'landkarte_passt_nicht';
+  Set<String> _refused = const {};
+
+  Future<void> _loadRefused() async {
+    final prefs = await SharedPreferences.getInstance();
+    final refused = prefs.getStringList(_refusedKey);
+    if (refused != null && mounted) setState(() => _refused = {...refused});
+  }
+
+  Future<void> _refuse(String pair) async {
+    setState(() => _refused = {..._refused, pair});
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_refusedKey, _refused.toList());
+  }
+
   Future<void> _move(FileSystemEntity<NoteFile> entity) => _moveAll([entity]);
 
   Future<void> _moveAll(List<FileSystemEntity<NoteFile>> entities) async {
@@ -732,7 +842,10 @@ class NotesHomeState extends State<NotesHome> {
     final starred = context.read<SettingsCubit>().state;
     final result = _files.where((file) {
       if (_search.isNotEmpty) {
-        return _clean(file.path).toLowerCase().contains(_search.toLowerCase());
+        return _clean(file.path)
+                .toLowerCase()
+                .contains(_search.toLowerCase()) ||
+            tagFits(_search, _tags[_clean(file.path)] ?? const []);
       }
       return switch (_section) {
         NotesSection.favorites => starred.isStarred(file.location),
@@ -1381,6 +1494,7 @@ class NotesHomeState extends State<NotesHome> {
           ? () => unawaited(_learnFrom([file.path]))
           : null,
       onCover: () => _chooseCover(file),
+      onTags: () => _chooseTags(file),
       onRename: () => _rename(file),
       onMove: () => _move(file),
       onVersions: widget.remote != null || kIsWeb
@@ -1700,8 +1814,6 @@ class NotesHomeState extends State<NotesHome> {
     ],
   );
 
-  void _searchFor(String value) => setState(() => _search = value);
-
   void _cover(_PhoneTab tab) => setState(() {
     _picked.clear();
     _tab = tab;
@@ -1859,6 +1971,19 @@ class NotesHomeState extends State<NotesHome> {
                     NotesSection.stationery => _stationery(),
                     NotesSection.map => NoteMap(
                       stars: _readStars(),
+                      pictureOf: (path) async {
+                        final file = _fileAt(path);
+                        return file == null
+                            ? null
+                            : (await _infoOf(file)).thumbnail;
+                      },
+                      onConnect: _connectNotes,
+                      onTags: (path) {
+                        final file = _fileAt(path);
+                        if (file != null) _chooseTags(file);
+                      },
+                      refused: _refused,
+                      onRefuse: _refuse,
                       onOpen: (path) async {
                         await openFile(
                           context,
@@ -1957,6 +2082,7 @@ class _EntityMenu extends StatelessWidget {
       onVersions,
       onFan,
       onCover,
+      onTags,
       onSelect,
       onLook,
       onRead,
@@ -1971,6 +2097,7 @@ class _EntityMenu extends StatelessWidget {
     this.onVersions,
     this.onFan,
     this.onCover,
+    this.onTags,
     this.onSelect,
     this.onLook,
     this.onRead,
@@ -2000,6 +2127,7 @@ class _EntityMenu extends StatelessWidget {
       ),
     if (onFan != null) ('Seiten auffächern', PhosphorIconsLight.cards, onFan!),
     if (onCover != null) ('Titelblatt', PhosphorIconsLight.image, onCover!),
+    if (onTags != null) ('Schlagwörter', PhosphorIconsLight.hash, onTags!),
     if (onLook != null)
       ('Farbe und Symbol', PhosphorIconsLight.palette, onLook!),
     ('Umbenennen', PhosphorIconsLight.pencilSimple, onRename),

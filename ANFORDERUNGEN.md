@@ -22,6 +22,9 @@
 - [x] Tippen genau auf den Linien, Umbruch am Rand
 - [x] Seite als JPG, PNG, PDF; ganzes Notizbuch; Komprimierung
 - [x] Obsidian unter Windows: Notizen als PDF und Markdown in den Vault, Aufgaben
+- [x] Obsidian: Landkarte als Canvas, Karteikarten, Begriffe, Schlagwörter und Verbindungen
+- [ ] Obsidian auf dem Tablet (eingebaut, noch nicht auf einem echten Gerät geprüft)
+- [x] Links auf einzelne Seiten mit Bild, Vorschau und Rücksprung
 - [x] Widgets für den Startbildschirm (auf Android 14 bis 16 im Emulator geprüft)
 - [x] Fehlerprotokoll in den Einstellungen mit einem Knopf zum Kopieren
 - [x] Problembericht mit Gerät, Einstellungen und letzten Fehlern, ohne Inhalte und Namen von Notizen
@@ -88,6 +91,7 @@
 - [x] Tagesseite als Übersicht mit Aufgaben, Wetter im Tagesverlauf und Terminen
 - [ ] Google Kalender auf der Tagesseite (eingebaut, noch nie mit einem echten Konto geprüft)
 - [x] Landkarte der Notizen, QR-Code auf dem Ausdruck
+- [x] Landkarte: Galaxien, Vorschau, Zeitreise, Verbindungen ziehen, Vorschläge
 - [x] Echte Tinte, Umblättern, Radierkrümel, Zerknüllen, Leuchtstifte, Titelblätter mit Tiefe
 - [x] Laserpointer mit verglühender Spur
 - [x] Himmel auf der Tagesseite, der Uhrzeit und Wetter folgt
