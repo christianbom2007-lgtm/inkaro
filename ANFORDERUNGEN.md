@@ -12,6 +12,7 @@
 - [x] Formen wahlweise gefüllt, Schalter in der Leiste
 - [ ] Abgleich mit Google Drive: eingebaut, noch nie mit einem echten Konto geprüft
 - [x] Ältere Fassungen ansehen und zurückholen
+- [x] Zwei Fassungen vergleichen: neue, entfernte und geänderte Stellen umrandet
 - [x] Scannen: Foto entzerren, als neue Seite oder als Bild auf der Seite
 - [x] Bilder: Ziehen und Ablegen, Zwischenablage, Zuschneiden
 - [x] Seite daneben: ein zweites Blatt im Fenster auf der Seite, auch zum Herausziehen
@@ -23,6 +24,7 @@
 - [x] Obsidian unter Windows: Notizen als PDF und Markdown in den Vault, Aufgaben
 - [x] Widgets für den Startbildschirm (auf Android 14 bis 16 im Emulator geprüft)
 - [x] Fehlerprotokoll in den Einstellungen mit einem Knopf zum Kopieren
+- [x] Problembericht mit Gerät, Einstellungen und letzten Fehlern, ohne Inhalte und Namen von Notizen
 - [x] Windows- und Android-Paket: Bauanleitung in .github/workflows/inkaro.yml
 
 ## Reihenfolge der nächsten Punkte
@@ -107,6 +109,7 @@
 - [ ] Kalender-Widget für Android (eingebaut, noch nie auf einem echten Tablet geprüft)
 - [x] Alle Effekte mit einem Schalter abschaltbar
 - [x] Tutorial mit gezeichneten Vorführungen
+- [ ] KI-Hilfe: Prompt kopieren, Antwort einfügen, Vorschau, daraus Markierungen, Lernzettel und Karteikarten (eingebaut, noch nicht mit der Antwort einer echten KI geprüft)
 - [x] ER-Modelle mit Symbolen und Verbindungen
 - [x] Papier wechseln, ohne dass etwas Geschriebenes verloren geht
 - [x] Ein grauer Knopf sagt beim Antippen, was fehlt

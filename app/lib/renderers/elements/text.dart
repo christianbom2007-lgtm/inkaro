@@ -18,6 +18,32 @@ abstract class GenericTextRenderer<T extends LabelElement> extends Renderer<T> {
 
   double get scale => element.scale;
 
+  /// What is laid out, sign by sign as [boxesOf] counts them.
+  String get laidOutText => _tp?.text?.toPlainText() ?? '';
+
+  /// Where the signs from [start] to [end] stand on the page.
+  List<Rect> boxesOf(int start, int end) {
+    final painter = _tp;
+    if (painter == null) return const [];
+    final origin = element.getOffset(rect.height).toOffset();
+    return [
+      for (final box in painter.getBoxesForSelection(
+        TextSelection(baseOffset: start, extentOffset: end),
+      ))
+        Rect.fromLTRB(
+          box.left,
+          box.top * painter.stretch,
+          box.right,
+          box.bottom * painter.stretch,
+        ).shift(origin),
+    ];
+  }
+
+  /// How far the first line stands below the top.
+  double get firstBaseline =>
+      (_tp?.computeDistanceToActualBaseline(TextBaseline.alphabetic) ?? 0) *
+      (_tp?.stretch ?? 1);
+
   text.TextParagraph getParagraph(NoteData document);
 
   void _createTool(text.TextParagraph paragraph) {
