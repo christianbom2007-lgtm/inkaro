@@ -286,7 +286,11 @@ class LocalStore {
   /// Copies the current content of [path] to its older versions.
   Future<void> keepVersion(String path) async {
     final bytes = await read(path);
-    if (bytes == null) return;
+    if (bytes != null) await keepBytes(path, bytes);
+  }
+
+  /// Puts [bytes] among the older versions of [path].
+  Future<void> keepBytes(String path, Uint8List bytes) async {
     final hash = await md5OfNote(bytes);
     final existing = await versions(path);
     if (existing.isNotEmpty && existing.first.file.path.contains(hash)) return;
@@ -342,6 +346,25 @@ class LocalStore {
     final bytes = await version.file.readAsBytes();
     _hashes.remove(path);
     return replace(path, bytes, await hashOf(path));
+  }
+
+  /// The older version with the content [md5], if there is one.
+  Future<Uint8List?> versionWith(String path, String md5) async {
+    for (final version in await versions(path)) {
+      if (!p.basename(version.file.path).contains(md5)) continue;
+      final bytes = await version.file.readAsBytes();
+      if (await md5OfNote(bytes) == md5) return bytes;
+    }
+    return null;
+  }
+
+  /// Removes an older version that was only kept for the sync.
+  Future<void> forgetVersion(String path, String md5) async {
+    for (final version in await versions(path)) {
+      if (p.basename(version.file.path).contains(md5)) {
+        await version.file.delete();
+      }
+    }
   }
 
   /// Newest first.

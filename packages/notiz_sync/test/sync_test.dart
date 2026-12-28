@@ -80,12 +80,23 @@ class Device {
   final Directory folder;
   final Random random;
   final open = <String>{};
+
+  /// Null: like the versions of the app that knew nothing of it.
+  final MergeNotes? merge;
+  final RemoteStore Function(Directory folder)? connect;
+  Duration finishAfter = const Duration(minutes: 10);
   late CrashingStore store;
   late SyncEngine engine;
 
-  Device(this.name, this.drive, Directory parent, [Random? random])
-    : folder = Directory(p.join(parent.path, name)),
-      random = random ?? Random(0) {
+  Device(
+    this.name,
+    this.drive,
+    Directory parent, [
+    Random? random,
+    this.merge,
+    this.connect,
+  ]) : folder = Directory(p.join(parent.path, name)),
+       random = random ?? Random(0) {
     start();
   }
 
@@ -97,10 +108,12 @@ class Device {
     );
     engine = SyncEngine(
       local: store,
-      remote: drive.remote(folder),
+      remote: (connect ?? drive.remote)(folder),
       account: account,
       deviceName: name,
       isOpen: open.contains,
+      merge: merge,
+      finishAfter: finishAfter,
     );
   }
 

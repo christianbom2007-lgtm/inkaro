@@ -14,6 +14,7 @@ class FakeFile {
   Map<String, dynamic> properties;
   bool trashed = false;
   int version;
+  DateTime modified = DateTime.now();
   final revisions = <(String, Uint8List)>[];
   FakeFile(
     this.id,
@@ -52,13 +53,33 @@ class FakeDrive extends FakeCloud {
 
   final _sessions = <String, http.Request>{};
 
-  FakeDrive([super.seed]);
+  /// Whether the app sends only the changes, and from which size on.
+  final bool steps;
+  final int stepsFrom;
+  final double stepsShare;
+
+  /// Bytes of content that went up.
+  int sent = 0;
+
+  FakeDrive([
+    super.seed,
+    this.steps = false,
+    this.stepsFrom = 0,
+    this.stepsShare = 1000,
+  ]);
+
+  Iterable<FakeFile> get notes => files.values.where(
+    (e) => e.properties['notiz'] == '1' && e.revisions.isNotEmpty,
+  );
 
   @override
   RemoteStore remote(Directory folder) => DriveRemote(
     client: client(),
     token: ({refresh = false}) async => 'gut',
     retryDelay: Duration.zero,
+    workFolder: steps ? Directory('${folder.path}/Schritte') : null,
+    stepsFrom: stepsFrom,
+    stepsShare: stepsShare,
   );
 
   @override
@@ -90,6 +111,7 @@ class FakeDrive extends FakeCloud {
     'parents': [?f.parent],
     'version': '${f.version}',
     'createdTime': f.created,
+    'modifiedTime': f.modified.toUtc().toIso8601String(),
     'trashed': isTrashed(f),
     'appProperties': f.properties,
     if (f.revisions.isNotEmpty) ...{
@@ -105,7 +127,11 @@ class FakeDrive extends FakeCloud {
   );
 
   void _touch(FakeFile file) {
+    for (final MapEntry(:key, :value) in file.properties.entries) {
+      if (utf8.encode('$key$value').length > 124) throw StateError('zu lang');
+    }
     file.version = ++_version;
+    file.modified = DateTime.now();
     changes.add(file.id);
   }
 
@@ -117,7 +143,7 @@ class FakeDrive extends FakeCloud {
       final metadata = jsonDecode(start.body) as Map<String, dynamic>;
       return start.method == 'POST'
           ? _create(metadata, request.bodyBytes)
-          : _write(start.url.pathSegments.last, request.bodyBytes);
+          : _write(start.url.pathSegments.last, metadata, request.bodyBytes);
     }
     final upload = segments.first == 'upload';
     final path = segments.skip(upload ? 3 : 2).toList();
@@ -134,7 +160,7 @@ class FakeDrive extends FakeCloud {
       final (metadata, data) = _multipart(request);
       return request.method == 'POST'
           ? _create(metadata, data)
-          : _write(path.last, data);
+          : _write(path.last, metadata, data);
     }
     if (path[0] == 'changes') {
       if (path.length > 1) return _ok({'startPageToken': '${changes.length}'});
@@ -151,20 +177,31 @@ class FakeDrive extends FakeCloud {
         return _create(jsonDecode(request.body) as Map<String, dynamic>, null);
       }
       final parent = RegExp(r"'(.+)' in parents").firstMatch(query['q']!);
-      final mark = RegExp(r"key='(\w+)'").firstMatch(query['q']!);
+      final marks = [
+        for (final mark in RegExp(r"key='(\w+)'").allMatches(query['q']!))
+          mark.group(1)!,
+      ];
       final result = [
         for (final file in files.values)
           if (!isTrashed(file) &&
-              (mark == null || file.properties[mark.group(1)] == '1') &&
+              (marks.isEmpty || marks.any((e) => file.properties[e] == '1')) &&
               (parent == null || file.parent == parent.group(1)))
             _json(file),
       ];
-      if (parent != null || mark?.group(1) != 'notiz') {
+      // A device that does not know the second mark must not see its files.
+      if (parent != null || marks.firstOrNull != 'notiz') {
         return _ok({'files': result});
       }
       final old = _oldListing;
-      if (old != null && random.nextDouble() < stale)
-        return _ok({'files': old});
+      if (old != null && random.nextDouble() < stale) {
+        return _ok({
+          'files': [
+            for (final file in old)
+              if (marks.any((e) => (file['appProperties'] as Map)[e] == '1'))
+                file,
+          ],
+        });
+      }
       _oldListing = result;
       return _ok({'files': result});
     }
@@ -226,14 +263,25 @@ class FakeDrive extends FakeCloud {
       metadata['appProperties'] as Map<String, dynamic>,
       0,
     );
-    if (data != null) file.revisions.add(('r${_ids++}', data));
+    if (data != null) {
+      sent += data.length;
+      file.revisions.add(('r${_ids++}', data));
+    }
     _touch(file);
     return _ok(_json(file));
   }
 
-  http.Response _write(String id, Uint8List data) {
+  http.Response _write(
+    String id,
+    Map<String, dynamic> metadata,
+    Uint8List data,
+  ) {
     final file = files[id];
     if (file == null) return http.Response('{}', 404);
+    if (metadata['appProperties'] case final Map<String, dynamic> properties) {
+      file.properties = {...file.properties, ...properties};
+    }
+    sent += data.length;
     file.revisions.add(('r${_ids++}', data));
     _touch(file);
     return _ok(_json(file));

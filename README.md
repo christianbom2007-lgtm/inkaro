@@ -123,7 +123,8 @@ Mindmaps, ER-Modelle und Tabellen lassen sich mit der Schrift zusammen verschieb
 
 ![Tablet und Computer zeigen dieselbe Seite](docs/bilder/clip-abgleich.webp)
 
-- Laufender Abgleich mit Google Drive, Nextcloud, WebDAV oder einem Ordner. Ändern sich zwei Geräte gleichzeitig, bleiben beide Fassungen erhalten
+- Laufender Abgleich mit Google Drive, Nextcloud, WebDAV oder einem Ordner. Haben zwei Geräte dasselbe Notizbuch geändert, werden die Seiten zusammengeführt. Geht das nicht eindeutig, bleiben beide Fassungen erhalten
+- Zu Google Drive gehen bei großen Notizbüchern nur die Änderungen statt der ganzen Datei
 - Ältere Fassungen ansehen und zurückholen, Papierkorb für Gelöschtes
 - Notizbücher zusätzlich als lesbare PDFs in Google Drive und im Obsidian-Vault
 - Seiten oder ganze Notizbücher als PDF oder Bild ausgeben, mit wählbarer Dateigröße

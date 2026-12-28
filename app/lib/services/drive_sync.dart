@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:butterfly/services/google_auth.dart';
 import 'package:butterfly/services/logger.dart';
+import 'package:butterfly/services/note_merge.dart';
 import 'package:butterfly/services/trash.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:crypto/crypto.dart' show md5;
@@ -296,12 +297,18 @@ class DriveSync extends Cubit<DriveState> with WidgetsBindingObserver {
       rootName: 'Inkaro PDF',
       mark: 'inkaropdf',
     );
+    final store = await openStore();
     await _connect(
       SyncTarget.google,
       account.email,
       account.email,
       createRemote?.call(token) ??
-          DriveRemote(client: client, token: token, rootName: 'Inkaro'),
+          DriveRemote(
+            client: client,
+            token: token,
+            rootName: 'Inkaro',
+            workFolder: Directory('${store.data.path}/Abgleich'),
+          ),
     );
   }
 
@@ -359,6 +366,7 @@ class DriveSync extends Cubit<DriveState> with WidgetsBindingObserver {
       account: account,
       deviceName: Platform.isAndroid ? 'Tablet' : 'PC',
       isOpen: isOpen,
+      merge: mergeNotes,
     );
     _failures = 0;
     unawaited(syncNow());
@@ -502,7 +510,13 @@ class DriveSync extends Cubit<DriveState> with WidgetsBindingObserver {
         );
         _filesChanged.add(null);
       }
+      for (final path in report.merged) {
+        talker.info('Zwei Fassungen zusammengeführt: $path');
+      }
       final message = [
+        if (report.merged.isNotEmpty)
+          'Auf zwei Geräten geändert und zusammengeführt: '
+              '${report.merged.join(', ')}',
         if (report.conflicts.isNotEmpty)
           'Auf zwei Geräten gleichzeitig geändert, beide Fassungen sind da: '
               '${report.conflicts.join(', ')}',
