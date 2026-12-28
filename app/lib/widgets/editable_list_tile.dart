@@ -17,6 +17,9 @@ class EditableListTile extends StatefulWidget {
   final String Function(String)? textFormatter;
   final EdgeInsetsGeometry? contentPadding;
 
+  /// How many lines a long name may take before it is cut.
+  final int maxLines;
+
   const EditableListTile({
     super.key,
     this.controller,
@@ -33,6 +36,7 @@ class EditableListTile extends StatefulWidget {
     this.onLongPress,
     this.textFormatter,
     this.contentPadding,
+    this.maxLines = 1,
   });
 
   @override
@@ -105,8 +109,10 @@ class _EditableListTileState extends State<EditableListTile> {
 
   Widget _buildWidget(BuildContext context, Widget? actionButton) {
     final currentStyle = widget.textStyle;
-    final title = SizedBox(
-      height: 40,
+    final title = ConstrainedBox(
+      constraints: widget.maxLines == 1 || _isEditing
+          ? const BoxConstraints.tightFor(height: 40)
+          : const BoxConstraints(minHeight: 40),
       child: _isEditing
           ? TextField(
               controller: _controller,
@@ -143,9 +149,15 @@ class _EditableListTileState extends State<EditableListTile> {
                     message: text,
                     child: Column(
                       mainAxisAlignment: .center,
+                      mainAxisSize: .min,
                       crossAxisAlignment: .stretch,
                       children: [
-                        Text(text, style: currentStyle, overflow: .ellipsis),
+                        Text(
+                          text,
+                          style: currentStyle,
+                          maxLines: widget.maxLines,
+                          overflow: .ellipsis,
+                        ),
                       ],
                     ),
                   );

@@ -10,6 +10,7 @@ import 'package:butterfly/dialogs/packs/components.dart';
 import 'package:butterfly/handlers/handler.dart';
 import 'package:butterfly/models/defaults.dart';
 import 'package:butterfly/models/viewport.dart';
+import 'package:butterfly/services/jump_back.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:butterfly/views/navigator/view.dart';
 import 'package:butterfly_api/butterfly_api.dart';
@@ -511,6 +512,104 @@ void main() {
         harness.editorController.toolCubit.state.temporaryHandler,
         isA<StampHandler>(),
       );
+    });
+
+    testWidgets('springt zu einem Kapitel und wieder zurück', (tester) async {
+      final harness = await pumpNavigator(
+        tester,
+        page: .chapters,
+        asDialog: false,
+      );
+      final bloc = harness.bloc;
+      final [first, second, ...] = bloc.state.data!.getPages(true);
+      bloc.add(
+        WaypointCreated(
+          const Waypoint('Beweise', Point(0, 900), null, true),
+          pageName: second,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Home'), findsOneWidget);
+      harness.editorController.transformCubit.move(const Offset(30, 40));
+
+      await tapEditableTile(tester, find.text('Beweise'));
+      expect(bloc.state.pageName, second);
+      final camera = harness.editorController.transformCubit;
+      expect(camera.state.position.dy, closeTo(876, 1));
+
+      jumpBack(bloc);
+      await tester.pumpAndSettle();
+      expect(bloc.state.pageName, first);
+      expect(camera.state.position, const Offset(30, 40));
+      expect(jumpPlaces.value, isEmpty);
+    });
+
+    testWidgets('setzt, ändert und löscht Kapitel', (tester) async {
+      final harness = await pumpNavigator(
+        tester,
+        page: .chapters,
+        asDialog: false,
+      );
+      List<Waypoint> named() => [
+        ...(harness.bloc.state as DocumentLoadSuccess).page.waypoints.where(
+          (e) => e.name != null,
+        ),
+      ];
+      await tester.tap(find.text('Kapitel hier setzen'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byType(TextField).last, 'Home');
+      await tester.tap(find.text('Unterkapitel'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Setzen'));
+      await tester.pumpAndSettle();
+      expect(named().map((e) => (e.name, e.sub)), [
+        ('Home', false),
+        ('Home (2)', true),
+      ]);
+
+      Future<void> choose(String action) async {
+        await tester.tap(find.byTooltip('Actions').first);
+        await tester.pump(kDoubleTapTimeout);
+        await tester.pumpAndSettle();
+        await tester.tap(find.text(action));
+        await tester.pumpAndSettle();
+      }
+
+      // The one at the top comes first in the list.
+      await choose('Zum Kapitel machen');
+      expect(named().last.sub, isFalse);
+      await choose('Delete');
+      expect(named().single.name, 'Home');
+    });
+
+    testWidgets('legt Kapitel aus einer eingefügten Liste an', (tester) async {
+      final harness = await pumpNavigator(
+        tester,
+        page: .chapters,
+        asDialog: false,
+      );
+      await tester.tap(find.text('Liste einfügen'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(TextField).last,
+        'Seite 1: Anfang\n- Seite 2: Mitte\nSeite 2: Ende\nSeite 9: Fehlt',
+      );
+      await tester.pumpAndSettle();
+      expect(find.textContaining('3 Kapitel kommen dazu.'), findsOneWidget);
+      expect(find.textContaining('1 ausgelassen'), findsOneWidget);
+      await tester.tap(find.text('Anlegen'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      for (final name in ['Home', 'Anfang', 'Mitte', 'Ende']) {
+        expect(find.text(name), findsOneWidget, reason: name);
+      }
+      final data = harness.bloc.state.data!;
+      final page = data.getPage(data.getPages(true)[1])!;
+      expect(page.waypoints.map((e) => (e.name, e.sub)), [
+        ('Mitte', true),
+        ('Ende', false),
+      ]);
+      expect(harness.bloc.state.pageName, data.getPages(true).first);
     });
   });
 }
