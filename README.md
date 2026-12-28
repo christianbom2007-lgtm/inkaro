@@ -84,6 +84,7 @@ Wer den Stift am Ende eines Strichs kurz still hält, bekommt eine gerade Linie 
 
 - Taschenrechner über dem Blatt: Brüche, Wurzeln und Hochzahlen stehen da wie im Schulbuch, das Ergebnis zuerst genau und auf Wunsch als Dezimalzahl
 - Karteikarten aus Klebeband und aus allem, was sich auswählen lässt, mit Wiederholung nach Abstand und den fälligen Karten auf der Tagesseite
+- KI-Hilfe ohne Anbindung: Inkaro schreibt den Prompt mit dem Text der Seiten, du fügst ihn in eine KI deiner Wahl ein und ihre Antwort zurück. Nach einer Vorschau werden daraus Markierungen im Skript, Lernzettel und Karteikarten
 - Funktionen eintippen und als Schaubild auf das Blatt legen, mit Nullstellen und Extrempunkten
 - Kleine Programme in Python oder JavaScript schreiben, ausführen und mit ihrer Ausgabe auf das Blatt legen. Sie laufen in einem eigenen, abgeschotteten Interpreter ohne Zugriff auf Dateien und Internet, und nur auf Knopfdruck
 - Begriffe einmal erklären und von jeder Stelle aus nachschlagen
@@ -134,7 +135,7 @@ Mindmaps, ER-Modelle und Tabellen lassen sich mit der Schrift zusammen verschieb
 ![Tablet und Computer zeigen dieselbe Seite](docs/bilder/clip-abgleich.webp)
 
 - Laufender Abgleich mit Google Drive, Nextcloud, WebDAV oder einem Ordner. Ändern sich zwei Geräte gleichzeitig, bleiben beide Fassungen erhalten
-- Ältere Fassungen ansehen und zurückholen, Papierkorb für Gelöschtes
+- Ältere Fassungen ansehen, zurückholen und Seite für Seite mit dem jetzigen Stand vergleichen, Papierkorb für Gelöschtes
 - Notizbücher zusätzlich als lesbare PDFs in Google Drive und im Obsidian-Vault, am Computer und auf dem Tablet. In Obsidian dazu die Landkarte als Canvas, die Karteikarten für das Plugin „Spaced Repetition“ und eine Liste aller Begriffe
 - Seiten oder ganze Notizbücher als PDF oder Bild ausgeben, mit wählbarer Dateigröße
 - Abgabe als PDF: gewählte Seiten mit Name, Matrikelnummer, Fach und Seitenzahl im Kopf, Dateiname nach eigenem Muster, dunkle Blätter auf Wunsch weiß
@@ -187,7 +188,7 @@ Die Lizenz verlangt, dass eine weitergegebene Fassung ihren Quelltext ebenfalls 
 
 ## Wie der Code entstanden ist
 
-Die Änderungen gegenüber Butterfly sind per Vibe-Coding entstanden: Die Wünsche und Entscheidungen kommen von einem Menschen, programmiert hat sie Claude Code, ein KI-Werkzeug von Anthropic. Zu den neuen Teilen gehören automatische Tests, die bei jeder Änderung laufen. Eine Prüfung durch erfahrene Entwickler ersetzt das nicht. Wer Fehler findet, darf gern ein Issue öffnen.
+Die Änderungen gegenüber Butterfly sind per Vibe-Coding entstanden: Die Wünsche und Entscheidungen kommen von einem Menschen, programmiert hat sie Claude Code, ein KI-Werkzeug von Anthropic. Zu den neuen Teilen gehören automatische Tests, die bei jeder Änderung laufen. Eine Prüfung durch erfahrene Entwickler ersetzt das nicht. Wer Fehler findet, darf gern ein Issue öffnen. In der App stellt „Fehler melden“ in den Einstellungen unter „Allgemein“ dafür einen Bericht ohne Notizinhalte zusammen.
 
 ## Zahlen
 
@@ -198,18 +199,18 @@ Stand: 28.12.2026, gezählt ohne Leerzeilen und ohne erzeugten Code.
 
 | | |
 |---|---:|
-| Zeilen Quelltext | 215.254 |
-| Dateien | 862 |
-| Automatische Tests | 1.257 |
-| Seit der Abspaltung hinzugefügt | 111.702 Zeilen |
-| Seit der Abspaltung entfernt | 5.670 Zeilen |
-| Anteil, der seitdem neu ist | 52 % |
-| Neue Dateien | 367 |
+| Zeilen Quelltext | 219.255 |
+| Dateien | 873 |
+| Automatische Tests | 1.279 |
+| Seit der Abspaltung hinzugefügt | 115.794 Zeilen |
+| Seit der Abspaltung entfernt | 5.761 Zeilen |
+| Anteil, der seitdem neu ist | 53 % |
+| Neue Dateien | 378 |
 
 | Bereich | Zeilen | Anteil |
 |---|---:|---:|
-| Oberfläche und Zeichnen | 155.632 | 72 % |
-| Tests | 44.959 | 21 % |
+| Oberfläche und Zeichnen | 158.607 | 72 % |
+| Tests | 45.985 | 21 % |
 | Anbindung an Windows und Android, Werkzeuge | 6.203 | 3 % |
 | Dateiformat | 5.900 | 3 % |
 | Abgleich | 2.560 | 1 % |
