@@ -1,5 +1,6 @@
 import 'package:butterfly/services/usage.dart';
 import 'package:butterfly/models/edition.dart';
+import 'package:butterfly/dialogs/ai_help.dart';
 import 'package:butterfly/dialogs/bars.dart';
 import 'package:butterfly/dialogs/page_templates.dart';
 import 'package:butterfly/dialogs/flashcards.dart';
@@ -15,6 +16,7 @@ import 'package:butterfly/helpers/device_role.dart';
 import 'package:butterfly/models/paper.dart';
 import 'package:butterfly/views/note_links.dart';
 import 'package:butterfly/views/page_peek.dart';
+import 'package:butterfly/views/reader.dart';
 import 'package:butterfly/views/scanner.dart';
 import 'package:butterfly/actions/full_screen.dart';
 import 'package:butterfly/actions/background.dart';
@@ -238,6 +240,7 @@ class PadAppBar extends StatelessWidget implements PreferredSizeWidget {
         final isMobile = MediaQuery.sizeOf(context).width < 760;
         return _AppBarTitle(
           isMobile: isMobile,
+          camera: isMobile && isPhone(context) && constraints.maxWidth >= 210,
           searchController: searchController,
           floatingExtent: floatingExtent,
           showTools: showTools,
@@ -267,12 +270,17 @@ class _AppBarTitle extends StatefulWidget {
     required this.viewportKey,
     this.padding,
     required this.isMobile,
+    this.camera = false,
     required this.searchController,
     this.floatingExtent,
     this.showTools = true,
   });
 
   final bool isMobile;
+
+  /// Whether there is room for a camera, which is what a phone is taken out
+  /// for.
+  final bool camera;
 
   @override
   State<_AppBarTitle> createState() => _AppBarTitleState();
@@ -701,7 +709,12 @@ class _AppBarTitleState extends State<_AppBarTitle> {
         if (state is DocumentLoadSuccess) ...[
           if ((!cubit.saveCubit.hasAutosave(cubit.networkingService) ||
                   settings.showSaveButton) &&
-              currentIndex.embedding?.save != false)
+              currentIndex.embedding?.save != false &&
+              // A phone keeps this room for the name while all is saved.
+              !(widget.isMobile &&
+                  isPhone(context) &&
+                  currentIndex.saved == .saved &&
+                  !currentIndex.isSaveDelayed))
             SizedBox(
               width: 42,
               child: Builder(
@@ -742,6 +755,14 @@ class _AppBarTitleState extends State<_AppBarTitle> {
                   );
                 },
               ),
+            ),
+          if (widget.camera &&
+              !state.absolute &&
+              currentIndex.embedding == null)
+            IconButton(
+              icon: const PhosphorIcon(PhosphorIconsLight.camera),
+              tooltip: 'Foto in diese Notiz',
+              onPressed: () => pressTitleButton(context, .scan),
             ),
           if (!widget.isMobile)
             for (final button in settings.titleButtons)
@@ -887,6 +908,7 @@ class MainPopupMenu extends StatelessWidget {
         List<TitleButton> buttons,
         bool calculator,
         bool cards,
+        bool ai,
         bool talk,
       })
     >(
@@ -897,6 +919,7 @@ class MainPopupMenu extends StatelessWidget {
         buttons: state.titleButtons,
         calculator: AppPart.calculator.isOn(state),
         cards: AppPart.cards.isOn(state),
+        ai: AppPart.ai.isOn(state),
         talk: AppPart.talk.isOn(state),
       ),
       builder: (context, settings) {
@@ -1015,6 +1038,22 @@ class MainPopupMenu extends StatelessWidget {
                                 context.read<DocumentBloc>(),
                               ),
                               child: const Text('Karteikarten lernen'),
+                            ),
+                          if (loaded && settings.ai)
+                            MenuItemButton(
+                              leadingIcon: const PhosphorIcon(
+                                PhosphorIconsLight.sparkle,
+                              ),
+                              onPressed: () => showAiHelp(context),
+                              child: const Text('KI-Hilfe'),
+                            ),
+                          if (loaded && isPhone(context))
+                            MenuItemButton(
+                              leadingIcon: const PhosphorIcon(
+                                PhosphorIconsLight.bookOpenText,
+                              ),
+                              onPressed: () => readOpenNote(page),
+                              child: const Text('Als Text lesen'),
                             ),
                           if (loaded && settings.talk)
                             MenuItemButton(
@@ -1524,6 +1563,8 @@ class MainPopupMenu extends StatelessWidget {
                           ),
                         ],
                       ],
+                      // One long entry would push the others over the edge.
+                      crossAxisUnconstrained: false,
                       style: MenuStyle(
                         maximumSize: WidgetStateProperty.all(
                           Size(

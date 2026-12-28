@@ -84,6 +84,7 @@ Wer den Stift am Ende eines Strichs kurz still hält, bekommt eine gerade Linie 
 
 - Taschenrechner über dem Blatt: Brüche, Wurzeln und Hochzahlen stehen da wie im Schulbuch, das Ergebnis zuerst genau und auf Wunsch als Dezimalzahl
 - Karteikarten aus Klebeband und aus allem, was sich auswählen lässt, mit Wiederholung nach Abstand und den fälligen Karten auf der Tagesseite
+- KI-Hilfe ohne Anbindung: Inkaro schreibt den Prompt mit dem Text der Seiten, du fügst ihn in eine KI deiner Wahl ein und ihre Antwort zurück. Nach einer Vorschau werden daraus Markierungen im Skript, Lernzettel und Karteikarten
 - Funktionen eintippen und als Schaubild auf das Blatt legen, mit Nullstellen und Extrempunkten
 - Kleine Programme in Python oder JavaScript schreiben, ausführen und mit ihrer Ausgabe auf das Blatt legen. Sie laufen in einem eigenen, abgeschotteten Interpreter ohne Zugriff auf Dateien und Internet, und nur auf Knopfdruck
 - Begriffe einmal erklären und von jeder Stelle aus nachschlagen
@@ -119,12 +120,20 @@ Mindmaps, ER-Modelle und Tabellen lassen sich mit der Schrift zusammen verschieb
 - Gewohnheiten zum Abhaken und ein Tagebuch, beides auf Wunsch auf der Tagesseite
 - Landkarte aller Notizen und ihrer Verknüpfungen
 
+### Am Handy
+
+- Eigene Startseite mit Leiste unten: Heute, Notizen, Lernen und mit einem Tipp etwas Neues
+- Schnellnotiz tippen, sie landet auf einem Blatt im Notizbuch „Schnellnotizen“ oder in einem anderen
+- Foto direkt in ein Notizbuch, begradigt wie beim Scannen
+- Fällige Karteikarten aus allen Notizbüchern im Vollbild, mit dem Daumen gewischt
+- Skripte und Getipptes als fließender Text in lesbarer Größe
+
 ### Sicher und überall
 
 ![Tablet und Computer zeigen dieselbe Seite](docs/bilder/clip-abgleich.webp)
 
 - Laufender Abgleich mit Google Drive, Nextcloud, WebDAV oder einem Ordner. Ändern sich zwei Geräte gleichzeitig, bleiben beide Fassungen erhalten
-- Ältere Fassungen ansehen und zurückholen, Papierkorb für Gelöschtes
+- Ältere Fassungen ansehen, zurückholen und Seite für Seite mit dem jetzigen Stand vergleichen, Papierkorb für Gelöschtes
 - Kapitel im Notizbuch mit Inhaltsverzeichnis an der Seite. Nach jedem Sprung führt ein Knopf zurück. Auf Wunsch schlägt Claude die Kapitel vor
 - Notizbücher zusätzlich als lesbare PDFs in Google Drive und im Obsidian-Vault
 - Seiten oder ganze Notizbücher als PDF oder Bild ausgeben, mit wählbarer Dateigröße
@@ -178,7 +187,7 @@ Die Lizenz verlangt, dass eine weitergegebene Fassung ihren Quelltext ebenfalls 
 
 ## Wie der Code entstanden ist
 
-Die Änderungen gegenüber Butterfly sind per Vibe-Coding entstanden: Die Wünsche und Entscheidungen kommen von einem Menschen, programmiert hat sie Claude Code, ein KI-Werkzeug von Anthropic. Zu den neuen Teilen gehören automatische Tests, die bei jeder Änderung laufen. Eine Prüfung durch erfahrene Entwickler ersetzt das nicht. Wer Fehler findet, darf gern ein Issue öffnen.
+Die Änderungen gegenüber Butterfly sind per Vibe-Coding entstanden: Die Wünsche und Entscheidungen kommen von einem Menschen, programmiert hat sie Claude Code, ein KI-Werkzeug von Anthropic. Zu den neuen Teilen gehören automatische Tests, die bei jeder Änderung laufen. Eine Prüfung durch erfahrene Entwickler ersetzt das nicht. Wer Fehler findet, darf gern ein Issue öffnen. In der App stellt „Fehler melden“ in den Einstellungen unter „Allgemein“ dafür einen Bericht ohne Notizinhalte zusammen.
 
 ## Zahlen
 
@@ -189,18 +198,18 @@ Stand: 28.12.2026, gezählt ohne Leerzeilen und ohne erzeugten Code.
 
 | | |
 |---|---:|
-| Zeilen Quelltext | 213.375 |
-| Dateien | 852 |
-| Automatische Tests | 1.242 |
-| Seit der Abspaltung hinzugefügt | 109.131 Zeilen |
-| Seit der Abspaltung entfernt | 4.978 Zeilen |
-| Anteil, der seitdem neu ist | 51 % |
-| Neue Dateien | 355 |
+| Zeilen Quelltext | 219.255 |
+| Dateien | 873 |
+| Automatische Tests | 1.279 |
+| Seit der Abspaltung hinzugefügt | 115.794 Zeilen |
+| Seit der Abspaltung entfernt | 5.761 Zeilen |
+| Anteil, der seitdem neu ist | 53 % |
+| Neue Dateien | 378 |
 
 | Bereich | Zeilen | Anteil |
 |---|---:|---:|
-| Oberfläche und Zeichnen | 154.522 | 72 % |
-| Tests | 44.190 | 21 % |
+| Oberfläche und Zeichnen | 158.607 | 72 % |
+| Tests | 45.985 | 21 % |
 | Anbindung an Windows und Android, Werkzeuge | 6.203 | 3 % |
 | Dateiformat | 5.900 | 3 % |
 | Abgleich | 2.560 | 1 % |

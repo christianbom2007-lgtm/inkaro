@@ -4089,6 +4089,9 @@ void main() {
 
     await tester.tap(find.byTooltip('Menü der Notiz').hitTestable().first);
     await tester.pumpAndSettle();
+    // The menu is taller than the test window, so scroll to the entry first.
+    await tester.ensureVisible(find.text('Ansicht'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Ansicht'));
     await tester.pumpAndSettle();
     final fullScreenItem = find.widgetWithText(MenuItemButton, 'Full Screen');
@@ -4129,6 +4132,9 @@ void main() {
     await tester.tap(find.byTooltip('Menü der Notiz').hitTestable().first);
     await tester.pumpAndSettle();
     if (find.text('Ansicht').evaluate().isNotEmpty) {
+      // The menu is taller than the test window, so scroll to the entry first.
+      await tester.ensureVisible(find.text('Ansicht'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Ansicht'));
       await tester.pumpAndSettle();
     }
@@ -4905,6 +4911,9 @@ void main() {
     ]) {
       await tester.tap(find.byTooltip('Menü der Notiz'));
       await tester.pumpAndSettle();
+      // On a phone the menu is longer than the screen.
+      await tester.ensureVisible(find.text('Ansicht'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Ansicht'));
       await tester.pumpAndSettle();
       await tester.tap(find.text(page));
@@ -4989,6 +4998,9 @@ void main() {
             .first,
       );
       await tester.pumpAndSettle();
+      // The menu is taller than the test window, so scroll to the entry first.
+      await tester.ensureVisible(find.text('Ansicht'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Ansicht'));
       await tester.pumpAndSettle();
       await tester.tap(
@@ -5055,6 +5067,9 @@ void main() {
               .hitTestable()
               .first,
         );
+        await tester.pumpAndSettle();
+        // The menu is taller than the test window, so scroll to the entry first.
+        await tester.ensureVisible(find.text('Ansicht'));
         await tester.pumpAndSettle();
         await tester.tap(find.text('Ansicht'));
         await tester.pumpAndSettle();

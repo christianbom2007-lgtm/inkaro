@@ -32,6 +32,11 @@ enum AppPart {
     'Aus Klebeband und Auswahl lernen',
     PhosphorIconsLight.cards,
   ),
+  ai(
+    'KI-Hilfe',
+    'Prompt kopieren, Antwort einfügen',
+    PhosphorIconsLight.sparkle,
+  ),
   talk(
     'Vortrag',
     'Seiten auf dem Beamer zeigen',
