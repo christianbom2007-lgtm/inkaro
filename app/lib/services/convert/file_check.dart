@@ -59,6 +59,7 @@ AssetFileType checkFileNow(Uint8List bytes, AssetFileType type) {
         'beschädigt.',
       );
     } else {
+      if (zip.foreignApp != null) real = AssetFileType.foreignNotes;
       zip.checkAll();
     }
   }
@@ -87,7 +88,8 @@ AssetFileType checkFileNow(Uint8List bytes, AssetFileType type) {
     .archive ||
     .office ||
     .oneNotePackage ||
-    .oneNote => 500,
+    .oneNote ||
+    .foreignNotes => 500,
     .image => 150,
     .code => 4,
     _ => 40,
@@ -110,6 +112,12 @@ AssetFileType checkFileNow(Uint8List bytes, AssetFileType type) {
     case .office when found != _Kind.zip:
       // Tables as text and RTF have no container.
       readText(bytes);
+    case .foreignNotes when found != _Kind.zip:
+      throw const ImportRefused(
+        'Dieses Heft kann ich nicht direkt lesen, vielleicht ist es in einem '
+        'älteren Format. Teile es in der anderen App als PDF, das lässt sich '
+        'immer übernehmen.',
+      );
     default:
   }
   return real;
@@ -182,6 +190,8 @@ _Kind _sniff(Uint8List b) {
   }
   return _Kind.other;
 }
+
+enum ForeignApp { goodnotes, notability, notabilityBundle, samsungNotes }
 
 /// Reads a ZIP without trusting what it says about itself. Everything that is
 /// unpacked is counted, so that a small file cannot blow up to gigabytes.
@@ -263,6 +273,24 @@ class SafeZip {
       has('ppt/presentation.xml') ||
       has('xl/workbook.xml') ||
       has('content.xml') && has('mimetype') && has('META-INF/manifest.xml');
+
+  /// Whose notebook this is, if it comes from another app.
+  ForeignApp? get foreignApp {
+    if (has('index.notes.pb') ||
+        has('index.events.pb') && names.any((e) => e.startsWith('notes/'))) {
+      return ForeignApp.goodnotes;
+    }
+    if (has('note.note') || has('pageIdInfo.dat')) {
+      return ForeignApp.samsungNotes;
+    }
+    if (has('noteBundle')) return ForeignApp.notabilityBundle;
+    if (names.any(
+      (e) => e == 'Session.plist' || e.endsWith('/Session.plist'),
+    )) {
+      return ForeignApp.notability;
+    }
+    return null;
+  }
 
   /// Unpacks everything once and keeps nothing of it.
   void checkAll() {

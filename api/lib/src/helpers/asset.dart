@@ -18,6 +18,7 @@ extension AssetFileTypeHelper on AssetFileType {
     .archive => ['public.archive'],
     .office => ['public.composite-content'],
     .code => ['public.source-code'],
+    .foreignNotes => [],
   };
 
   List<String> getFileExtensions() => switch (this) {
@@ -56,6 +57,7 @@ extension AssetFileTypeHelper on AssetFileType {
       'php', 'rb', 'r', 'jl', 'm', 'sh', 'bash', 'ps1', 'bat', 'lua', 'pl',
       'scala', 'hs', 'vue', 'tex', 'bib', 'log', 'gradle', 'asm', 'vhd', 'v',
     ],
+    .foreignNotes => ['goodnotes', 'note', 'ntb', 'sdocx', 'sdoc'],
   };
 
   List<String> getMimeTypes() => switch (this) {
@@ -124,6 +126,7 @@ extension AssetFileTypeHelper on AssetFileType {
       'application/sql',
       'application/x-ipynb+json',
     ],
+    .foreignNotes => ['application/sdocx', 'application/vnd.samsung.sdocx'],
   };
 
   bool isMimeType(String mimeType) => getMimeTypes().contains(mimeType);
