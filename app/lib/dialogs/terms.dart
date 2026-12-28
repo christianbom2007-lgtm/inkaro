@@ -169,15 +169,24 @@ Future<LinkTarget?> showLinkDialog(
   BuildContext context, {
   required List<String> notes,
   required Future<Terms> terms,
+  String? own,
 }) => openDialog<LinkTarget>(
   context: context,
-  builder: (_) => LinkDialog(notes: notes, terms: terms),
+  builder: (_) => LinkDialog(notes: notes, terms: terms, own: own),
 );
 
 class LinkDialog extends StatefulWidget {
   final List<String> notes;
   final Future<Terms> terms;
-  const LinkDialog({super.key, required this.notes, required this.terms});
+
+  /// The open notebook, if it has other pages to lead to.
+  final String? own;
+  const LinkDialog({
+    super.key,
+    required this.notes,
+    required this.terms,
+    this.own,
+  });
 
   @override
   State<LinkDialog> createState() => _LinkDialogState();
@@ -222,6 +231,12 @@ class _LinkDialogState extends State<LinkDialog> {
                 leading: const PhosphorIcon(PhosphorIconsLight.plus),
                 title: const Text('Neues Whiteboard'),
                 onTap: () => Navigator.pop(context, (path: null, term: null)),
+              ),
+            if (widget.own case final own? when _wanted.isEmpty)
+              ListTile(
+                leading: const PhosphorIcon(PhosphorIconsLight.file),
+                title: const Text('Seite in diesem Notizbuch'),
+                onTap: () => Navigator.pop(context, (path: own, term: null)),
               ),
             if (terms.isNotEmpty) _title('Begriffe in diesem Fach'),
             for (final place in terms)
