@@ -125,3 +125,4 @@
 - [ ] Karteikarten: Abstände passen sich an (FSRS), Ausgabe nach Anki (mit Anki 26.11 am Rechner eingelesen, noch nicht mit AnkiDroid auf einem echten Gerät)
 - [x] Nur Marker radieren, die Schrift bleibt: Schalter beim Radierer, ab Werk aus, gilt auch für den Stiftknopf
 - [x] Tabs für offene Hefte: antippen, schließen, weiteres Heft öffnen, Strg+Tab; auf dem Handy ausgeblendet
+- [ ] Notizbuch als Link teilen, zum Ansehen ohne Inkaro, jederzeit zu beenden (mit nachgebautem Google Drive geprüft, noch nicht mit einem echten Konto)

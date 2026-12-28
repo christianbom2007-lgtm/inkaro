@@ -26,6 +26,7 @@ Nur in diesen Fällen, und immer erst, nachdem du es eingeschaltet oder angetipp
 | Anlass | Empfänger | Was übertragen wird |
 |---|---|---|
 | Google Drive verbinden | Google | Anmeldung, danach deine Notizbücher und ihre Dateinamen, auf Wunsch zusätzlich als PDF |
+| Notizbuch „Als Link teilen“ | Google, danach jeder, der den Link hat | das ganze Notizbuch als PDF mit seinem Namen, in deinem Google Drive für alle mit dem Link freigegeben |
 | Nextcloud oder WebDAV-Server verbinden | der Server, den du einträgst | Anmeldung, danach deine Notizbücher und ihre Dateinamen |
 | Google Tasks verbinden | Google | Anmeldung, danach deine Aufgaben |
 | Google Kalender verbinden | Google | Anmeldung, danach Anfragen nach den Terminen des Zeitraums, den du ansiehst |
@@ -47,6 +48,7 @@ Schreibst du Notizen in einen Obsidian-Ordner, liegen dort gewöhnliche Dateien.
 ## Google-Daten im Einzelnen
 
 - **Drive:** Inkaro bittet nur um das Recht `drive.file`. Damit sieht die App ausschließlich Dateien, die sie selbst angelegt hat oder die du mit ihr öffnest, nicht den Rest deines Drive.
+- **Geteilte Notizbücher:** Erst wenn du „Link erstellen“ antippst, legt Inkaro ein PDF in den Ordner „Inkaro geteilt“ und gibt nur diese eine Datei frei. Jeder mit dem Link kann sie ansehen, herunterladen und den Link weitergeben. Google zeigt den Besuchern dabei möglicherweise deinen Namen oder deine E-Mail-Adresse als Eigentümer. „Teilen beenden“ löscht das PDF endgültig aus deinem Drive. Bereits heruntergeladene Kopien lassen sich nicht zurückholen.
 - **Tasks:** Das Recht `tasks` erlaubt, Aufgaben zu lesen und zu ändern. Es wird gebraucht, um sie anzuzeigen, anzulegen, zu ändern und abzuhaken.
 - **Kalender:** Das Recht `calendar.readonly` erlaubt, Kalender und Termine zu lesen, aber nicht, sie zu ändern. Termine bleiben im Arbeitsspeicher. Unter Android liegen die nächsten Termine zusätzlich im Speicher der App, damit das Widget sie zeigen kann.
 - **Kalender „Inkaro“:** Nur wenn du ihn einschaltest, bittet die App um das Recht `calendar.app.created`. Damit legt sie einen eigenen Kalender an und schreibt ausschließlich in diesen. Schaltest du ihn aus, bleibt er bei Google stehen, bis du ihn dort löschst.
@@ -56,7 +58,7 @@ Die Daten wandern direkt zwischen deinem Gerät und Google. Sie werden für nich
 
 ## Löschen und abmelden
 
-- **Abmelden** entfernt den Zugang von diesem Gerät. Die Freigabe selbst gilt für alle deine Geräte und bleibt deshalb bei Google bestehen. Ganz entfernen lässt sie sich unter [myaccount.google.com/connections](https://myaccount.google.com/connections).
+- **Abmelden** entfernt den Zugang von diesem Gerät. Die Freigabe selbst gilt für alle deine Geräte und bleibt deshalb bei Google bestehen. Ganz entfernen lässt sie sich unter [myaccount.google.com/connections](https://myaccount.google.com/connections). Geteilte Links bleiben nach dem Abmelden offen. Beende sie vorher oder lösche die Dateien in Drive endgültig.
 - **Notizen** landen zuerst im Papierkorb der App und verschwinden beim Leeren. Dateien in Google Drive, auf deinem Server oder im gewählten Ordner bleiben nach dem Abmelden dort, bis du den Ordner „Inkaro“ löschst. Auf Servern und in Ordnern liegen Gelöschtes und ältere Fassungen in versteckten Unterordnern, deren Name mit „.inkaro“ beginnt.
 - **Alles auf dem Gerät** entfernst du unter Android mit „Daten löschen“ oder durch Deinstallieren. Unter Windows können ausgewählte Ordner und Einstellungen nach dem Deinstallieren übrig bleiben. Sie lassen sich von Hand löschen.
 

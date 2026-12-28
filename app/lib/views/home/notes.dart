@@ -58,6 +58,8 @@ import 'package:butterfly/views/home/day.dart';
 import 'package:butterfly/views/home/fan.dart';
 import 'package:butterfly/views/home/shelf.dart';
 import 'package:butterfly/views/home/tasks.dart';
+import 'package:butterfly/dialogs/share_link.dart';
+import 'package:butterfly/services/note_shares.dart';
 import 'package:butterfly/services/trash.dart';
 import 'package:butterfly/widgets/app_style.dart';
 import 'package:butterfly/widgets/motion.dart';
@@ -594,10 +596,13 @@ class NotesHomeState extends State<NotesHome> {
     for (final entity in entities) {
       await trashAsset(_system, entity.path);
     }
+    final shared = widget.remote != null || !mounted
+        ? 0
+        : context.read<NoteShares>().countIn(entities.map((e) => e.path));
     _say(
-      entities.length == 1
-          ? '„${entities.first.fileNameWithoutExtension}“ liegt im Papierkorb.'
-          : '${entities.length} Notizbücher liegen im Papierkorb.',
+      '${entities.length == 1 ? '„${entities.first.fileNameWithoutExtension}“ liegt im Papierkorb.' : '${entities.length} Notizbücher liegen im Papierkorb.'}'
+      // Taking it back would need a new link, so nobody ends it unasked.
+      '${shared == 0 ? '' : ' Geteilte Links bleiben offen, bis du sie unter „Abgleich und Verbindungen“ beendest.'}',
       widget.remote != null
           ? null
           : SnackBarAction(
@@ -1497,6 +1502,9 @@ class NotesHomeState extends State<NotesHome> {
       onTags: () => _chooseTags(file),
       onRename: () => _rename(file),
       onMove: () => _move(file),
+      onShare: widget.remote != null || kIsWeb
+          ? null
+          : () => showShareLinkDialog(context, file.path),
       onVersions: widget.remote != null || kIsWeb
           ? null
           : () async {
@@ -2080,6 +2088,7 @@ class _EntityMenu extends StatelessWidget {
   final VoidCallback? onStar,
       onNewFolder,
       onVersions,
+      onShare,
       onFan,
       onCover,
       onTags,
@@ -2095,6 +2104,7 @@ class _EntityMenu extends StatelessWidget {
     this.onStar,
     this.onNewFolder,
     this.onVersions,
+    this.onShare,
     this.onFan,
     this.onCover,
     this.onTags,
@@ -2132,6 +2142,7 @@ class _EntityMenu extends StatelessWidget {
       ('Farbe und Symbol', PhosphorIconsLight.palette, onLook!),
     ('Umbenennen', PhosphorIconsLight.pencilSimple, onRename),
     ('Verschieben', PhosphorIconsLight.folderOpen, onMove),
+    if (onShare != null) ('Als Link teilen', PhosphorIconsLight.link, onShare!),
     if (onVersions != null)
       (
         'Ältere Fassungen',
