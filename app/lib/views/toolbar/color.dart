@@ -323,19 +323,25 @@ class _OnlyMarkers extends StatelessWidget {
   const _OnlyMarkers();
 
   @override
-  Widget build(BuildContext context) => FilterChip(
-    avatar: const PhosphorIcon(PhosphorIconsLight.highlighter),
-    showCheckmark: false,
-    visualDensity: .compact,
-    padding: const .symmetric(horizontal: 4),
-    labelPadding: const .symmetric(horizontal: 4),
-    label: const Text('Nur Marker'),
-    tooltip: 'Radiert nur Markierungen, die Schrift bleibt',
-    selected: context.select<SettingsCubit, bool>(
+  Widget build(BuildContext context) {
+    final colors = ColorScheme.of(context);
+    final on = context.select<SettingsCubit, bool>(
       (cubit) => cubit.state.erasesOnlyMarkers,
-    ),
-    onSelected: (value) => context.read<SettingsCubit>().setFlags({
-      ButterflySettings.onlyMarkersFlag: value,
-    }),
-  );
+    );
+    final color = on ? colors.onPrimary : colors.onSurface;
+    return FilterChip(
+      avatar: PhosphorIcon(PhosphorIconsLight.highlighter, color: color),
+      showCheckmark: false,
+      visualDensity: .compact,
+      padding: const .symmetric(horizontal: 4),
+      labelPadding: const .symmetric(horizontal: 4),
+      label: Text('Nur Marker', style: TextStyle(color: color)),
+      tooltip: 'Radiert nur Markierungen, die Schrift bleibt',
+      selectedColor: colors.primary,
+      selected: on,
+      onSelected: (value) => context.read<SettingsCubit>().setFlags({
+        ButterflySettings.onlyMarkersFlag: value,
+      }),
+    );
+  }
 }
