@@ -63,17 +63,21 @@ class JumpBackButton extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      TextButton.icon(
-                        icon: const PhosphorIcon(
-                          PhosphorIconsLight.arrowUUpLeft,
+                      Flexible(
+                        child: TextButton.icon(
+                          icon: const PhosphorIcon(
+                            PhosphorIconsLight.arrowUUpLeft,
+                          ),
+                          label: Text(
+                            page == null
+                                ? 'Zurück zu „$other“'
+                                : 'Zurück zu Seite ${page + 1}',
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          onPressed: () => page == null
+                              ? leaveNote(context)
+                              : jumpBack(bloc),
                         ),
-                        label: Text(
-                          page == null
-                              ? 'Zurück zu „$other“'
-                              : 'Zurück zu Seite ${page + 1}',
-                        ),
-                        onPressed: () =>
-                            page == null ? leaveNote(context) : jumpBack(bloc),
                       ),
                       IconButton(
                         tooltip: 'Hier bleiben',
