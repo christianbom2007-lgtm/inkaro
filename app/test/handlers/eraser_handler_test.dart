@@ -11,6 +11,7 @@ import 'package:butterfly/models/defaults.dart';
 import 'package:butterfly/models/viewport.dart';
 import 'package:butterfly/renderers/renderer.dart';
 import 'package:butterfly_api/butterfly_api.dart';
+import 'package:dart_leap/dart_leap.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mocktail/mocktail.dart';
@@ -218,6 +219,7 @@ void main() {
     late RendererCubit renderers;
     late EraserHandler handler;
     late List<DocumentEvent> events;
+    late SettingsCubit settings;
     late int refreshes;
 
     PenElement pen(String id, {double y = 0, double width = 5}) => PenElement(
@@ -253,9 +255,8 @@ void main() {
       bloc = _MockBloc();
       final controller = _MockController();
       transform = TransformCubit(1);
-      renderers = RendererCubit(
-        SettingsCubit(await SharedPreferences.getInstance()),
-      );
+      settings = SettingsCubit(await SharedPreferences.getInstance());
+      renderers = RendererCubit(settings);
       final state = _MockState();
       when(() => state.untouchableLayers).thenReturn(const {'hidden'});
       when(() => state.currentLayer).thenReturn('');
@@ -266,6 +267,7 @@ void main() {
       refreshes = 0;
       when(() => context.getEditorController()).thenReturn(controller);
       when(() => controller.transformCubit).thenReturn(transform);
+      when(() => controller.settingsCubit).thenReturn(settings);
       when(() => controller.viewCubit).thenReturn(EditorViewCubit());
       when(() => controller.rendererCubit).thenReturn(renderers);
       when(() => context.getDocumentBloc()).thenReturn(bloc);
@@ -371,6 +373,60 @@ void main() {
       expect(events, isEmpty);
     });
 
+    PenElement marker(String id, {double y = 0}) => PenElement(
+      id: id,
+      collection: 'notes',
+      points: [PathPoint(0, y, 1), PathPoint(400, y, 1)],
+      property: const PenProperty(
+        strokeWidth: 20,
+        paint: .solid(color: SRGBColor(0x80FFEB3B)),
+      ),
+    );
+    ShapeElement line(String id, int color) => ShapeElement(
+      id: id,
+      collection: 'notes',
+      firstPosition: const Point(200, -20),
+      secondPosition: const Point(200, 20),
+      property: ShapeProperty(
+        shape: const LineShape(),
+        paint: .solid(color: SRGBColor(color)),
+      ),
+    );
+
+    test('only markers: the ink below and above stays', () async {
+      final elements = [
+        marker('marker'),
+        pen('ink'),
+        line('straight marker', 0x80FFEB3B),
+        line('straight ink', 0xFF000000),
+      ];
+      for (final mode in EraserMode.values) {
+        await settings.setFlags({ButterflySettings.onlyMarkersFlag: false});
+        use(mode);
+        show(elements);
+        events.clear();
+        Set<String> touched() => switch (events.single) {
+          final ElementsChanged e => e.elements.keys.toSet(),
+          final ElementsRemoved e => e.elements.toSet(),
+          _ => {},
+        };
+        await down(200);
+        await up(200);
+        expect(touched(), {for (final e in elements) e.id});
+
+        await settings.setFlags({ButterflySettings.onlyMarkersFlag: true});
+        use(mode);
+        events.clear();
+        await down(200);
+        await up(200);
+        expect(touched(), {'marker', 'straight marker'}, reason: '$mode');
+      }
+    });
+
+    test('a fresh app erases everything', () {
+      expect(settings.state.erasesOnlyMarkers, isFalse);
+    });
+
     test('leaving the tool ignores what is still waiting', () async {
       show([pen('a')]);
       final first = down();
@@ -382,9 +438,11 @@ void main() {
     });
 
     test('the circle is only there while a pen erases', () async {
+      final controller = _MockController();
+      when(() => controller.settingsCubit).thenReturn(settings);
       bool circle() => handler
           .createForegrounds(
-            _MockController(),
+            controller,
             DocumentDefaults.createDocument(),
             const DocumentPage(),
             const DocumentInfo(),

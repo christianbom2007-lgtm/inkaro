@@ -112,3 +112,5 @@
 - [x] Ein grauer Knopf sagt beim Antippen, was fehlt
 - [ ] Stift, Neigung und Widget auf dem echten Tablet prüfen
 - [ ] Handy-Ansicht: Leiste unten, Schnellnotiz, Foto ins Notizbuch, Karteikarten im Vollbild, Skripte als Text (in Handygröße am Rechner geprüft, noch nicht auf einem echten Handy)
+- [x] Nur Marker radieren, die Schrift bleibt: Schalter beim Radierer, ab Werk aus, gilt auch für den Stiftknopf
+- [x] Tabs für offene Hefte: antippen, schließen, weiteres Heft öffnen, Strg+Tab; auf dem Handy ausgeblendet

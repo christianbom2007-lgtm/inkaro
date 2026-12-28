@@ -46,6 +46,7 @@ Das Wichtigste in Kürze:
 - Sobald ein Stift benutzt wird, schreibt nur noch er. Der Finger scrollt, die aufliegende Hand zählt nicht.
 - Verschreiber kritzelt man einfach durch. Hält man den Stift am Ende eines Strichs kurz still, wird daraus eine gerade Linie oder eine saubere Form.
 - Zweimal auf den Radierer tippen wechselt zwischen ganzem Strich und einzelner Stelle.
+- „Nur Marker“ neben dem Radierer nimmt Markierungen weg und lässt die Schrift stehen. Ab Werk ist es aus.
 - Unten links auf der Startseite verbindet man den Abgleich und den Obsidian-Vault. Ohne Anmeldung bleiben alle Notizen auf dem Gerät.
 
 ## Was die App kann
@@ -72,6 +73,7 @@ Wer den Stift am Ende eines Strichs kurz still hält, bekommt eine gerade Linie 
 - A3-Papier mit Rand als Standard, dazu viele andere Papiere und Whiteboards ohne Rand
 - Eigene Seiten als Vorlage speichern und wiederverwenden
 - Alle Blätter eines Notizbuchs laufen durchgehend von oben nach unten
+- Mehrere Hefte offen: Tabs über dem Blatt wechseln mit einem Tipp oder Strg+Tab, jedes Heft merkt sich seine Stelle
 - Gestrichelte und gepunktete Linien, gefüllte Formen, Lineal und Geodreieck
 - Getippter Text genau auf den Linien des Papiers
 - Zum Zeichnen eine eigene Gruppe, die sonst nicht im Weg steht: Bleistift, Kreide, Pinsel und andere Spitzen, eine Pinselwerkstatt, ruhige Hand, Symmetrie und Mandala, Hilfen für die Perspektive, Flächen füllen und verwischen

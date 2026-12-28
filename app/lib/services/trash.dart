@@ -3,8 +3,10 @@ import 'dart:io';
 
 import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/services/logger.dart';
+import 'package:butterfly/services/open_tabs.dart';
 import 'package:flutter/foundation.dart';
-import 'package:lw_file_system/lw_file_system.dart' show FileSystemFile;
+import 'package:lw_file_system/lw_file_system.dart'
+    show AssetLocation, FileSystemFile;
 import 'package:notiz_sync/notiz_sync.dart';
 
 export 'package:notiz_sync/notiz_sync.dart' show TrashEntry, VersionEntry;
@@ -71,6 +73,7 @@ Future<void> trashAsset(DocumentFileSystem system, String path) async {
   if (!await store.moveToTrash(relative) && await store.exists(relative)) {
     throw FileSystemException('Papierkorb nicht erreichbar', path);
   }
+  await OpenTabs.removed(AssetLocation.local(path));
 }
 
 /// Adds the time of the last change to files of this device. The file system

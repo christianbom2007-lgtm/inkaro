@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:butterfly/models/edition.dart';
 import 'package:butterfly/services/folder_looks.dart';
+import 'package:butterfly/services/open_tabs.dart';
 import 'package:butterfly/models/dark_hours.dart';
 import 'package:butterfly/models/design.dart';
 import 'package:butterfly/models/kit.dart';
@@ -1436,6 +1437,14 @@ sealed class ButterflySettings with _$ButterflySettings, LeapSettings {
 
   /// The small bar with the page number.
   bool get showPageBar => !hasFlag('ohneSeitenleiste');
+
+  /// The open notebooks in a row above the page.
+  bool get showTabs => !hasFlag('ohneTabs');
+
+  static const onlyMarkersFlag = 'nurMarkerRadieren';
+
+  /// Every eraser, the one on the pen as well, leaves the ink alone.
+  bool get erasesOnlyMarkers => hasFlag(onlyMarkersFlag);
 }
 
 class SettingsCubit(SharedPreferences prefs)
@@ -1851,6 +1860,7 @@ class SettingsCubit(SharedPreferences prefs)
   }
 
   Future<void> removeRecentHistory(AssetLocation location) async {
+    await OpenTabs.removed(location);
     final history = state.history.toList();
     history.removeWhere(
       (element) =>
@@ -1872,6 +1882,7 @@ class SettingsCubit(SharedPreferences prefs)
       await moveOlderVersions(from.path, to.path, folder: directory);
       if (directory) await FolderLooks.moved(from.path, to.path);
     }
+    await OpenTabs.moved(from, to, directory: directory);
     var changed = false;
     final history = state.history.map((location) {
       if (location.remote != from.remote ||

@@ -19,8 +19,9 @@ Future<PagesTarget?> chooseNotebook(
   required String title,
   required List<String> paths,
 
-  /// Offered above all others, even if there is none of this name yet.
-  required String usual,
+  /// Offered above all others, even if there is none of this name yet. Without
+  /// it only what is there can be chosen.
+  String? usual,
 }) => showModalBottomSheet<PagesTarget>(
   context: context,
   isScrollControlled: true,
@@ -30,13 +31,10 @@ Future<PagesTarget?> chooseNotebook(
 );
 
 class _NotebookSheet extends StatefulWidget {
-  final String title, usual;
+  final String title;
+  final String? usual;
   final List<String> paths;
-  const _NotebookSheet({
-    required this.title,
-    required this.paths,
-    required this.usual,
-  });
+  const _NotebookSheet({required this.title, required this.paths, this.usual});
 
   @override
   State<_NotebookSheet> createState() => _NotebookSheetState();
@@ -59,6 +57,7 @@ class _NotebookSheetState extends State<_NotebookSheet> {
     // Signs that no file may have in its name.
     final fresh = typed.replaceAll(RegExp(r'[\\/:*?"<>|]'), '-');
     final isNew =
+        widget.usual != null &&
         fresh.isNotEmpty &&
         !widget.paths.any(
           (e) => notebookName(e).toLowerCase() == fresh.toLowerCase(),
@@ -85,9 +84,13 @@ class _NotebookSheetState extends State<_NotebookSheet> {
               padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
               child: TextField(
                 onChanged: (value) => setState(() => _search = value),
-                decoration: const InputDecoration(
-                  prefixIcon: PhosphorIcon(PhosphorIconsLight.magnifyingGlass),
-                  hintText: 'Suchen oder neuer Name',
+                decoration: InputDecoration(
+                  prefixIcon: const PhosphorIcon(
+                    PhosphorIconsLight.magnifyingGlass,
+                  ),
+                  hintText: widget.usual == null
+                      ? 'Suchen'
+                      : 'Suchen oder neuer Name',
                 ),
               ),
             ),
@@ -101,12 +104,12 @@ class _NotebookSheetState extends State<_NotebookSheet> {
                       title: Text('Neues Notizbuch „$fresh“'),
                       onTap: () => choose(fresh),
                     ),
-                  if (fits(widget.usual))
+                  if (widget.usual case final name? when fits(name))
                     ListTile(
                       leading: const PhosphorIcon(PhosphorIconsLight.tray),
-                      title: Text(widget.usual),
+                      title: Text(name),
                       subtitle: const Text('Sammelt alles, was schnell geht'),
-                      onTap: () => choose(widget.usual, usual),
+                      onTap: () => choose(name, usual),
                     ),
                   for (final path in found)
                     ListTile(

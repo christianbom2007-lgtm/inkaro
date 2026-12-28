@@ -136,6 +136,7 @@ class _EditToolbarState extends State<EditToolbar> {
             previous.toolbarSize != current.toolbarSize ||
             previous.toolbarRows != current.toolbarRows ||
             previous.kitData != current.kitData ||
+            previous.erasesOnlyMarkers != current.erasesOnlyMarkers ||
             previous.toolbarPosition != current.toolbarPosition,
         builder: (context, settings) {
           final shortcuts = settings.inputConfiguration.getShortcuts();
@@ -218,8 +219,31 @@ class _EditToolbarState extends State<EditToolbar> {
     });
   }
 
-  Widget _buildIcon(PhosphorIconData data, double size, [Color? color]) =>
-      PhosphorIcon(data, size: size * (6 / 16), color: color);
+  Widget _buildIcon(
+    PhosphorIconData data,
+    double size, [
+    Color? color,
+    bool onlyMarkers = false,
+  ]) {
+    final icon = PhosphorIcon(data, size: size * (6 / 16), color: color);
+    if (!onlyMarkers) return icon;
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        icon,
+        Positioned(
+          right: -size * .14,
+          bottom: -size * .1,
+          child: PhosphorIcon(
+            PhosphorIconsFill.highlighter,
+            size: size * .22,
+            color: const Color(0xFFFFC93C),
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildBody(
     DocumentLoadSuccess state,
     ToolRuntimeState currentIndex,
@@ -529,6 +553,9 @@ class _EditToolbarState extends State<EditToolbar> {
                                           tooltip = tool.mode == .stroke
                                               ? 'Radierer: nur die Stelle'
                                               : 'Radierer: ganzer Strich';
+                                          if (settings.erasesOnlyMarkers) {
+                                            tooltip += ', nur Marker';
+                                          }
                                         }
                                         final status = handler.getStatus(bloc);
                                         final theme = Theme.of(context);
@@ -614,11 +641,15 @@ class _EditToolbarState extends State<EditToolbar> {
                                                     tool.icon(filled: true),
                                                 size,
                                                 color,
+                                                tool is EraserTool &&
+                                                    settings.erasesOnlyMarkers,
                                               ),
                                               icon: _buildIcon(
                                                 handlerIcon ?? tool.icon(),
                                                 size,
                                                 color,
+                                                tool is EraserTool &&
+                                                    settings.erasesOnlyMarkers,
                                               ),
                                               onPressed: () {
                                                 if (_mouseState ==
