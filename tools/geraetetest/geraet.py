@@ -126,7 +126,9 @@ def errors(since=''):
         or 'Force finishing activity' in line and APP in line
     ]
     # The keyboard of the emulator falls over by itself now and then.
-    bad = [line for line in bad if 'putmethod.latin' not in line]
+    # So does the graphics process of Chrome, which only shows Google's page.
+    bad = [line for line in bad if 'putmethod.latin' not in line
+           and not ('CompositorGpuTh' in line and 'ileged_process' in line)]
     check(f'keine Abstürze {since}'.strip(), log and not bad)
     for line in bad[:25]:
         print('   ', line[:300])

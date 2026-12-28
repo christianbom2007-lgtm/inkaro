@@ -145,7 +145,7 @@ errors('beim Kalender')
 # Die kleinen Widgets, jedes auf einem frischen Weg durch die App.
 for name, label, sign in (
         ('MonthWidget', 'Ein Punkt an jedem Tag mit Terminen', str(time.localtime().tm_year)),
-        ('CountdownWidget', 'Wie viele Tage noch bleiben', 'Keine Klausur oder Frist'),
+        ('CountdownWidget', 'Wie viele Tage noch bleiben', 'Nichts geplant'),
         ('StartWidget', 'Notizbuch, Tagesseite und Suche', 'Notizbuch'),
         ('RecentWidget', 'Mit einem Tipp weiterschreiben', 'Zuletzt geöffnet')):
     sh(f'am force-stop {APP}')
