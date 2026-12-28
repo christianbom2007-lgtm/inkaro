@@ -310,6 +310,12 @@ class DriveSync extends Cubit<DriveState> with WidgetsBindingObserver {
   DriveRemote? pdfRemote() => _engine == null ? null : _pdfs;
   DriveRemote? _pdfs;
 
+  /// The folder with the notes, if it lies in Google Drive.
+  DriveRemote? googleRemote() => switch (_remote) {
+    final DriveRemote remote when _engine != null => remote,
+    _ => null,
+  };
+
   Future<void> _useServer(
     SyncTarget service,
     Uri folder,

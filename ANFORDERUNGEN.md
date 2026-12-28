@@ -62,6 +62,8 @@
 - [x] Stufen „Einfach“ und „Alles“, kurze Leiste, oft Benutztes zuerst, Vorschlag zum Ausblenden ungenutzter Knöpfe nach vier Wochen
 - [ ] Weitere Dienste für den Abgleich: Nextcloud, WebDAV, unter Windows ein eigener Ordner, der auch in OneDrive oder Dropbox liegen kann (eingebaut, Server noch nie mit einem echten Konto geprüft)
 - [x] Android: fester Schlüssel, damit Updates ohne Neuinstallation gehen
+- [x] Kapitel im Notizbuch: Inhaltsverzeichnis an der Seite, Marker am Blattrand, Sprung und „Zurück zu Seite …“
+- [ ] Kapitel von Claude: Claude liest die Notizbücher in Google Drive und schlägt grobe Themen als Kapitel vor, die App holt sie aus dem Dokument „Inkaro Kapitel“ (eingebaut, noch nicht mit dem echten Konto geprüft)
 
 ## Nach dem ersten Ausprobieren
 

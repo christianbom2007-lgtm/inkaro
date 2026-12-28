@@ -6,6 +6,7 @@ import 'package:butterfly/services/page_strip.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/views/navigator/areas.dart';
+import 'package:butterfly/views/navigator/chapters.dart';
 import 'package:butterfly/views/navigator/components.dart';
 import 'package:butterfly/views/navigator/files.dart';
 import 'package:butterfly/views/navigator/waypoints.dart';
@@ -21,6 +22,7 @@ import 'pages.dart';
 
 enum NavigatorPage {
   pages,
+  chapters,
   files,
   layers,
   components,
@@ -44,6 +46,7 @@ enum NavigatorPage {
     .areas => AppLocalizations.of(context).areas,
     .layers => AppLocalizations.of(context).layers,
     .pages => AppLocalizations.of(context).pages,
+    .chapters => 'Kapitel',
     .files => AppLocalizations.of(context).files,
     .components => AppLocalizations.of(context).components,
   };
@@ -53,6 +56,10 @@ enum NavigatorPage {
     .areas => filled ? PhosphorIconsFill.monitor : PhosphorIconsLight.monitor,
     .layers => filled ? PhosphorIconsFill.stack : PhosphorIconsLight.stack,
     .pages => filled ? PhosphorIconsFill.book : PhosphorIconsLight.book,
+    .chapters =>
+      filled
+          ? PhosphorIconsFill.bookmarkSimple
+          : PhosphorIconsLight.bookmarkSimple,
     .files => filled ? PhosphorIconsFill.file : PhosphorIconsLight.file,
     .components => filled ? PhosphorIconsFill.cube : PhosphorIconsLight.cube,
   };
@@ -264,6 +271,7 @@ class _DocumentNavigatorState extends State<DocumentNavigator>
           .areas => AreasView(onNavigate: onNavigate),
           .layers => LayersView(onNavigate: onNavigate),
           .pages => PagesView(onNavigate: onNavigate),
+          .chapters => ChaptersView(onNavigate: onNavigate),
           .files => const FilesNavigatorPage(),
           .components => ComponentsView(onNavigate: onNavigate),
         };

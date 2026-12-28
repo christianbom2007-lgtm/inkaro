@@ -35,7 +35,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:synchronized/synchronized.dart';
 
 import '../view_painter.dart';
+import 'chapter_flags.dart';
 import 'diagram.dart';
+import 'jump_back.dart';
 import 'mindmap.dart';
 import 'note_links.dart';
 import 'tape.dart';
