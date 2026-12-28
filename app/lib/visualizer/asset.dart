@@ -17,6 +17,7 @@ extension AssetFileTypeVisualizer on AssetFileType? {
     .rawText => AppLocalizations.of(context).text,
     .office => 'Office-Dokument',
     .code => 'Quelltext',
+    .foreignNotes => 'Goodnotes, Notability, Samsung Notes',
     null => AppLocalizations.of(context).unknownImportType,
   };
 
@@ -29,7 +30,7 @@ extension AssetFileTypeVisualizer on AssetFileType? {
     .pdf => filled ? PhosphorIconsFill.filePdf : PhosphorIconsLight.filePdf,
     .svg => filled ? PhosphorIconsFill.fileSvg : PhosphorIconsLight.fileSvg,
     .xopp => filled ? PhosphorIconsFill.notebook : PhosphorIconsLight.notebook,
-    .oneNote || AssetFileType.oneNotePackage =>
+    .oneNote || .oneNotePackage || AssetFileType.foreignNotes =>
       filled ? PhosphorIconsFill.notebook : PhosphorIconsLight.notebook,
     .page => filled ? PhosphorIconsFill.book : PhosphorIconsLight.book,
     .archive => filled ? PhosphorIconsFill.archive : PhosphorIconsLight.archive,

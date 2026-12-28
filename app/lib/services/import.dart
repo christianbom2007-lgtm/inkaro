@@ -10,7 +10,9 @@ import 'package:butterfly/api/file_system.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/cubits/transform.dart';
 import 'package:butterfly/services/convert/convert.dart';
+import 'package:butterfly/dialogs/import/foreign_notes.dart';
 import 'package:butterfly/services/convert/file_check.dart';
+import 'package:butterfly/services/convert/notes/foreign_notes.dart';
 import 'package:butterfly/services/convert/picture.dart';
 import 'package:butterfly/services/asset.dart';
 import 'package:butterfly/helpers/svg.dart';
@@ -572,6 +574,13 @@ class ImportService(
         missing: missing,
       );
     }
+    if (fileType == AssetFileType.foreignNotes) {
+      return importForeignNotes(
+        bytes,
+        document ?? bloc?.state.data ?? DocumentDefaults.createDocument(),
+        ownNotebook: true,
+      );
+    }
     return _import(
       fileType,
       bytes,
@@ -671,6 +680,7 @@ class ImportService(
         advanced: advanced,
         name: name,
       ),
+      .foreignNotes => importForeignNotes(bytes, realDocument, name: name),
       .archive => importArchive(
         bytes,
         fileSystem: fileSystem,
@@ -1617,25 +1627,9 @@ class ImportService(
           ? selectedElements
           : fitOntoSheet(selectedElements, sheet);
       if (sheet != null) createAreas = false;
-      var notebook = document;
-      if (ownNotebook && documentPages.isNotEmpty) {
-        // The notebook begins with the PDF, not with an empty sheet.
-        for (final page in document.getPages(true)) {
-          if (document.getPage(page)?.content.isEmpty ?? false) {
-            notebook = notebook.removePage(page);
-          }
-        }
-        // It may come from a dark sheet with white pens.
-        if (notebook.getInfo() case final info?) {
-          notebook = notebook.setInfo(
-            info.copyWith(
-              tools: [
-                for (final tool in info.tools) inkedFor(tool, dark: invert),
-              ],
-            ),
-          );
-        }
-      }
+      final notebook = ownNotebook && documentPages.isNotEmpty
+          ? _beginAnew(document, dark: invert)
+          : document;
       return ImportResult(
         service: this,
         document: notebook,
@@ -1664,6 +1658,82 @@ class ImportService(
       dialog?.close();
       await thumbnails?.dispose();
       await pdfDocument?.dispose();
+    }
+    return null;
+  }
+
+  /// The notebook begins with what is imported, not with an empty sheet.
+  static NoteData _beginAnew(NoteData document, {required bool dark}) {
+    var notebook = document;
+    for (final page in document.getPages(true)) {
+      if (document.getPage(page)?.content.isEmpty ?? false) {
+        notebook = notebook.removePage(page);
+      }
+    }
+    // It may come from a dark sheet with white pens.
+    if (notebook.getInfo() case final info?) {
+      notebook = notebook.setInfo(
+        info.copyWith(
+          tools: [for (final tool in info.tools) inkedFor(tool, dark: dark)],
+        ),
+      );
+    }
+    return notebook;
+  }
+
+  /// A notebook of Goodnotes, Notability or Samsung Notes, with strokes that
+  /// stay strokes.
+  @useResult
+  Future<ImportResult?> importForeignNotes(
+    Uint8List bytes,
+    NoteData document, {
+    String? name,
+    // It becomes a notebook of its own.
+    bool ownNotebook = false,
+  }) async {
+    if (!context.mounted) return null;
+    LoadingDialogHandler? dialog = showLoadingDialog(context);
+    final localizations = AppLocalizations.of(context);
+    try {
+      final (:pages, :assets, :missing) = await convertForeignNotes(
+        bytes,
+        onProgress: (progress) => dialog?.setProgress(progress),
+      );
+      dialog?.close();
+      dialog = null;
+      if (missing.isNotEmpty && context.mounted) {
+        await openDialog<void>(
+          context: context,
+          builder: (context) => ForeignNotesDialog(missing: missing),
+        );
+      }
+      final prefix = ownNotebook ? '' : name?.trim() ?? '';
+      return ImportResult(
+        service: this,
+        document: ownNotebook
+            ? _beginAnew(document, dark: isDarkPaper(pages.first.backgrounds))
+            : document,
+        assets: assets,
+        pages: [
+          for (final (i, page) in pages.indexed)
+            if (prefix.isEmpty
+                    ? localizations.pageIndex(i + 1)
+                    : '$prefix ${i + 1}'
+                case final title)
+              (
+                title,
+                page.copyWith(
+                  areas: [for (final e in page.areas) e.copyWith(name: title)],
+                ),
+              ),
+        ],
+      );
+    } catch (e, stackTrace) {
+      dialog?.close();
+      dialog = null;
+      await _showImportError(e, stackTrace);
+    } finally {
+      dialog?.close();
     }
     return null;
   }

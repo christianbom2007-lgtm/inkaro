@@ -57,6 +57,7 @@ Das Wichtigste in Kürze:
 - PDFs beschreiben, Ausschnitte und Text daraus kopieren, auf Wunsch dunkel lesen
 - Jede PDF-Seite wird ein eigenes Blatt, auf Wunsch mit karierter, linierter oder leerer Notizspalte daneben; die Spalte lässt sich später ändern
 - Word, PowerPoint, Excel, OpenDocument, RTF und CSV werden beim Import auf dem Gerät in PDF umgewandelt
+- Hefte aus Goodnotes, Notability und Samsung Notes öffnen und mit denselben Strichen weiterschreiben; was nicht mitkommt, sagt die App
 - Quelltext mit Zeilennummern und Farben, Jupyter-Notizbücher mit ihren gespeicherten Ergebnissen
 - Marker, der unter der Schrift liegt, auch auf dunklen PDFs
 - Suche mit Strg+F: findet Wörter auch im Text der eingefügten PDFs, in Mindmaps, ER-Modellen und Quelltext und springt an die Stelle

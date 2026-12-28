@@ -198,6 +198,7 @@ Future<void> showImportAssetWizard(
         AssetFileType.textNote,
         AssetFileType.oneNote,
         AssetFileType.oneNotePackage,
+        AssetFileType.foreignNotes,
       ]);
     case .markdown:
       return importWithDialog([AssetFileType.markdown]);

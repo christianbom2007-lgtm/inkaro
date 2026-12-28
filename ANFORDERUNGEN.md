@@ -43,6 +43,7 @@
 - [x] Lange PDFs: jede Seite ein Blatt, Notizspalte in vier Breiten, oder alle Seiten auf ein Blatt
 - [x] Import-Knopf direkt im offenen Notizbuch
 - [x] Word, PowerPoint, Excel, OpenDocument, RTF, CSV, Quelltext, Jupyter und TIFF importieren
+- [x] Hefte aus Goodnotes, Notability und Samsung Notes übernehmen, Striche bleiben Striche (Notability und Samsung Notes nur an kleinen oder nachgebauten Dateien geprüft)
 - [x] Jede fremde Datei vor dem Öffnen prüfen: Inhalt, Größe, Entpackung, Pfade
 - [ ] Code in einer abgeschotteten Umgebung ausführen (Idee)
 - [x] Voreingestellte Stiftdicken
