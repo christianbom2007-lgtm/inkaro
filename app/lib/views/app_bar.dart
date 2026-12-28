@@ -239,6 +239,7 @@ class PadAppBar extends StatelessWidget implements PreferredSizeWidget {
         final isMobile = MediaQuery.sizeOf(context).width < 760;
         return _AppBarTitle(
           isMobile: isMobile,
+          camera: isMobile && isPhone(context) && constraints.maxWidth >= 210,
           searchController: searchController,
           floatingExtent: floatingExtent,
           showTools: showTools,
@@ -268,12 +269,17 @@ class _AppBarTitle extends StatefulWidget {
     required this.viewportKey,
     this.padding,
     required this.isMobile,
+    this.camera = false,
     required this.searchController,
     this.floatingExtent,
     this.showTools = true,
   });
 
   final bool isMobile;
+
+  /// Whether there is room for a camera, which is what a phone is taken out
+  /// for.
+  final bool camera;
 
   @override
   State<_AppBarTitle> createState() => _AppBarTitleState();
@@ -749,9 +755,7 @@ class _AppBarTitleState extends State<_AppBarTitle> {
                 },
               ),
             ),
-          // The camera is what a phone is taken out for.
-          if (widget.isMobile &&
-              isPhone(context) &&
+          if (widget.camera &&
               !state.absolute &&
               currentIndex.embedding == null)
             IconButton(

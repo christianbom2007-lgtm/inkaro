@@ -119,6 +119,14 @@ Mindmaps, ER-Modelle und Tabellen lassen sich mit der Schrift zusammen verschieb
 - Gewohnheiten zum Abhaken und ein Tagebuch, beides auf Wunsch auf der Tagesseite
 - Landkarte aller Notizen und ihrer Verknüpfungen
 
+### Am Handy
+
+- Eigene Startseite mit Leiste unten: Heute, Notizen, Lernen und mit einem Tipp etwas Neues
+- Schnellnotiz tippen, sie landet auf einem Blatt im Notizbuch „Schnellnotizen“ oder in einem anderen
+- Foto direkt in ein Notizbuch, begradigt wie beim Scannen
+- Fällige Karteikarten aus allen Notizbüchern im Vollbild, mit dem Daumen gewischt
+- Skripte und Getipptes als fließender Text in lesbarer Größe
+
 ### Sicher und überall
 
 ![Tablet und Computer zeigen dieselbe Seite](docs/bilder/clip-abgleich.webp)
