@@ -394,7 +394,9 @@ void main() {
             .extra;
       });
       final today = dayNumber(DateTime.now());
-      expect(storedCards(extra!)['sinus'], {'n': 1, 'd': today + 1});
+      final learned = storedCards(extra!)['sinus']!;
+      expect((learned['n'], learned['d']), (1, today + 2));
+      expect(learned['k'], isNotNull);
       expect(storedCards(extra)['log'], {'n': 0, 'd': today});
       expect(tester.takeException(), isNull);
     });

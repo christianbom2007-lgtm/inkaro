@@ -83,7 +83,8 @@ Wer den Stift am Ende eines Strichs kurz still hält, bekommt eine gerade Linie 
 ![Geodreieck und wissenschaftlicher Taschenrechner](docs/bilder/clip-geodreieck.webp)
 
 - Taschenrechner über dem Blatt: Brüche, Wurzeln und Hochzahlen stehen da wie im Schulbuch, das Ergebnis zuerst genau und auf Wunsch als Dezimalzahl
-- Karteikarten aus Klebeband und aus allem, was sich auswählen lässt, mit Wiederholung nach Abstand und den fälligen Karten auf der Tagesseite
+- Karteikarten aus Klebeband und aus allem, was sich auswählen lässt, mit Wiederholung nach Abstand und den fälligen Karten auf der Tagesseite. Die Abstände richten sich nach jeder Karte und danach, wie schnell man ein Heft vergisst (FSRS)
+- Karteikarten als Stapel für Anki und AnkiDroid ausgeben, mit Bildern und Lernstand
 - Funktionen eintippen und als Schaubild auf das Blatt legen, mit Nullstellen und Extrempunkten
 - Kleine Programme in Python oder JavaScript schreiben, ausführen und mit ihrer Ausgabe auf das Blatt legen. Sie laufen in einem eigenen, abgeschotteten Interpreter ohne Zugriff auf Dateien und Internet, und nur auf Knopfdruck
 - Begriffe einmal erklären und von jeder Stelle aus nachschlagen

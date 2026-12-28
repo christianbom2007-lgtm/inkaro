@@ -54,21 +54,85 @@ NoteData _note(List<List<PadElement>> pages) {
 void main() {
   test('die Abstände wachsen und fallen beim Vergessen zurück', () {
     var progress = const Progress();
-    final pauses = <int>[];
-    for (var i = 0, day = 100; i < 8; i++) {
+    var day = 100, last = 0;
+    for (var i = 0; i < 5; i++) {
       progress = progress.next(Known.yes, day);
-      pauses.add(progress.due - day);
+      expect(progress.due - day, greaterThan(last));
+      last = progress.due - day;
       day = progress.due;
     }
-    expect(pauses, [1, 3, 7, 16, 35, 80, 180, 180]);
-    expect(const Progress(2, 5).next(Known.easy, 100).due, 116);
-    expect(progress.next(Known.no, 100).step, 0);
-    expect(progress.next(Known.no, 100).due, 100);
+    // The first answer has nothing before it to compare with.
+    expect(progress.answers.length, 4);
+    final after = progress.next(Known.no, day);
+    expect((after.step, after.due), (0, day));
+    // Once more on the same evening: back tomorrow or a little later, not
+    // after the long pause from before.
+    final again = after.next(Known.yes, day);
+    expect(again.due - day, inInclusiveRange(1, 10));
+    expect(again.answers.length, after.answers.length);
     // The clock change must not swallow a day.
     expect(
       dayNumber(DateTime(2026, 3, 30)) - dayNumber(DateTime(2026, 3, 28, 23)),
       2,
     );
+  });
+
+  test('der alte Lernstand bleibt erhalten', () async {
+    Future<Progress> read(Map<String, dynamic> entry) async {
+      final (cards, stored) = await findCards(
+        _note([
+          [_tape('a', 300)],
+        ]),
+        {
+          flashcardsKey: {'a': entry},
+        },
+        50,
+      );
+      expect(stored['a'], entry);
+      return cards.single.progress;
+    }
+
+    // Known four times in a row, asked again after 16 days.
+    final old = await read({'n': 4, 'd': 60});
+    expect((old.step, old.due, old.last), (4, 60, 44));
+    expect(old.memory!.stability, 16);
+    expect(old.next(Known.yes, 60).due - 60, greaterThan(16));
+    // Never known: as new.
+    expect((await read({'n': 0, 'd': 50})).memory, isNull);
+
+    // What is written is read again.
+    final now = old.next(Known.yes, 60);
+    final entry = now.toEntry();
+    final back = await read(entry);
+    expect(back.toEntry(), entry);
+    expect(back.answers.single.days, 16);
+    expect(back.next(Known.yes, 200).due, now.next(Known.yes, 200).due);
+    // An older version on another device went on from there.
+    final elsewhere = await read({...entry, 'n': 6, 'd': 180});
+    expect((elsewhere.due, elsewhere.memory!.stability), (180, 80));
+    for (final junk in [
+      {
+        'n': 2,
+        'd': 9,
+        'k': [0, 'x', null, 9],
+        'v': 'x',
+      },
+      {
+        'n': 2,
+        'd': 9,
+        'k': [-3, 5, 1, 9],
+        'v': [
+          3,
+          [1, 9, 1, 1],
+          [1, 3, 0, 1],
+          [1, 3, 1, 0],
+        ],
+      },
+    ]) {
+      final progress = await read(junk);
+      expect(progress.memory!.stability, 3);
+      expect(progress.answers, isEmpty);
+    }
   });
 
   test('findet Klebeband und eigene Karten in Lesereihenfolge', () async {
@@ -264,24 +328,30 @@ void main() {
     await shot('karte_2');
     await tester.tap(find.text('Gewusst'));
     await tester.pump();
-    expect(changes['eigen'], {'n': 1, 'd': 2});
+    expect(changes['eigen'], {
+      'n': 1,
+      'd': 3,
+      'k': [2.307, 2.118, 1, 3],
+    });
     await shot('karte_3');
     await tester.tap(find.text('Antwort zeigen'));
     await tester.pump();
     await shot('karte_4');
     await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
     await tester.pump(const Duration(seconds: 1));
-    expect(changes['a'], {'n': 0, 'd': 1});
+    expect(changes['a'], containsPair('d', 1));
     // It comes back in the same round.
     for (final id in ['b', 'a']) {
       await tester.sendKeyEvent(LogicalKeyboardKey.space);
       await tester.pump(const Duration(seconds: 1));
       await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
       await tester.pump(const Duration(seconds: 1));
-      expect(changes[id], {'n': 2, 'd': 4});
+      expect(changes[id]!['n'], 1);
     }
+    // One was forgotten before, the other was easy right away.
+    expect(changes['a']!['d'], lessThan(changes['b']!['d'] as int));
     expect(find.text('Fertig für heute'), findsOneWidget);
-    expect(find.textContaining('morgen'), findsOneWidget);
+    expect(find.textContaining('kommt in 2 Tagen'), findsOneWidget);
     await shot('karte_5');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(minutes: 1));
