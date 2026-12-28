@@ -136,6 +136,7 @@ Mindmaps, ER-Modelle und Tabellen lassen sich mit der Schrift zusammen verschieb
 
 - Laufender Abgleich mit Google Drive, Nextcloud, WebDAV oder einem Ordner. Ändern sich zwei Geräte gleichzeitig, bleiben beide Fassungen erhalten
 - Ältere Fassungen ansehen, zurückholen und Seite für Seite mit dem jetzigen Stand vergleichen, Papierkorb für Gelöschtes
+- Kapitel im Notizbuch mit Inhaltsverzeichnis an der Seite. Nach jedem Sprung führt ein Knopf zurück. Auf Wunsch schlägt Claude die Kapitel vor
 - Notizbücher zusätzlich als lesbare PDFs in Google Drive und im Obsidian-Vault
 - Seiten oder ganze Notizbücher als PDF oder Bild ausgeben, mit wählbarer Dateigröße
 - Abgabe als PDF: gewählte Seiten mit Name, Matrikelnummer, Fach und Seitenzahl im Kopf, Dateiname nach eigenem Muster, dunkle Blätter auf Wunsch weiß

@@ -4,6 +4,7 @@ import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/services/page_strip.dart';
 import 'package:butterfly/views/app_bar.dart';
+import 'package:butterfly/views/navigator/view.dart';
 import 'package:butterfly/widgets/bars.dart';
 import 'package:butterfly/widgets/look.dart';
 import 'package:butterfly_api/butterfly_api.dart';
@@ -71,6 +72,16 @@ class PageBar extends StatelessWidget {
       bloc.add(PageChanged(pages[target]));
     }
 
+    void toggle(NavigatorPage page) {
+      final view = context.read<EditorViewCubit>();
+      final open =
+          view.state.navigatorEnabled && view.state.navigatorPage == page;
+      final aside =
+          MediaQuery.sizeOf(context).width >= LeapBreakpoints.expanded;
+      view.setNavigator(page: page, enabled: aside && !open);
+      if (!aside) showNavigatorPanel(context);
+    }
+
     return Align(
       alignment: Alignment.bottomLeft,
       child: SafeArea(
@@ -88,52 +99,49 @@ class PageBar extends StatelessWidget {
             shape: const StadiumBorder(),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  IconButton(
-                    tooltip: 'Eine Seite zurück',
-                    icon: const PhosphorIcon(PhosphorIconsLight.caretUp),
-                    onPressed: index > 0 ? () => go(index - 1) : null,
-                  ),
-                  Tooltip(
-                    message: 'Alle Seiten zeigen',
-                    child: TextButton(
-                      onPressed: () {
-                        final view = context.read<EditorViewCubit>();
-                        final open =
-                            view.state.navigatorEnabled &&
-                            view.state.navigatorPage == .pages;
-                        final aside =
-                            MediaQuery.sizeOf(context).width >=
-                            LeapBreakpoints.expanded;
-                        view.setNavigator(
-                          page: .pages,
-                          enabled: aside && !open,
-                        );
-                        if (!aside) showNavigatorPanel(context);
-                      },
-                      child: Text('${index + 1} / ${pages.length}'),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: 'Eine Seite zurück',
+                      icon: const PhosphorIcon(PhosphorIconsLight.caretUp),
+                      onPressed: index > 0 ? () => go(index - 1) : null,
                     ),
-                  ),
-                  IconButton(
-                    tooltip: 'Eine Seite weiter',
-                    icon: const PhosphorIcon(PhosphorIconsLight.caretDown),
-                    onPressed: index < pages.length - 1
-                        ? () => go(index + 1)
-                        : null,
-                  ),
-                  GestureDetector(
-                    onSecondaryTap: () => showPageTemplates(context),
-                    child: IconButton(
-                      tooltip: 'Neue Seite dahinter',
-                      icon: const PhosphorIcon(PhosphorIconsLight.filePlus),
-                      onPressed: () =>
-                          addSheet(context, index: indexBehind(state)),
-                      onLongPress: () => showPageTemplates(context),
+                    Tooltip(
+                      message: 'Alle Seiten zeigen',
+                      child: TextButton(
+                        onPressed: () => toggle(.pages),
+                        child: Text('${index + 1} / ${pages.length}'),
+                      ),
                     ),
-                  ),
-                ],
+                    IconButton(
+                      tooltip: 'Eine Seite weiter',
+                      icon: const PhosphorIcon(PhosphorIconsLight.caretDown),
+                      onPressed: index < pages.length - 1
+                          ? () => go(index + 1)
+                          : null,
+                    ),
+                    IconButton(
+                      tooltip: 'Kapitel',
+                      icon: const PhosphorIcon(
+                        PhosphorIconsLight.bookmarkSimple,
+                      ),
+                      onPressed: () => toggle(.chapters),
+                    ),
+                    GestureDetector(
+                      onSecondaryTap: () => showPageTemplates(context),
+                      child: IconButton(
+                        tooltip: 'Neue Seite dahinter',
+                        icon: const PhosphorIcon(PhosphorIconsLight.filePlus),
+                        onPressed: () =>
+                            addSheet(context, index: indexBehind(state)),
+                        onLongPress: () => showPageTemplates(context),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
