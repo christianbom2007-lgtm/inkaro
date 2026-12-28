@@ -4911,7 +4911,7 @@ void main() {
     ]) {
       await tester.tap(find.byTooltip('Menü der Notiz'));
       await tester.pumpAndSettle();
-      // The menu is taller than the test window, so scroll to the entry first.
+      // On a phone the menu is longer than the screen.
       await tester.ensureVisible(find.text('Ansicht'));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Ansicht'));
