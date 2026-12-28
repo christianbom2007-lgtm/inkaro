@@ -109,6 +109,7 @@
 - [ ] Kalender-Widget für Android (eingebaut, noch nie auf einem echten Tablet geprüft)
 - [x] Alle Effekte mit einem Schalter abschaltbar
 - [x] Tutorial mit gezeichneten Vorführungen
+- [ ] KI-Hilfe: Prompt kopieren, Antwort einfügen, Vorschau, daraus Markierungen, Lernzettel und Karteikarten (eingebaut, noch nicht mit der Antwort einer echten KI geprüft)
 - [x] ER-Modelle mit Symbolen und Verbindungen
 - [x] Papier wechseln, ohne dass etwas Geschriebenes verloren geht
 - [x] Ein grauer Knopf sagt beim Antippen, was fehlt
