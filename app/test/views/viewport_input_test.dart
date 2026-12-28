@@ -98,6 +98,7 @@ void main() {
     when(() => controller.isEditingText).thenReturn(false);
     when(() => settings.stream).thenAnswer((_) => const Stream.empty());
     when(() => bloc.isClosed).thenReturn(false);
+    when(() => bloc.transformCubit).thenReturn(transform);
     when(() => bloc.delayedBake(testTransform: true)).thenAnswer((_) async {});
     when(() => bloc.state).thenReturn(loaded);
     when(() => bloc.stream).thenAnswer((_) => const Stream.empty());

@@ -445,13 +445,16 @@ class DocumentBloc extends HistoryBloc<DocumentEvent, DocumentState> {
         first ??= (page, pageName);
       }
       if (first != null) (page, pageName) = first;
-      final camera = page == null
+      final strip = page == null
           ? null
-          : (transformCubit.strip
-                  ?..keepCurrent()
-                  ..leaveCurrent())
-                ?.cameraFor(page);
-      _saveState(
+          : (transformCubit.strip?..keepCurrent());
+      final camera = page == null ? null : strip?.cameraFor(page);
+      final ids = data.getPages(true);
+      final follows =
+          page != null &&
+          ids.indexOf(pageName!) == ids.indexOf(current.pageName) + 1;
+      final way = follows ? strip?.moveOnTo(page) : null;
+      final saved = _saveState(
         emit,
         state: current.copyWith(
           data: data,
@@ -463,6 +466,8 @@ class DocumentBloc extends HistoryBloc<DocumentEvent, DocumentState> {
         cameraPosition: camera?.position.toPoint(),
         cameraZoom: camera?.size,
       );
+      if (way != null) transformCubit.moveTo(way);
+      await saved;
     });
     on<PageChanged>((event, emit) async {
       final current = state;
@@ -508,10 +513,10 @@ class DocumentBloc extends HistoryBloc<DocumentEvent, DocumentState> {
       final shift = strip?.shiftTo(event.pageName, page);
       if (shift == null) {
         final pages = current.data.getPages(true);
-        strip?.leaveCurrent(
-          forward:
-              pages.indexOf(event.pageName) > pages.indexOf(current.pageName),
-        );
+        final way =
+            pages.indexOf(event.pageName) - pages.indexOf(current.pageName);
+        // One page turns. Far away there is nothing to turn to.
+        if (way.abs() == 1) strip?.leaveCurrent(forward: way > 0);
       }
       final camera = shift == null && event.position == null
           ? strip?.cameraFor(page)

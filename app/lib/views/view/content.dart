@@ -200,6 +200,7 @@ class _LoadedViewport extends StatelessWidget {
             ),
         ],
         PageBar(state: state),
+        if (state case final DocumentLoadSuccess state) PageJump(state: state),
       ],
     );
   }

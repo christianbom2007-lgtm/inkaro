@@ -5,6 +5,9 @@ import 'dart:io';
 import 'package:butterfly/services/google_auth.dart';
 import 'package:butterfly/services/logger.dart';
 import 'package:butterfly/services/trash.dart';
+import 'package:butterfly_api/butterfly_api.dart';
+import 'package:crypto/crypto.dart' show md5;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -48,6 +51,27 @@ class DriveState {
     this.message,
     this.needsConfirmation = false,
   });
+}
+
+/// What a look into the backup found.
+class BackupCheck {
+  /// Notes on this device, and how many of them are just the same out there.
+  final int notes, safe;
+
+  /// Notes that are missing or older on the other side.
+  final List<String> missing;
+
+  /// Notes that were fetched on trial, and those that did not open.
+  final List<String> tried, broken;
+  const BackupCheck({
+    required this.notes,
+    required this.safe,
+    this.missing = const [],
+    this.tried = const [],
+    this.broken = const [],
+  });
+
+  bool get isGood => missing.isEmpty && broken.isEmpty;
 }
 
 /// Where the sign-in is kept: the key store of Windows or Android.
@@ -255,6 +279,7 @@ class DriveSync extends Cubit<DriveState> with WidgetsBindingObserver {
     _timer?.cancel();
     _account = null;
     _engine = null;
+    _remote = null;
     await _forgetPlace();
     await secrets.write('token', null);
     await secrets.write('email', null);
@@ -323,6 +348,7 @@ class DriveSync extends Cubit<DriveState> with WidgetsBindingObserver {
     // Two engines must never work on the notes at the same time.
     _engine = null;
     await _running;
+    _remote = remote;
     final store = await openStore();
     if (service != SyncTarget.google) _pdfs = null;
     _service = service;
@@ -374,6 +400,71 @@ class DriveSync extends Cubit<DriveState> with WidgetsBindingObserver {
   /// The button "sync now".
   Future<void> syncNow({bool allowMassDeletion = false}) =>
       _run(true, allowMassDeletion: allowMassDeletion);
+
+  RemoteStore? _remote;
+
+  /// Looks whether every note is really on the other side, and fetches a few to
+  /// open them. Changes nothing. Null if nobody is signed in.
+  Future<BackupCheck?> checkBackup({int samples = 3}) async {
+    // First everything that still waits.
+    await _running;
+    await syncNow();
+    await _running;
+    final remote = _remote;
+    if (remote == null || _engine == null || _busy) return null;
+    final check = Completer<void>();
+    _busy = true;
+    _running = check.future;
+    _timer?.cancel();
+    try {
+      final store = await openStore();
+      final here = {
+        for (final MapEntry(:key, :value) in (await store.list()).files.entries)
+          // An open note is written to every few seconds.
+          if (!isOpen(key)) key: value,
+      };
+      final there = {
+        for (final file in (await remote.list()).files) file.path: file,
+      };
+      final missing = [
+        for (final MapEntry(:key, :value) in here.entries)
+          if (there[key]?.md5 != value) key,
+      ];
+      final notes = [
+        for (final path in here.keys)
+          if (path.toLowerCase().endsWith('.bfly') && !missing.contains(path))
+            path,
+      ]..shuffle();
+      final tried = <String>[], broken = <String>[];
+      for (final path in notes.take(samples)) {
+        final bytes = await remote.download(there[path]!.id);
+        final whole = '${md5.convert(bytes)}' == here[path];
+        tried.add(path);
+        if (!whole || !await compute(_opens, bytes)) broken.add(path);
+      }
+      return BackupCheck(
+        notes: here.length,
+        safe: here.length - missing.length,
+        missing: missing,
+        tried: tried,
+        broken: broken,
+      );
+    } finally {
+      _busy = false;
+      check.complete();
+      // The look may have swallowed the news of another device.
+      unawaited(syncNow());
+    }
+  }
+
+  static bool _opens(Uint8List bytes) {
+    try {
+      final file = NoteFile(bytes);
+      return file.isEncrypted() || (file.load()?.isValid ?? false);
+    } catch (_) {
+      return false;
+    }
+  }
 
   Future<void> _run(
     bool full, {

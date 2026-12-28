@@ -81,6 +81,10 @@ class TimeGrid extends StatefulWidget {
   final ValueChanged<DateTime> onCreate, onDay;
   final void Function(Object what, DateTime start) onDrop;
   final void Function(CalendarEvent event, int minutes) onResize;
+
+  /// Where the hours are scrolled to. Weeks side by side share it, so that nine
+  /// o'clock stays at the same height while they pass.
+  final ValueNotifier<double?>? hours;
   const TimeGrid({
     super.key,
     required this.days,
@@ -92,6 +96,7 @@ class TimeGrid extends StatefulWidget {
     required this.onDay,
     required this.onDrop,
     required this.onResize,
+    this.hours,
   });
 
   @override
@@ -106,8 +111,33 @@ class _TimeGridState extends State<TimeGrid> {
   ({DateTime start, int minutes})? _ghost;
   (String id, int minutes)? _resizing;
 
+  bool _following = false;
+
+  void _follow() {
+    final to = widget.hours?.value;
+    if (to == null || _scroll?.hasClients != true) return;
+    final position = _scroll!.position;
+    if (!position.hasContentDimensions) return;
+    final target = to.clamp(0.0, position.maxScrollExtent);
+    if (target == position.pixels) return;
+    _following = true;
+    _scroll!.jumpTo(target);
+    _following = false;
+  }
+
+  void _lead() {
+    if (!_following) widget.hours?.value = _scroll!.offset;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    widget.hours?.addListener(_follow);
+  }
+
   @override
   void dispose() {
+    widget.hours?.removeListener(_follow);
     _pull?.cancel();
     _scroll?.dispose();
     super.dispose();
@@ -231,7 +261,9 @@ class _TimeGridState extends State<TimeGrid> {
     final scaler = MediaQuery.textScalerOf(context);
     final gutter = scaler.scale(52);
     final hour = _hour = max(52.0, scaler.scale(52));
-    _scroll ??= ScrollController(initialScrollOffset: _firstHour() * hour);
+    _scroll ??= ScrollController(
+      initialScrollOffset: widget.hours?.value ?? _firstHour() * hour,
+    )..addListener(_lead);
     final today = dayOf(widget.now);
     final quiet = texts.bodySmall?.copyWith(color: colors.onSurfaceVariant);
     final whole = [

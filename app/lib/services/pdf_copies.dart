@@ -6,6 +6,7 @@ import 'dart:typed_data';
 import 'package:butterfly/services/drive_sync.dart';
 import 'package:butterfly/services/logger.dart';
 import 'package:butterfly/services/note_export.dart';
+import 'package:butterfly/services/readable_text.dart';
 import 'package:butterfly/services/trash.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:crypto/crypto.dart';
@@ -37,8 +38,11 @@ class PdfCopiesState {
   );
 }
 
-/// Puts a PDF of every notebook into the folder "Inkaro PDF" in Google Drive,
-/// so that it can be read everywhere, also without this app.
+/// Puts a PDF and a text of every notebook into the folder "Inkaro PDF" in
+/// Google Drive, so that people and programs can read it without this app.
+///
+/// On unless somebody turned it off. The files belong to the account alone,
+/// nothing here ever shares them.
 class PdfCopies extends Cubit<PdfCopiesState> {
   static const _key = 'drive_pdfs';
 
@@ -54,11 +58,15 @@ class PdfCopies extends Cubit<PdfCopiesState> {
   )?
   draw;
 
+  /// What the note says. Null if it is encrypted.
+  final Future<String?> Function(Uint8List note, String title)? describe;
+
   PdfCopies(
     this.drive, {
     this.interval = const Duration(minutes: 2),
     this.openStore = openNoteStore,
     this.draw,
+    this.describe,
   }) : super(const PdfCopiesState());
 
   Timer? _timer;
@@ -66,7 +74,7 @@ class PdfCopies extends Cubit<PdfCopiesState> {
 
   Future<void> start() async {
     final prefs = await SharedPreferences.getInstance();
-    if (isClosed || prefs.getBool(_key) != true) return;
+    if (isClosed || prefs.getBool(_key) == false) return;
     emit(const PdfCopiesState(on: true));
     // The notes themselves come first.
     _schedule(const Duration(seconds: 30));
@@ -120,17 +128,21 @@ class PdfCopies extends Cubit<PdfCopiesState> {
       final known = _drawn(store);
       final ready = await _readList(known);
       // The same content again does not have to be asked about.
-      final look = '${drive.state.email}\n${jsonEncode(notes)}';
+      final look = 'pdf,md\n${drive.state.email}\n${jsonEncode(notes)}';
       if (ready == look) return;
       var complete = true;
-      await DriveCopies(remote).update(
+      await DriveCopies(remote, extensions: const ['pdf', 'md']).update(
         notes,
-        (path) async {
+        (path, extension) async {
           if (!isClosed) emit(state.copyWith(running: true));
           final bytes = DriveSync.isOpen(path) ? null : await store.read(path);
           if (bytes == null || !state.on) {
             complete = false;
             return null;
+          }
+          if (extension == 'md') {
+            final text = await (describe ?? _describe)(bytes, _titleOf(path));
+            return text == null ? Uint8List(0) : utf8.encode(text);
           }
           final target = File(
             '${folder.path}/${sha1.convert(utf8.encode(path))}.pdf',
@@ -189,6 +201,19 @@ class PdfCopies extends Cubit<PdfCopiesState> {
     if (note == null) return false;
     await renderPdf(note, target, between: between);
     return true;
+  }
+
+  static String _titleOf(String path) => path
+      .split('/')
+      .last
+      .replaceFirst(RegExp(r'\.bfly$', caseSensitive: false), '');
+
+  Future<String?> _describe(Uint8List bytes, String title) async {
+    final file = NoteFile(bytes);
+    final note = file.isEncrypted() ? null : file.load();
+    return note == null
+        ? null
+        : notebookMarkdown(note, title, between: _giveWay);
   }
 
   /// Whoever starts to write meanwhile should not notice.

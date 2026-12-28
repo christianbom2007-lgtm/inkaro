@@ -13,6 +13,7 @@ import 'package:butterfly/models/paper.dart';
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/services/logger.dart';
 import 'package:butterfly/services/note_export.dart';
+import 'package:butterfly/services/page_previews.dart';
 import 'package:butterfly/services/page_effects.dart';
 import 'package:butterfly/helpers/rect.dart';
 import 'package:butterfly/renderers/renderer.dart';
@@ -154,11 +155,23 @@ class _Sheet {
 /// a neighbour, or the pen touches it, that page becomes the current one, at
 /// exactly the place where its picture was.
 class PageStrip extends ChangeNotifier {
-  static const gap = 32.0, _reach = 3;
+  static const gap = 32.0, _reach = 8;
 
   final DocumentBloc bloc;
   final EditorController controller;
   final _sheets = <String, _Sheet>{};
+  final _previews = PagePreviews();
+
+  /// An empty sheet like the current one, for pages without a picture yet.
+  ({List<Background> of, Size size, ui.Image image})? _paper;
+
+  /// Where the view went last, 1 is down.
+  int _direction = 1;
+  double _lastY = 0;
+  DateTime _lastMove = DateTime(0);
+
+  /// The notebook whose pages all have a picture on the device.
+  NoteData? _prepared;
 
   DocumentLoadSuccess? _state;
   List<String> _ids = const [];
@@ -218,6 +231,7 @@ class PageStrip extends ChangeNotifier {
     }
     final old = _state;
     _state = state;
+    _previews.use(state.data, state.info);
     if (old != null && old.pageName != state.pageName) {
       _arriving = true;
       effects?.changedPage();
@@ -243,15 +257,14 @@ class PageStrip extends ChangeNotifier {
     }
     final places = <int, Rect>{};
     var bottom = current.bottom, top = current.top;
-    Size sizeOf(int i) => _sheets[_ids[i]]?.rect?.size ?? current.size;
     for (var i = _index + 1; i < _ids.length && i <= _index + _reach; i++) {
-      final size = sizeOf(i);
+      final size = sizeOf(i) ?? current.size;
       places[i] =
           Offset(current.center.dx - size.width / 2, bottom + gap) & size;
       bottom = places[i]!.bottom;
     }
     for (var i = _index - 1; i >= 0 && i >= _index - _reach; i--) {
-      final size = sizeOf(i);
+      final size = sizeOf(i) ?? current.size;
       places[i] =
           Offset(current.center.dx - size.width / 2, top - gap - size.height) &
           size;
@@ -324,11 +337,18 @@ class PageStrip extends ChangeNotifier {
   /// Called whenever the camera moved.
   void moved(CameraTransform camera) {
     _rest?.cancel();
+    final y = camera.position.dy;
+    if (y != _lastY) _direction = y > _lastY ? 1 : -1;
+    _lastY = y;
+    _lastMove = DateTime.now();
+    unawaited(_drawPictures());
     final friction = camera.friction;
     if (active && !controller.isEditingText) {
       final middle = camera.localToGlobal(viewport.center(Offset.zero));
       final target = indexAt(middle);
-      if ((target - _index).abs() >= 2) unawaited(makeCurrent(target));
+      if ((target - _index).abs() >= _reach ~/ 2) {
+        unawaited(makeCurrent(target));
+      }
     }
     _rest = Timer(
       Duration(milliseconds: 140 + ((friction?.duration ?? 0) * 1000).round()),
@@ -458,7 +478,32 @@ class PageStrip extends ChangeNotifier {
   double _scaleOf(Rect rect) =>
       (viewport.width * pixelRatio).clamp(700.0, 1700.0) / rect.width;
 
-  /// Draws the neighbours while nothing else happens.
+  bool get _moves =>
+      DateTime.now().difference(_lastMove) < const Duration(milliseconds: 200);
+
+  /// The pages around the current one, those ahead first.
+  Iterable<String> _near(int reach) sync* {
+    for (var i = 0; i <= reach; i++) {
+      for (final step in i == 0 ? const [0] : [_direction, -_direction]) {
+        final id = _index + i * step;
+        if (id >= 0 && id < _ids.length) yield _ids[id];
+      }
+    }
+  }
+
+  bool _needsSheet(DocumentLoadSuccess state, String id) {
+    final raw = state.data.getRawPage(id);
+    final sheet = _sheets[id];
+    if (sheet?.image != null) sheet!.raw ??= raw;
+    // The archive may hand out the same content as a new list each time.
+    return raw != null &&
+        (sheet?.dark != hasDarkImports(state.info) ||
+            !identical(sheet?.raw, raw) && !listEquals(sheet?.raw, raw));
+  }
+
+  /// Prepares the pictures: small ones first and even while the view moves,
+  /// sharp ones for the next pages when it rests, and in the end a small one of
+  /// every page for the next time.
   Future<void> _drawPictures() async {
     if (_drawing || _disposed) return;
     _drawing = true;
@@ -466,31 +511,51 @@ class PageStrip extends ChangeNotifier {
       while (true) {
         final state = _state;
         if (_disposed || state == null || !active) return;
-        _forgetDistant();
-        String? next;
-        for (final offset in const [1, -1, 2, -2]) {
-          final index = _index + offset;
-          if (index < 0 || index >= _ids.length) continue;
-          final id = _ids[index];
-          final raw = state.data.getRawPage(id);
-          final sheet = _sheets[id];
-          if (sheet?.image != null) sheet!.raw ??= raw;
-          // The archive may hand out the same content as a new list each time.
-          if (raw != null &&
-              (sheet?.dark != hasDarkImports(state.info) ||
-                  !identical(sheet?.raw, raw) &&
-                      !listEquals(sheet?.raw, raw))) {
-            next = id;
-            break;
-          }
-        }
-        if (next == null) return;
-        if (controller.inputCubit.state.pointers.isNotEmpty ||
-            SchedulerBinding.instance.transientCallbackCount > 0) {
+        final writes =
+            controller.inputCubit.state.pointers.isNotEmpty && !_moves;
+        if (writes) {
           await Future<void>.delayed(const Duration(milliseconds: 300));
           continue;
         }
-        await _draw(state, next);
+        final small = [?_asked, ..._near(_moves ? _reach : 20)]
+            .where((id) => id != state.pageName)
+            .where((id) => _sheets[id]?.image == null)
+            .where((id) => _previews.of(id) == null)
+            .where((id) => !_failed.contains(id))
+            .firstOrNull;
+        if (small != null) {
+          await _drawSmall(state, small);
+          if (_disposed) return;
+          _layout();
+          notifyListeners();
+          continue;
+        }
+        _asked = null;
+        // The rest is for quiet moments. Coming to rest starts this again.
+        if (_moves) return;
+        await _drawPaper(state);
+        if (_disposed) return;
+        await _forgetDistant();
+        if (_disposed) return;
+        final next = _near(2)
+            .where((id) => id != state.pageName)
+            .where((id) => _needsSheet(state, id))
+            .firstOrNull;
+        if (next != null) {
+          if (SchedulerBinding.instance.transientCallbackCount > 0) {
+            await Future<void>.delayed(const Duration(milliseconds: 100));
+          } else {
+            await _draw(state, next);
+          }
+          continue;
+        }
+        if (!identical(_prepared, state.data)) {
+          await _prepareAll(state);
+        }
+        if (_moves || _asked != null || !identical(_prepared, _state?.data)) {
+          continue;
+        }
+        return;
       }
     } catch (error, stackTrace) {
       talker.warning('Bilder der Seiten', error, stackTrace);
@@ -499,12 +564,87 @@ class PageStrip extends ChangeNotifier {
     }
   }
 
+  final _failed = <String>{};
+
+  Future<void> _drawSmall(DocumentLoadSuccess state, String id) async {
+    try {
+      if (await _previews.load(id) || _disposed) return;
+      final page = await _pageOf(state, id);
+      if (page == null || _disposed) {
+        _failed.add(id);
+        return;
+      }
+      await _previews.draw(id, page, state.info, sheetOf(page)?.size);
+      if (_previews.of(id) == null && identical(_state?.data, state.data)) {
+        _failed.add(id);
+      }
+    } catch (error, stackTrace) {
+      _failed.add(id);
+      talker.warning('Kleines Bild der Seite', error, stackTrace);
+    }
+  }
+
+  static Future<DocumentPage?> _pageOf(
+    DocumentLoadSuccess state,
+    String id,
+  ) async {
+    final raw = state.data.getRawPage(id);
+    if (raw == null) return null;
+    return raw.length > 60000 ? await compute(_decode, raw) : _decode(raw);
+  }
+
+  /// Goes through the whole notebook once, one page at a time.
+  Future<void> _prepareAll(DocumentLoadSuccess state) async {
+    if (state.data.password == null) {
+      for (final id in _near(_ids.length).toList()) {
+        // The open page changes all the time and gets its picture on leaving.
+        if (id == state.pageName || _failed.contains(id)) continue;
+        if (!await _previews.isStored(id)) {
+          if (_stops(state)) return;
+          await _drawSmall(state, id);
+          await Future<void>.delayed(const Duration(milliseconds: 30));
+        }
+        if (_stops(state)) return;
+        _previews.forgetAllBut(_near(20));
+      }
+    }
+    _prepared = state.data;
+    await _previews.closeDocuments();
+  }
+
+  bool _stops(DocumentLoadSuccess state) =>
+      _disposed ||
+      _moves ||
+      _asked != null ||
+      controller.inputCubit.state.pointers.isNotEmpty ||
+      !identical(state.data, _state?.data);
+
+  /// Draws the sheet without anything on it.
+  Future<void> _drawPaper(DocumentLoadSuccess state) async {
+    final page = state.page, rect = _current;
+    if (rect == null || isCoverPage(page)) return;
+    final old = _paper;
+    if (old != null &&
+        old.size == rect.size &&
+        listEquals(old.of, page.backgrounds)) {
+      return;
+    }
+    final image = await drawPage(
+      state.data,
+      page.copyWith(layers: [DocumentLayer(id: createUniqueId())]),
+      scaleFor: (bounds) => 900 / bounds.width,
+      info: state.info,
+    );
+    if (_disposed) return image.dispose();
+    old?.image.dispose();
+    _paper = (of: page.backgrounds, size: rect.size, image: image);
+    notifyListeners();
+  }
+
   Future<void> _draw(DocumentLoadSuccess state, String id) async {
     final raw = state.data.getRawPage(id)!;
     final sheet = _sheets[id] ??= _Sheet();
-    final page = raw.length > 60000
-        ? await compute(_decode, raw)
-        : _decode(raw);
+    final page = await _pageOf(state, id);
     if (_disposed) return;
     sheet
       ..raw = raw
@@ -515,8 +655,8 @@ class PageStrip extends ChangeNotifier {
       state.data,
       page,
       scaleFor: _scaleOf,
-      invisibleLayers: const {},
       info: state.info,
+      assets: _previews.assets,
     );
     if (_disposed || _sheets[id] != sheet || !identical(sheet.raw, raw)) {
       image.dispose();
@@ -531,13 +671,24 @@ class PageStrip extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _forgetDistant() {
-    _sheets.removeWhere((id, sheet) {
-      final index = _ids.indexOf(id);
-      if (index >= 0 && (index - _index).abs() <= _reach) return false;
-      sheet.dispose();
-      return true;
-    });
+  /// Sharp pictures are large. Further away the small ones are enough.
+  Future<void> _forgetDistant() async {
+    final distant = [
+      for (final id in _sheets.keys)
+        if (_ids.indexOf(id) case final index
+            when index < 0 || (index - _index).abs() > 3)
+          id,
+    ];
+    for (final id in distant) {
+      final sheet = _sheets[id];
+      final image = sheet?.image;
+      if (image != null && _ids.contains(id) && !_needsSheet(_state!, id)) {
+        await _previews.shrink(id, image, sheet!.rect?.size);
+      }
+      if (_disposed) return;
+      _sheets.remove(id)?.dispose();
+    }
+    _previews.forgetAllBut(_near(20));
   }
 
   /// Shows page [index] from its top.
@@ -547,6 +698,46 @@ class PageStrip extends ChangeNotifier {
     bloc.add(PageChanged(id));
   }
 
+  /// The page somebody wants a glimpse of. Its picture comes before all others.
+  String? _asked;
+
+  void want(int index) {
+    _asked = _ids.elementAtOrNull(index);
+    unawaited(_drawPictures());
+  }
+
+  /// As far as it is known already.
+  Size? sizeOf(int index) {
+    final id = _ids.elementAtOrNull(index);
+    return _sheets[id]?.rect?.size ??
+        (id == null ? null : _previews.of(id)?.size) ??
+        _current?.size;
+  }
+
+  /// Paints page [index] into [place], as far as there is a picture of it.
+  void paintSmall(Canvas canvas, int index, Rect place, ColorScheme colors) {
+    final id = _ids.elementAtOrNull(index);
+    final paper = _paper?.image;
+    final image =
+        _sheets[id]?.imageFor(place.width * pixelRatio) ??
+        (id == null ? null : _previews.of(id)?.image) ??
+        paper;
+    if (image == null) {
+      canvas.drawRect(place, Paint()..color = _ground(colors));
+      return;
+    }
+    final size = Size(image.width.toDouble(), image.height.toDouble());
+    canvas.drawImageRect(
+      image,
+      Offset.zero & size,
+      Alignment.center.inscribe(
+        applyBoxFit(BoxFit.contain, size, place.size).destination,
+        place,
+      ),
+      Paint()..filterQuality = FilterQuality.medium,
+    );
+  }
+
   /// Where to look when a page is opened from a list: at its top, as large as
   /// before.
   ({Offset position, double size})? cameraFor(DocumentPage page) {
@@ -554,6 +745,38 @@ class PageStrip extends ChangeNotifier {
     if (!active || rect == null || viewport.isEmpty) return null;
     final size = controller.transformCubit.state.size;
     return (position: topOf(rect, size), size: size);
+  }
+
+  /// Moves on to [page], which was just added right behind the current one, so
+  /// that it comes in from below while the old sheet leaves at the top. Null if
+  /// it does not lie there.
+  CameraTransform? moveOnTo(DocumentPage page) {
+    final old = _current, rect = sheetOf(page), camera = cameraFor(page);
+    final now = controller.transformCubit.state;
+    if (old == null || rect == null || camera == null) return null;
+    final wishes = ui.PlatformDispatcher.instance.accessibilityFeatures;
+    if (now.rotation != 0 || wishes.disableAnimations || wishes.reduceMotion) {
+      return null;
+    }
+    // Where the view is now, seen from the new sheet.
+    final from =
+        now.position +
+        (rect.topCenter - old.bottomCenter - const Offset(0, gap));
+    final way = from - camera.position;
+    // From far above it only comes the last bit.
+    final most = viewport.height / now.size;
+    return CameraTransform(
+      now.pixelRatio,
+      camera.position,
+      camera.size,
+      0,
+      FrictionState(
+        Offset(way.dx, way.dy.clamp(-most, most)) * -1,
+        0,
+        DateTime.now(),
+        .42,
+      ),
+    );
   }
 
   /// Shows the picture of the current page until its PDF is loaded, so that
@@ -575,6 +798,14 @@ class PageStrip extends ChangeNotifier {
     return true;
   }
 
+  Color _ground(ColorScheme colors) {
+    final color = (_paper?.of ?? _state?.page.backgrounds)
+        ?.firstOrNull
+        ?.defaultColor
+        .toColor();
+    return color != null && color.a == 1 ? color : colors.surface;
+  }
+
   /// Paints the neighbours, and the current page as long as it is [loading].
   void paint(Canvas canvas, ColorScheme colors, {required bool loading}) {
     final paint = Paint()..filterQuality = FilterQuality.medium;
@@ -585,20 +816,33 @@ class PageStrip extends ChangeNotifier {
           ..color = const Color(0x33000000)
           ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 5),
       );
-      canvas.drawRect(rect, Paint()..color = colors.surface);
-      final picture = _sheets[_ids[index]];
-      final image = picture?.imageFor(
-        rect.width * controller.transformCubit.state.size * pixelRatio,
+      final id = _ids[index];
+      final picture = _sheets[id], preview = _previews.of(id);
+      final paper = _paper;
+      final image =
+          picture?.imageFor(
+            rect.width * controller.transformCubit.state.size * pixelRatio,
+          ) ??
+          preview?.image ??
+          (paper?.size == rect.size ? paper?.image : null);
+      if (image == null) {
+        // Never the colour of the app, that looks like a hole.
+        canvas.drawRect(rect, Paint()..color = _ground(colors));
+        return;
+      }
+      final endless = picture?.image != null
+          ? picture!.endless
+          : preview != null && preview.size == null;
+      canvas.drawRect(
+        rect,
+        Paint()..color = endless ? colors.surface : _ground(colors),
       );
-      if (image == null) return;
       final size = Size(image.width.toDouble(), image.height.toDouble());
       final fitted = applyBoxFit(BoxFit.contain, size, rect.size);
       canvas.drawImageRect(
         image,
         Offset.zero & size,
-        picture!.endless
-            ? Alignment.center.inscribe(fitted.destination, rect)
-            : rect,
+        endless ? Alignment.center.inscribe(fitted.destination, rect) : rect,
         paint,
       );
     }
@@ -619,6 +863,8 @@ class PageStrip extends ChangeNotifier {
       sheet.dispose();
     }
     _sheets.clear();
+    _previews.dispose();
+    _paper?.image.dispose();
     super.dispose();
   }
 }

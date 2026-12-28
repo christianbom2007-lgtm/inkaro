@@ -1444,7 +1444,7 @@ class ImportService(
   }) async {
     LoadingDialogHandler? dialog;
     PdfDocument? pdfDocument;
-    final images = <ui.Image>[];
+    PagePictures? thumbnails;
     try {
       if (!context.mounted) return null;
       dialog = showLoadingDialog(context);
@@ -1476,12 +1476,11 @@ class ImportService(
       var importScale = 1.0;
       SRGBColor background = BasicColors.whiteTransparent;
       if (advanced) {
-        for (int i = 0; i < elements.length; i++) {
+        // Selection only needs thumbnails, not full-resolution page images.
+        // The pictures of a long script would fill the memory.
+        final side = elements.length > 40 ? 256 : 512;
+        final pictures = thumbnails = PagePictures(elements.length, (i) async {
           final raster = elements[i];
-          dialog?.setProgress(i / elements.length);
-          // Selection only needs thumbnails, not full-resolution page images.
-          // The pictures of a long script would fill the memory.
-          final side = elements.length > 40 ? 256 : 512;
           final scale = min(1.0, side / max(raster.width, raster.height));
           final width = max(1, (raster.width * scale).round());
           final height = max(1, (raster.height * scale).round());
@@ -1495,18 +1494,20 @@ class ImportService(
             throw StateError('Failed to render PDF page ${i + 1}');
           }
           try {
-            images.add(await pdfImage.createImage());
+            return await pdfImage.createImage();
           } finally {
             pdfImage.dispose();
           }
-          if (!context.mounted) return null;
-        }
+        });
+        // A document that cannot be drawn at all says so before the choice.
+        if (elements.isNotEmpty) await pictures.of(0);
+        if (!context.mounted) return null;
         dialog?.close();
         dialog = null;
         final callback = await openDialog<PageDialogCallback>(
           context: context,
           builder: (context) => ImportPagesDialog(
-            pages: images,
+            pages: pictures,
             name: name,
             spreadToPages: spreadToPages,
             onSheet: onSheet,
@@ -1661,9 +1662,7 @@ class ImportService(
       await _showImportError(e, stackTrace);
     } finally {
       dialog?.close();
-      for (final image in images) {
-        image.dispose();
-      }
+      await thumbnails?.dispose();
       await pdfDocument?.dispose();
     }
     return null;

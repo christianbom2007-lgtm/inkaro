@@ -16,6 +16,7 @@ import 'package:butterfly/services/own_tasks.dart';
 import 'package:butterfly/services/task_text.dart';
 import 'package:butterfly/services/task_widget.dart';
 import 'package:butterfly/views/home/calendar.dart';
+import 'package:butterfly/widgets/calendar_pages.dart';
 import 'package:butterfly/widgets/time_grid.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -201,6 +202,74 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
     await tester.pump();
     expect(tester.widget<Text>(week).data, before);
+  });
+
+  testWidgets('die Woche hängt am Finger und rastet ein', (tester) async {
+    await open(tester);
+    final week = find.textContaining('Woche ');
+    final before = tester.widget<Text>(week).data;
+    final hand = await tester.startGesture(const Offset(700, 500));
+    Offset place() => tester.getTopLeft(find.byType(TimeGrid).first);
+    await hand.moveBy(const Offset(-30, 0));
+    await tester.pump();
+    final start = place().dx;
+    await hand.moveBy(const Offset(-100, 0));
+    await tester.pump();
+    expect(place().dx, closeTo(start - 100, 1));
+    // The next week can already be seen beside it.
+    expect(find.byType(TimeGrid), findsAtLeast(2));
+    // Not far enough: it goes back where it was.
+    await hand.moveBy(Offset.zero, timeStamp: const Duration(seconds: 1));
+    await hand.up(timeStamp: const Duration(seconds: 1));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    expect(tester.widget<Text>(week).data, before);
+  });
+
+  testWidgets('zwei Finger gehen vom Monat bis zum Tag und zurück', (
+    tester,
+  ) async {
+    await open(tester);
+    Future<void> pinch(double by) async {
+      final a = await tester.startGesture(const Offset(500, 500), pointer: 11);
+      final b = await tester.startGesture(const Offset(600, 500), pointer: 12);
+      await a.moveBy(Offset(-by, 0));
+      await b.moveBy(Offset(by, 0));
+      await tester.pump();
+      await a.up();
+      await b.up();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    CalendarMode mode() => CalendarMode.of(
+      tester.element(find.byType(CalendarView)).read<SettingsCubit>().state,
+    );
+    await pinch(60);
+    expect(mode(), CalendarMode.day);
+    await pinch(-30);
+    expect(mode(), CalendarMode.week);
+    await pinch(-30);
+    expect(mode(), CalendarMode.month);
+    await pinch(-30);
+    expect(mode(), CalendarMode.month);
+    expect(tester.takeException(), isNull);
+
+    // The month goes on below without an end.
+    final weeks = find.byType(EndlessWeeks);
+    final title = tester.widget<Text>(
+      find.textContaining(RegExp(r'^\S+ 20\d\d$')).first,
+    );
+    await tester.drag(weeks, const Offset(0, -900));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    expect(find.text(title.data!), findsNothing);
+    await tester.tap(find.text('Heute'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump();
+    expect(find.text(title.data!), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('die Verwaltung geht auf', (tester) async {

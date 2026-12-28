@@ -1,4 +1,5 @@
 import 'package:butterfly/widgets/feel.dart';
+import 'package:butterfly/widgets/motion.dart';
 
 import 'dart:async';
 import 'dart:io';
@@ -26,14 +27,28 @@ String agoOf(DateTime? time) {
   return 'vor ${past.inDays} Tagen';
 }
 
+/// "Heute um 14:32" says more than how long ago it was, and stays right while
+/// nobody looks.
+String savedAt(DateTime? time, {DateTime? now}) {
+  if (time == null) return 'noch nie';
+  now ??= DateTime.now();
+  String two(int value) => value.toString().padLeft(2, '0');
+  final clock = '${two(time.hour)}:${two(time.minute)} Uhr';
+  final days = DateUtils.dateOnly(now)
+      .difference(DateUtils.dateOnly(time))
+      .inHours;
+  return switch ((days / 24).round()) {
+    0 => 'heute, $clock',
+    1 => 'gestern, $clock',
+    _ => '${two(time.day)}.${two(time.month)}., $clock',
+  };
+}
+
 String driveLabel(DriveState state) => switch (state.status) {
   DriveStatus.signedOut => 'Nur auf diesem Gerät',
-  DriveStatus.idle => switch (state.service) {
-    SyncTarget.google => 'In Google Drive gesichert',
-    SyncTarget.nextcloud => 'In der Nextcloud gesichert',
-    SyncTarget.webdav => 'Auf dem Server gesichert',
-    SyncTarget.folder => 'Im Ordner gesichert',
-  },
+  // Before the first look nobody knows.
+  DriveStatus.idle =>
+    state.lastSync == null ? 'Wird gleich abgeglichen' : 'Alles gesichert',
   DriveStatus.syncing => 'Wird abgeglichen …',
   DriveStatus.offline =>
     state.service == SyncTarget.folder
@@ -213,6 +228,79 @@ class _ConnectionsDialogState extends State<ConnectionsDialog> {
     if (sure == true) await _drive.syncNow(allowMassDeletion: true);
   }
 
+  bool _checking = false;
+  BackupCheck? _check;
+  String? _checkProblem;
+
+  Future<void> _checkBackup() async {
+    setState(() {
+      _checking = true;
+      _check = _checkProblem = null;
+    });
+    BackupCheck? check;
+    String? problem;
+    try {
+      check = await _drive.checkBackup();
+      if (check == null) problem = 'Der Abgleich läuft gerade noch.';
+    } catch (error, stackTrace) {
+      talker.warning('Sicherung testen', error, stackTrace);
+      problem = 'Die Sicherung ist gerade nicht erreichbar.';
+    }
+    if (!mounted) return;
+    setState(() {
+      _checking = false;
+      _check = check;
+      _checkProblem = problem;
+    });
+  }
+
+  Widget _checkResult(DriveState state) {
+    final check = _check, problem = _checkProblem;
+    final colors = ColorScheme.of(context);
+    final good = check?.isGood ?? false;
+    return AnimatedSize(
+      duration: motion(context, 200),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topLeft,
+      child: check == null && problem == null
+          ? const SizedBox(width: double.infinity)
+          : ListTile(
+              contentPadding: const EdgeInsets.only(top: 8),
+              leading: PhosphorIcon(
+                good
+                    ? PhosphorIconsLight.checkCircle
+                    : PhosphorIconsLight.warningCircle,
+                color: good ? colors.primary : colors.error,
+              ),
+              title: Text(
+                check == null
+                    ? problem!
+                    : check.missing.isNotEmpty
+                    ? '${check.safe} von ${check.notes} Dateien sind gesichert'
+                    : check.broken.isNotEmpty
+                    ? 'Nicht jede Sicherung lässt sich öffnen'
+                    : 'Alle ${check.notes} Dateien sind gesichert',
+              ),
+              subtitle: Text(
+                [
+                  if (check == null)
+                    'Deine Notizen auf diesem Gerät sind davon nicht berührt.',
+                  if (check case BackupCheck(:final tried)
+                      when tried.isNotEmpty && good)
+                    'Zur Probe heruntergeladen und geöffnet: '
+                        '${tried.map((e) => e.split('/').last).join(', ')}.',
+                  if (check != null && check.missing.isNotEmpty)
+                    'Es fehlen noch: ${check.missing.take(8).join(', ')}'
+                        '${check.missing.length > 8 ? ' und weitere' : ''}.',
+                  if (check != null && check.broken.isNotEmpty)
+                    'Betroffen: ${check.broken.join(', ')}. Auf diesem Gerät '
+                        'sind sie noch da.',
+                ].join('\n'),
+              ),
+            ),
+    );
+  }
+
   Widget _driveSection(DriveState state) {
     final signedIn =
         state.status != DriveStatus.signedOut &&
@@ -226,7 +314,8 @@ class _ConnectionsDialogState extends State<ConnectionsDialog> {
           title: Text(state.email ?? 'Abgleich'),
           subtitle: Text(
             signedIn
-                ? '${driveLabel(state)}, zuletzt ${agoOf(state.lastSync)}'
+                ? '${driveLabel(state)} (${state.service.label}, '
+                      '${savedAt(state.lastSync)})'
                 : driveLabel(state),
           ),
         ),
@@ -243,6 +332,18 @@ class _ConnectionsDialogState extends State<ConnectionsDialog> {
                     : _drive.syncNow,
                 child: const Text('Jetzt abgleichen'),
               ),
+              OutlinedButton.icon(
+                onPressed: _checking || state.status == DriveStatus.syncing
+                    ? null
+                    : _checkBackup,
+                icon: _checking
+                    ? const SizedBox.square(
+                        dimension: 16,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const PhosphorIcon(PhosphorIconsLight.shieldCheck),
+                label: const Text('Sicherung testen'),
+              ),
               if (state.needsConfirmation)
                 OutlinedButton(
                   onPressed: _confirmDeletion,
@@ -254,22 +355,24 @@ class _ConnectionsDialogState extends State<ConnectionsDialog> {
               ),
             ],
           ),
+        if (signedIn) _checkResult(state),
         if (signedIn && state.service == SyncTarget.google)
           BlocBuilder<PdfCopies, PdfCopiesState>(
             builder: (context, pdfs) => SwitchListTile(
               contentPadding: const EdgeInsets.only(top: 12),
-              title: const Text('Zusätzlich als PDF in Drive ablegen'),
+              title: const Text('Lesbar in Drive ablegen (PDF und Text)'),
               subtitle: Text(
                 !pdfs.on
-                    ? 'Zum Lesen auf jedem Gerät, auch ohne Inkaro. Die PDFs '
-                          'liegen im Ordner „Inkaro PDF“.'
+                    ? 'Zum Lesen auf jedem Gerät und für KI-Programme, auch '
+                          'ohne Inkaro. Liegt im Ordner „Inkaro PDF“ und '
+                          'gehört nur dir.'
                     : pdfs.running
                     ? 'Wird erneuert …'
                     : pdfs.message ??
                           (pdfs.lastUpdate == null
                               ? 'Startet nach dem nächsten Abgleich.'
                               : 'Erneuert ${agoOf(pdfs.lastUpdate)}. Änderungen '
-                                    'im PDF kommen nicht zurück ins Notizbuch.'),
+                                    'dort kommen nicht zurück ins Notizbuch.'),
               ),
               value: pdfs.on,
               onChanged: context.read<PdfCopies>().turn,

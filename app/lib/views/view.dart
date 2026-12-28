@@ -40,6 +40,7 @@ import 'mindmap.dart';
 import 'note_links.dart';
 import 'tape.dart';
 import 'page_bar.dart';
+import 'page_jump.dart';
 
 part 'view/canvas.dart';
 part 'view/content.dart';

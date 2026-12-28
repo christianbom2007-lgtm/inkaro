@@ -241,7 +241,8 @@ void main() {
         late Completer<void> previewsReady;
         var completedPreviews = 0;
         when(() => raster.dispose()).thenAnswer((_) {
-          if (++completedPreviews == 2) previewsReady.complete();
+          // The second page is only drawn when it comes into view.
+          if (++completedPreviews == 1) previewsReady.complete();
         });
         when(
           () => page.render(

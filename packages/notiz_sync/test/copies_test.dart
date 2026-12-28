@@ -11,7 +11,8 @@ void main() {
   late FakeDrive drive;
   late List<String> made;
 
-  DriveCopies device() => DriveCopies(
+  DriveCopies device([List<String> extensions = const ['pdf']]) => DriveCopies(
+    extensions: extensions,
     DriveRemote(
       client: drive.client(),
       token: ({refresh = false}) async => 'gut',
@@ -21,7 +22,7 @@ void main() {
     ),
   );
 
-  Future<Uint8List?> make(String path) async {
+  Future<Uint8List?> make(String path, String extension) async {
     made.add(path);
     return utf8.encode('%PDF $path ${made.length}');
   }
@@ -75,14 +76,37 @@ void main() {
     expect(shown().keys, {'Inkaro PDF/Alt/Heft.pdf'});
   });
 
+  test('PDF und Text nebeneinander, Umbenanntes bleibt richtig', () async {
+    final notes = {'Heft.bfly': 'a'};
+    Future<Uint8List?> both(String path, String extension) async {
+      made.add(extension);
+      return utf8.encode(extension == 'pdf' ? '%PDF a' : '---\n---\na');
+    }
+
+    // The PDF was there before there were texts.
+    await device().update(notes, both);
+    made.clear();
+    expect(await device(['pdf', 'md']).update(notes, both), 1);
+    expect(made, ['md']);
+
+    notes['Neu.bfly'] = notes.remove('Heft.bfly')!;
+    made.clear();
+    expect(await device(['pdf', 'md']).update(notes, both), 2);
+    expect(made, isEmpty);
+    expect(shown(), {
+      'Inkaro PDF/Neu.pdf': '%PDF a',
+      'Inkaro PDF/Neu.md': '---\n---\na',
+    });
+  });
+
   test('ein leeres Gerät und Aufgeschobenes löschen nichts', () async {
     final notes = {'Heft.bfly': 'a'};
     await device().update(notes, make);
     await device().update({}, make);
-    await device().update({'Heft.bfly': 'neu'}, (_) async => null);
+    await device().update({'Heft.bfly': 'neu'}, (_, _) async => null);
     expect(shown(), hasLength(1));
     // Is encrypted by now, so nobody should be able to read it there.
-    await device().update({'Heft.bfly': 'zu'}, (_) async => Uint8List(0));
+    await device().update({'Heft.bfly': 'zu'}, (_, _) async => Uint8List(0));
     expect(shown(), isEmpty);
   });
 

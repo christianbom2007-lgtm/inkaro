@@ -205,6 +205,9 @@ class TransformCubit(double pixelRatio, [Offset? position])
 
   void move(Offset delta) => emit(state.withPosition(state.position + delta));
 
+  /// Goes to [camera], with the way its friction describes.
+  void moveTo(CameraTransform camera) => emit(camera);
+
   void teleport(Offset position, [double? scale, double? rotation]) => emit(
     state
         .withPosition(position)

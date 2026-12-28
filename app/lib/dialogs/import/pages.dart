@@ -1,5 +1,6 @@
 import 'package:butterfly/widgets/feel.dart';
 
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:butterfly/helpers/brightness.dart';
@@ -38,8 +39,108 @@ class PageDialogCallback {
   });
 }
 
+/// Small pictures of the pages of a document. Each is drawn when it is first
+/// looked at, so that a long script opens as quickly as a short one.
+class PagePictures {
+  final int count;
+  final Future<ui.Image> Function(int index) _draw;
+  final _pictures = <int, ui.Image>{};
+  final _asked = <int, Completer<ui.Image?>>{};
+  Future<void>? _running;
+  bool _closed = false;
+
+  PagePictures(this.count, this._draw);
+
+  ui.Image? operator [](int index) => _pictures[index];
+
+  Future<ui.Image?> of(int index) {
+    if (_pictures[index] case final picture?) return Future.value(picture);
+    final wish = _asked[index] ??= Completer();
+    _running ??= _work().whenComplete(() => _running = null);
+    return wish.future;
+  }
+
+  /// Out of view again, so others come first.
+  void forget(int index) {
+    if (_asked[index] case final wish? when wish != _current) {
+      _asked.remove(index);
+      wish.complete(null);
+    }
+  }
+
+  Completer<ui.Image?>? _current;
+
+  /// One after the other. The document cannot do more at once anyway.
+  Future<void> _work() async {
+    while (_asked.isNotEmpty) {
+      final index = _asked.keys.first, wish = _current = _asked[index]!;
+      try {
+        final picture = _closed ? null : await _draw(index);
+        if (_closed) {
+          picture?.dispose();
+          wish.complete(null);
+        } else {
+          _pictures[index] = picture!;
+          wish.complete(picture);
+        }
+      } catch (error, stackTrace) {
+        wish.completeError(error, stackTrace);
+      } finally {
+        _asked.remove(index);
+        _current = null;
+      }
+    }
+  }
+
+  /// The document may only be closed after this.
+  Future<void> dispose() async {
+    _closed = true;
+    await _running;
+    for (final picture in _pictures.values) {
+      picture.dispose();
+    }
+    _pictures.clear();
+  }
+}
+
+class _PagePicture extends StatefulWidget {
+  final PagePictures pictures;
+  final int index;
+  const _PagePicture(this.pictures, this.index, {super.key});
+
+  @override
+  State<_PagePicture> createState() => _PagePictureState();
+}
+
+class _PagePictureState extends State<_PagePicture> {
+  late final _picture = widget.pictures.of(widget.index);
+
+  @override
+  void dispose() {
+    widget.pictures.forget(widget.index);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder(
+    future: _picture,
+    initialData: widget.pictures[widget.index],
+    builder: (context, picture) => switch (picture) {
+      AsyncSnapshot(data: final image?) => RawImage(
+        image: image,
+        fit: .contain,
+      ),
+      AsyncSnapshot(hasError: true) => const Tooltip(
+        message: 'Diese Seite ließ sich nicht zeichnen',
+        child: PhosphorIcon(PhosphorIconsLight.imageBroken),
+      ),
+      _ => const SizedBox(width: 90, height: 120),
+    },
+  );
+}
+
 class ImportPagesDialog extends StatefulWidget {
-  final List<ui.Image> pages;
+  final PagePictures pages;
   final String? name;
   final bool spreadToPages;
 
@@ -78,7 +179,7 @@ class _ImportPagesDialogState extends State<ImportPagesDialog> {
   String _name = '';
   double _scalePercent = _defaultScalePercent;
 
-  Iterable<int> get _pageIndexes => widget.pages.asMap().keys;
+  Iterable<int> get _pageIndexes => Iterable.generate(widget.pages.count);
 
   @override
   void initState() {
@@ -223,7 +324,7 @@ class _ImportPagesDialogState extends State<ImportPagesDialog> {
   Widget _buildPagePane(BuildContext context, {required bool compact}) {
     final colorScheme = ColorScheme.of(context);
     final loc = AppLocalizations.of(context);
-    final allSelected = _selected.length == widget.pages.length;
+    final allSelected = _selected.length == widget.pages.count;
     return Material(
       color: colorScheme.surfaceContainerLow,
       child: Column(
@@ -237,7 +338,7 @@ class _ImportPagesDialogState extends State<ImportPagesDialog> {
                   child: Text(
                     loc.pdfImportSelectionCount(
                       _selected.length,
-                      widget.pages.length,
+                      widget.pages.count,
                     ),
                     style: TextTheme.of(context).titleSmall,
                   ),
@@ -249,7 +350,7 @@ class _ImportPagesDialogState extends State<ImportPagesDialog> {
                         ? PhosphorIconsLight.selectionSlash
                         : PhosphorIconsLight.selectionAll,
                   ),
-                  onPressed: widget.pages.isEmpty
+                  onPressed: widget.pages.count == 0
                       ? null
                       : () => setState(() {
                           _selected.clear();
@@ -259,7 +360,7 @@ class _ImportPagesDialogState extends State<ImportPagesDialog> {
                 IconButton(
                   tooltip: loc.invertSelection,
                   icon: const PhosphorIcon(PhosphorIconsLight.selectionInverse),
-                  onPressed: widget.pages.isEmpty
+                  onPressed: widget.pages.count == 0
                       ? null
                       : () => setState(() {
                           final inverted = _pageIndexes.toSet().difference(
@@ -273,7 +374,7 @@ class _ImportPagesDialogState extends State<ImportPagesDialog> {
                 IconButton(
                   tooltip: loc.selectPages,
                   icon: const PhosphorIcon(PhosphorIconsLight.listNumbers),
-                  onPressed: widget.pages.isEmpty ? null : _selectPages,
+                  onPressed: widget.pages.count == 0 ? null : _selectPages,
                 ),
               ],
             ),
@@ -290,7 +391,7 @@ class _ImportPagesDialogState extends State<ImportPagesDialog> {
                     controller: _thumbnailScroll,
                     scrollDirection: .horizontal,
                     padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
-                    itemCount: widget.pages.length,
+                    itemCount: widget.pages.count,
                     separatorBuilder: (context, index) =>
                         const SizedBox(width: 10),
                     itemBuilder: (context, index) => SizedBox(
@@ -312,7 +413,7 @@ class _ImportPagesDialogState extends State<ImportPagesDialog> {
                   crossAxisSpacing: 12,
                   mainAxisSpacing: 12,
                 ),
-                itemCount: widget.pages.length,
+                itemCount: widget.pages.count,
                 itemBuilder: _buildThumbnail,
               ),
             ),
@@ -354,9 +455,10 @@ class _ImportPagesDialogState extends State<ImportPagesDialog> {
                               Colors.transparent,
                               BlendMode.dst,
                             ),
-                      child: RawImage(
-                        image: widget.pages[index],
-                        fit: .contain,
+                      child: _PagePicture(
+                        widget.pages,
+                        index,
+                        key: ValueKey(index),
                       ),
                     ),
                   ),

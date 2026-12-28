@@ -25,10 +25,12 @@ import 'package:butterfly/services/task_widget.dart';
 import 'package:butterfly/views/home/day.dart';
 import 'package:butterfly/views/main.dart';
 import 'package:butterfly/views/note_links.dart';
+import 'package:butterfly/widgets/calendar_pages.dart';
 import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/widgets/motion.dart';
 import 'package:butterfly/widgets/symbol.dart';
 import 'package:butterfly/widgets/time_grid.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:lw_file_system/lw_file_system.dart';
 import 'package:material_ui/material_ui.dart';
@@ -416,9 +418,19 @@ class _CalendarViewState extends State<CalendarView>
   late DateTime _now = widget.now();
   late DateTime _day = dayOf(_now);
 
-  /// Where the next view comes in from.
-  int _direction = 1;
+  /// What lies under the finger while it is not let go.
+  DateTime? _passing;
+
+  /// The next view comes from closer or from further away.
+  bool _closer = true;
   Timer? _minute;
+  final _hours = ValueNotifier<double?>(null);
+  final _finder = DayFinder();
+  final _area = GlobalKey();
+
+  /// Events by day range, so that a page that is only pushed costs nothing.
+  final _gathered = <(DateTime, int), List<CalendarEvent>>{};
+  Object? _gatheredFrom;
 
   static const _listDays = 60;
 
@@ -454,6 +466,7 @@ class _CalendarViewState extends State<CalendarView>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _minute?.cancel();
+    _hours.dispose();
     super.dispose();
   }
 
@@ -463,24 +476,24 @@ class _CalendarViewState extends State<CalendarView>
   static DateTime _plus(DateTime day, int days) =>
       DateTime(day.year, day.month, day.day + days);
 
-  (DateTime, DateTime) _span(CalendarMode mode) => switch (mode) {
-    CalendarMode.day => (_day, _plus(_day, 1)),
-    CalendarMode.week => (weekOf(_day), _plus(weekOf(_day), 7)),
-    CalendarMode.month => () {
-      final from = weekOf(DateTime(_day.year, _day.month));
-      return (from, _plus(from, 42));
-    }(),
-    CalendarMode.list => (_day, _plus(_day, _listDays)),
-  };
-
+  /// What is asked for is wider than what is seen. The neighbours have to be
+  /// there before somebody pulls them in.
   void _ask() {
-    final (from, to) = _span(_mode);
+    final (from, to) = switch (_mode) {
+      CalendarMode.day => (_plus(_day, -2), _plus(_day, 3)),
+      CalendarMode.week => (_plus(weekOf(_day), -7), _plus(weekOf(_day), 14)),
+      CalendarMode.month => (
+        DateTime(_day.year, _day.month - 1),
+        DateTime(_day.year, _day.month + 2, 14),
+      ),
+      CalendarMode.list => (_day, _plus(_day, _listDays)),
+    };
     unawaited(context.read<GoogleCalendar>().show(from, to));
   }
 
   void _go(DateTime day) {
     setState(() {
-      _direction = day.isBefore(_day) ? -1 : 1;
+      _passing = null;
       _day = dayOf(day);
     });
     _ask();
@@ -494,22 +507,55 @@ class _CalendarViewState extends State<CalendarView>
     CalendarMode.list => _plus(_day, by * 30),
   });
 
+  void _pass(DateTime day) {
+    if (day != _passing) setState(() => _passing = day);
+  }
+
+  /// From the month to the week to the day and back, at the day in between the
+  /// fingers.
+  void _zoom(bool closer, Offset at) {
+    const order = [CalendarMode.month, CalendarMode.week, CalendarMode.day];
+    final now = order.indexOf(_mode), next = now + (closer ? 1 : -1);
+    if (now < 0 || next < 0 || next >= order.length) return;
+    unawaited(HapticFeedback.lightImpact());
+    _choose(order[next], closer ? _dayAt(at) : null);
+  }
+
+  DateTime? _dayAt(Offset at) {
+    if (_mode == CalendarMode.month) return _finder.inWeeks(at);
+    final box = _area.currentContext?.findRenderObject();
+    if (_mode != CalendarMode.week || box is! RenderBox) return null;
+    final gutter = MediaQuery.textScalerOf(context).scale(52);
+    final x = box.globalToLocal(at).dx - gutter;
+    final column = (x / (box.size.width - gutter) * 7).floor();
+    return _plus(weekOf(_day), column.clamp(0, 6));
+  }
+
   void _choose(CalendarMode mode, [DateTime? day]) {
+    if (mode != _mode) {
+      const order = [
+        CalendarMode.list,
+        CalendarMode.month,
+        CalendarMode.week,
+        CalendarMode.day,
+      ];
+      _closer = order.indexOf(mode) > order.indexOf(_mode);
+    }
     context.read<SettingsCubit>().setFlags(mode.choose());
     _go(day ?? _day);
   }
 
-  String _title(CalendarMode mode, bool narrow) => switch (mode) {
+  String _title(CalendarMode mode, bool narrow, DateTime day) => switch (mode) {
     CalendarMode.day =>
       narrow
-          ? '${longDay(_day).substring(0, 2)}, ${_day.day}.${_day.month}.'
-          : '${longDay(_day)} ${_day.year}',
+          ? '${longDay(day).substring(0, 2)}, ${day.day}.${day.month}.'
+          : '${longDay(day)} ${day.year}',
     CalendarMode.week =>
       narrow
-          ? 'KW ${weekNumber(_day)}'
-          : '${monthName(_plus(weekOf(_day), 3))}, Woche ${weekNumber(_day)}',
-    CalendarMode.month => monthName(_day),
-    CalendarMode.list => 'Ab ${_day.day}. ${monthName(_day)}',
+          ? 'KW ${weekNumber(day)}'
+          : '${monthName(_plus(weekOf(day), 3))}, Woche ${weekNumber(day)}',
+    CalendarMode.month => monthName(day),
+    CalendarMode.list => 'Ab ${day.day}. ${monthName(day)}',
   };
 
   void _drop(Object what, DateTime start) {
@@ -589,7 +635,7 @@ class _CalendarViewState extends State<CalendarView>
       onSelectionChanged: (e) => _choose(e.single),
     );
     final text = Text(
-      _title(mode, narrow),
+      _title(mode, narrow, _passing ?? _day),
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
       style: TextTheme.of(context).titleLarge,
@@ -685,9 +731,20 @@ class _CalendarViewState extends State<CalendarView>
     final mode = context.select<SettingsCubit, CalendarMode>(
       (e) => CalendarMode.of(e.state),
     );
-    final (from, to) = _span(mode);
-    final events = watchEvents(context, from, to);
+    final own = context.watch<OwnEvents>().state;
     final google = context.watch<GoogleCalendar>().state;
+    final others = context.watch<OtherCalendars>().state;
+    final source = (own, google, others);
+    if (source != _gatheredFrom || _gathered.length > 80) _gathered.clear();
+    _gatheredFrom = source;
+    List<CalendarEvent> events(DateTime from, int days) =>
+        _gathered[(from, days)] ??= gatherEvents(
+          from,
+          _plus(from, days),
+          own: own,
+          google: google,
+          others: others,
+        );
     final tasks = <DayTask>[
       for (final task in context.watch<OwnTasks>().state.open)
         (title: task.title, due: task.due),
@@ -701,47 +758,75 @@ class _CalendarViewState extends State<CalendarView>
       if (task.due case final day?) (due[dayOf(day)] ??= []).add(task.title);
     }
     void open(CalendarEvent event) => unawaited(openEvent(context, event));
-    final view = switch (mode) {
-      CalendarMode.day || CalendarMode.week => TimeGrid(
-        days: [
-          for (var i = 0; i < (mode == CalendarMode.day ? 1 : 7); i++)
-            _plus(from, i),
-        ],
-        events: events,
-        due: due,
-        now: _now,
-        onOpen: open,
-        onCreate: (start) => unawaited(createEvent(context, start)),
-        onDay: (day) => _choose(CalendarMode.day, day),
-        onDrop: _drop,
-        onResize: (event, minutes) =>
-            unawaited(changeEvent(context, event, minutes: minutes)),
-      ),
-      CalendarMode.month => _Month(
-        month: _day.month,
-        from: from,
-        events: events,
-        due: due,
-        today: dayOf(_now),
-        onOpen: open,
-        onDay: (day) => _choose(CalendarMode.day, day),
-        onDrop: (what, day) => _drop(
-          what,
-          what is CalendarEvent
-              ? DateTime(
-                  day.year,
-                  day.month,
-                  day.day,
-                  what.start.hour,
-                  what.start.minute,
-                )
-              : DateTime(day.year, day.month, day.day, 9),
+    Widget view(bool pinching) => switch (mode) {
+      CalendarMode.day || CalendarMode.week => DayPages(
+        day: _day,
+        days: mode == CalendarMode.day ? 1 : 7,
+        locked: pinching,
+        onPassing: _pass,
+        onDay: _go,
+        builder: (from) => TimeGrid(
+          days: [
+            for (var i = 0; i < (mode == CalendarMode.day ? 1 : 7); i++)
+              _plus(from, i),
+          ],
+          events: events(from, mode == CalendarMode.day ? 1 : 7),
+          due: due,
+          now: _now,
+          hours: _hours,
+          onOpen: open,
+          onCreate: (start) => unawaited(createEvent(context, start)),
+          onDay: (day) => _choose(CalendarMode.day, day),
+          onDrop: _drop,
+          onResize: (event, minutes) =>
+              unawaited(changeEvent(context, event, minutes: minutes)),
         ),
       ),
+      CalendarMode.month => Column(
+        children: [
+          const _WeekDays(),
+          Expanded(
+            child: EndlessWeeks(
+              month: _day,
+              locked: pinching,
+              finder: _finder,
+              onMonth: (month) {
+                final today = dayOf(_now);
+                _go(
+                  month.year == today.year && month.month == today.month
+                      ? today
+                      : month,
+                );
+              },
+              builder: (from) => _WeekRow(
+                month: _day.month,
+                from: from,
+                events: events(from, 7),
+                due: due,
+                today: dayOf(_now),
+                onOpen: open,
+                onDay: (day) => _choose(CalendarMode.day, day),
+                onDrop: (what, day) => _drop(
+                  what,
+                  what is CalendarEvent
+                      ? DateTime(
+                          day.year,
+                          day.month,
+                          day.day,
+                          what.start.hour,
+                          what.start.minute,
+                        )
+                      : DateTime(day.year, day.month, day.day, 9),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
       CalendarMode.list => _Agenda(
-        from: from,
+        from: _day,
         days: _listDays,
-        events: events,
+        events: events(_day, _listDays),
         due: due,
         now: _now,
         onOpen: open,
@@ -780,32 +865,31 @@ class _CalendarViewState extends State<CalendarView>
                       padding: const EdgeInsets.fromLTRB(28, 0, 20, 12),
                       child: DayPanel(
                         padding: const EdgeInsets.fromLTRB(4, 6, 6, 0),
-                        child: AnimatedSwitcher(
-                          duration: motion(context, 260),
-                          switchInCurve: Curves.easeOutCubic,
-                          switchOutCurve: Curves.easeInCubic,
-                          transitionBuilder: (child, animation) =>
-                              FadeTransition(
+                        child: PinchZoom(
+                          key: _area,
+                          onZoom: _zoom,
+                          builder: (context, pinching) => AnimatedSwitcher(
+                            duration: motion(context, 260),
+                            switchInCurve: Curves.easeOutCubic,
+                            switchOutCurve: Curves.easeInCubic,
+                            transitionBuilder: (child, animation) {
+                              // The new view arrives from where the fingers
+                              // went, the old one goes on in that direction.
+                              final comes = child.key == ValueKey(mode);
+                              return FadeTransition(
                                 opacity: animation,
-                                child: SlideTransition(
-                                  position: Tween(
-                                    begin: Offset(.03 * _direction, 0),
-                                    end: Offset.zero,
+                                child: ScaleTransition(
+                                  scale: Tween(
+                                    begin: comes == _closer ? .9 : 1.1,
+                                    end: 1.0,
                                   ).animate(animation),
                                   child: child,
                                 ),
-                              ),
-                          child: KeyedSubtree(
-                            key: ValueKey((mode, from)),
-                            // A swipe turns the page, like in a paper planner.
-                            child: GestureDetector(
-                              onHorizontalDragEnd: (details) {
-                                final speed = details.primaryVelocity ?? 0;
-                                if (speed.abs() > 300) {
-                                  _step(speed < 0 ? 1 : -1);
-                                }
-                              },
-                              child: view,
+                              );
+                            },
+                            child: KeyedSubtree(
+                              key: ValueKey(mode),
+                              child: view(pinching),
                             ),
                           ),
                         ),
@@ -902,7 +986,31 @@ class _ToPlan extends StatelessWidget {
   }
 }
 
-class _Month extends StatelessWidget {
+class _WeekDays extends StatelessWidget {
+  const _WeekDays();
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      for (final name in const ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'])
+        Expanded(
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 8),
+            child: Text(
+              name,
+              textAlign: TextAlign.center,
+              style: TextTheme.of(context).bodySmall
+                  ?.copyWith(color: ColorScheme.of(context).onSurfaceVariant),
+            ),
+          ),
+        ),
+    ],
+  );
+}
+
+/// One row of the month.
+class _WeekRow extends StatelessWidget {
+  /// The month that is looked at. The days of the others step back.
   final int month;
   final DateTime from, today;
   final List<CalendarEvent> events;
@@ -910,7 +1018,7 @@ class _Month extends StatelessWidget {
   final ValueChanged<CalendarEvent> onOpen;
   final ValueChanged<DateTime> onDay;
   final void Function(Object what, DateTime day) onDrop;
-  const _Month({
+  const _WeekRow({
     required this.month,
     required this.from,
     required this.today,
@@ -923,47 +1031,18 @@ class _Month extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = ColorScheme.of(context);
-    final texts = TextTheme.of(context);
-    final line = BorderSide(color: colors.outlineVariant.withValues(alpha: .5));
-    // The last row is only there if the month reaches it.
-    final sixth = DateTime(from.year, from.month, from.day + 35);
-    final rows = sixth.month == month ? 6 : 5;
-    return Column(
+    final line = BorderSide(
+      color: ColorScheme.of(context).outlineVariant.withValues(alpha: .5),
+    );
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            for (final name in const [
-              'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So', //
-            ])
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Text(
-                    name,
-                    textAlign: TextAlign.center,
-                    style: texts.bodySmall?.copyWith(
-                      color: colors.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
-        for (var row = 0; row < rows; row++)
+        for (var i = 0; i < 7; i++)
           Expanded(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (var i = 0; i < 7; i++)
-                  Expanded(
-                    child: _cell(
-                      context,
-                      DateTime(from.year, from.month, from.day + row * 7 + i),
-                      Border(top: line, left: i == 0 ? BorderSide.none : line),
-                    ),
-                  ),
-              ],
+            child: _cell(
+              context,
+              DateTime(from.year, from.month, from.day + i),
+              Border(top: line, left: i == 0 ? BorderSide.none : line),
             ),
           ),
       ],
@@ -1006,15 +1085,35 @@ class _Month extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      Align(
-                        alignment: Alignment.topRight,
-                        child: Padding(
-                          padding: const EdgeInsets.all(3),
-                          child: DayNumber(
-                            day: day,
-                            isToday: day == today,
-                            quiet: day.month != month,
-                          ),
+                      Padding(
+                        padding: const EdgeInsets.all(3),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            // Without an end the months need a name.
+                            if (day.day == 1)
+                              Expanded(
+                                child: Text(
+                                  monthName(day).substring(0, 3),
+                                  textAlign: TextAlign.end,
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  overflow: TextOverflow.clip,
+                                  style: small?.copyWith(
+                                    color: colors.primary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            Flexible(
+                              flex: day.day == 1 ? 2 : 1,
+                              child: DayNumber(
+                                day: day,
+                                isToday: day == today,
+                                quiet: day.month != month,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                       if (wide) ...[

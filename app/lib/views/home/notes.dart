@@ -1190,6 +1190,17 @@ class NotesHomeState extends State<NotesHome> {
                     driveLabel(state),
                     style: const TextStyle(fontSize: 14),
                   ),
+                  subtitle:
+                      state.status == DriveStatus.signedOut ||
+                          state.lastSync == null
+                      ? null
+                      : Text(
+                          '${savedAt(state.lastSync)}\n${state.email ?? ''}'
+                              .trim(),
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 12),
+                        ),
                   trailing: state.status == DriveStatus.signedOut
                       ? null
                       : ProgressButton(

@@ -12,11 +12,11 @@ import 'remote.dart';
 class DriveCopies {
   final DriveRemote remote;
 
-  /// "Physik/Heft.bfly" becomes "Physik/Heft.pdf".
-  final String extension;
-  const DriveCopies(this.remote, {this.extension = 'pdf'});
+  /// "Physik/Heft.bfly" becomes "Physik/Heft.pdf" and so on.
+  final List<String> extensions;
+  const DriveCopies(this.remote, {this.extensions = const ['pdf']});
 
-  String nameOf(String note) {
+  static String nameOf(String note, String extension) {
     final dot = note.lastIndexOf('.');
     final base = dot > note.lastIndexOf('/') ? note.substring(0, dot) : note;
     return '$base.$extension';
@@ -27,12 +27,17 @@ class DriveCopies {
   /// for an encrypted note. Returns the number of new copies.
   Future<int> update(
     Map<String, String> notes,
-    Future<Uint8List?> Function(String path) make, {
+    Future<Uint8List?> Function(String path, String extension) make, {
     void Function(String path, Object error)? onError,
   }) async {
     final wanted = {
       for (final MapEntry(key: path, value: hash) in notes.entries)
-        nameOf(path): (path: path, hash: hash),
+        for (final extension in extensions)
+          nameOf(path, extension): (
+            path: path,
+            hash: hash,
+            extension: extension,
+          ),
     };
     final there = <String, RemoteFile>{};
     final extra = <RemoteFile>[];
@@ -53,6 +58,7 @@ class DriveCopies {
           // Moved or renamed: the content is still the same.
           final old = extra
               .where((e) => remote.sourceOf(e.id) == note.hash)
+              .where((e) => e.path.endsWith('.${note.extension}'))
               .firstOrNull;
           if (old != null) {
             await remote.move(old.id, name);
@@ -61,7 +67,7 @@ class DriveCopies {
             continue;
           }
         }
-        final data = await make(note.path);
+        final data = await make(note.path, note.extension);
         if (data == null) continue;
         if (data.isEmpty) {
           if (file != null) await remote.trash(file.id);

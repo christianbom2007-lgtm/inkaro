@@ -13,6 +13,7 @@ ROOT = Path(__file__).resolve().parent.parent
 START, END = "<!-- statistik:anfang -->", "<!-- statistik:ende -->"
 KINDS = {
     ".dart": "Dart",
+    ".java": "Java",
     ".kt": "Kotlin",
     ".cpp": "C++",
     ".cc": "C++",
@@ -65,10 +66,19 @@ added = removed = new_files = 0
 if base:
     known = set(git("ls-tree", "-r", "--name-only", base).splitlines())
     new_files = sum(1 for e in files if e not in known)
-    for row in git("diff", "--numstat", "--no-renames", base, "--").splitlines():
-        plus, minus, name = row.split("\t")
-        if counts(name) and plus != "-":
-            added, removed = added + int(plus), removed + int(minus)
+    # Zeile für Zeile, damit Leerzeilen auch hier nicht mitzählen.
+    counted, header = False, False
+    for row in git("diff", "-U0", "--no-renames", "--no-prefix", base, "--").split("\n"):
+        if row.startswith("diff --git "):
+            header = True
+        elif header and row.startswith(("--- ", "+++ ")):
+            if (name := row[4:].rstrip("\t")) != "/dev/null":
+                counted = counts(name)
+        elif row.startswith("@@"):
+            header = False
+        elif counted and not header and row[1:].strip():
+            added += row.startswith("+")
+            removed += row.startswith("-")
 
 rows = [
     f"Stand: {date.today():%d.%m.%Y}, gezählt ohne Leerzeilen und ohne erzeugten Code.",
@@ -83,6 +93,7 @@ if base:
     rows += [
         f"| Seit der Abspaltung hinzugefügt | {number(added)} Zeilen |",
         f"| Seit der Abspaltung entfernt | {number(removed)} Zeilen |",
+        f"| Anteil, der seitdem neu ist | {added * 100 / lines:.0f} % |",
         f"| Neue Dateien | {number(new_files)} |",
     ]
 rows += ["", "| Bereich | Zeilen | Anteil |", "|---|---:|---:|"]

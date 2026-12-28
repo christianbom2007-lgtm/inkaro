@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:butterfly/dialogs/connections.dart';
+import 'package:butterfly/models/defaults.dart';
 import 'package:butterfly/services/drive_sync.dart';
 import 'package:butterfly/services/obsidian_sync.dart';
 import 'package:butterfly/services/pdf_copies.dart';
@@ -62,6 +63,10 @@ void main() {
       sync,
       interval: const Duration(hours: 1),
       openStore: () async => store(),
+      describe: (note, title) async {
+        final text = utf8.decode(note);
+        return text.startsWith('geheim') ? null : '---\n---\n$title: $text';
+      },
       draw: (note, target, _) async {
         final text = utf8.decode(note);
         if (text.startsWith('geheim')) return false;
@@ -131,6 +136,33 @@ void main() {
     expect(second.state.lastUpdate, isNotNull);
   });
 
+  test('ab Werk an, und wer es ausschaltet, behält es aus', () async {
+    final (_, copies, _) = await device('Tablet');
+    await copies.start();
+    expect(copies.state.on, isTrue);
+    await copies.turn(false);
+
+    final (_, again, _) = await device('Tablet');
+    await again.start();
+    expect(again.state.on, isFalse);
+  });
+
+  test('neben jedem PDF liegt der Text', () async {
+    final (sync, copies, folder) = await device('Tablet');
+    File('${folder.path}/Heft.bfly').writeAsStringSync('eins');
+    File('${folder.path}/Tagebuch.bfly').writeAsStringSync('geheim');
+    await settled(sync);
+    await sync.syncNow();
+    await copies.turn(true);
+    await copies.updateNow();
+    final texts = {
+      for (final file in cloud.files.values)
+        if (file.name.endsWith('.md') && !cloud.isTrashed(file))
+          file.name: utf8.decode(file.revisions.last.$2),
+    };
+    expect(texts, {'Heft.md': '---\n---\nHeft: eins'});
+  });
+
   test('ein neues Gerät ohne Netz räumt nichts weg', () async {
     final (sync, copies, folder) = await device('Tablet');
     File('${folder.path}/Heft.bfly').writeAsStringSync('eins');
@@ -147,6 +179,40 @@ void main() {
     cloud.offline = false;
     await second.updateNow();
     expect(pdfs(), hasLength(1));
+  });
+
+  test('Sicherung testen findet Fehlendes und Unlesbares', () async {
+    final (sync, _, folder) = await device('Tablet');
+    final note = DocumentDefaults.createDocument(name: 'Heft').exportAsBytes();
+    File('${folder.path}/Heft.bfly').writeAsBytesSync(note);
+    await settled(sync);
+    var check = (await sync.checkBackup())!;
+    expect(check.isGood, isTrue);
+    expect((check.notes, check.safe), (1, 1));
+    expect(check.tried, ['Heft.bfly']);
+
+    // Arrives whole, but nobody could open it.
+    File('${folder.path}/Kaputt.bfly').writeAsStringSync('kein Heft');
+    check = (await sync.checkBackup())!;
+    expect(check.missing, isEmpty);
+    expect(check.broken, ['Kaputt.bfly']);
+    expect(check.isGood, isFalse);
+
+    // Nothing was changed by looking.
+    expect(File('${folder.path}/Heft.bfly').readAsBytesSync(), note);
+    await sync.signOut();
+    expect(await sync.checkBackup(), isNull);
+  });
+
+  test('die Uhrzeit der Sicherung', () {
+    final now = DateTime(2026, 3, 1, 8);
+    expect(savedAt(null), 'noch nie');
+    expect(savedAt(DateTime(2026, 3, 1, 7, 5), now: now), 'heute, 07:05 Uhr');
+    expect(
+      savedAt(DateTime(2026, 2, 28, 23, 59), now: now),
+      'gestern, 23:59 Uhr',
+    );
+    expect(savedAt(DateTime(2026, 2, 3, 12), now: now), '03.02., 12:00 Uhr');
   });
 
   testWidgets('der Schalter steht bei Google Drive', (tester) async {

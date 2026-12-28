@@ -653,6 +653,76 @@ void main() {
     );
   });
 
+  testWidgets('a new sheet slides in, the grip runs through all pages', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    when(() => settingsCubit.state).thenReturn(
+      const ButterflySettings(
+        cameraControlsVisibility: CameraControlsVisibility.mobile,
+        defaultTemplate: 'default',
+      ),
+    );
+    final paper = Paper.all.first;
+    final sheet = DocumentPage(
+      backgrounds: [paper.toBackground()],
+      areas: [paper.toArea('Blatt')],
+    );
+    var data = DocumentDefaults.createDocument(name: 'Heft', page: sheet);
+    for (var i = 0; i < 29; i++) {
+      data = data.addPage(sheet, 'Seite').$1;
+    }
+    await fileSystem.buildDocumentSystem().updateFile(
+      'lifecycle.bfly',
+      data.toFile(),
+    );
+    await tester.pumpWidget(buildApp(readLocalFile: true));
+    await tester.tap(find.byKey(const ValueKey('open-document')));
+    await pumpUntil(
+      tester,
+      () => observer.lastDocumentBloc?.state is DocumentLoadSuccess,
+      'document open',
+    );
+    await tester.pumpAndSettle();
+    final bloc = observer.lastDocumentBloc!;
+    DocumentLoadSuccess state() => bloc.state as DocumentLoadSuccess;
+    final transform = bloc.editorController.transformCubit;
+    final strip = transform.strip!;
+
+    // Nothing turns over. The view glides on to the sheet below.
+    await tester.tap(find.byTooltip('Neue Seite dahinter'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(strip.count, 31);
+    expect(strip.index, 1);
+    expect(transform.state.friction!.beginOffset.dy, greaterThan(0));
+    await tester.pumpAndSettle();
+
+    final grip = find.bySemanticsLabel('Durch die Seiten springen');
+    transform.moveConstrained(
+      const Offset(0, 40),
+      runtime: bloc.editorController,
+    );
+    await tester.pumpAndSettle(const Duration(milliseconds: 50));
+    expect(grip.hitTestable(), findsOneWidget);
+    final gesture = await tester.startGesture(tester.getCenter(grip));
+    await gesture.moveBy(const Offset(0, 30));
+    await gesture.moveBy(const Offset(0, 900));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.text('Seite 31 von 31'), findsOneWidget);
+    await gesture.up();
+    await tester.pumpAndSettle();
+    expect(state().pageName, state().data.getPages(true).last);
+    expect(find.text('Seite 31 von 31'), findsNothing);
+    // Out of the way again after a moment.
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pumpAndSettle();
+    expect(grip.hitTestable(), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('a notebook scrolls from sheet to sheet', (tester) async {
     tester.view.physicalSize = const Size(1200, 900);
     tester.view.devicePixelRatio = 1;

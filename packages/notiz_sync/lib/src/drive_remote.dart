@@ -373,11 +373,14 @@ class DriveRemote implements RemoteStore {
     Uint8List data, {
     Set<int> accept = const {},
   }) async {
-    final type =
-        data.length > 4 &&
-            ascii.decode(data.sublist(0, 4), allowInvalid: true) == '%PDF'
-        ? 'application/pdf'
-        : 'application/octet-stream';
+    final type = switch (data.length < 4
+        ? ''
+        : ascii.decode(data.sublist(0, 4), allowInvalid: true)) {
+      '%PDF' => 'application/pdf',
+      // The readable copies start with their properties.
+      '---\n' => 'text/markdown; charset=UTF-8',
+      _ => 'application/octet-stream',
+    };
     if (data.length <= _largeFile) {
       const boundary = 'notiz-7f3c1b9ad2e84c55';
       final body = BytesBuilder(copy: false)

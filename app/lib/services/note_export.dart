@@ -71,15 +71,22 @@ Future<ui.Image> drawPage(
 
   /// Without it everything between the strokes stays clear.
   bool background = true,
+
+  /// Keeps imported documents open for the next page. The caller disposes it.
+  AssetService? assets,
+
+  /// How sharp imported pages are read.
+  double pdfScale = 2,
 }) async {
-  final assets = AssetService();
+  final ownAssets = assets == null;
+  assets ??= AssetService();
   final transform = TransformCubit(1);
   CameraViewport? viewport;
   try {
     viewport = await CameraViewport.build(transform, note, assets, page);
     for (final renderer in viewport.unbakedElements) {
       if (renderer is PdfRenderer) {
-        await renderer.loadFor(assets, note, 2);
+        await renderer.loadFor(assets, note, pdfScale);
       } else if (renderer is ImageRenderer) {
         await renderer.loadFor(assets, note);
       }
@@ -138,7 +145,7 @@ Future<ui.Image> drawPage(
     }
     viewport?.disposeImages();
     await transform.close();
-    await assets.dispose();
+    if (ownAssets) await assets.dispose();
   }
 }
 
