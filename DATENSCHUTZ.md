@@ -1,12 +1,13 @@
 # Datenschutz
 
-Stand: 23. Dezember 2026. Diese Seite beschreibt die Inkaro-App für Android und Windows, wie sie auf der [Download-Seite](https://github.com/christianbom2007-lgtm/inkaro/releases/tag/aktuell) liegt.
+Stand: 28. Dezember 2026. Diese Seite beschreibt die Inkaro-App für Android und Windows, wie sie auf der [Download-Seite](https://github.com/christianbom2007-lgtm/inkaro/releases/tag/aktuell) liegt.
 
 **Kurz gesagt:** Inkaro hat keinen eigenen Server. Das Projekt bekommt weder deine Notizen noch Angaben über dich oder deine Nutzung. Es gibt kein Konto bei Inkaro, keine Werbung, keine Statistik und keine automatischen Fehlerberichte.
 
 ## Was auf deinem Gerät bleibt
 
 - Notizbücher, Bilder, Scans und Einstellungen liegen im Speicher der App oder in dem Ordner, den du ausgewählt hast.
+- Für die Suche über alle Notizbücher merkt sich die App auf dem Gerät, welcher Text auf welcher Seite steht. Dieses Verzeichnis wird nicht abgeglichen. Notizbücher mit Passwort kommen nicht hinein, und gelöschte verschwinden daraus bei der nächsten Suche.
 - Das Fehlerprotokoll entsteht nur auf dem Gerät. Es kann Dateinamen enthalten. Weitergegeben wird es erst, wenn du es selbst kopierst oder teilst.
 - Die Kamera läuft nur, solange der Scanner offen ist. Ton nimmt die App nicht auf.
 - Der QR-Code auf einem Ausdruck enthält den Namen des Notizbuchs und der Seite. Wer das Blatt scannt, kann beides lesen, den Inhalt des Notizbuchs aber nicht. Ohne das Häkchen beim Export gibt es keinen Code.

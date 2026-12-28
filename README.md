@@ -60,6 +60,7 @@ Das Wichtigste in Kürze:
 - Quelltext mit Zeilennummern und Farben, Jupyter-Notizbücher mit ihren gespeicherten Ergebnissen
 - Marker, der unter der Schrift liegt, auch auf dunklen PDFs
 - Suche mit Strg+F: findet Wörter auch im Text der eingefügten PDFs, in Mindmaps, ER-Modellen und Quelltext und springt an die Stelle
+- Suche auf der Startseite: findet Wörter auf den Seiten aller Notizbücher, auch in PDFs, und öffnet das Heft auf der richtigen Seite
 - Eine zweite Seite im kleinen Fenster daneben, etwa die Formelsammlung
 - Laserpointer, dessen Spur nach einem Moment verglüht
 

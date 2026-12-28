@@ -33,7 +33,9 @@ import 'package:butterfly/dialogs/tutorial.dart';
 import 'package:butterfly/dialogs/welcome.dart';
 import 'package:butterfly/services/day_page.dart';
 import 'package:butterfly/services/drive_sync.dart';
+import 'package:butterfly/services/note_index.dart';
 import 'package:butterfly/services/note_map.dart';
+import 'package:butterfly/views/home/found.dart';
 import 'package:butterfly/views/home/note_map.dart';
 import 'package:butterfly/views/main.dart';
 import 'package:butterfly/services/favorites.dart';
@@ -217,6 +219,7 @@ class NotesHomeState extends State<NotesHome> {
   final _highlighted = <String, Future<bool>>{};
   final _starOf = <String, Future<NoteStar>>{};
   final _cardIndex = CardIndex();
+  final _index = NoteIndex();
   static final _noneLearned = Future.value(const <LearnedNote>[]);
   List<FileSystemFile<NoteFile>>? _learnedFiles;
   Future<List<LearnedNote>> _learned = _noneLearned;
@@ -267,6 +270,7 @@ class NotesHomeState extends State<NotesHome> {
     wanted.removeListener(_goWanted);
     scheduleMicrotask(() => Worlds.folder.value = null);
     _find.dispose();
+    _index.dispose();
     _changes.cancel();
     super.dispose();
   }
@@ -1358,7 +1362,21 @@ class NotesHomeState extends State<NotesHome> {
 
   Widget _notes() {
     final files = _visible;
-    if (_section == NotesSection.highlighted && _search.isEmpty) {
+    if (_search.isNotEmpty) {
+      return FoundNotes(
+        query: _search,
+        // Those on a server would all have to be fetched first.
+        files: widget.remote == null ? _files : const [],
+        index: _index,
+        read: (file) => _read<NoteFile?>(file, null, (note) async => note),
+        names: [for (final file in files) _card(file, view: BookView.tiles)],
+        onOpen: (file, page) {
+          ProjectPage.openAt(file.path, page);
+          unawaited(_open(file));
+        },
+      );
+    }
+    if (_section == NotesSection.highlighted) {
       return FutureBuilder(
         future: Future.wait([for (final file in files) _isHighlighted(file)]),
         builder: (context, snapshot) {
@@ -1383,12 +1401,10 @@ class NotesHomeState extends State<NotesHome> {
     if (files.isEmpty) {
       return _empty(
         PhosphorIconsLight.notebook,
-        _search.isNotEmpty
-            ? 'Nichts gefunden.'
-            : _section == NotesSection.favorites
+        _section == NotesSection.favorites
             ? 'Tippe auf das Herz eines Notizbuchs,\ndann findest du es hier wieder.'
             : 'Hier ist Platz für deine Gedanken.',
-        _search.isNotEmpty || _section == NotesSection.favorites
+        _section == NotesSection.favorites
             ? null
             : FilledButton.icon(
                 style: FilledButton.styleFrom(

@@ -171,6 +171,7 @@ void main() {
     Map<String, (Cover, int)> books = const {},
     ColorWorld? world,
     bool dark = true,
+    Map<String, List<String>> written = const {},
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -198,7 +199,17 @@ void main() {
           areas: [Paper.standardDark.toArea('Blatt')],
         );
         for (var i = 1; i < pages; i++) {
-          (note, _) = note.addPage(sheet, 'Seite $i');
+          final text = written[name]?.elementAtOrNull(i - 1);
+          (note, _) = note.addPage(
+            text == null
+                ? sheet
+                : sheet.copyWith(
+                    layers: [
+                      DocumentLayer(content: [MarkdownElement(text: text)]),
+                    ],
+                  ),
+            'Seite $i',
+          );
         }
         (note, _) = note.addPage(cover.toPage(name), 'Titelblatt', index: 0);
         (fileSystem as _FileSystem).books.notes['/$name.bfly'] = note.toFile();
@@ -767,6 +778,54 @@ void main() {
     await settle(tester);
     expect(find.byType(WelcomeDialog), findsNothing);
     expect(find.byType(TutorialDialog), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('die Suche findet, was in den Heften steht', (tester) async {
+    await openHome(
+      tester,
+      const Size(1280, 860),
+      books: books,
+      world: ColorWorld.values.first,
+      written: {
+        'Analysis': [
+          'Der Grenzwert einer Folge ist die Zahl, der sie beliebig nahe kommt.',
+          'Grenzwert von Funktionen: linksseitig und rechtsseitig',
+          'Ableitung als Grenzwert des Differenzenquotienten',
+          'Uneigentliche Integrale: erst rechnen, dann den Grenzwert bilden',
+          'L’Hospital, wenn beim Grenzwert 0/0 herauskommt',
+        ],
+        'Statistik': [
+          'Zentraler Grenzwertsatz: Mittelwerte sind für große n fast '
+              'normalverteilt.',
+        ],
+        'Recht': ['Die Kündigungsfrist beträgt vier Wochen.'],
+      },
+    );
+    await tester.tap(find.byIcon(PhosphorIconsLight.magnifyingGlass).first);
+    await settle(tester);
+    await tester.enterText(find.byType(TextField).first, 'grenzwert');
+    await settle(tester);
+    await picture(tester, 'suche');
+    expect(find.text('Auf den Seiten'), findsOneWidget);
+    expect(find.text('5 Seiten'), findsOneWidget);
+    expect(find.textContaining('Zentraler Grenzwertsatz'), findsOneWidget);
+    expect(find.textContaining('Kündigungsfrist'), findsNothing);
+    expect(find.textContaining('L’Hospital'), findsNothing);
+    await tester.tap(find.text('2 weitere Seiten'));
+    await settle(tester);
+    expect(find.textContaining('L’Hospital'), findsOneWidget);
+
+    // A name still leads to its notebook, next to what is written elsewhere.
+    await tester.enterText(find.byType(TextField).first, 'recht');
+    await settle(tester);
+    await picture(tester, 'suche_name');
+    expect(find.text('Notizbücher'), findsWidgets);
+    expect(find.textContaining('rechtsseitig'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).first, 'xyz');
+    await settle(tester);
+    expect(find.text('Nichts gefunden.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

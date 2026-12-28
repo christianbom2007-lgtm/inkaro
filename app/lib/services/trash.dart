@@ -15,6 +15,12 @@ Future<LocalStore> openNoteStore() async => LocalStore(
   Directory('${await getButterflyDirectory()}/Sicherung'),
 );
 
+/// A folder for what only this device needs to know about the notes. Null
+/// where nothing is kept on a disk.
+Future<Directory?> openDeviceFolder(String name) async => kIsWeb || !trashOnDisk
+    ? null
+    : Directory('${await getButterflyDirectory()}/Sicherung/$name');
+
 /// Tests keep their files in memory, where no trash can reach them.
 @visibleForTesting
 bool trashOnDisk = true;
