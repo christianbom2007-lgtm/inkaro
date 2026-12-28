@@ -107,7 +107,10 @@ typedef ScanResult = ({List<ScannedSheet> sheets, bool asPages});
 class ScannerPage extends StatefulWidget {
   /// Only looks for the code on a printed sheet and returns it.
   final bool codeOnly;
-  const ScannerPage({super.key, this.codeOnly = false});
+
+  /// No page is open that a sheet could be put on.
+  final bool pagesOnly;
+  const ScannerPage({super.key, this.codeOnly = false, this.pagesOnly = false});
 
   @override
   State<ScannerPage> createState() => _ScannerPageState();
@@ -648,16 +651,19 @@ class _ScannerPageState extends State<ScannerPage> with WidgetsBindingObserver {
                         FilledButton(
                           onPressed: _busy ? null : () => _finish(true),
                           child: Text(
-                            _sheets.length == 1
+                            widget.pagesOnly
+                                ? 'Weiter'
+                                : _sheets.length == 1
                                 ? 'Als neue Seite'
                                 : 'Als ${_sheets.length} neue Seiten',
                             textAlign: TextAlign.center,
                           ),
                         ),
-                        FilledButton.tonal(
-                          onPressed: _busy ? null : () => _finish(false),
-                          child: const Text('Auf diese Seite'),
-                        ),
+                        if (!widget.pagesOnly)
+                          FilledButton.tonal(
+                            onPressed: _busy ? null : () => _finish(false),
+                            child: const Text('Auf diese Seite'),
+                          ),
                       ],
                     ],
                   ),

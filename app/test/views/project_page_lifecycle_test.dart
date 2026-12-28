@@ -4905,6 +4905,9 @@ void main() {
     ]) {
       await tester.tap(find.byTooltip('Menü der Notiz'));
       await tester.pumpAndSettle();
+      // On a phone the menu is longer than the screen.
+      await tester.ensureVisible(find.text('Ansicht'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Ansicht'));
       await tester.pumpAndSettle();
       await tester.tap(find.text(page));

@@ -89,6 +89,19 @@ class Flashcard {
 Map<String, dynamic>? _entry(Object? json) =>
     json is Map ? {for (final e in json.entries) '${e.key}': e.value} : null;
 
+/// The piece of [part] that can be read on a phone. What is asked mostly
+/// stands before the answer, so more of that side stays.
+Rect readablePart(Rect part, Rect answer) {
+  const widest = 820.0;
+  if (part.width <= widest) return part;
+  final width = max(widest, answer.width + 80);
+  final left = min(
+    answer.right + 40 - width,
+    answer.left - 40,
+  ).clamp(part.left, max(part.left, part.right - width)).toDouble();
+  return Rect.fromLTWH(left, part.top, width, part.height);
+}
+
 /// Everything the notebook knows about its cards, by their ids.
 Map<String, Map<String, dynamic>> storedCards(Map<String, dynamic> extra) => {
   if (extra[flashcardsKey] case final Map cards)

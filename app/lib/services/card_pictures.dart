@@ -10,11 +10,13 @@ import 'package:butterfly_api/butterfly_api.dart';
 import 'package:crypto/crypto.dart';
 import 'package:dart_leap/dart_leap.dart';
 
-/// The question or the answer of [card], as it stands on its page.
+/// The question or the answer of [card], as it stands on its page. [narrow]
+/// shows less around it, to be read on a phone.
 Future<ui.Image> drawCard(
   NoteData note,
   Flashcard card, {
   required bool answer,
+  bool narrow = false,
 }) {
   final page = note.getPage(card.page)!;
   final sheet = sheetOf(page);
@@ -28,6 +30,7 @@ Future<ui.Image> drawCard(
           sheet?.right ?? card.rect.right + 320,
           card.rect.bottom + 130,
         );
+  if (narrow && !alone) part = readablePart(part, card.rect);
   if (sheet != null && part.overlaps(sheet)) part = part.intersect(sheet);
   final cover = alone || card.isTape || answer
       ? null

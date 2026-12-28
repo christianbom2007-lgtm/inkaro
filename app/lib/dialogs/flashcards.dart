@@ -3,12 +3,15 @@ import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:butterfly/bloc/document_bloc.dart';
+import 'package:butterfly/helpers/device_role.dart';
 import 'package:butterfly/models/flashcards.dart';
 import 'package:butterfly/renderers/renderer.dart';
 import 'package:butterfly/services/card_pictures.dart';
 import 'package:butterfly/services/logger.dart';
 import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/widgets/motion.dart';
+import 'package:butterfly/widgets/picture_viewer.dart';
+import 'package:butterfly/widgets/swipe_to_rate.dart';
 import 'package:butterfly/widgets/symbol.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:collection/collection.dart';
@@ -169,12 +172,16 @@ class FlashcardsDialog extends StatefulWidget {
   final int today;
   final void Function(String id, Map<String, dynamic> change) onChanged;
 
+  /// The notebook that follows. The dialog returns true to go on with it.
+  final String? next;
+
   const FlashcardsDialog({
     super.key,
     required this.note,
     required this.cards,
     required this.today,
     required this.onChanged,
+    this.next,
   });
 
   @override
@@ -206,6 +213,9 @@ class _FlashcardsDialogState extends State<FlashcardsDialog> {
     super.dispose();
   }
 
+  /// On a phone a whole row of a large sheet would be too small to read.
+  bool _phone = false;
+
   Future<ui.Image?> _picture(Flashcard card, bool answer) =>
       _pictures.putIfAbsent(
         (card.id, answer),
@@ -218,8 +228,15 @@ class _FlashcardsDialogState extends State<FlashcardsDialog> {
         ),
       );
 
-  Future<ui.Image> _draw(Flashcard card, bool answer) =>
-      drawCard(widget.note, card, answer: answer);
+  Future<ui.Image> _draw(Flashcard card, bool answer, {bool whole = false}) =>
+      drawCard(widget.note, card, answer: answer, narrow: _phone && !whole);
+
+  /// The whole row, to look closer with two fingers.
+  Future<void> _enlarge(Flashcard card) => showPicture(
+    context,
+    card.question.isEmpty ? 'Frage' : card.question,
+    _draw(card, _shown, whole: true),
+  );
 
   void _show() {
     if (_open.isEmpty || _shown) return;
@@ -334,6 +351,15 @@ class _FlashcardsDialogState extends State<FlashcardsDialog> {
               constraints: const BoxConstraints(maxWidth: 420),
               child: Text(text, textAlign: TextAlign.center),
             ),
+            if (widget.next case final next?) ...[
+              const SizedBox(height: 24),
+              Press(
+                child: FilledButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: Text('Weiter mit „$next“'),
+                ),
+              ),
+            ],
             if (_all.isNotEmpty) ...[
               const SizedBox(height: 24),
               Press(
@@ -407,15 +433,18 @@ class _FlashcardsDialogState extends State<FlashcardsDialog> {
     final texts = TextTheme.of(context);
     final colors = ColorScheme.of(context);
     final card = _open.firstOrNull;
+    _phone = isPhone(context);
     if (_open.elementAtOrNull(1) case final next?) {
       // Ready before it is needed.
       unawaited(_picture(next, next.question.isNotEmpty));
     }
     if (card != null) unawaited(_picture(card, true));
-    return Dialog(
-      clipBehavior: Clip.antiAlias,
+    return _CardsFrame(
+      phone: _phone,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 860, maxHeight: 680),
+        constraints: _phone
+            ? const BoxConstraints()
+            : const BoxConstraints(maxWidth: 860, maxHeight: 680),
         child: Focus(
           autofocus: true,
           onKeyEvent: _key,
@@ -438,6 +467,14 @@ class _FlashcardsDialogState extends State<FlashcardsDialog> {
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
+                      if (_phone && (_shown || card.question.isEmpty))
+                        IconButton(
+                          tooltip: 'Größer ansehen',
+                          onPressed: () => _enlarge(card),
+                          icon: const PhosphorIcon(
+                            PhosphorIconsLight.magnifyingGlassPlus,
+                          ),
+                        ),
                       IconButton(
                         tooltip: 'Diese Stelle nicht mehr abfragen',
                         onPressed: _drop,
@@ -494,12 +531,17 @@ class _FlashcardsDialogState extends State<FlashcardsDialog> {
                             key: ValueKey(_turn),
                             button: !_shown,
                             label: _shown ? 'Antwort' : 'Frage, umdrehen',
-                            child: GestureDetector(
-                              onTap: _show,
-                              child: Flip(
-                                turned: _shown,
-                                front: _side(card, false),
-                                back: _side(card, true),
+                            child: SwipeToRate(
+                              enabled: _phone && _shown,
+                              onLeft: () => _rate(Known.no),
+                              onRight: () => _rate(Known.yes),
+                              child: GestureDetector(
+                                onTap: _show,
+                                child: Flip(
+                                  turned: _shown,
+                                  front: _side(card, false),
+                                  back: _side(card, true),
+                                ),
                               ),
                             ),
                           ),
@@ -579,6 +621,18 @@ class _FlashcardsDialogState extends State<FlashcardsDialog> {
       ),
     );
   }
+}
+
+/// On a phone the cards need the whole screen.
+class _CardsFrame extends StatelessWidget {
+  final bool phone;
+  final Widget child;
+  const _CardsFrame({required this.phone, required this.child});
+
+  @override
+  Widget build(BuildContext context) => phone
+      ? Dialog.fullscreen(child: SafeArea(child: child))
+      : Dialog(clipBehavior: Clip.antiAlias, child: child);
 }
 
 /// A card that turns over. It can be turned back halfway.
