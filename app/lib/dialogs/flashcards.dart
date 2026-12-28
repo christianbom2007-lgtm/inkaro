@@ -3,18 +3,15 @@ import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:butterfly/bloc/document_bloc.dart';
-import 'package:butterfly/handlers/handler.dart';
 import 'package:butterfly/models/flashcards.dart';
 import 'package:butterfly/renderers/renderer.dart';
+import 'package:butterfly/services/card_pictures.dart';
 import 'package:butterfly/services/logger.dart';
-import 'package:butterfly/services/note_export.dart';
-import 'package:butterfly/services/page_strip.dart';
 import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/widgets/motion.dart';
 import 'package:butterfly/widgets/symbol.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:collection/collection.dart';
-import 'package:dart_leap/dart_leap.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -221,50 +218,8 @@ class _FlashcardsDialogState extends State<FlashcardsDialog> {
         ),
       );
 
-  Future<ui.Image> _draw(Flashcard card, bool answer) {
-    final page = widget.note.getPage(card.page)!;
-    final sheet = sheetOf(page);
-    final alone = card.question.isNotEmpty;
-    // What stands around the answer is part of the question.
-    var part = alone
-        ? card.rect.inflate(24)
-        : Rect.fromLTRB(
-            sheet?.left ?? card.rect.left - 320,
-            card.rect.top - 190,
-            sheet?.right ?? card.rect.right + 320,
-            card.rect.bottom + 130,
-          );
-    if (sheet != null && part.overlaps(sheet)) part = part.intersect(sheet);
-    final cover = alone || card.isTape || answer
-        ? null
-        : createTape(
-            card.rect.centerLeft,
-            card.rect.centerRight,
-            width: card.rect.height,
-            color: SRGBColor(0xFFF3C969),
-          );
-    return drawPage(
-      widget.note,
-      page.copyWith(
-        layers: [
-          for (final (index, layer) in page.layers.indexed)
-            layer.copyWith(
-              content: [
-                for (final element in layer.content)
-                  if (element is ShapeElement && isTape(element))
-                    // The other answers are not given away.
-                    setTapeOpen(element, answer && element.id == card.id)
-                  else
-                    element,
-                if (index == page.layers.length - 1) ?cover,
-              ],
-            ),
-        ],
-      ),
-      part: part,
-      scaleFor: (bounds) => min(2, 2000 / bounds.longestSide),
-    );
-  }
+  Future<ui.Image> _draw(Flashcard card, bool answer) =>
+      drawCard(widget.note, card, answer: answer);
 
   void _show() {
     if (_open.isEmpty || _shown) return;
