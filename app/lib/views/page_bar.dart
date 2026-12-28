@@ -20,6 +20,13 @@ class PageBar extends StatelessWidget {
 
   /// The height of the bars that lie on the lower edge.
   static double heightBelow(ButterflySettings settings, double width) {
+    // On narrow screens the tools are always there.
+    if (width < LeapBreakpoints.compact) {
+      final tools = settings.toolbarSize.size * settings.toolbarRows + 14;
+      return settings.colorsDock == OptionsPanelPosition.bottom
+          ? tools + 68
+          : tools;
+    }
     if (settings.dock != ToolbarPosition.bottom ||
         !settings.hasFlag('floatingEditor') ||
         width < LeapBreakpoints.expanded) {
@@ -34,10 +41,14 @@ class PageBar extends StatelessWidget {
         : tools;
   }
 
-  double _below(BuildContext context) => heightBelow(
-    context.select<SettingsCubit, ButterflySettings>((e) => e.state),
-    MediaQuery.sizeOf(context).width,
-  );
+  double _below(BuildContext context) {
+    final below = heightBelow(
+      context.select<SettingsCubit, ButterflySettings>((e) => e.state),
+      MediaQuery.sizeOf(context).width,
+    );
+    // The bars themselves stand above the edge the system takes.
+    return below == 0 ? 0 : below + MediaQuery.paddingOf(context).bottom;
+  }
 
   @override
   Widget build(BuildContext context) {

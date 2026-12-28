@@ -119,6 +119,14 @@ Mindmaps, ER-Modelle und Tabellen lassen sich mit der Schrift zusammen verschieb
 - Gewohnheiten zum Abhaken und ein Tagebuch, beides auf Wunsch auf der Tagesseite
 - Landkarte aller Notizen und ihrer Verknüpfungen
 
+### Am Handy
+
+- Eigene Startseite mit Leiste unten: Heute, Notizen, Lernen und mit einem Tipp etwas Neues
+- Schnellnotiz tippen, sie landet auf einem Blatt im Notizbuch „Schnellnotizen“ oder in einem anderen
+- Foto direkt in ein Notizbuch, begradigt wie beim Scannen
+- Fällige Karteikarten aus allen Notizbüchern im Vollbild, mit dem Daumen gewischt
+- Skripte und Getipptes als fließender Text in lesbarer Größe
+
 ### Sicher und überall
 
 ![Tablet und Computer zeigen dieselbe Seite](docs/bilder/clip-abgleich.webp)
@@ -188,18 +196,18 @@ Stand: 28.12.2026, gezählt ohne Leerzeilen und ohne erzeugten Code.
 
 | | |
 |---|---:|
-| Zeilen Quelltext | 213.375 |
-| Dateien | 852 |
-| Automatische Tests | 1.242 |
-| Seit der Abspaltung hinzugefügt | 109.131 Zeilen |
-| Seit der Abspaltung entfernt | 4.978 Zeilen |
-| Anteil, der seitdem neu ist | 51 % |
-| Neue Dateien | 355 |
+| Zeilen Quelltext | 215.254 |
+| Dateien | 862 |
+| Automatische Tests | 1.257 |
+| Seit der Abspaltung hinzugefügt | 111.702 Zeilen |
+| Seit der Abspaltung entfernt | 5.670 Zeilen |
+| Anteil, der seitdem neu ist | 52 % |
+| Neue Dateien | 367 |
 
 | Bereich | Zeilen | Anteil |
 |---|---:|---:|
-| Oberfläche und Zeichnen | 154.522 | 72 % |
-| Tests | 44.190 | 21 % |
+| Oberfläche und Zeichnen | 155.632 | 72 % |
+| Tests | 44.959 | 21 % |
 | Anbindung an Windows und Android, Werkzeuge | 6.203 | 3 % |
 | Dateiformat | 5.900 | 3 % |
 | Abgleich | 2.560 | 1 % |

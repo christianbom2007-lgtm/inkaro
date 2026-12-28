@@ -113,3 +113,4 @@
 - [x] Papier wechseln, ohne dass etwas Geschriebenes verloren geht
 - [x] Ein grauer Knopf sagt beim Antippen, was fehlt
 - [ ] Stift, Neigung und Widget auf dem echten Tablet prüfen
+- [ ] Handy-Ansicht: Leiste unten, Schnellnotiz, Foto ins Notizbuch, Karteikarten im Vollbild, Skripte als Text (in Handygröße am Rechner geprüft, noch nicht auf einem echten Handy)
