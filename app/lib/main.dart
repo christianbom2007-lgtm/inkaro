@@ -22,6 +22,7 @@ import 'package:butterfly/services/favorites.dart';
 import 'package:butterfly/services/folder_looks.dart';
 import 'package:butterfly/services/usage.dart';
 import 'package:butterfly/services/worlds.dart';
+import 'package:butterfly/services/claude_chapters.dart';
 import 'package:butterfly/services/drive_sync.dart';
 import 'package:butterfly/services/google_calendar.dart';
 import 'package:butterfly/services/google_mirror.dart';
@@ -501,6 +502,11 @@ class ButterflyApp extends StatelessWidget {
                   lazy: false,
                   create: (context) =>
                       PdfCopies(context.read<DriveSync>())..start(),
+                ),
+                BlocProvider(
+                  lazy: false,
+                  create: (context) =>
+                      ClaudeChapters(context.read<DriveSync>())..start(),
                 ),
               ],
               child: TaskWidgetLink(child: child ?? Container()),
