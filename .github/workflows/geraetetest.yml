@@ -66,7 +66,7 @@ jobs:
       # Emulatoren gibt es hier nur für x86. Daher wird dieselbe App dafür
       # gebaut. Die echte Datei von der Download-Seite wird auch gestartet.
       - id: paket
-        uses: actions/cache/restore@v5
+        uses: actions/cache/restore@v6
         with:
           path: x64.apk
           key: x64-g-${{ hashFiles('app/lib/**', 'app/android/**', 'app/pubspec.lock', 'api/lib/**', 'packages/**/lib/**', 'app/images/**', 'app/fonts/**') }}
@@ -96,7 +96,7 @@ jobs:
           bauen || { sleep 30; bauen; } || { sleep 120; bauen; }
           cp build/app/outputs/flutter-apk/app-production-release.apk ../x64.apk
       - if: steps.paket.outputs.cache-hit != 'true'
-        uses: actions/cache/save@v5
+        uses: actions/cache/save@v6
         with:
           path: x64.apk
           key: ${{ steps.paket.outputs.cache-primary-key }}
