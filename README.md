@@ -202,27 +202,27 @@ Die Änderungen gegenüber Butterfly sind per Vibe-Coding entstanden: Die Wünsc
 Diese Tabelle erneuert sich nach jeder Änderung von selbst.
 
 <!-- statistik:anfang -->
-Stand: 28.12.2026, gezählt ohne Leerzeilen und ohne erzeugten Code.
+Stand: 31.12.2026, gezählt ohne Leerzeilen und ohne erzeugten Code.
 
 | | |
 |---|---:|
-| Zeilen Quelltext | 220.990 |
-| Dateien | 881 |
-| Automatische Tests | 1.291 |
-| Seit der Abspaltung hinzugefügt | 117.532 Zeilen |
-| Seit der Abspaltung entfernt | 5.764 Zeilen |
-| Anteil, der seitdem neu ist | 53 % |
-| Neue Dateien | 386 |
+| Zeilen Quelltext | 233.287 |
+| Dateien | 921 |
+| Automatische Tests | 1.357 |
+| Seit der Abspaltung hinzugefügt | 129.861 Zeilen |
+| Seit der Abspaltung entfernt | 5.796 Zeilen |
+| Anteil, der seitdem neu ist | 56 % |
+| Neue Dateien | 426 |
 
 | Bereich | Zeilen | Anteil |
 |---|---:|---:|
-| Oberfläche und Zeichnen | 159.932 | 72 % |
-| Tests | 46.349 | 21 % |
+| Oberfläche und Zeichnen | 168.979 | 72 % |
+| Tests | 49.446 | 21 % |
 | Anbindung an Windows und Android, Werkzeuge | 6.203 | 3 % |
-| Dateiformat | 5.902 | 3 % |
-| Abgleich | 2.604 | 1 % |
+| Dateiformat | 5.913 | 3 % |
+| Abgleich | 2.746 | 1 % |
 
-Sprachen: Dart 97,8 %; Java 0,9 %; Python 0,7 %; C++ 0,6 %; Inno Setup 0,0 %.
+Sprachen: Dart 97,9 %; Java 0,9 %; Python 0,7 %; C++ 0,5 %; Inno Setup 0,0 %.
 <!-- statistik:ende -->
 
 ## Selbst bauen
