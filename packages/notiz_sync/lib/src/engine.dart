@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:path/path.dart' as p;
 
@@ -10,15 +11,44 @@ import 'remote.dart';
 class _Base {
   final String id, md5;
   final int version;
-  const _Base(this.id, this.md5, this.version);
+
+  /// See [RemoteStat.root].
+  final String? root;
+
+  /// An open file could not be replaced when both sides were put together. Then
+  /// this is what lies in the cloud, and [md5], which is part of it, here.
+  final String? merged;
+
+  const _Base(this.id, this.md5, this.version, {this.root, this.merged});
+
+  _Base.of(String id, RemoteStat stat)
+    : this(id, stat.md5, stat.version, root: stat.root);
 
   _Base.fromJson(Map<String, dynamic> json)
     : id = json['id'] as String,
       md5 = json['md5'] as String,
-      version = json['version'] as int;
+      version = json['version'] as int,
+      root = json['root'] as String?,
+      merged = json['merged'] as String?;
 
-  Map<String, dynamic> toJson() => {'id': id, 'md5': md5, 'version': version};
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'md5': md5,
+    'version': version,
+    'root': ?root,
+    'merged': ?merged,
+  };
 }
+
+/// Puts two versions of a note together that both come from [base]. Null if
+/// that is not possible without losing something. Then both are kept.
+typedef MergeNotes =
+    Future<Uint8List?> Function(
+      String path,
+      Uint8List base,
+      Uint8List ours,
+      Uint8List theirs,
+    );
 
 /// So many files are gone at once that this is more likely an accident, such as
 /// a removed memory card. Nothing was deleted.
@@ -37,6 +67,9 @@ class SyncReport {
 
   /// Paths of the copies made because two devices changed the same file.
   final conflicts = <String>[];
+
+  /// Files that two devices changed and that were put together.
+  final merged = <String>{};
 
   /// Open files for which a newer version is waiting in the cloud.
   final waiting = <String>{};
@@ -64,6 +97,11 @@ class SyncEngine {
 
   /// Files that are open in an editor. They are uploaded, but never replaced.
   final bool Function(String path) isOpen;
+  final MergeNotes? merge;
+
+  /// How long a note rests before it is sent as a whole, see [StepwiseStore].
+  final Duration finishAfter;
+  DateTime? _nextFinish;
 
   final _files = <String, _Base>{};
   final _reserved = <String, String>{};
@@ -75,7 +113,7 @@ class SyncEngine {
 
   /// While somebody writes, the open note changes every few seconds. Sending it
   /// as a whole each time would cost battery and data, so it waits a little.
-  final Duration Function(int size) openPause;
+  final Duration Function(int sent, int size) openPause;
   final Stopwatch Function() _stopwatch;
   final _sent = <String, (Stopwatch, Duration)>{};
   bool _patient = false;
@@ -87,21 +125,23 @@ class SyncEngine {
     required this.account,
     required this.deviceName,
     bool Function(String path)? isOpen,
+    this.merge,
+    this.finishAfter = const Duration(minutes: 10),
     this.openPause = _openPause,
     Stopwatch Function()? stopwatch,
   }) : isOpen = isOpen ?? ((_) => false),
        _stopwatch = stopwatch ?? Stopwatch.new;
 
-  static Duration _openPause(int size) =>
-      Duration(seconds: min(20 + size ~/ 250000, 120));
+  static Duration _openPause(int sent, int size) =>
+      Duration(seconds: min(20 + sent ~/ 250000 + size ~/ 1000000, 120));
 
   bool _mayWait(String path) {
     final sent = _sent[path];
     return sent != null && isOpen(path) && sent.$1.elapsed < sent.$2;
   }
 
-  void _wasSent(String path, int size) =>
-      _sent[path] = (_stopwatch()..start(), openPause(size));
+  void _wasSent(String path, int sent, int size) =>
+      _sent[path] = (_stopwatch()..start(), openPause(sent, size));
 
   /// Syncs only if something changed on either side. Cheap enough to call every
   /// few seconds. With [now], open notes do not wait either.
@@ -127,7 +167,8 @@ class SyncEngine {
             _lastLocal,
           ) &&
           _setEquals(listing.folders, _lastLocalFolders);
-      if (same && !await remote.hasChanges()) return SyncReport();
+      final due = _nextFinish?.isAfter(local.now()) == false;
+      if (same && !due && !await remote.hasChanges()) return SyncReport();
     }
     return _start(false, patient: !now);
   }
@@ -162,6 +203,14 @@ class SyncEngine {
       for (final path in listing.files.keys) path: ?_files[path]?.md5,
     };
     _lastLocalFolders = listing.folders;
+    if (_files.values.every((e) => e.root == null)) {
+      _nextFinish = null;
+    } else if (_nextFinish?.isAfter(local.now()) != true) {
+      // Not all devices at the same moment.
+      _nextFinish = local.now().add(
+        finishAfter * (1.01 + Random().nextDouble() / 4),
+      );
+    }
     _incomplete =
         report._again ||
         report.problems.isNotEmpty ||
@@ -237,6 +286,7 @@ class SyncEngine {
       }
     }
     _reserved.removeWhere((path, _) => !here.files.containsKey(path));
+    await _finish(byPath, report);
     await _syncFolders(here.folders, there.folders.keys.toSet());
     await _save();
   }
@@ -285,7 +335,7 @@ class SyncEngine {
     RemoteFile? there,
     SyncReport report,
   ) async {
-    final base = _files[path];
+    var base = _files[path];
     if (base != null && there != null && there.id != base.id) {
       // Another file took this place. Compare the contents anew.
       if (await remote.stat(base.id) == null) {
@@ -316,16 +366,23 @@ class SyncEngine {
       return _setBase(path, null);
     }
 
-    final hereChanged = here != base?.md5;
+    var hereChanged = here != base?.md5;
     final maybeThereChanged = there.md5 != base?.md5;
     if (!hereChanged && !maybeThereChanged) return;
 
     final stat = await remote.stat(there.id);
     if (stat == null) return; // Deleted since the listing. Next time.
-    if (base != null && stat.version < base.version) return;
-    final current = _Base(there.id, stat.md5, stat.version);
-
+    final current = _Base.of(there.id, stat);
     if (here == stat.md5) return _setBase(path, current);
+
+    if (base != null && await _isBehind(base, stat)) {
+      if (here != null && base.merged != null) {
+        return _conflict(path, here, base, current, report, isBehind: true);
+      }
+      base = _Base(base.id, base.root!, stat.version);
+      hereChanged = here != base.md5;
+    }
+    if (base != null && stat.version < base.version) return;
     final thereChanged = stat.md5 != base?.md5;
 
     if (here == null) {
@@ -348,7 +405,32 @@ class SyncEngine {
       }
       return _download(path, current, here, report);
     }
-    return _conflict(path, here, current, report);
+    return _conflict(path, here, base, current, report);
+  }
+
+  /// Sends notes as a whole whose changes only lie beside them, once nobody
+  /// writes in them any more.
+  Future<void> _finish(
+    Map<String, RemoteFile> byPath,
+    SyncReport report,
+  ) async {
+    final remote = this.remote;
+    if (remote is! StepwiseStore) return;
+    for (final MapEntry(key: path, value: file) in byPath.entries) {
+      final since = file.unfinishedSince, base = _files[path];
+      if (since == null || base?.id != file.id || base?.md5 != file.md5) {
+        continue;
+      }
+      if (isOpen(path) || local.now().difference(since) < finishAfter) continue;
+      final data = await local.read(path);
+      if (data == null || await md5OfNote(data) != file.md5) continue;
+      try {
+        final result = await remote.finish(file.id, data);
+        await _afterWrite(path, base!, data, result, report);
+      } on RemoteChangedException {
+        report._again = true;
+      }
+    }
   }
 
   Future<void> _create(String path, SyncReport report) async {
@@ -360,10 +442,10 @@ class SyncEngine {
       await _save();
     }
     final stat = await remote.create(id, path, data);
-    await _setBase(path, _Base(id, stat.md5, stat.version));
+    await _setBase(path, _Base.of(id, stat));
     if (stat.md5 != await md5OfNote(data)) report._again = true;
     report.uploaded++;
-    _wasSent(path, data.length);
+    _wasSent(path, data.length, data.length);
     await _keepRegularVersion(path);
   }
 
@@ -376,17 +458,63 @@ class SyncEngine {
       return;
     }
     final result = await remote.update(base.id, data, base.md5);
+    await _afterWrite(path, base, data, result, report);
+    report.uploaded++;
+    _wasSent(path, result.sent ?? data.length, data.length);
+    await _keepRegularVersion(path);
+  }
+
+  /// [data] is in the cloud now and came from [base].
+  Future<void> _afterWrite(
+    String path,
+    _Base base,
+    Uint8List data,
+    RemoteWrite result,
+    SyncReport report,
+  ) async {
+    final written = _Base.of(base.id, result.stat);
     if (result.overwritten case final other?) {
       // Save the other device's version before anything else.
-      final copy = await _conflictName(path);
-      await local.replace(copy, other, null);
-      report.conflicts.add(copy);
+      await local.keepBytes(path, other);
       report._again = true;
+      // It replaced the file, not the changes beside it.
+      final root = base.root;
+      final both = await _merge(
+        path,
+        root == null ? base : _Base(base.id, root, base.version),
+        data,
+        other,
+      );
+      if (both != null) {
+        if (!isOpen(path) &&
+            await local.replace(path, both, await md5OfNote(data))) {
+          // Safe here. The next round sends it.
+          report.merged.add(path);
+          report.downloaded++;
+          return _setBase(path, written);
+        }
+        try {
+          return await _useMerged(path, data, both, written, report);
+        } on Exception {
+          await _keepCopy(path, other, report);
+          await _setBase(path, written);
+          rethrow;
+        }
+      }
+      await _keepCopy(path, other, report);
     }
-    await _setBase(path, _Base(base.id, result.stat.md5, result.stat.version));
-    report.uploaded++;
-    _wasSent(path, data.length);
-    await _keepRegularVersion(path);
+    await _setBase(path, written);
+  }
+
+  /// Puts the version of another device beside the file.
+  Future<void> _keepCopy(
+    String path,
+    Uint8List other,
+    SyncReport report,
+  ) async {
+    final copy = await _conflictName(path);
+    await local.replace(copy, other, null);
+    report.conflicts.add(copy);
   }
 
   Future<void> _download(
@@ -409,15 +537,38 @@ class SyncEngine {
     report.downloaded++;
   }
 
+  /// The cloud lost the changes beside the file that this device already had.
+  /// What is there now only comes from the content before them.
+  Future<bool> _isBehind(_Base base, RemoteStat stat) async {
+    final known = base.merged ?? base.md5;
+    final remote = this.remote;
+    return base.root != null &&
+        stat.md5 != known &&
+        remote is StepwiseStore &&
+        !await remote.contains(base.id, known);
+  }
+
+  /// Both [here] and [current] changed since [base].
   Future<void> _conflict(
     String path,
     String here,
+    _Base? base,
     _Base current,
-    SyncReport report,
-  ) async {
+    SyncReport report, {
+    bool isBehind = false,
+  }) async {
+    if (merge != null && base != null && _patient && _mayWait(path)) return;
     final data = await remote.download(current.id);
     report._again = true;
     if (await md5OfNote(data) != current.md5) return;
+    if (base != null) {
+      final ours = await local.read(path);
+      if (ours == null || await md5OfNote(ours) != here) return;
+      final both = isBehind
+          ? await _mergeBehind(path, base, ours, data)
+          : await _merge(path, base, ours, data);
+      if (both != null) return _useMerged(path, ours, both, current, report);
+    }
     final copy = await _conflictName(path);
     if (isOpen(path)) {
       // The open file keeps its name, the other version becomes the copy.
@@ -429,6 +580,78 @@ class SyncEngine {
     await _setBase(path, current);
     report.conflicts.add(copy);
     report.downloaded++;
+  }
+
+  /// The cloud lost what was put together from this device's version and
+  /// another one, while the file here could not be replaced yet.
+  Future<Uint8List?> _mergeBehind(
+    String path,
+    _Base base,
+    Uint8List ours,
+    Uint8List theirs,
+  ) async {
+    final remote = this.remote as StepwiseStore;
+    final lost = await remote.earlier(base.id, base.merged!);
+    if (lost == null || await md5OfNote(lost) != base.merged) return null;
+    final all = await _merge(path, base, ours, lost);
+    return all == null
+        ? null
+        : _merge(path, _Base(base.id, base.root!, 0), all, theirs);
+  }
+
+  Future<Uint8List?> _merge(
+    String path,
+    _Base base,
+    Uint8List ours,
+    Uint8List theirs,
+  ) async {
+    final merge = this.merge, remote = this.remote;
+    if (merge == null) return null;
+    final before =
+        await local.versionWith(path, base.md5) ??
+        (remote is StepwiseStore
+            ? await remote.earlier(base.id, base.md5)
+            : null);
+    if (before == null || await md5OfNote(before) != base.md5) return null;
+    return merge(path, before, ours, theirs);
+  }
+
+  /// Puts [both] into the cloud, where [there] is, and here, where [ours] is.
+  Future<void> _useMerged(
+    String path,
+    Uint8List ours,
+    Uint8List both,
+    _Base there,
+    SyncReport report,
+  ) async {
+    final here = await md5OfNote(ours);
+    var stat = RemoteStat(there.md5, there.version, root: there.root);
+    if (await md5OfNote(both) != there.md5) {
+      final result = await remote.update(there.id, both, there.md5);
+      stat = result.stat;
+      if (result.overwritten case final other?) {
+        await _keepCopy(path, other, report);
+      }
+      report.uploaded++;
+      _wasSent(path, result.sent ?? both.length, both.length);
+    }
+    report._again = true;
+    report.merged.add(path);
+    if (!isOpen(path) && await local.replace(path, both, here)) {
+      report.downloaded++;
+      return _setBase(path, _Base.of(there.id, stat));
+    }
+    // Still being written in. What is here is part of what is there, so the
+    // next changes start from it.
+    final last = _files[path];
+    await local.keepBytes(path, ours);
+    if (last?.merged != null && last!.md5 != here) {
+      await local.forgetVersion(path, last.md5);
+    }
+    await _setBase(
+      path,
+      _Base(there.id, here, stat.version, root: stat.root, merged: stat.md5),
+    );
   }
 
   Future<String> _conflictName(String path) {
@@ -531,7 +754,7 @@ class SyncEngine {
         done.addAll([path, file.path]);
         if (await local.move(path, file.path, base.md5)) {
           _files.remove(path);
-          await _setBase(file.path, _Base(file.id, stat!.md5, stat.version));
+          await _setBase(file.path, _Base.of(file.id, stat!));
           report.moved++;
         }
         report._again = true;
@@ -581,7 +804,10 @@ class SyncEngine {
         continue;
       }
       _files.remove(path);
-      await _setBase(target, _Base(id, base.md5, base.version));
+      await _setBase(
+        target,
+        _Base(id, base.md5, base.version, root: base.root),
+      );
       done.addAll([path, target]);
       report.moved++;
       report._again = true;

@@ -1,13 +1,16 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:path/path.dart' as p;
 
 import 'local_store.dart';
 import 'remote.dart';
+import 'steps.dart';
 
 /// Returns an access token. With [refresh] the last one was refused.
 typedef AccessToken = Future<String> Function({bool refresh});
@@ -21,16 +24,63 @@ class _Response {
       jsonDecode(utf8.decode(bytes)) as Map<String, dynamic>;
 }
 
+/// A file as Drive describes it, with the file that holds its newest changes.
+class _Entry {
+  final Map<String, dynamic> file;
+  final Map<String, dynamic>? steps;
+  const _Entry(this.file, this.steps);
+
+  String get id => file['id'] as String;
+  String get root => file['md5Checksum'] as String;
+  Map<String, dynamic> get properties =>
+      (file['appProperties'] as Map?)?.cast() ?? const {};
+  Map<String, dynamic> get _stepProperties =>
+      (steps?['appProperties'] as Map?)?.cast() ?? const {};
+
+  /// The changes only count for the content they were made for.
+  bool get isUnfinished => _stepProperties[DriveRemote._from] == root;
+  String? get stepsTo => _stepProperties[DriveRemote._to] as String?;
+  String get md5 => isUnfinished ? stepsTo! : root;
+
+  /// That of the note alone. With its changes it would shrink when they are
+  /// deleted.
+  int get version => int.parse(file['version'] as String);
+
+  DateTime? get unfinishedSince =>
+      isUnfinished ? DateTime.parse(steps!['modifiedTime'] as String) : null;
+
+  RemoteStat get stat =>
+      RemoteStat(md5, version, root: isUnfinished ? root : null);
+}
+
 /// The notes folder in Google Drive.
 ///
 /// Uses only the scope `drive.file`: the app sees the files it made itself and
 /// nothing else in the person's Drive.
-class DriveRemote implements RemoteStore {
+///
+/// Drive takes a file only as a whole. With [workFolder] the changes to a large
+/// note go into a small file of their own instead, in a second folder. It has
+/// another mark, so that older versions of the app do not take it for a note:
+/// they see the note as it was before the changes. If they write to it, the
+/// changes no longer fit, and [contains] tells the devices that made them.
+class DriveRemote implements StepwiseStore {
   static const scope = 'https://www.googleapis.com/auth/drive.file';
   static const _folderType = 'application/vnd.google-apps.folder';
   static const _fields =
-      'id,name,mimeType,parents,md5Checksum,version,createdTime,trashed,'
-      'headRevisionId,appProperties';
+      'id,name,mimeType,parents,md5Checksum,version,createdTime,modifiedTime,'
+      'trashed,headRevisionId,appProperties';
+
+  /// Marks the files with changes. In a note it holds the id of its own one,
+  /// which is settled before there is any, so that two devices never make two.
+  static const _stepsKey = 'schritte';
+  static const _stepsFolderName = 'Inkaro Änderungen (bitte nicht löschen)';
+
+  /// Which content the changes start from and lead to, and in a note and in its
+  /// changes: which contents with changes are already part of it.
+  static const _from = 'von', _to = 'zu', _chain = 'kette';
+
+  /// A property holds 124 bytes with its name. The file has the whole chain.
+  static const _chainInProperty = 13, _chainInFile = 3000;
 
   /// Remembers in Drive which content a copy was made from, so that every
   /// device knows it.
@@ -55,12 +105,7 @@ class DriveRemote implements RemoteStore {
     }
     // The content first. If the second request gets lost, it is made again.
     await _checked((await _upload('PATCH', 'files/$id', {}, data)).json, data);
-    await _send(
-      'PATCH',
-      _uri('files/$id', {'fields': 'id'}),
-      contentType: 'application/json; charset=utf-8',
-      body: utf8.encode(jsonEncode({'appProperties': properties})),
-    );
+    await _setProperties(id, properties);
   }
 
   /// Files above this size are sent as a resumable upload.
@@ -76,6 +121,16 @@ class DriveRemote implements RemoteStore {
   Map<String, String> get _marker => {mark: '1'};
   final Duration retryDelay;
   final Duration timeout, transferTimeout;
+
+  /// Keeps the large notes as Drive has them, to find out what changed. Null:
+  /// every note is sent as a whole.
+  final Directory? workFolder;
+
+  /// Smaller notes are always sent as a whole.
+  final int stepsFrom;
+
+  /// If the changes grow beyond this part of the note, it is sent as a whole.
+  final double stepsShare;
   final Random _random = Random();
 
   String? _rootId;
@@ -90,6 +145,9 @@ class DriveRemote implements RemoteStore {
     this.retryDelay = const Duration(seconds: 1),
     this.timeout = const Duration(seconds: 30),
     this.transferTimeout = const Duration(minutes: 5),
+    this.workFolder,
+    this.stepsFrom = 1000000,
+    this.stepsShare = .25,
   });
 
   Uri _uri(String path, [Map<String, String>? query, bool upload = false]) =>
@@ -201,11 +259,15 @@ class DriveRemote implements RemoteStore {
     return result;
   }
 
+  static String _marked(String mark) =>
+      "appProperties has { key='$mark' and value='1' }";
+
   @override
   Future<RemoteListing> list() async {
     final items = await _listAll('files', 'files', {
-      'q':
-          "trashed = false and appProperties has { key='$mark' and value='1' }",
+      'q': workFolder == null
+          ? 'trashed = false and ${_marked(mark)}'
+          : 'trashed = false and (${_marked(mark)} or ${_marked(_stepsKey)})',
       'spaces': 'drive',
       'pageSize': '1000',
       'fields': 'nextPageToken,files($_fields)',
@@ -217,6 +279,18 @@ class DriveRemote implements RemoteStore {
       return byTime != 0
           ? byTime
           : (a['id'] as String).compareTo(b['id'] as String);
+    });
+    final steps = <String, Map<String, dynamic>>{};
+    _stepsFolder = null;
+    items.removeWhere((item) {
+      if ((item['appProperties'] as Map?)?[mark] == '1') return false;
+      final id = item['id'] as String;
+      if (item['mimeType'] == _folderType) {
+        _stepsFolder ??= id;
+      } else {
+        steps[id] = item;
+      }
+      return true;
     });
     final folders = {
       for (final item in items)
@@ -249,17 +323,23 @@ class DriveRemote implements RemoteStore {
     _sources.clear();
     final files = <RemoteFile>[];
     for (final item in items) {
-      final hash = item['md5Checksum'] as String?;
-      if (item['mimeType'] == _folderType || hash == null) continue;
+      if (item['mimeType'] == _folderType || item['md5Checksum'] == null) {
+        continue;
+      }
       final path = pathOf(item);
       if (path == null) continue;
+      final entry = _Entry(
+        item,
+        steps[(item['appProperties'] as Map?)?[_stepsKey]],
+      );
       files.add(
         RemoteFile(
-          id: item['id'] as String,
+          id: entry.id,
           path: path,
-          md5: hash,
-          version: int.parse(item['version'] as String),
+          md5: entry.md5,
+          version: entry.version,
           created: DateTime.parse(item['createdTime'] as String),
+          unfinishedSince: entry.unfinishedSince,
         ),
       );
       if ((item['appProperties'] as Map?)?[_source] case final String hash) {
@@ -284,18 +364,37 @@ class DriveRemote implements RemoteStore {
     return response.json;
   }
 
-  @override
-  Future<RemoteStat?> stat(String id) async {
+  Future<_Entry?> _entry(String id) async {
     final file = await _get(id);
-    return file == null ? null : _statOf(file);
+    if (file == null) return null;
+    final steps = (file['appProperties'] as Map?)?[_stepsKey] as String?;
+    return _Entry(
+      file,
+      steps == null || workFolder == null ? null : await _get(steps),
+    );
   }
 
   @override
-  Future<Uint8List> download(String id) async => (await _send(
+  Future<RemoteStat?> stat(String id) async => (await _entry(id))?.stat;
+
+  Future<Uint8List> _content(String id) async => (await _send(
     'GET',
     _uri('files/$id', {'alt': 'media'}),
     transfer: true,
   )).bytes;
+
+  @override
+  Future<Uint8List> download(String id) async {
+    if (workFolder == null) return _content(id);
+    final entry = await _entry(id);
+    if (entry == null) throw const RemoteChangedException();
+    final root = await _kept(entry.root) ?? await _content(id);
+    if (await md5OfNote(root) != entry.root) return root;
+    await _keep(entry.root, root);
+    if (!entry.isUnfinished) return root;
+    final steps = await _stepsOf(entry);
+    return await _apply(root, steps) ?? Uint8List(0);
+  }
 
   @override
   Future<String> reserveId(String path) async {
@@ -304,6 +403,305 @@ class DriveRemote implements RemoteStore {
       _uri('files/generateIds', {'count': '1', 'space': 'drive'}),
     );
     return (response.json['ids'] as List).first as String;
+  }
+
+  // Changes beside a note
+
+  String? _stepsFolder;
+
+  File _workFile(String md5, String kind) =>
+      File(p.join(workFolder!.path, '$md5.$kind'));
+
+  /// The content [md5] of a note, if this device still has it.
+  Future<Uint8List?> _kept(String md5, [String kind = 'heft']) async {
+    final file = _workFile(md5, kind);
+    try {
+      final bytes = await file.readAsBytes();
+      if (kind == 'heft' && await md5OfNote(bytes) != md5) return null;
+      // The one used last is thrown out last.
+      await file.setLastModified(DateTime.now());
+      return bytes;
+    } on FileSystemException {
+      return null;
+    }
+  }
+
+  /// Only saves work later on, so a failure here must not stop anything.
+  Future<void> _keep(String md5, Uint8List data, [String kind = 'heft']) async {
+    if (workFolder == null || kind == 'heft' && data.length < stepsFrom) return;
+    final file = _workFile(md5, kind);
+    try {
+      if (await file.exists()) return;
+      await workFolder!.create(recursive: true);
+      final temp = File('${file.path}.${_random.nextInt(1 << 32)}.tmp');
+      await temp.writeAsBytes(data);
+      await temp.rename(file.path);
+      await _tidyUp();
+    } on FileSystemException {
+      // No room left, for example.
+    }
+  }
+
+  Future<void> _tidyUp() async {
+    final files = <(File, FileStat)>[
+      await for (final file in workFolder!.list())
+        if (file is File) (file, await file.stat()),
+    ]..sort((a, b) => b.$2.modified.compareTo(a.$2.modified));
+    var count = 0, size = 0;
+    for (final (file, stat) in files) {
+      size += stat.size;
+      if (++count <= 4 || count <= 40 && size <= 300000000) continue;
+      await file.delete();
+    }
+  }
+
+  Future<NoteSteps> _stepsOf(_Entry entry) async {
+    final to = entry.stepsTo!;
+    if (await _kept(to, 'schritte') case final kept?) {
+      try {
+        final steps = NoteSteps.decode(kept);
+        if (steps.to == to && steps.from == entry._stepProperties[_from]) {
+          return steps;
+        }
+      } on FormatException {
+        // Ask Drive.
+      }
+    }
+    final data = await _content(entry.steps!['id'] as String);
+    final NoteSteps steps;
+    try {
+      steps = NoteSteps.decode(data);
+    } on FormatException {
+      throw const RemoteChangedException();
+    }
+    if (steps.to != to) throw const RemoteChangedException();
+    await _keep(to, data, 'schritte');
+    return steps;
+  }
+
+  /// Large notes are worked on elsewhere, so that writing does not stutter.
+  static Future<T> _aside<T>(int size, T Function() work) =>
+      size < 200000 ? Future.sync(work) : Isolate.run(work);
+
+  static Future<Uint8List?> _apply(Uint8List root, NoteSteps steps) =>
+      _aside(root.length, () {
+        try {
+          return steps.applyTo(root);
+        } on FormatException {
+          return null;
+        }
+      });
+
+  static List<String> _split(Object? chain) => [
+    if (chain is String)
+      for (var i = 0; i + 8 <= chain.length; i += 8) chain.substring(i, i + 8),
+  ];
+
+  static String _joined(List<String> chain) =>
+      chain.skip(max(0, chain.length - _chainInProperty)).join();
+
+  /// The contents with changes that are part of what is there now.
+  Future<List<String>> _chainOf(_Entry entry) async {
+    final finished = _split(entry.properties[_chain]);
+    if (entry.stepsTo == null) return finished;
+    final List<String> all;
+    try {
+      final steps = await _stepsOf(entry);
+      all = [...steps.chain, NoteSteps.short(steps.to)];
+    } on RemoteChangedException {
+      if (entry.isUnfinished) rethrow;
+      return finished;
+    }
+    if (entry.isUnfinished) return all;
+    final last = all.lastIndexWhere(finished.contains);
+    return last < 0 ? finished : all.sublist(0, last + 1);
+  }
+
+  @override
+  Future<bool> contains(String id, String md5) async {
+    final entry = await _entry(id);
+    if (entry == null) throw const RemoteChangedException();
+    if (entry.md5 == md5) return true;
+    final short = NoteSteps.short(md5);
+    if (_split(entry.properties[_chain]).contains(short) ||
+        entry.isUnfinished &&
+            _split(entry._stepProperties[_chain]).contains(short)) {
+      return true;
+    }
+    return (await _chainOf(entry)).contains(short);
+  }
+
+  @override
+  Future<Uint8List?> earlier(String id, String md5) async {
+    if (workFolder != null) {
+      if (await _kept(md5) case final kept?) return kept;
+      if (await _kept(md5, 'schritte') case final data?) {
+        try {
+          final steps = NoteSteps.decode(data);
+          final root =
+              await _kept(steps.from) ?? await _revision(id, steps.from);
+          if (root != null) return await _apply(root, steps);
+        } on FormatException {
+          return null;
+        }
+      }
+    }
+    return _revision(id, md5);
+  }
+
+  Future<Uint8List?> _revision(String id, String md5) async {
+    final revision = (await _revisions(
+      id,
+    )).where((e) => e['md5Checksum'] == md5).firstOrNull;
+    return revision == null ? null : _revisionContent(id, revision);
+  }
+
+  Future<List<Map<String, dynamic>>> _revisions(String id) => _listAll(
+    'files/$id/revisions',
+    'revisions',
+    {'fields': 'nextPageToken,revisions(id,md5Checksum)', 'pageSize': '1000'},
+  );
+
+  Future<Uint8List> _revisionContent(
+    String id,
+    Map<String, dynamic> revision,
+  ) async {
+    for (var attempt = 1; ; attempt++) {
+      final response = await _send(
+        'GET',
+        _uri('files/$id/revisions/${revision['id']}', {'alt': 'media'}),
+        transfer: true,
+      );
+      // It may be the last trace of what somebody wrote. Not half of it.
+      if (attempt == 4 ||
+          await md5OfNote(response.bytes) == revision['md5Checksum']) {
+        return response.bytes;
+      }
+    }
+  }
+
+  Future<String> _ensureStepsFolder() async {
+    final known = _stepsFolder;
+    if (known != null && await _get(known) != null) return known;
+    return _stepsFolder = await _createFolder(_stepsFolderName, null, {
+      _stepsKey: '1',
+    });
+  }
+
+  /// Returns null if the whole note has to be sent.
+  Future<RemoteWrite?> _updateBySteps(_Entry entry, Uint8List data) async {
+    final id = entry.properties[_stepsKey] as String?;
+    if (workFolder == null || id == null || data.length < stepsFrom) {
+      return null;
+    }
+    final root = await _kept(entry.root);
+    if (root == null) return null;
+    final from = entry.root, to = await md5OfNote(data);
+    final whole = await _chainOf(entry);
+    final chain = whole.sublist(max(0, whole.length - _chainInFile));
+    final bytes = await _aside(
+      data.length,
+      () => NoteSteps.between(
+        root,
+        data,
+        from: from,
+        to: to,
+        chain: chain,
+      ).encode(),
+    );
+    if (bytes.length > data.length * stepsShare) return null;
+    final properties = {
+      _stepsKey: '1',
+      _from: from,
+      _to: to,
+      _chain: _joined(chain),
+    };
+    // Content and properties arrive together or not at all.
+    var response = entry.steps == null
+        ? await _upload(
+            'POST',
+            'files',
+            {
+              'id': id,
+              'name': '${entry.file['name']} (Änderungen)',
+              'parents': [await _ensureStepsFolder()],
+              'appProperties': properties,
+            },
+            bytes,
+            accept: {409},
+          )
+        : null;
+    if (response == null || response.status == 409) {
+      if (response != null && await _get(id) == null) {
+        // Thrown away by hand. Get a new one along with the whole note.
+        return null;
+      }
+      response = await _upload('PATCH', 'files/$id', {
+        'appProperties': properties,
+      }, bytes);
+    }
+    await _checked(response.json, bytes);
+    await _keep(to, bytes, 'schritte');
+    // The note may have been replaced meanwhile. Then the changes do not count.
+    // If another device sent changes at the same moment, it will notice itself
+    // that they are not part of these.
+    final now = await _entry(entry.id);
+    if (now == null || !now.isUnfinished || now.md5 != to) {
+      throw const RemoteChangedException();
+    }
+    return RemoteWrite(now.stat, null, bytes.length);
+  }
+
+  /// What a note needs to know when it is sent as a whole.
+  Future<Map<String, String>> _wholeProperties(
+    _Entry entry,
+    Uint8List data,
+  ) async {
+    if (workFolder == null) return const {};
+    final known = entry.properties[_stepsKey] as String?;
+    if (known == null && data.length < stepsFrom) return const {};
+    return {
+      ...entry.properties.cast<String, String>(),
+      // Without changes there may have been some that were deleted by hand.
+      _stepsKey: known == null || entry.steps == null
+          ? await reserveId('')
+          : known,
+      if (entry.isUnfinished) _chain: _joined(await _chainOf(entry)),
+    };
+  }
+
+  /// The note goes back to a content that the changes in Drive start from.
+  /// They would count again, so they are taken out of use.
+  Future<void> _dropSteps(_Entry entry) async {
+    if (entry.isUnfinished) {
+      await _setProperties(entry.id, {
+        ...entry.properties.cast<String, String>(),
+        _chain: _joined(await _chainOf(entry)),
+      });
+    }
+    await _setProperties(entry.steps!['id'] as String, {
+      ...entry._stepProperties.cast<String, String>(),
+      _from: '',
+    });
+  }
+
+  Future<void> _setProperties(String id, Map<String, String> properties) =>
+      _send(
+        'PATCH',
+        _uri('files/$id', {'fields': 'id'}),
+        contentType: 'application/json; charset=utf-8',
+        body: utf8.encode(jsonEncode({'appProperties': properties})),
+      );
+
+  @override
+  Future<RemoteWrite> finish(String id, Uint8List data) async {
+    final entry = await _entry(id);
+    if (entry == null || entry.md5 != await md5OfNote(data)) {
+      throw const RemoteChangedException();
+    }
+    return entry.isUnfinished
+        ? await _updateWhole(entry, data)
+        : RemoteWrite(entry.stat);
   }
 
   Future<String> _ensureFolder(String path) async {
@@ -452,7 +850,13 @@ class DriveRemote implements RemoteStore {
         'id': id,
         'name': path.substring(split + 1),
         'parents': [parent],
-        'appProperties': properties ?? _marker,
+        'appProperties': {
+          ...properties ?? _marker,
+          if (properties == null &&
+              workFolder != null &&
+              data.length >= stepsFrom)
+            _stepsKey: await reserveId(path),
+        },
       },
       data,
       accept: {409},
@@ -464,7 +868,9 @@ class DriveRemote implements RemoteStore {
       return existing;
     }
     if (response.json['trashed'] == true) throw const RemoteChangedException();
-    return _checked(response.json, data);
+    final result = await _checked(response.json, data);
+    await _keep(result.md5, data);
+    return result;
   }
 
   Future<RemoteStat> _checked(Map<String, dynamic> json, Uint8List data) async {
@@ -481,32 +887,45 @@ class DriveRemote implements RemoteStore {
     Uint8List data,
     String expectedMd5,
   ) async {
-    if ((await stat(id))?.md5 != expectedMd5) {
+    final entry = await _entry(id);
+    if (entry == null || entry.md5 != expectedMd5) {
       throw const RemoteChangedException();
     }
-    final response = await _upload('PATCH', 'files/$id', {}, data);
-    final result = await _checked(response.json, data);
+    return await _updateBySteps(entry, data) ?? await _updateWhole(entry, data);
+  }
+
+  Future<RemoteWrite> _updateWhole(_Entry entry, Uint8List data) async {
+    final id = entry.id;
+    final md5 = await md5OfNote(data);
+    if (entry._stepProperties[_from] == md5) {
+      await _dropSteps(entry);
+      final now = await _entry(id);
+      if (now == null || now.root != entry.root || now.isUnfinished) {
+        throw const RemoteChangedException();
+      }
+      if (now.root == md5) return RemoteWrite(now.stat, null, 0);
+      entry = now;
+    }
+    final properties = await _wholeProperties(entry, data);
+    final response = await _upload('PATCH', 'files/$id', {
+      if (properties.isNotEmpty) 'appProperties': properties,
+    }, data);
+    final sent = await _checked(response.json, data);
+    await _keep(sent.md5, data);
+    final result = _Entry(response.json, entry.steps).stat;
     // Drive cannot refuse an upload when the file changed a moment before. It
     // keeps the replaced content as a revision, though, so look there.
-    final revisions = await _listAll('files/$id/revisions', 'revisions', {
-      'fields': 'nextPageToken,revisions(id,md5Checksum)',
-      'pageSize': '1000',
-    });
+    final revisions = await _revisions(id);
     var index = revisions.indexWhere(
       (e) => e['id'] == response.json['headRevisionId'],
     );
-    while (index >= 0 && revisions[index]['md5Checksum'] == result.md5) {
+    while (index >= 0 && revisions[index]['md5Checksum'] == sent.md5) {
       index--;
     }
-    if (index < 0 || revisions[index]['md5Checksum'] == expectedMd5) {
+    if (index < 0 || revisions[index]['md5Checksum'] == entry.root) {
       return RemoteWrite(result);
     }
-    final lost = await _send(
-      'GET',
-      _uri('files/$id/revisions/${revisions[index]['id']}', {'alt': 'media'}),
-      transfer: true,
-    );
-    return RemoteWrite(result, lost.bytes);
+    return RemoteWrite(result, await _revisionContent(id, revisions[index]));
   }
 
   @override
@@ -534,7 +953,15 @@ class DriveRemote implements RemoteStore {
   }
 
   @override
-  Future<void> trash(String id) => _send(
+  Future<void> trash(String id) async {
+    final steps = workFolder == null
+        ? null
+        : ((await _get(id))?['appProperties'] as Map?)?[_stepsKey] as String?;
+    await _trash(id);
+    if (steps != null) await _trash(steps);
+  }
+
+  Future<void> _trash(String id) => _send(
     'PATCH',
     _uri('files/$id', {'fields': 'id'}),
     contentType: 'application/json; charset=utf-8',

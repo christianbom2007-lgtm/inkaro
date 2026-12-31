@@ -48,6 +48,7 @@ Schreibst du Notizen in einen Obsidian-Ordner, liegen dort gewöhnliche Dateien.
 ## Google-Daten im Einzelnen
 
 - **Drive:** Inkaro bittet nur um das Recht `drive.file`. Damit sieht die App ausschließlich Dateien, die sie selbst angelegt hat oder die du mit ihr öffnest, nicht den Rest deines Drive.
+- **Änderungen:** Bei großen Notizbüchern liegen neue Striche zuerst in einem zweiten Ordner in deinem Drive, „Inkaro Änderungen“. Etwa zehn Minuten nach dem Schließen kommen sie in das Notizbuch selbst. Willst du alles löschen, gehört dieser Ordner dazu.
 - **Geteilte Notizbücher:** Erst wenn du „Link erstellen“ antippst, legt Inkaro ein PDF in den Ordner „Inkaro geteilt“ und gibt nur diese eine Datei frei. Jeder mit dem Link kann sie ansehen, herunterladen und den Link weitergeben. Google zeigt den Besuchern dabei möglicherweise deinen Namen oder deine E-Mail-Adresse als Eigentümer. „Teilen beenden“ löscht das PDF endgültig aus deinem Drive. Bereits heruntergeladene Kopien lassen sich nicht zurückholen.
 - **Tasks:** Das Recht `tasks` erlaubt, Aufgaben zu lesen und zu ändern. Es wird gebraucht, um sie anzuzeigen, anzulegen, zu ändern und abzuhaken.
 - **Kalender:** Das Recht `calendar.readonly` erlaubt, Kalender und Termine zu lesen, aber nicht, sie zu ändern. Termine bleiben im Arbeitsspeicher. Unter Android liegen die nächsten Termine zusätzlich im Speicher der App, damit das Widget sie zeigen kann.

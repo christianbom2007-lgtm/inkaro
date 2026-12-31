@@ -12,6 +12,10 @@ class RemoteFile {
   /// recognised by its size and content instead of its id.
   final int? size;
 
+  /// Set while the newest changes lie beside the file, see [StepwiseStore]:
+  /// when the last of them arrived.
+  final DateTime? unfinishedSince;
+
   const RemoteFile({
     required this.id,
     required this.path,
@@ -19,6 +23,7 @@ class RemoteFile {
     required this.version,
     required this.created,
     this.size,
+    this.unfinishedSince,
   });
 }
 
@@ -35,7 +40,11 @@ class RemoteListing {
 class RemoteStat {
   final String md5;
   final int version;
-  const RemoteStat(this.md5, this.version);
+
+  /// Set while the newest changes lie beside the file, see [StepwiseStore]: the
+  /// content of the file itself.
+  final String? root;
+  const RemoteStat(this.md5, this.version, {this.root});
 }
 
 class RemoteWrite {
@@ -44,7 +53,10 @@ class RemoteWrite {
   /// Content of another device that this upload replaced unseen. It must be
   /// kept as a separate file.
   final Uint8List? overwritten;
-  const RemoteWrite(this.stat, [this.overwritten]);
+
+  /// How many bytes were sent, if it was not the whole file.
+  final int? sent;
+  const RemoteWrite(this.stat, [this.overwritten, this.sent]);
 }
 
 /// The file no longer has the content the caller expected.
@@ -95,4 +107,23 @@ abstract class RemoteStore {
 
   /// True if anything may have changed since the last call.
   Future<bool> hasChanges();
+}
+
+/// A service that can take the changes to a large file alone. They lie beside
+/// the file until [finish] sends it as a whole.
+///
+/// All methods of [RemoteStore] speak of the file with its changes. Programs
+/// that do not know about them see the file as it was before.
+abstract interface class StepwiseStore implements RemoteStore {
+  /// Whether the content [md5], once stored through this interface, is part of
+  /// what is there now. It is not if somebody wrote to the file who did not see
+  /// the changes beside it, or if those were deleted.
+  Future<bool> contains(String id, String md5);
+
+  /// The content that the file once had, if it can still be found.
+  Future<Uint8List?> earlier(String id, String md5);
+
+  /// Sends the whole file, so that it no longer needs its changes. Throws
+  /// [RemoteChangedException] if the content is not that of [data].
+  Future<RemoteWrite> finish(String id, Uint8List data);
 }
