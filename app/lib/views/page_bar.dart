@@ -99,6 +99,7 @@ class PageBar extends StatelessWidget {
             shape: const StadiumBorder(),
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4),
+              // Five buttons are too many for the narrowest phones.
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Row(

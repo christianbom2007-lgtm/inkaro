@@ -590,6 +590,25 @@ class DriveRemote implements RemoteStore {
     allowMalformed: true,
   );
 
+  /// Anything else about a file of this app, asked and answered in JSON.
+  /// Repeated on temporary errors, so it must be safe to do twice.
+  Future<Map<String, dynamic>> ask(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Object? body,
+    Set<int> accept = const {},
+  }) async {
+    final response = await _send(
+      method,
+      _uri(path, query),
+      contentType: body == null ? null : 'application/json; charset=utf-8',
+      body: body == null ? null : utf8.encode(jsonEncode(body)),
+      accept: accept,
+    );
+    return response.bytes.isEmpty ? const {} : response.json;
+  }
+
   @override
   Future<bool> hasChanges() async {
     if (_changesToken == null) {

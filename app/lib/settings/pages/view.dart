@@ -54,6 +54,16 @@ final _viewSettingsPage = SettingsLeapPage<ButterflySettings>(
     'interface': SettingsLeapSection(
       displayName: (context) => 'Leisten',
       settings: [
+        SettingsLeapBoolSetting(
+          id: 'openTabs',
+          displayName: (context) => 'Tabs für offene Hefte',
+          hintBuilder: (context) =>
+              'Ab zwei offenen Heften eine Zeile über dem Blatt, um schnell zu '
+              'wechseln. Auf dem Handy bleibt sie weg.',
+          icon: PhosphorIconsLight.tabs,
+          read: (state) => state.showTabs,
+          write: (context, value) => _changeFlag(context, 'ohneTabs', !value),
+        ),
         SettingsLeapAdvancedSwitchSetting<ButterflySettings, NavigatorPosition>(
           id: 'navigationRail',
           displayName: (context) => AppLocalizations.of(context).navigationRail,

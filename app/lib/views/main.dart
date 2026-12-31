@@ -15,12 +15,14 @@ import 'package:butterfly/api/device_memory.dart';
 import 'package:butterfly/actions/shortcuts.dart';
 import 'package:butterfly/api/close.dart';
 import 'package:butterfly/api/file_system.dart';
+import 'package:butterfly/api/open.dart';
 import 'package:butterfly/api/swamp.dart';
 import 'package:butterfly/bloc/document_bloc.dart';
 import 'package:butterfly/cubits/editor_controller.dart';
 import 'package:butterfly/cubits/editor_session.dart';
 import 'package:butterfly/cubits/settings.dart';
 import 'package:butterfly/cubits/transform.dart';
+import 'package:butterfly/dialogs/choose_notebook.dart';
 import 'package:butterfly/dialogs/collaboration/swamp_token.dart';
 import 'package:butterfly/dialogs/paper.dart';
 import 'package:butterfly/embed/embedding.dart';
@@ -35,7 +37,12 @@ import 'package:butterfly/services/display_calibration.dart';
 import 'package:butterfly/services/export.dart';
 import 'package:butterfly/services/font.dart';
 import 'package:butterfly/services/import.dart';
+import 'package:butterfly/helpers/device_role.dart';
+import 'package:butterfly/services/logger.dart';
 import 'package:butterfly/services/network.dart';
+import 'package:butterfly/services/open_tabs.dart';
+import 'package:butterfly/views/note_links.dart' show noteFiles;
+import 'package:butterfly/views/note_tabs.dart';
 import 'package:butterfly/views/calculator.dart';
 import 'package:butterfly/views/page_peek.dart';
 import 'package:butterfly/views/quick_bar.dart';
@@ -47,6 +54,7 @@ import 'package:butterfly/views/error.dart';
 import 'package:butterfly/views/property.dart';
 import 'package:butterfly/widgets/document_page_preview.dart';
 import 'package:butterfly/widgets/global_shortcuts.dart';
+import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
@@ -163,7 +171,12 @@ class _ProjectDocumentRuntime {
 }
 
 class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
+  /// A link from a notebook opens the other one on top of it, so there can be
+  /// more than one.
+  static final _alive = <_ProjectPageState>{};
+
   _ProjectDocumentRuntime? _runtime;
+  bool _switching = false;
   (GoRouter, LocalKey)? _exitKey;
   Future<bool>? _exitConfirmation;
   final SearchController _searchController = .new();
@@ -177,6 +190,7 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
   @override
   void initState() {
     super.initState();
+    _alive.add(this);
     _windowCubit = context.read<WindowCubit>();
     _openedInFullScreen = _windowCubit.state.fullScreen;
     WidgetsBinding.instance.addObserver(this);
@@ -267,6 +281,8 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
         oldWidget.type != widget.type ||
         !identical(oldWidget.data, widget.data) ||
         oldWidget.uri != widget.uri) {
+      final path = widget.location?.path;
+      _wear(_notePath = path == null ? null : ProjectPage._cleanPath(path));
       unawaited(_reloadDocumentState());
     }
     super.didUpdateWidget(oldWidget);
@@ -492,6 +508,7 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
           await cancelLoad();
           return;
         }
+        if (missing) await OpenTabs.removed(location!);
         final transformCubit = TransformCubit(pixelRatio);
         final editorController = EditorController(
           settingsCubit,
@@ -682,13 +699,14 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
           // Fill the width that the bars leave, starting at the top.
           final window = MediaQuery.sizeOf(context);
           final bars = roomForBars(settingsCubit.state, window.width);
+          final height =
+              window.height -
+              bars.vertical -
+              (_hasTabs(settingsCubit.state) ? NoteTabs.height : 0);
           final room = window.width - bars.horizontal;
           final zoom =
               (isCoverPage(page)
-                      ? min(
-                          room / sheet.width,
-                          (window.height - bars.vertical) / sheet.height,
-                        )
+                      ? min(room / sheet.width, height / sheet.height)
                       : room / sheet.width)
                   .clamp(.3, 1.6);
           final spare = (room - sheet.width * zoom) / 2;
@@ -738,6 +756,7 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
         editorController.saveCubit.setSaveState(saved: SaveState.unsaved);
       }
       networkingService.setup(bloc);
+      if (_canHaveTabs) unawaited(OpenTabs.opened(location));
       setState(() {
         _runtime = _ProjectDocumentRuntime(
           bloc: bloc,
@@ -818,6 +837,7 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _alive.remove(this);
     if (Worlds.note.value == _notePath) _wear(null);
     WidgetsBinding.instance.removeObserver(this);
     PenButton.instance.locked.removeListener(_tellPenButton);
@@ -843,6 +863,192 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
       (cubit) => cubit.state.hasFlag('calibratedZoom'),
     );
     final runtime = _runtime;
+    if (!_canHaveTabs) return _buildNote(context, runtime, false);
+    context.select<SettingsCubit, bool>((cubit) => cubit.state.showTabs);
+    return ValueListenableBuilder(
+      valueListenable: OpenTabs.list,
+      builder: (context, tabs, _) {
+        final tabbed = _hasTabs(context.read<SettingsCubit>().state);
+        // The page keeps its place in the tree when the tabs come or go.
+        Widget build(AssetLocation? current, {required bool shown}) => Column(
+          children: [
+            if (shown)
+              NoteTabs(
+                key: const ValueKey('tabs'),
+                tabs: tabs,
+                current: current,
+                windowButtons:
+                    runtime?.bloc.state is! DocumentLoadFailure &&
+                    !context.read<SettingsCubit>().state.nativeTitleBar,
+                onOpen: _switchTo,
+                onClose: _closeTab,
+                onCloseOthers: _closeOtherTabs,
+                onAdd: _addTab,
+              ),
+            Expanded(
+              key: const ValueKey('note'),
+              child: MediaQuery.removePadding(
+                context: context,
+                removeTop: shown,
+                child: Builder(
+                  builder: (context) => _buildNote(context, runtime, tabbed),
+                ),
+              ),
+            ),
+          ],
+        );
+        if (runtime == null) return build(widget.location, shown: tabbed);
+        return BlocBuilder<DocumentBloc, DocumentState>(
+          bloc: runtime.bloc,
+          buildWhen: (previous, current) =>
+              previous.runtimeType != current.runtimeType,
+          builder: (context, state) =>
+              BlocSelector<WindowCubit, WindowState, bool>(
+                selector: (state) => state.fullScreen,
+                builder: (context, fullScreen) =>
+                    BlocSelector<EditorInputCubit, EditorInputState, bool>(
+                      bloc: runtime.editorController.inputCubit,
+                      selector: (state) => state.hideUi == .visible,
+                      builder: (context, visible) =>
+                          BlocSelector<
+                            DocumentSaveCubit,
+                            DocumentSaveState,
+                            (AssetLocation, bool)
+                          >(
+                            bloc: runtime.editorController.saveCubit,
+                            selector: (state) =>
+                                (state.location, state.fullScreen),
+                            builder: (context, save) => build(
+                              save.$1.isEmpty ? widget.location : save.$1,
+                              shown:
+                                  tabbed &&
+                                  visible &&
+                                  !fullScreen &&
+                                  !save.$2 &&
+                                  state is! DocumentPresentationState,
+                            ),
+                          ),
+                    ),
+              ),
+        );
+      },
+    );
+  }
+
+  /// A page within another one and a visit at somebody else's have no tabs.
+  bool get _canHaveTabs => widget.embedding == null && widget.uri == null;
+
+  /// A phone has no room for them.
+  bool _hasTabs(ButterflySettings settings) =>
+      _canHaveTabs &&
+      settings.showTabs &&
+      OpenTabs.list.value.length > 1 &&
+      !isPhone(context);
+
+  /// Nothing may be lost, neither here nor in a notebook below this one.
+  Future<bool> _saveAll() async {
+    for (final page in _alive.toList()) {
+      final save = page._runtime?.editorController.saveCubit;
+      if (save == null || save.state.saved == .absoluteRead) continue;
+      if (page._runtime?.bloc.state is! DocumentLoaded) continue;
+      try {
+        await page._saveBeforeClose();
+      } catch (error, stackTrace) {
+        talker.error('Vor dem Wechsel sichern', error, stackTrace);
+      }
+      if (save.isClosed || save.state.saved == .saved) continue;
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Das Heft ließ sich nicht speichern. Es bleibt deshalb offen.',
+            ),
+          ),
+        );
+      }
+      return false;
+    }
+    return true;
+  }
+
+  Future<bool> _switchTo(AssetLocation tab) async {
+    if (_switching) return false;
+    _switching = true;
+    try {
+      if (!await _saveAll() || !mounted) return false;
+      // A notebook below this one is not loaded again.
+      unawaited(OpenTabs.opened(tab));
+      await openFile(context, true, tab);
+      return true;
+    } finally {
+      _switching = false;
+    }
+  }
+
+  AssetLocation? get _location {
+    final location = _runtime?.editorController.saveCubit.state.location;
+    return location == null || location.isEmpty ? widget.location : location;
+  }
+
+  Future<void> _closeTab(AssetLocation tab) async {
+    final tabs = OpenTabs.list.value, current = _location;
+    if (current != null && OpenTabs.same(tab, current)) {
+      final index = OpenTabs.indexOf(tab);
+      final next =
+          tabs.elementAtOrNull(index + 1) ??
+          (index > 0 ? tabs[index - 1] : null);
+      if (next == null || !await _switchTo(next)) return;
+    }
+    await OpenTabs.close(tab);
+  }
+
+  Future<void> _closeOtherTabs(AssetLocation tab) async {
+    final current = _location;
+    if ((current == null || !OpenTabs.same(tab, current)) &&
+        !await _switchTo(tab)) {
+      return;
+    }
+    await OpenTabs.closeOthers(tab);
+  }
+
+  void _stepTab(int step) {
+    final tabs = OpenTabs.list.value, current = _location;
+    if (current == null || !_hasTabs(context.read<SettingsCubit>().state)) {
+      return;
+    }
+    final index = OpenTabs.indexOf(current);
+    if (index >= 0) unawaited(_switchTo(tabs[(index + step) % tabs.length]));
+  }
+
+  Future<void> _addTab() async {
+    final history = context.read<SettingsCubit>().state.history;
+    final files = await noteFiles(
+      context.read<ButterflyFileSystem>().buildDocumentSystem(),
+    );
+    if (!mounted) return;
+    int since(String path) {
+      final index = OpenTabs.indexOf(AssetLocation.local(path), history);
+      return index < 0 ? history.length : index;
+    }
+
+    final target = await chooseNotebook(
+      context,
+      title: 'Welches Heft noch?',
+      paths: [
+        for (final path in files)
+          if (OpenTabs.indexOf(AssetLocation.local(path)) < 0) path,
+      ].sortedBy<num>(since),
+    );
+    if (target?.path case final path?) {
+      await _switchTo(AssetLocation.local(path));
+    }
+  }
+
+  Widget _buildNote(
+    BuildContext context,
+    _ProjectDocumentRuntime? runtime,
+    bool tabbed,
+  ) {
     if (runtime == null) {
       return const Material(child: Center(child: CircularProgressIndicator()));
     }
@@ -850,6 +1056,13 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
     return MultiBlocProvider(
       providers: [
         BlocProvider.value(value: runtime.bloc),
+        if (_canHaveTabs)
+          BlocListener<DocumentSaveCubit, DocumentSaveState>(
+            bloc: runtime.editorController.saveCubit,
+            listenWhen: (previous, current) =>
+                previous.location != current.location,
+            listener: (_, state) => unawaited(OpenTabs.opened(state.location)),
+          ),
         BlocListener<DocumentBloc, DocumentState>(
           listenWhen: changesPaperTone,
           listener: (_, _) => fitPens(runtime.bloc),
@@ -978,7 +1191,11 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
                                                         Directionality.of(
                                                           context,
                                                         ),
-                                                    inView: saveState.inView,
+                                                    // The tabs have the buttons of
+                                                    // the window.
+                                                    inView:
+                                                        saveState.inView ||
+                                                        tabbed,
                                                     showTools:
                                                         settings.isInline &&
                                                         saveState.editable,
@@ -1083,6 +1300,9 @@ class _ProjectPageState extends State<ProjectPage> with WidgetsBindingObserver {
       PreviousIntent: PreviousAction(context),
       NextPageIntent: NextPageAction(context),
       PreviousPageIntent: PreviousPageAction(context),
+      ChangeTabIntent: CallbackAction<ChangeTabIntent>(
+        onInvoke: (intent) => _stepTab(intent.step),
+      ),
       TogglePresentationIntent: TogglePresentationAction(context),
       PasteIntent: PasteAction(context),
       SelectAllIntent: SelectAllAction(context),

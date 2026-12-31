@@ -36,7 +36,9 @@ import 'package:butterfly/dialogs/tutorial.dart';
 import 'package:butterfly/dialogs/welcome.dart';
 import 'package:butterfly/services/day_page.dart';
 import 'package:butterfly/services/drive_sync.dart';
+import 'package:butterfly/services/note_index.dart';
 import 'package:butterfly/services/note_map.dart';
+import 'package:butterfly/views/home/found.dart';
 import 'package:butterfly/views/home/note_map.dart';
 import 'package:butterfly/views/main.dart';
 import 'package:butterfly/services/favorites.dart';
@@ -56,11 +58,13 @@ import 'package:butterfly/views/home/day.dart';
 import 'package:butterfly/views/home/fan.dart';
 import 'package:butterfly/views/home/shelf.dart';
 import 'package:butterfly/views/home/tasks.dart';
+import 'package:butterfly/dialogs/share_link.dart';
+import 'package:butterfly/services/note_shares.dart';
 import 'package:butterfly/services/trash.dart';
 import 'package:butterfly/widgets/app_style.dart';
 import 'package:butterfly/widgets/motion.dart';
 import 'package:butterfly_api/butterfly_api.dart';
-import 'package:flutter/foundation.dart' show compute, kIsWeb;
+import 'package:flutter/foundation.dart' show compute, kIsWeb, mapEquals;
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -69,13 +73,17 @@ import 'package:lw_sysapi/lw_sysapi.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:butterfly/dialogs/folder_look.dart';
 import 'package:butterfly/dialogs/sidebar.dart';
+import 'package:butterfly/dialogs/tags.dart';
 import 'package:butterfly/models/kit.dart';
 import 'package:butterfly/models/order.dart';
 import 'package:butterfly/models/time_groups.dart';
 import 'package:butterfly/services/folder_looks.dart';
+import 'package:butterfly/services/tags.dart';
 import 'package:butterfly/services/worlds.dart';
+import 'package:butterfly/views/note_links.dart';
 import 'package:butterfly/views/home/leaves.dart';
 import 'package:butterfly/widgets/symbol.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:synchronized/synchronized.dart';
 
 part 'phone.dart';
@@ -229,6 +237,7 @@ class NotesHomeState extends State<NotesHome> {
   final _highlighted = <String, Future<bool>>{};
   final _starOf = <String, Future<NoteStar>>{};
   final _cardIndex = CardIndex();
+  final _index = NoteIndex();
   static final _noneLearned = Future.value(const <LearnedNote>[]);
   List<FileSystemFile<NoteFile>>? _learnedFiles;
   Future<List<LearnedNote>> _learned = _noneLearned;
@@ -261,6 +270,7 @@ class NotesHomeState extends State<NotesHome> {
     _changes = context.read<DriveSync>().filesChanged.listen((_) => reload());
     _connect();
     unawaited(BookUse.load());
+    unawaited(_loadRefused());
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       if (!await Favorites.isWelcomeDone && mounted) await showWelcome(context);
       _goWanted();
@@ -279,6 +289,7 @@ class NotesHomeState extends State<NotesHome> {
     wanted.removeListener(_goWanted);
     scheduleMicrotask(() => Worlds.folder.value = null);
     _find.dispose();
+    _index.dispose();
     _changes.cancel();
     super.dispose();
   }
@@ -340,6 +351,7 @@ class NotesHomeState extends State<NotesHome> {
         _folders = folders;
         _loading = false;
         _error = null;
+        if (_search.isNotEmpty) unawaited(_readTags());
       });
       await _loadTrash(run);
     } catch (error, stackTrace) {
@@ -444,6 +456,25 @@ class NotesHomeState extends State<NotesHome> {
       ]);
     }
     return _stars;
+  }
+
+  /// The tags of each notebook, as soon as somebody searches.
+  Map<String, List<String>> _tags = const {};
+
+  void _searchFor(String value) {
+    setState(() => _search = value);
+    if (value.isNotEmpty) unawaited(_readTags());
+  }
+
+  Future<void> _readTags() async {
+    final reading = _readStars();
+    final stars = await reading;
+    if (!mounted || !identical(reading, _stars)) return;
+    final tags = {
+      for (final star in stars)
+        if (star.tags.isNotEmpty) star.path: star.tags,
+    };
+    if (!mapEquals(tags, _tags)) setState(() => _tags = tags);
   }
 
   /// The notebooks with cards. Those on a server are left alone, reading them
@@ -565,10 +596,13 @@ class NotesHomeState extends State<NotesHome> {
     for (final entity in entities) {
       await trashAsset(_system, entity.path);
     }
+    final shared = widget.remote != null || !mounted
+        ? 0
+        : context.read<NoteShares>().countIn(entities.map((e) => e.path));
     _say(
-      entities.length == 1
-          ? '„${entities.first.fileNameWithoutExtension}“ liegt im Papierkorb.'
-          : '${entities.length} Notizbücher liegen im Papierkorb.',
+      '${entities.length == 1 ? '„${entities.first.fileNameWithoutExtension}“ liegt im Papierkorb.' : '${entities.length} Notizbücher liegen im Papierkorb.'}'
+      // Taking it back would need a new link, so nobody ends it unasked.
+      '${shared == 0 ? '' : ' Geteilte Links bleiben offen, bis du sie unter „Abgleich und Verbindungen“ beendest.'}',
       widget.remote != null
           ? null
           : SnackBarAction(
@@ -621,6 +655,91 @@ class NotesHomeState extends State<NotesHome> {
           setCover(data, chosen.$1, chosen.$2).toFile(),
         );
       }, 'Das Titelblatt ließ sich nicht ändern');
+
+  /// Changes what a notebook knows about itself, not its pages.
+  Future<void> _changeExtra(
+    FileSystemFile<NoteFile> file,
+    Map<String, dynamic> Function(Map<String, dynamic> extra) change,
+  ) async {
+    final asset = await _system.getAsset(file.path);
+    final note = asset is FileSystemFile<NoteFile> ? asset.data : null;
+    if (note == null || note.isEncrypted()) {
+      return _say('Dieses Notizbuch ist geschützt.');
+    }
+    final data = note.load();
+    if (data == null) throw StateError('${file.path} ist nicht lesbar');
+    final info = data.getInfo() ?? const DocumentInfo();
+    await _system.updateFile(
+      file.path,
+      data.setInfo(info.copyWith(extra: change(info.extra))).toFile(),
+    );
+  }
+
+  Future<void> _chooseTags(FileSystemFile<NoteFile> file) => _perform(() async {
+    final stars = await _readStars();
+    final star = stars.where((e) => e.path == _clean(file.path)).firstOrNull;
+    if (!mounted) return;
+    final tags = await showTagsDialog(
+      context,
+      name: file.fileNameWithoutExtension,
+      own: [...?star?.tags.take(star.ownTags)],
+      typed: [...?star?.tags.skip(star.ownTags)],
+      known: uniqueTags([for (final star in stars) ...star.tags]),
+    );
+    if (tags == null) return;
+    await _changeExtra(file, (extra) => withTags(extra, tags));
+  }, 'Die Schlagwörter ließen sich nicht ändern');
+
+  FileSystemFile<NoteFile>? _fileAt(String path) =>
+      _files.where((e) => _clean(e.path) == path).firstOrNull;
+
+  /// A line on the map stands in one of both notebooks. To part them, both are
+  /// looked at.
+  Future<void> _connectNotes(String from, String to, bool connect) =>
+      _perform(() async {
+        final a = _fileAt(from), b = _fileAt(to);
+        if (a == null || b == null) return;
+        if (connect) {
+          await _changeExtra(a, (e) => withBonds(e, [...bondsIn(e), to]));
+        } else {
+          final stars = await _readStars();
+          for (final (file, other) in [(a, to), (b, from)]) {
+            final star = stars.where((e) => e.path == _clean(file.path)).first;
+            bool isOther(String bond) =>
+                resolveNoteLink(bond, stars.map((e) => e.path)) == other;
+            if (!star.bonds.any(isOther)) continue;
+            await _changeExtra(
+              file,
+              (e) => withBonds(e, bondsIn(e).where((bond) => !isOther(bond))),
+            );
+          }
+        }
+        _say(
+          connect
+              ? '„${a.fileNameWithoutExtension}“ und '
+                    '„${b.fileNameWithoutExtension}“ sind verbunden.'
+              : 'Die Verbindung ist gelöst.',
+          SnackBarAction(
+            label: 'Rückgängig',
+            onPressed: () => _connectNotes(from, to, !connect),
+          ),
+        );
+      }, 'Die Verbindung ließ sich nicht ändern');
+
+  static const _refusedKey = 'landkarte_passt_nicht';
+  Set<String> _refused = const {};
+
+  Future<void> _loadRefused() async {
+    final prefs = await SharedPreferences.getInstance();
+    final refused = prefs.getStringList(_refusedKey);
+    if (refused != null && mounted) setState(() => _refused = {...refused});
+  }
+
+  Future<void> _refuse(String pair) async {
+    setState(() => _refused = {..._refused, pair});
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setStringList(_refusedKey, _refused.toList());
+  }
 
   Future<void> _move(FileSystemEntity<NoteFile> entity) => _moveAll([entity]);
 
@@ -728,7 +847,10 @@ class NotesHomeState extends State<NotesHome> {
     final starred = context.read<SettingsCubit>().state;
     final result = _files.where((file) {
       if (_search.isNotEmpty) {
-        return _clean(file.path).toLowerCase().contains(_search.toLowerCase());
+        return _clean(file.path)
+                .toLowerCase()
+                .contains(_search.toLowerCase()) ||
+            tagFits(_search, _tags[_clean(file.path)] ?? const []);
       }
       return switch (_section) {
         NotesSection.favorites => starred.isStarred(file.location),
@@ -1377,8 +1499,12 @@ class NotesHomeState extends State<NotesHome> {
           ? () => unawaited(_learnFrom([file.path]))
           : null,
       onCover: () => _chooseCover(file),
+      onTags: () => _chooseTags(file),
       onRename: () => _rename(file),
       onMove: () => _move(file),
+      onShare: widget.remote != null || kIsWeb
+          ? null
+          : () => showShareLinkDialog(context, file.path),
       onVersions: widget.remote != null || kIsWeb
           ? null
           : () async {
@@ -1391,7 +1517,21 @@ class NotesHomeState extends State<NotesHome> {
 
   Widget _notes() {
     final files = _visible;
-    if (_section == NotesSection.highlighted && _search.isEmpty) {
+    if (_search.isNotEmpty) {
+      return FoundNotes(
+        query: _search,
+        // Those on a server would all have to be fetched first.
+        files: widget.remote == null ? _files : const [],
+        index: _index,
+        read: (file) => _read<NoteFile?>(file, null, (note) async => note),
+        names: [for (final file in files) _card(file, view: BookView.tiles)],
+        onOpen: (file, page) {
+          ProjectPage.openAt(file.path, page);
+          unawaited(_open(file));
+        },
+      );
+    }
+    if (_section == NotesSection.highlighted) {
       return FutureBuilder(
         future: Future.wait([for (final file in files) _isHighlighted(file)]),
         builder: (context, snapshot) {
@@ -1416,12 +1556,10 @@ class NotesHomeState extends State<NotesHome> {
     if (files.isEmpty) {
       return _empty(
         PhosphorIconsLight.notebook,
-        _search.isNotEmpty
-            ? 'Nichts gefunden.'
-            : _section == NotesSection.favorites
+        _section == NotesSection.favorites
             ? 'Tippe auf das Herz eines Notizbuchs,\ndann findest du es hier wieder.'
             : 'Hier ist Platz für deine Gedanken.',
-        _search.isNotEmpty || _section == NotesSection.favorites
+        _section == NotesSection.favorites
             ? null
             : FilledButton.icon(
                 style: FilledButton.styleFrom(
@@ -1684,8 +1822,6 @@ class NotesHomeState extends State<NotesHome> {
     ],
   );
 
-  void _searchFor(String value) => setState(() => _search = value);
-
   void _cover(_PhoneTab tab) => setState(() {
     _picked.clear();
     _tab = tab;
@@ -1843,6 +1979,19 @@ class NotesHomeState extends State<NotesHome> {
                     NotesSection.stationery => _stationery(),
                     NotesSection.map => NoteMap(
                       stars: _readStars(),
+                      pictureOf: (path) async {
+                        final file = _fileAt(path);
+                        return file == null
+                            ? null
+                            : (await _infoOf(file)).thumbnail;
+                      },
+                      onConnect: _connectNotes,
+                      onTags: (path) {
+                        final file = _fileAt(path);
+                        if (file != null) _chooseTags(file);
+                      },
+                      refused: _refused,
+                      onRefuse: _refuse,
                       onOpen: (path) async {
                         await openFile(
                           context,
@@ -1939,8 +2088,10 @@ class _EntityMenu extends StatelessWidget {
   final VoidCallback? onStar,
       onNewFolder,
       onVersions,
+      onShare,
       onFan,
       onCover,
+      onTags,
       onSelect,
       onLook,
       onRead,
@@ -1953,8 +2104,10 @@ class _EntityMenu extends StatelessWidget {
     this.onStar,
     this.onNewFolder,
     this.onVersions,
+    this.onShare,
     this.onFan,
     this.onCover,
+    this.onTags,
     this.onSelect,
     this.onLook,
     this.onRead,
@@ -1984,10 +2137,12 @@ class _EntityMenu extends StatelessWidget {
       ),
     if (onFan != null) ('Seiten auffächern', PhosphorIconsLight.cards, onFan!),
     if (onCover != null) ('Titelblatt', PhosphorIconsLight.image, onCover!),
+    if (onTags != null) ('Schlagwörter', PhosphorIconsLight.hash, onTags!),
     if (onLook != null)
       ('Farbe und Symbol', PhosphorIconsLight.palette, onLook!),
     ('Umbenennen', PhosphorIconsLight.pencilSimple, onRename),
     ('Verschieben', PhosphorIconsLight.folderOpen, onMove),
+    if (onShare != null) ('Als Link teilen', PhosphorIconsLight.link, onShare!),
     if (onVersions != null)
       (
         'Ältere Fassungen',

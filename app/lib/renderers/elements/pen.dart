@@ -21,15 +21,32 @@ class PenRenderer extends Renderer<PenElement> {
 
   /// Translucent strokes mark something. They belong between the page and the
   /// ink, so that writing and printed text stay fully readable.
-  bool get isHighlighter {
-    final paint = element.property.paint;
-    return element.property.tip == null &&
-        paint is SolidElementPaint &&
-        paint.blur == 0 &&
-        paint.color.a > 0 &&
-        paint.color.a < 0xE0 &&
-        element.property.fillPaint.previewColor.a == 0;
-  }
+  bool get isHighlighter =>
+      element.property.tip == null &&
+      _marks(element.property.paint, element.property.fillPaint);
+
+  static bool _marks(ElementPaint paint, ElementPaint fill) =>
+      paint is SolidElementPaint &&
+      paint.blur == 0 &&
+      paint.color.a > 0 &&
+      paint.color.a < 0xE0 &&
+      fill.previewColor.a == 0;
+
+  /// Whether [renderer] is something drawn with a marker. Holding the pen still
+  /// turns the stroke of a marker into a straight line, which is a shape.
+  static bool isMarker(Renderer renderer) => switch (renderer) {
+    PenRenderer() => renderer.isHighlighter,
+    ShapeRenderer(:final element) => _marks(
+      element.property.paint,
+      switch (element.property.shape) {
+        CircleShape(:final fillPaint) ||
+        RectangleShape(:final fillPaint) ||
+        TriangleShape(:final fillPaint) => fillPaint,
+        LineShape() => const .solid(color: SRGBColor.transparent),
+      },
+    ),
+    _ => false,
+  };
 
   /// Set right before painting. On a dark ground a highlighter only replaces
   /// what is darker than itself, so that light writing keeps its exact colour.

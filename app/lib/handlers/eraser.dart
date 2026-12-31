@@ -201,7 +201,15 @@ class EraserHandler extends Handler<EraserTool> {
     Area? currentArea,
   ]) => [
     if (_currentPos != null)
-      EraserCursor(ToolCursorData(EraserInfo.fromEraser(data), _currentPos!)),
+      EraserCursor(
+        ToolCursorData(
+          EraserInfo.fromEraser(
+            data,
+            onlyMarkers: editorController.settingsCubit.state.erasesOnlyMarkers,
+          ),
+          _currentPos!,
+        ),
+      ),
     if (data.mode == .stroke)
       for (final elements in [..._submitted.values, ..._pendingChanges.values])
         for (final element in elements) Renderer.fromInstance(element),
@@ -357,6 +365,7 @@ class EraserHandler extends Handler<EraserTool> {
     if (state == null || radius <= 0) return const [];
     final controller = context.getEditorController();
     final locks = controller.viewCubit.state.locks;
+    final onlyMarkers = controller.settingsCubit.state.erasesOnlyMarkers;
     // Thick strokes reach further than the line they were drawn along.
     final bounds = Rect.fromPoints(from, to).inflate(radius);
     List<Offset>? way;
@@ -383,7 +392,9 @@ class EraserHandler extends Handler<EraserTool> {
     return [
       for (final renderer in controller.rendererCubit.visibleRenderers(bounds))
         if (renderer.element.id != null &&
-            (data.eraseElements || renderer.element.isStroke()) &&
+            (onlyMarkers
+                ? PenRenderer.isMarker(renderer)
+                : data.eraseElements || renderer.element.isStroke()) &&
             !state.untouchableLayers.contains(renderer.layer) &&
             (!locks.lockLayer || renderer.layer == state.currentLayer) &&
             (!locks.lockCollection ||

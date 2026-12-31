@@ -23,6 +23,7 @@ import 'package:butterfly/actions/save.dart';
 import 'package:butterfly/actions/select.dart';
 import 'package:butterfly/actions/settings.dart';
 import 'package:butterfly/actions/svg_export.dart';
+import 'package:butterfly/actions/tabs.dart';
 import 'package:butterfly/actions/toggle_presentation.dart';
 import 'package:butterfly/actions/undo.dart';
 import 'package:butterfly/actions/zoom.dart';
@@ -53,6 +54,7 @@ export 'package:butterfly/actions/save.dart';
 export 'package:butterfly/actions/select.dart';
 export 'package:butterfly/actions/settings.dart';
 export 'package:butterfly/actions/svg_export.dart';
+export 'package:butterfly/actions/tabs.dart';
 export 'package:butterfly/actions/toggle_presentation.dart';
 export 'package:butterfly/actions/undo.dart';
 export 'package:butterfly/actions/zoom.dart';
@@ -101,6 +103,8 @@ extension ShortcutDefinitionLocalization on ShortcutDefinition {
       previousShortcut => loc.previousSlide,
       nextPageShortcut => loc.nextPage,
       previousPageShortcut => loc.previousPage,
+      nextTabShortcut => 'Nächstes offenes Heft',
+      previousTabShortcut => 'Voriges offenes Heft',
       togglePresentationShortcut => loc.pausePresentation,
       selectAllShortcut => loc.selectAll,
       pasteShortcut => loc.paste,
@@ -125,6 +129,8 @@ final keybinder = Keybinder(
     previousShortcut,
     nextPageShortcut,
     previousPageShortcut,
+    nextTabShortcut,
+    previousTabShortcut,
     togglePresentationShortcut,
     selectAllShortcut,
     searchShortcut,

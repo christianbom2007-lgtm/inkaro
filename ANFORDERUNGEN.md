@@ -22,6 +22,9 @@
 - [x] Tippen genau auf den Linien, Umbruch am Rand
 - [x] Seite als JPG, PNG, PDF; ganzes Notizbuch; Komprimierung
 - [x] Obsidian unter Windows: Notizen als PDF und Markdown in den Vault, Aufgaben
+- [x] Obsidian: Landkarte als Canvas, Karteikarten, Begriffe, Schlagwörter und Verbindungen
+- [ ] Obsidian auf dem Tablet (eingebaut, noch nicht auf einem echten Gerät geprüft)
+- [x] Links auf einzelne Seiten mit Bild, Vorschau und Rücksprung
 - [x] Widgets für den Startbildschirm (auf Android 14 bis 16 im Emulator geprüft)
 - [x] Fehlerprotokoll in den Einstellungen mit einem Knopf zum Kopieren
 - [x] Problembericht mit Gerät, Einstellungen und letzten Fehlern, ohne Inhalte und Namen von Notizen
@@ -45,6 +48,7 @@
 - [x] Lange PDFs: jede Seite ein Blatt, Notizspalte in vier Breiten, oder alle Seiten auf ein Blatt
 - [x] Import-Knopf direkt im offenen Notizbuch
 - [x] Word, PowerPoint, Excel, OpenDocument, RTF, CSV, Quelltext, Jupyter und TIFF importieren
+- [x] Hefte aus Goodnotes, Notability und Samsung Notes übernehmen, Striche bleiben Striche (Notability und Samsung Notes nur an kleinen oder nachgebauten Dateien geprüft)
 - [x] Jede fremde Datei vor dem Öffnen prüfen: Inhalt, Größe, Entpackung, Pfade
 - [ ] Code in einer abgeschotteten Umgebung ausführen (Idee)
 - [x] Voreingestellte Stiftdicken
@@ -55,6 +59,7 @@
 - [x] Wissenschaftlicher Taschenrechner, Bedienung wie bei Schulrechnern (Brüche, Wurzeln, Ans, Grad und Bogenmaß)
 - [x] Animationen, abschaltbar über „Animationen reduzieren“ des Geräts: Farbwechsel vom Schalter aus, Halten zum Löschen, gleitende Markierung, Platzhalter beim Laden, Knopf mit Fortschritt, Menü aus dem Knopf, aufklappende Suche, geneigte Karten, Herz für Favoriten
 - [x] Suche im Notizbuch durch getippten Text, Text in PDFs, Mindmaps, ER-Modelle, Quelltext und Begriffe (Strg+F)
+- [x] Suche über alle Notizbücher von der Startseite aus, Treffer öffnen die Seite
 - [x] Hauptfarbe frei wählbar, Logo in der App färbt sich mit; Glas-Look zum Einschalten
 - [ ] Symbol auf dem Startbildschirm in der gewählten Farbe (eingebaut, noch nicht auf echten Geräten gesehen)
 - [x] 82 Titelblätter für Schulfächer und Studiengänge, nach Fachrichtung sortiert, jedes in fünf Stilen
@@ -87,6 +92,7 @@
 - [x] Tagesseite als Übersicht mit Aufgaben, Wetter im Tagesverlauf und Terminen
 - [ ] Google Kalender auf der Tagesseite (eingebaut, noch nie mit einem echten Konto geprüft)
 - [x] Landkarte der Notizen, QR-Code auf dem Ausdruck
+- [x] Landkarte: Galaxien, Vorschau, Zeitreise, Verbindungen ziehen, Vorschläge
 - [x] Echte Tinte, Umblättern, Radierkrümel, Zerknüllen, Leuchtstifte, Titelblätter mit Tiefe
 - [x] Laserpointer mit verglühender Spur
 - [x] Himmel auf der Tagesseite, der Uhrzeit und Wetter folgt
@@ -117,3 +123,7 @@
 - [x] Ein grauer Knopf sagt beim Antippen, was fehlt
 - [ ] Stift, Neigung und Widget auf dem echten Tablet prüfen
 - [ ] Handy-Ansicht: Leiste unten, Schnellnotiz, Foto ins Notizbuch, Karteikarten im Vollbild, Skripte als Text (in Handygröße am Rechner geprüft, noch nicht auf einem echten Handy)
+- [ ] Karteikarten: Abstände passen sich an (FSRS), Ausgabe nach Anki (mit Anki 26.11 am Rechner eingelesen, noch nicht mit AnkiDroid auf einem echten Gerät)
+- [x] Nur Marker radieren, die Schrift bleibt: Schalter beim Radierer, ab Werk aus, gilt auch für den Stiftknopf
+- [x] Tabs für offene Hefte: antippen, schließen, weiteres Heft öffnen, Strg+Tab; auf dem Handy ausgeblendet
+- [ ] Notizbuch als Link teilen, zum Ansehen ohne Inkaro, jederzeit zu beenden (mit nachgebautem Google Drive geprüft, noch nicht mit einem echten Konto)

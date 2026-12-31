@@ -262,13 +262,17 @@ String _lookOf(NoteData note, String id, double quality) {
 
 /// Everything that was typed, page by page.
 /// A link to another notebook or a term becomes one in Obsidian.
-String _withLink(TextElement element) {
-  final typed = element.area.paragraph.text;
+String _withLink(PadElement element) {
+  final typed = element is TextElement ? element.area.paragraph.text : '';
   final path = noteLinkOf(element);
   if (path == null) return typed;
   final note = path.replaceFirst(RegExp(r'\.bfly$'), '');
   // These signs would end the link early.
   if (RegExp(r'[\[\]|#^]').hasMatch(note)) return typed;
+  final page = cleanTerm(linkedPageOf(element) ?? '');
+  if (page.isNotEmpty) {
+    return '[[Inkaro/$note#$page|${note.split('/').last}, $page]]';
+  }
   final term = element.extra[termLinkKey];
   return term is String && term.isNotEmpty
       ? '[[Inkaro/$note#${cleanTerm(term)}|${cleanTerm(term)}]]'
@@ -292,7 +296,7 @@ List<(String, String)> typedText(NoteData note) => [
           for (final element
               in note.getPage(id)?.content ?? const <PadElement>[])
             _withTerm(element, switch (element) {
-              TextElement e => _withLink(e),
+              TextElement() || ImageElement() => _withLink(element),
               MarkdownElement e => e.text,
               MindmapElement e => e.root.toOutline(),
               DiagramElement e => e.content.toOutline(),

@@ -6,6 +6,7 @@ import 'package:butterfly/models/defaults.dart';
 import 'package:butterfly/models/paper.dart';
 import 'package:butterfly/services/day_page.dart';
 import 'package:butterfly/services/note_map.dart';
+import 'package:butterfly/services/tags.dart';
 import 'package:butterfly/views/note_links.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -71,6 +72,93 @@ void main() {
     }
     // The next time it looks the same, whatever the order of the files.
     expect(arrangeSky(stars.reversed.toList()).places, sky.places);
+  });
+
+  NoteStar about(String path, String words, {List<String> tags = const []}) =>
+      NoteStar(path: path, words: wordsIn(words).toSet(), tags: tags);
+
+  test('Schlagwörter und gezogene Verbindungen kommen aus dem Notizbuch', () {
+    var note = _note(['Ideen.bfly']);
+    final (typed, _) = note.setPage(
+      DocumentPage(
+        layers: [
+          DocumentLayer(
+            id: 'b',
+            content: [
+              PadElement.markdown(
+                text: '# Titel\n#Klausur (#sql/abfrage) a#b #ff00aa #12',
+              ),
+            ],
+          ),
+        ],
+      ),
+      'Getippt',
+    );
+    final info = typed.getInfo() ?? const DocumentInfo();
+    note = typed.setInfo(
+      info.copyWith(
+        extra: withBonds(withTags({'karten': 1}, ['klausur', 'Mein Fach']), [
+          'B.bfly',
+        ]),
+      ),
+    );
+    final star = readStar(('A.bfly', note.toFile().data));
+    expect(star.tags, ['klausur', 'Mein-Fach', 'sql/abfrage']);
+    expect(star.ownTags, 2);
+    expect(star.bonds, ['B.bfly']);
+    expect(note.getInfo()!.extra['karten'], 1);
+    expect(withTags(note.getInfo()!.extra, const []), isNot(contains(tagsKey)));
+    final sky = arrangeSky([
+      star,
+      const NoteStar(path: 'B.bfly'),
+      const NoteStar(path: 'Ideen.bfly'),
+    ]);
+    expect(sky.lines, hasLength(2));
+    expect(sky.bonds, {(0, 1)});
+    // A new line moves nothing, a new note arranges everything anew.
+    final renewed = renewSky(sky, const [
+      NoteStar(path: 'Ideen.bfly'),
+      NoteStar(path: 'B.bfly'),
+      NoteStar(path: 'A.bfly', bonds: ['Ideen.bfly']),
+    ])!;
+    expect(renewed.places, sky.places);
+    expect(renewed.lines, [(0, 2)]);
+    expect(renewSky(sky, const [NoteStar(path: 'A.bfly')]), isNull);
+  });
+
+  test('schlägt nur vor, was einen Grund hat', () {
+    final stars = [
+      about('A/Regression.bfly', 'gerade'),
+      about('B/Praktikum.bfly', 'eine lineare Regression rechnen'),
+      about('C/Eins.bfly', 'Varianz Mittelwert Dichte'),
+      about('D/Zwei.bfly', 'Mittelwert Dichte Varianz'),
+      about('E/Drei.bfly', 'nichts davon', tags: ['Klausur']),
+      about('F/Vier.bfly', 'werden können', tags: ['klausur']),
+      about('G/Leer.bfly', 'können werden nichts'),
+    ];
+    final sky = arrangeSky(stars);
+    String names(Suggestion e) =>
+        '${sky.stars[e.a].name}-${sky.stars[e.b].name}';
+    final found = suggestLines(sky);
+    expect(found.map(names), [
+      'Regression-Praktikum',
+      'Drei-Vier',
+      'Eins-Zwei',
+    ]);
+    expect(found.first.reason, '„Regression“ kommt in „Praktikum“ vor');
+    expect(
+      suggestLines(sky, refused: {pairOf('F/Vier.bfly', 'E/Drei.bfly')}),
+      hasLength(2),
+    );
+  });
+
+  test('Suche nach Schlagwörtern', () {
+    expect(tagFits('#kla', ['Klausur']), isTrue);
+    expect(tagFits('#', ['Klausur']), isTrue);
+    expect(tagFits('#aus', ['Klausur']), isFalse);
+    expect(tagFits('aus', ['Klausur']), isTrue);
+    expect(tagFits('', ['Klausur']), isFalse);
+    expect(cleanTag(' 2027 '), '');
   });
 
   test('leer, eine einzige und sehr viele Notizen gehen auch', () {

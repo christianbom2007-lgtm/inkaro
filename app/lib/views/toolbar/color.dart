@@ -304,7 +304,9 @@ class EraserToolbarView extends StatelessWidget implements PreferredSizeWidget {
           onSelectionChanged: (value) =>
               onChanged(tool.copyWith(mode: value.single)),
         ),
-        const SizedBox(width: 8),
+        const SizedBox(width: 6),
+        const _OnlyMarkers(),
+        const SizedBox(width: 2),
         StrokeWidths(
           value: tool.strokeWidth,
           widths: const [5, 12, 25, 45],
@@ -313,4 +315,33 @@ class EraserToolbarView extends StatelessWidget implements PreferredSizeWidget {
       ],
     ),
   );
+}
+
+/// Takes the markings off a page and leaves the writing. It counts for every
+/// eraser, so the button on the pen does the same as the one in the bar.
+class _OnlyMarkers extends StatelessWidget {
+  const _OnlyMarkers();
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = ColorScheme.of(context);
+    final on = context.select<SettingsCubit, bool>(
+      (cubit) => cubit.state.erasesOnlyMarkers,
+    );
+    final color = on ? colors.onPrimary : colors.onSurface;
+    return FilterChip(
+      avatar: PhosphorIcon(PhosphorIconsLight.highlighter, color: color),
+      showCheckmark: false,
+      visualDensity: .compact,
+      padding: const .symmetric(horizontal: 4),
+      labelPadding: const .symmetric(horizontal: 4),
+      label: Text('Nur Marker', style: TextStyle(color: color)),
+      tooltip: 'Radiert nur Markierungen, die Schrift bleibt',
+      selectedColor: colors.primary,
+      selected: on,
+      onSelected: (value) => context.read<SettingsCubit>().setFlags({
+        ButterflySettings.onlyMarkersFlag: value,
+      }),
+    );
+  }
 }

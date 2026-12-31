@@ -20,6 +20,7 @@ import 'package:butterfly/widgets/focus_ring.dart';
 import 'package:butterfly/widgets/motion.dart';
 import 'package:butterfly/services/favorites.dart';
 import 'package:butterfly/services/folder_looks.dart';
+import 'package:butterfly/services/open_tabs.dart';
 import 'package:butterfly/services/usage.dart';
 import 'package:butterfly/services/worlds.dart';
 import 'package:butterfly/services/claude_chapters.dart';
@@ -32,6 +33,7 @@ import 'package:butterfly/services/other_calendars.dart';
 import 'package:butterfly/services/day_log.dart';
 import 'package:butterfly/services/own_events.dart';
 import 'package:butterfly/services/own_tasks.dart';
+import 'package:butterfly/services/note_shares.dart';
 import 'package:butterfly/services/pdf_copies.dart';
 import 'package:butterfly/services/task_widget.dart';
 import 'package:butterfly/services/obsidian_sync.dart';
@@ -86,6 +88,7 @@ Future<void> main([List<String> args = const []]) async {
   FolderLooks.load(prefs);
   Worlds.load(prefs);
   Usage.load(prefs);
+  OpenTabs.load(prefs);
   final settingsCubit = SettingsCubit(prefs)..followClock();
   unawaited(OwnPicture.loadAll());
   await connectionEncryptionPasswordStorage.preload(
@@ -507,6 +510,11 @@ class ButterflyApp extends StatelessWidget {
                   lazy: false,
                   create: (context) =>
                       ClaudeChapters(context.read<DriveSync>())..start(),
+                ),
+                BlocProvider(
+                  lazy: false,
+                  create: (context) =>
+                      NoteShares(context.read<DriveSync>())..start(),
                 ),
               ],
               child: TaskWidgetLink(child: child ?? Container()),
