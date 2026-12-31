@@ -27,20 +27,20 @@ $WaypointCopyWith<Waypoint> get copyWith => _$WaypointCopyWithImpl<Waypoint>(thi
 @override
 bool operator ==(Object other) {
   final _this = this as Waypoint;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Waypoint&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.position, _this.position) || other.position == _this.position)&&(identical(other.scale, _this.scale) || other.scale == _this.scale));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Waypoint&&(identical(other.name, _this.name) || other.name == _this.name)&&(identical(other.position, _this.position) || other.position == _this.position)&&(identical(other.scale, _this.scale) || other.scale == _this.scale)&&(identical(other.sub, _this.sub) || other.sub == _this.sub));
 }
 
 
 @override
 int get hashCode {
   final _this = this as Waypoint;
-  return Object.hash(runtimeType,_this.name,_this.position,_this.scale);
+  return Object.hash(runtimeType,_this.name,_this.position,_this.scale,_this.sub);
 }
 
 @override
 String toString() {
   final _this = this as Waypoint;
-  return 'Waypoint(name: ${_this.name}, position: ${_this.position}, scale: ${_this.scale})';
+  return 'Waypoint(name: ${_this.name}, position: ${_this.position}, scale: ${_this.scale}, sub: ${_this.sub})';
 }
 
 
@@ -51,7 +51,7 @@ abstract mixin class $WaypointCopyWith<$Res>  {
   factory $WaypointCopyWith(Waypoint value, $Res Function(Waypoint) _then) = _$WaypointCopyWithImpl;
 @useResult
 $Res call({
- String? name,@DoublePointJsonConverter() Point<double> position, double? scale
+ String? name,@DoublePointJsonConverter() Point<double> position, double? scale, bool sub
 });
 
 
@@ -68,12 +68,13 @@ class _$WaypointCopyWithImpl<$Res>
 
 /// Create a copy of Waypoint
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? name = freezed,Object? position = null,Object? scale = freezed,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? name = freezed,Object? position = null,Object? scale = freezed,Object? sub = null,}) {
   return _then(Waypoint(
 freezed == name ? _self.name : name // ignore: cast_nullable_to_non_nullable
 as String?,null == position ? _self.position : position // ignore: cast_nullable_to_non_nullable
 as Point<double>,freezed == scale ? _self.scale : scale // ignore: cast_nullable_to_non_nullable
-as double?,
+as double?,null == sub ? _self.sub : sub // ignore: cast_nullable_to_non_nullable
+as bool,
   ));
 }
 

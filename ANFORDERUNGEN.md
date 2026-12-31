@@ -12,6 +12,7 @@
 - [x] Formen wahlweise gefüllt, Schalter in der Leiste
 - [ ] Abgleich mit Google Drive: eingebaut, noch nie mit einem echten Konto geprüft
 - [x] Ältere Fassungen ansehen und zurückholen
+- [x] Zwei Fassungen vergleichen: neue, entfernte und geänderte Stellen umrandet
 - [x] Scannen: Foto entzerren, als neue Seite oder als Bild auf der Seite
 - [x] Bilder: Ziehen und Ablegen, Zwischenablage, Zuschneiden
 - [x] Seite daneben: ein zweites Blatt im Fenster auf der Seite, auch zum Herausziehen
@@ -21,8 +22,12 @@
 - [x] Tippen genau auf den Linien, Umbruch am Rand
 - [x] Seite als JPG, PNG, PDF; ganzes Notizbuch; Komprimierung
 - [x] Obsidian unter Windows: Notizen als PDF und Markdown in den Vault, Aufgaben
+- [x] Obsidian: Landkarte als Canvas, Karteikarten, Begriffe, Schlagwörter und Verbindungen
+- [ ] Obsidian auf dem Tablet (eingebaut, noch nicht auf einem echten Gerät geprüft)
+- [x] Links auf einzelne Seiten mit Bild, Vorschau und Rücksprung
 - [x] Widgets für den Startbildschirm (auf Android 14 bis 16 im Emulator geprüft)
 - [x] Fehlerprotokoll in den Einstellungen mit einem Knopf zum Kopieren
+- [x] Problembericht mit Gerät, Einstellungen und letzten Fehlern, ohne Inhalte und Namen von Notizen
 - [x] Windows- und Android-Paket: Bauanleitung in .github/workflows/inkaro.yml
 
 ## Reihenfolge der nächsten Punkte
@@ -43,6 +48,7 @@
 - [x] Lange PDFs: jede Seite ein Blatt, Notizspalte in vier Breiten, oder alle Seiten auf ein Blatt
 - [x] Import-Knopf direkt im offenen Notizbuch
 - [x] Word, PowerPoint, Excel, OpenDocument, RTF, CSV, Quelltext, Jupyter und TIFF importieren
+- [x] Hefte aus Goodnotes, Notability und Samsung Notes übernehmen, Striche bleiben Striche (Notability und Samsung Notes nur an kleinen oder nachgebauten Dateien geprüft)
 - [x] Jede fremde Datei vor dem Öffnen prüfen: Inhalt, Größe, Entpackung, Pfade
 - [ ] Code in einer abgeschotteten Umgebung ausführen (Idee)
 - [x] Voreingestellte Stiftdicken
@@ -53,6 +59,7 @@
 - [x] Wissenschaftlicher Taschenrechner, Bedienung wie bei Schulrechnern (Brüche, Wurzeln, Ans, Grad und Bogenmaß)
 - [x] Animationen, abschaltbar über „Animationen reduzieren“ des Geräts: Farbwechsel vom Schalter aus, Halten zum Löschen, gleitende Markierung, Platzhalter beim Laden, Knopf mit Fortschritt, Menü aus dem Knopf, aufklappende Suche, geneigte Karten, Herz für Favoriten
 - [x] Suche im Notizbuch durch getippten Text, Text in PDFs, Mindmaps, ER-Modelle, Quelltext und Begriffe (Strg+F)
+- [x] Suche über alle Notizbücher von der Startseite aus, Treffer öffnen die Seite
 - [x] Hauptfarbe frei wählbar, Logo in der App färbt sich mit; Glas-Look zum Einschalten
 - [ ] Symbol auf dem Startbildschirm in der gewählten Farbe (eingebaut, noch nicht auf echten Geräten gesehen)
 - [x] 82 Titelblätter für Schulfächer und Studiengänge, nach Fachrichtung sortiert, jedes in fünf Stilen
@@ -60,6 +67,8 @@
 - [x] Stufen „Einfach“ und „Alles“, kurze Leiste, oft Benutztes zuerst, Vorschlag zum Ausblenden ungenutzter Knöpfe nach vier Wochen
 - [ ] Weitere Dienste für den Abgleich: Nextcloud, WebDAV, unter Windows ein eigener Ordner, der auch in OneDrive oder Dropbox liegen kann (eingebaut, Server noch nie mit einem echten Konto geprüft)
 - [x] Android: fester Schlüssel, damit Updates ohne Neuinstallation gehen
+- [x] Kapitel im Notizbuch: Inhaltsverzeichnis an der Seite, Marker am Blattrand, Sprung und „Zurück zu Seite …“
+- [ ] Kapitel von Claude: Claude liest die Notizbücher in Google Drive und schlägt grobe Themen als Kapitel vor, die App holt sie aus dem Dokument „Inkaro Kapitel“ (eingebaut, noch nicht mit dem echten Konto geprüft)
 
 ## Nach dem ersten Ausprobieren
 
@@ -83,6 +92,7 @@
 - [x] Tagesseite als Übersicht mit Aufgaben, Wetter im Tagesverlauf und Terminen
 - [ ] Google Kalender auf der Tagesseite (eingebaut, noch nie mit einem echten Konto geprüft)
 - [x] Landkarte der Notizen, QR-Code auf dem Ausdruck
+- [x] Landkarte: Galaxien, Vorschau, Zeitreise, Verbindungen ziehen, Vorschläge
 - [x] Echte Tinte, Umblättern, Radierkrümel, Zerknüllen, Leuchtstifte, Titelblätter mit Tiefe
 - [x] Laserpointer mit verglühender Spur
 - [x] Himmel auf der Tagesseite, der Uhrzeit und Wetter folgt
@@ -107,7 +117,13 @@
 - [ ] Kalender-Widget für Android (eingebaut, noch nie auf einem echten Tablet geprüft)
 - [x] Alle Effekte mit einem Schalter abschaltbar
 - [x] Tutorial mit gezeichneten Vorführungen
+- [ ] KI-Hilfe: Prompt kopieren, Antwort einfügen, Vorschau, daraus Markierungen, Lernzettel und Karteikarten (eingebaut, noch nicht mit der Antwort einer echten KI geprüft)
 - [x] ER-Modelle mit Symbolen und Verbindungen
 - [x] Papier wechseln, ohne dass etwas Geschriebenes verloren geht
 - [x] Ein grauer Knopf sagt beim Antippen, was fehlt
 - [ ] Stift, Neigung und Widget auf dem echten Tablet prüfen
+- [ ] Handy-Ansicht: Leiste unten, Schnellnotiz, Foto ins Notizbuch, Karteikarten im Vollbild, Skripte als Text (in Handygröße am Rechner geprüft, noch nicht auf einem echten Handy)
+- [ ] Karteikarten: Abstände passen sich an (FSRS), Ausgabe nach Anki (mit Anki 26.11 am Rechner eingelesen, noch nicht mit AnkiDroid auf einem echten Gerät)
+- [x] Nur Marker radieren, die Schrift bleibt: Schalter beim Radierer, ab Werk aus, gilt auch für den Stiftknopf
+- [x] Tabs für offene Hefte: antippen, schließen, weiteres Heft öffnen, Strg+Tab; auf dem Handy ausgeblendet
+- [ ] Notizbuch als Link teilen, zum Ansehen ohne Inkaro, jederzeit zu beenden (mit nachgebautem Google Drive geprüft, noch nicht mit einem echten Konto)

@@ -33,11 +33,8 @@ import 'package:butterfly/services/own_events.dart';
 import 'package:butterfly/services/own_tasks.dart';
 import 'package:butterfly/services/pdf_copies.dart';
 import 'package:butterfly/services/obsidian_sync.dart';
-import 'package:butterfly/settings/home.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:butterfly/theme.dart';
-import 'package:butterfly/views/files/recent.dart';
-import 'package:butterfly/views/files/view.dart';
 import 'package:butterfly/views/home/calendar.dart';
 import 'package:butterfly/views/home/day.dart';
 import 'package:butterfly/views/home/leaves.dart';
@@ -171,6 +168,7 @@ void main() {
     Map<String, (Cover, int)> books = const {},
     ColorWorld? world,
     bool dark = true,
+    Map<String, List<String>> written = const {},
   }) async {
     tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
@@ -198,7 +196,17 @@ void main() {
           areas: [Paper.standardDark.toArea('Blatt')],
         );
         for (var i = 1; i < pages; i++) {
-          (note, _) = note.addPage(sheet, 'Seite $i');
+          final text = written[name]?.elementAtOrNull(i - 1);
+          (note, _) = note.addPage(
+            text == null
+                ? sheet
+                : sheet.copyWith(
+                    layers: [
+                      DocumentLayer(content: [MarkdownElement(text: text)]),
+                    ],
+                  ),
+            'Seite $i',
+          );
         }
         (note, _) = note.addPage(cover.toPage(name), 'Titelblatt', index: 0);
         (fileSystem as _FileSystem).books.notes['/$name.bfly'] = note.toFile();
@@ -295,29 +303,102 @@ void main() {
     expect(find.text('Anlegen'), findsOneWidget);
   });
 
-  testWidgets('mobile navigation opens Files and Settings and returns home', (
-    tester,
-  ) async {
-    await openHome(tester, const Size(400, 800));
-    expect(find.byType(RecentFilesView), findsOneWidget);
+  Finder tab(String name) => find.descendant(
+    of: find.byType(NavigationBar),
+    matching: find.text(name),
+  );
 
-    Finder tab(String name) => find.descendant(
-      of: find.byType(NavigationBar),
-      matching: find.text(name),
+  testWidgets('am Handy führt die Leiste unten überall hin', (tester) async {
+    await openHome(
+      tester,
+      const Size(390, 844),
+      books: books,
+      world: ColorWorld.velvet,
     );
-    await tester.tap(tab('Files'));
-    await tester.pumpAndSettle();
-    expect(find.byType(FilesView), findsOneWidget);
+    expect(tab('Notizen'), findsOneWidget);
+    expect(find.text('Analysis'), findsWidgets);
+    expect(tester.takeException(), isNull);
+    await picture(tester, 'handy-notizen');
 
-    await tester.tap(tab('Settings'));
-    await tester.pumpAndSettle();
-    expect(find.byType(SettingsPage), findsOneWidget);
-    expect(find.byType(FilesView), findsNothing);
+    await tester.tap(tab('Heute'));
+    await settle(tester);
+    expect(find.byType(DayView), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await picture(tester, 'handy-heute');
 
-    await tester.tap(tab('Home'));
-    await tester.pumpAndSettle();
-    expect(find.byType(RecentFilesView), findsOneWidget);
+    await tester.tap(tab('Lernen'));
+    await settle(tester);
+    expect(find.text('Noch keine Karteikarten'), findsOneWidget);
+    await picture(tester, 'handy-lernen-leer');
+
+    await tester.tap(tab('Mehr'));
+    await settle(tester);
+    expect(find.text('Papierkorb'), findsOneWidget);
+    await picture(tester, 'handy-mehr');
+    await tester.tap(find.text('Kalender'));
+    await settle(tester);
+    expect(find.byType(CalendarView), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await picture(tester, 'handy-kalender');
+
+    // Back goes the same way, and the app only closes at the notebooks.
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(find.text('Papierkorb'), findsOneWidget);
+    await tester.tap(find.text('Aufgaben'));
+    await settle(tester);
+    expect(tester.takeException(), isNull);
+    await picture(tester, 'handy-aufgaben');
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(find.text('Analysis'), findsWidgets);
+
+    await tester.tap(tab('Neu'));
+    await settle(tester);
+    expect(find.text('Schnellnotiz'), findsOneWidget);
+    expect(find.text('Foto ins Notizbuch'), findsOneWidget);
+    await picture(tester, 'handy-neu');
+    await tester.tap(find.text('Schnellnotiz'));
+    await settle(tester);
+    await tester.enterText(find.byType(TextField), 'Übungsblatt bis Freitag');
+    await settle(tester);
+    expect(find.text('Kommt in „Schnellnotizen“'), findsOneWidget);
+    await picture(tester, 'handy-schnellnotiz');
+    await tester.tap(find.byType(ActionChip));
+    await settle(tester);
+    await picture(tester, 'handy-wohin');
+    await tester.tap(find.text('Statistik').last);
+    await settle(tester);
+    expect(find.text('Kommt in „Statistik“'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
+
+  for (final size in const [Size(320, 568), Size(844, 390), Size(568, 320)]) {
+    testWidgets('am Handy passt alles auf $size', (tester) async {
+      await openHome(tester, size, books: books);
+      expect(tester.takeException(), isNull);
+      await picture(tester, 'handy-${size.width.round()}');
+      final icons = [
+        PhosphorIconsLight.sunHorizon,
+        PhosphorIconsLight.cards,
+        PhosphorIconsLight.list,
+      ];
+      for (final icon in icons) {
+        await tester.tap(
+          find.descendant(
+            of: size.width > size.height
+                ? find.byType(NavigationRail)
+                : find.byType(NavigationBar),
+            matching: find.byIcon(icon),
+          ),
+        );
+        await settle(tester);
+        expect(tester.takeException(), isNull);
+      }
+    });
+  }
 
   testWidgets('reloading after the editor closed causes no error', (
     tester,
@@ -767,6 +848,54 @@ void main() {
     await settle(tester);
     expect(find.byType(WelcomeDialog), findsNothing);
     expect(find.byType(TutorialDialog), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('die Suche findet, was in den Heften steht', (tester) async {
+    await openHome(
+      tester,
+      const Size(1280, 860),
+      books: books,
+      world: ColorWorld.values.first,
+      written: {
+        'Analysis': [
+          'Der Grenzwert einer Folge ist die Zahl, der sie beliebig nahe kommt.',
+          'Grenzwert von Funktionen: linksseitig und rechtsseitig',
+          'Ableitung als Grenzwert des Differenzenquotienten',
+          'Uneigentliche Integrale: erst rechnen, dann den Grenzwert bilden',
+          'L’Hospital, wenn beim Grenzwert 0/0 herauskommt',
+        ],
+        'Statistik': [
+          'Zentraler Grenzwertsatz: Mittelwerte sind für große n fast '
+              'normalverteilt.',
+        ],
+        'Recht': ['Die Kündigungsfrist beträgt vier Wochen.'],
+      },
+    );
+    await tester.tap(find.byIcon(PhosphorIconsLight.magnifyingGlass).first);
+    await settle(tester);
+    await tester.enterText(find.byType(TextField).first, 'grenzwert');
+    await settle(tester);
+    await picture(tester, 'suche');
+    expect(find.text('Auf den Seiten'), findsOneWidget);
+    expect(find.text('5 Seiten'), findsOneWidget);
+    expect(find.textContaining('Zentraler Grenzwertsatz'), findsOneWidget);
+    expect(find.textContaining('Kündigungsfrist'), findsNothing);
+    expect(find.textContaining('L’Hospital'), findsNothing);
+    await tester.tap(find.text('2 weitere Seiten'));
+    await settle(tester);
+    expect(find.textContaining('L’Hospital'), findsOneWidget);
+
+    // A name still leads to its notebook, next to what is written elsewhere.
+    await tester.enterText(find.byType(TextField).first, 'recht');
+    await settle(tester);
+    await picture(tester, 'suche_name');
+    expect(find.text('Notizbücher'), findsWidgets);
+    expect(find.textContaining('rechtsseitig'), findsOneWidget);
+
+    await tester.enterText(find.byType(TextField).first, 'xyz');
+    await settle(tester);
+    expect(find.text('Nichts gefunden.'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 }

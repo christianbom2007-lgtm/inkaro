@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 
 import 'package:butterfly/models/paper.dart';
@@ -9,9 +10,15 @@ import 'package:butterfly/cubits/transform.dart';
 import 'package:butterfly/helpers/brightness.dart';
 import 'package:butterfly/models/defaults.dart';
 import 'package:butterfly/models/viewport.dart';
+import 'package:butterfly/dialogs/page_link.dart';
 import 'package:butterfly/dialogs/terms.dart';
+import 'package:butterfly/services/jump_back.dart';
 import 'package:butterfly/services/logger.dart';
+import 'package:butterfly/services/note_export.dart';
 import 'package:butterfly/services/terms.dart';
+import 'package:butterfly/views/main.dart';
+import 'package:butterfly/views/page_peek.dart';
+import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:butterfly_api/butterfly_text.dart' as text;
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -21,20 +28,35 @@ import 'package:material_ui/material_ui.dart';
 
 const noteLinkKey = 'verknuepfung';
 
-/// The note a piece of text leads to, if it is a link.
+/// The page a link leads to, beside the notebook in [noteLinkKey]. It is a
+/// name, because the id of a page changes when pages are moved.
+const pageLinkKey = 'zu_seite';
+
+/// The note a piece of text or a picture leads to, if it is a link.
 String? noteLinkOf(PadElement element) => switch (element) {
-  TextElement(:final extra) => extra[noteLinkKey] as String?,
+  TextElement(:final extra) || ImageElement(:final extra)
+      when extra[noteLinkKey] is String =>
+    extra[noteLinkKey] as String,
   _ => null,
 };
+
+String? linkedPageOf(PadElement element) =>
+    switch (element.extra[pageLinkKey]) {
+      final String page when page.isNotEmpty => page,
+      _ => null,
+    };
+
+String noteNameOf(String path) =>
+    path.split('/').last.replaceFirst(RegExp(r'\.bfly$'), '');
 
 PadElement createNoteLink(
   String path,
   Point<double> position, {
   required bool dark,
   String? term,
+  String? page,
 }) {
-  final name =
-      term ?? path.split('/').last.replaceFirst(RegExp(r'\.bfly$'), '');
+  final name = term ?? [noteNameOf(path), ?page].join(', ');
   final color = dark
       ? const SRGBColor(0xFF9DB8FF)
       : const SRGBColor(0xFF2F5FD0);
@@ -42,7 +64,7 @@ PadElement createNoteLink(
     id: createUniqueId(),
     position: position,
     foreground: color,
-    extra: {noteLinkKey: path, termLinkKey: ?term},
+    extra: {noteLinkKey: path, termLinkKey: ?term, pageLinkKey: ?page},
     area: text.TextArea(
       paragraph: text.TextParagraph(
         textSpans: [
@@ -57,6 +79,32 @@ PadElement createNoteLink(
         ],
       ),
     ),
+  );
+}
+
+/// A link that shows its page. It keeps the picture of the day it was made.
+Future<PadElement> createPictureLink(
+  String path,
+  String page,
+  NoteData note,
+  DocumentPage content,
+  Point<double> position, {
+  required bool dark,
+}) async {
+  final (:png, :size, :scale) = await drawPageLink(
+    note,
+    content,
+    '${noteNameOf(path)}, $page',
+    dark: dark,
+  );
+  return PadElement.image(
+    id: createUniqueId(),
+    position: position,
+    width: size.width,
+    height: size.height,
+    constraints: ElementConstraints.scaled(scaleX: scale, scaleY: scale),
+    source: UriData.fromBytes(png, mimeType: 'image/png').toString(),
+    extra: {noteLinkKey: path, pageLinkKey: page},
   );
 }
 
@@ -91,7 +139,19 @@ Future<List<String>> noteFiles(DocumentFileSystem system) async {
   return result..sort();
 }
 
-Future<void> openNoteLink(BuildContext context, String path) async {
+String? _ownPath(BuildContext context) => context
+    .read<EditorController?>()
+    ?.saveCubit
+    .state
+    .location
+    .pathWithoutLeadingSlash;
+
+/// Opens the notebook at [path], at [page] if the link names one.
+Future<void> openNoteLink(
+  BuildContext context,
+  String path, [
+  String? page,
+]) async {
   final messenger = ScaffoldMessenger.of(context);
   try {
     final system = context.read<ButterflyFileSystem>().buildDocumentSystem();
@@ -105,9 +165,104 @@ Future<void> openNoteLink(BuildContext context, String path) async {
       );
       return;
     }
+    if (page != null && target == _ownPath(context)) {
+      final bloc = context.read<DocumentBloc>(), state = bloc.state;
+      final id = state is DocumentLoadSuccess
+          ? state.data.resolvePageId(page)
+          : null;
+      if (id == null) {
+        messenger.showSnackBar(
+          SnackBar(content: Text('Die Seite „$page“ gibt es nicht mehr.')),
+        );
+        return;
+      }
+      if (id != (state as DocumentLoadSuccess).pageName) rememberJump(bloc);
+      bloc.add(PageChanged(id));
+      return;
+    }
+    if (page != null) ProjectPage.openAt(target, page);
+    final place = rememberJump(context.read<DocumentBloc>());
     await openFile(context, false, AssetLocation.local(target));
+    // This notebook stayed below the other one, which is closed again.
+    if (place != null) forgetJump(place);
   } catch (error, stackTrace) {
     talker.error('Verknüpfung öffnen', error, stackTrace);
+  }
+}
+
+Future<NoteData?> _readNote(DocumentFileSystem system, String path) async {
+  final asset = await system.getAsset(path);
+  final file = asset is FileSystemFile<NoteFile> ? asset.data : null;
+  return file == null || file.isEncrypted() ? null : file.load();
+}
+
+/// Shows what is behind a link without leaving the page. From there it opens,
+/// or stays in the small window beside the paper.
+Future<void> previewNoteLink(
+  BuildContext context,
+  String path, [
+  String? page,
+]) async {
+  final system = context.read<ButterflyFileSystem>().buildDocumentSystem();
+  final state = context.read<DocumentBloc>().state;
+  final own = _ownPath(context);
+  String? target;
+  Future<LinkView?> find() async {
+    final found = target = resolveNoteLink(path, await noteFiles(system));
+    if (found == null) return null;
+    final note = found == own && state is DocumentLoadSuccess
+        ? await state.saveData()
+        : await _readNote(system, found);
+    if (note == null) return null;
+    final id =
+        (page == null ? null : note.resolvePageId(page)) ??
+        note.getPages(true).firstOrNull;
+    final content = id == null ? null : note.getPage(id);
+    if (id == null || content == null) return null;
+    final name = note
+        .getPagesWithNames()
+        .where((e) => e.$2 == id)
+        .firstOrNull
+        ?.$1;
+    return (
+      title: [noteNameOf(found), if (page != null) ?name].join(', '),
+      image: await drawPage(
+        note,
+        content,
+        scaleFor: (bounds) => min(2, 1400 / bounds.longestSide),
+      ),
+      page: id,
+    );
+  }
+
+  final view = find();
+  final action = await openDialog<LinkAction>(
+    context: context,
+    builder: (_) => LinkPreviewDialog(
+      view: view.onError((error, stackTrace) {
+        talker.error('Verknüpfung ansehen', error, stackTrace);
+        return null;
+      }),
+    ),
+  );
+  unawaited(
+    view.then<void>(
+      // The dialog still shows it while it fades out.
+      (e) =>
+          Future.delayed(const Duration(seconds: 1), () => e?.image.dispose()),
+      onError: (Object _) {},
+    ),
+  );
+  if (action == null || !context.mounted) return;
+  switch (action) {
+    case LinkAction.open:
+      await openNoteLink(context, path, page);
+    case LinkAction.beside:
+      final found = await view;
+      pagePeek.value = PeekTarget(
+        path: target == own ? null : target,
+        page: found?.page,
+      );
   }
 }
 
@@ -128,6 +283,7 @@ Future<void> insertNoteLink(BuildContext context) async {
   final target = await showLinkDialog(
     context,
     notes: notes,
+    own: start.data.getPages(true).length > 1 ? own : null,
     terms: start.saveData().then(
       (open) => termsOfSubject(system, notes, own, open),
     ),
@@ -135,6 +291,23 @@ Future<void> insertNoteLink(BuildContext context) async {
   if (target == null) return;
   var path = target.path;
   try {
+    PageChoice? choice;
+    NoteData? linked;
+    if (path != null && target.term == null) {
+      final here = path == own;
+      linked = here ? await start.saveData() : await _readNote(system, path);
+      if (!context.mounted) return;
+      // A protected notebook or one with a single page needs no question.
+      if (linked != null && (here || linked.getPages(true).length > 1)) {
+        choice = await showPageChoice(
+          context,
+          name: noteNameOf(path),
+          note: linked,
+          current: here ? start.pageName : null,
+        );
+        if (choice == null || !context.mounted) return;
+      }
+    }
     if (path == null) {
       final template = await DocumentDefaults.createTemplate(
         backgrounds: [Background.texture(texture: whiteboardPaper())],
@@ -155,14 +328,29 @@ Future<void> insertNoteLink(BuildContext context) async {
     final position = controller.transformCubit.state.localToGlobal(
       Offset(size.width * .3, size.height * .3),
     );
+    final page = choice?.page;
+    final dark = isDarkGround(state.page.backgrounds);
+    final shown = page == null || choice?.picture != true
+        ? null
+        : linked?.getPage(page);
     bloc.add(
       ElementsCreated([
-        createNoteLink(
-          path,
-          Point(position.dx, position.dy),
-          dark: isDarkGround(state.page.backgrounds),
-          term: target.term,
-        ),
+        shown == null
+            ? createNoteLink(
+                path,
+                Point(position.dx, position.dy),
+                dark: dark,
+                term: target.term,
+                page: page,
+              )
+            : await createPictureLink(
+                path,
+                page!,
+                linked!,
+                shown,
+                Point(position.dx, position.dy),
+                dark: dark,
+              ),
       ], pageName: state.pageName),
     );
   } catch (error, stackTrace) {
@@ -181,13 +369,18 @@ class NoteLinkLayer extends StatelessWidget {
       for (final renderer in viewport.visibleElements)
         if (noteLinkOf(renderer.element) case final path?)
           if (renderer.rect case final rect?)
-            (path, renderer.element.extra[termLinkKey], rect),
+            (
+              path,
+              renderer.element.extra[termLinkKey],
+              linkedPageOf(renderer.element),
+              rect,
+            ),
     ];
     if (links.isEmpty) return const SizedBox.shrink();
     return BlocBuilder<TransformCubit, CameraTransform>(
       builder: (context, transform) => Stack(
         children: [
-          for (final (path, term, rect) in links)
+          for (final (path, term, page, rect) in links)
             Positioned.fromRect(
               rect: Rect.fromPoints(
                 transform.globalToLocal(rect.topLeft),
@@ -201,7 +394,13 @@ class NoteLinkLayer extends StatelessWidget {
                     behavior: HitTestBehavior.opaque,
                     onTap: () => term is String && term.isNotEmpty
                         ? showTerm(context, path, term)
-                        : openNoteLink(context, path),
+                        : openNoteLink(context, path, page),
+                    onLongPress: term is String && term.isNotEmpty
+                        ? null
+                        : () => previewNoteLink(context, path, page),
+                    onSecondaryTap: term is String && term.isNotEmpty
+                        ? null
+                        : () => previewNoteLink(context, path, page),
                   ),
                 ),
               ),

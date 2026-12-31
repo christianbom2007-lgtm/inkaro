@@ -111,7 +111,7 @@ void main() {
     expect(find.byType(LoadingDialog), findsOneWidget);
     opening.completeError(
       StateError('PDF open failed'),
-      StackTrace.fromString('pdf.openData'),
+      StackTrace.fromString('#0      pdf.openData'),
     );
     await tester.pumpAndSettle();
     expect(find.textContaining('PDF open failed'), findsOneWidget);
@@ -136,36 +136,35 @@ void main() {
     );
     talker.warning('Test warning before report');
     await tester.tap(find.text('Report'));
+    // The protocols lie on the disk.
+    for (var i = 0; i < 5; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 50)),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
     await tester.pumpAndSettle();
-    expect(
-      tester
-          .widgetList<SelectableText>(find.byType(SelectableText))
-          .where((text) => text.data!.contains('2.6.0')),
-      hasLength(1),
-    );
-    final logs = tester
-        .widget<TextFormField>(find.byType(TextFormField))
-        .initialValue!;
-    expect(logs, contains('PDF open failed'));
-    expect(logs, contains('pdf.openData'));
-    expect(logs, contains('Test warning before report'));
-    final edited = logs.replaceAll(
-      'Test warning before report',
-      'Edited warning',
-    );
-    await tester.enterText(find.byType(TextFormField), edited);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Include details'));
+    final shown = tester
+        .widgetList<SelectableText>(find.byType(SelectableText))
+        .singleWhere((text) => text.data!.contains('2.6.0'))
+        .data!;
+    expect(shown, contains('PDF open failed'));
+    expect(shown, contains('pdf.openData'));
+    expect(shown, contains('Test warning before report'));
+    await tester.enterText(find.byType(TextField), 'Mein Skript geht nicht');
+    await tester.tap(find.text('Auf GitHub melden'));
     await tester.pumpAndSettle();
     expect(launched!.host, 'github.com');
     expect(launched!.path, '/christianbom2007-lgtm/inkaro/issues/new');
     final report = launched!.queryParameters['body']!;
-    expect(report, contains('Edited warning'));
+    expect(report, contains('Mein Skript geht nicht'));
+    expect(report, contains('PDF open failed'));
     expect(report, contains('pdf.openData'));
-    expect(report, isNot(contains('Test warning before report')));
+    await tester.tap(find.text('Schließen'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Stack trace'));
     await tester.pumpAndSettle();
-    expect(find.text('pdf.openData'), findsOneWidget);
+    expect(find.text('#0      pdf.openData'), findsOneWidget);
     await closeError(tester);
     expect(await importing, isNull);
   });

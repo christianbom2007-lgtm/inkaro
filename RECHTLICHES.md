@@ -15,6 +15,7 @@ Inkaro ist kein Angebot von Linwood und wird von dort weder unterstützt noch ge
 | Bilder in `app/images` und Inhalte in `docs`, die von Butterfly stammen | [CC BY-SA 4.0](BRANDING_LICENSE), Linwood, teils verändert |
 | Schriften Comfortaa, Roboto, Noto Sans Arabic | siehe Lizenzdateien in `app/fonts` |
 | Wetterdaten | [Open-Meteo](https://open-meteo.com/en/license), CC BY 4.0, genannt unter dem Wetter. Der freie Zugang gilt nur für nicht kommerzielle Nutzung |
+| Wissen über die Dateiformate von Goodnotes, Notability und Samsung Notes | aus [goodparse](https://github.com/franzthiemann/goodparse) (Franz Thiemann, GPL-3.0), [sdocx](https://github.com/twangodev/sdocx) (twangodev, GPL-3.0), [notability-to-pdf](https://github.com/lh/notability-to-pdf) (lh, MIT) und [inkterop](https://github.com/wakeupnemo/inkterop) (Code MIT, Beschreibungen CC BY 4.0). Die Beispieldateien `goodnotes.goodnotes`, `notability.ntb` und `samsung.sdocx` in `app/test/fixtures/import` stammen aus inkterop (CC0) |
 | Verwendete Bibliotheken | in der App unter Einstellungen, Allgemein, „Drittlizenzen“, auch die von PDFium und den Rust-Teilen |
 
 Das Inkaro-Logo und die eigenen Bilder in `docs/bilder` stehen ebenfalls unter CC BY-SA 4.0.
@@ -27,7 +28,7 @@ Inkaro ist kostenlose Software in Entwicklung und kommt ohne Gewährleistung, so
 
 ## Marken
 
-Butterfly und Linwood, Google, Google Drive, Google Tasks, Google Kalender und Android, Amazon und Alexa, Microsoft und Windows, Obsidian, Nextcloud sowie andere genannte Namen gehören ihren Inhabern. Sie stehen hier nur, um Herkunft oder Zusammenspiel zu beschreiben. Inkaro ist mit keinem dieser Unternehmen verbunden und wird von keinem empfohlen.
+Butterfly und Linwood, Google, Google Drive, Google Tasks, Google Kalender und Android, Amazon und Alexa, Microsoft und Windows, Obsidian, Nextcloud, Goodnotes, Notability, Samsung und Samsung Notes sowie andere genannte Namen gehören ihren Inhabern. Sie stehen hier nur, um Herkunft oder Zusammenspiel zu beschreiben. Inkaro ist mit keinem dieser Unternehmen verbunden und wird von keinem empfohlen.
 
 ## Inhalte
 

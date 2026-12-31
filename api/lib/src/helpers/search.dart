@@ -79,11 +79,18 @@ extension ElementSearchHelper on PadElement {
     }
   }
 
-  ElementResult? matches(Pattern query) {
-    final (position, texts) = _typed ?? (null, const <String>[]);
-    if (position == null) return null;
+  /// What a search looks through here.
+  List<String> get searchTexts {
+    final texts = _typed?.$2;
+    if (texts == null) return const [];
     final term = extra['begriff'];
-    for (final text in [...texts, if (term is String) term]) {
+    return [...texts, if (term is String) term];
+  }
+
+  ElementResult? matches(Pattern query) {
+    final position = _typed?.$1;
+    if (position == null) return null;
+    for (final text in searchTexts) {
       if (text.contains(query)) return ElementResult(text, '', position, this);
     }
     return null;

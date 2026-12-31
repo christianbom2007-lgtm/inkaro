@@ -46,6 +46,7 @@ Das Wichtigste in Kürze:
 - Sobald ein Stift benutzt wird, schreibt nur noch er. Der Finger scrollt, die aufliegende Hand zählt nicht.
 - Verschreiber kritzelt man einfach durch. Hält man den Stift am Ende eines Strichs kurz still, wird daraus eine gerade Linie oder eine saubere Form.
 - Zweimal auf den Radierer tippen wechselt zwischen ganzem Strich und einzelner Stelle.
+- „Nur Marker“ neben dem Radierer nimmt Markierungen weg und lässt die Schrift stehen. Ab Werk ist es aus.
 - Unten links auf der Startseite verbindet man den Abgleich und den Obsidian-Vault. Ohne Anmeldung bleiben alle Notizen auf dem Gerät.
 
 ## Was die App kann
@@ -57,9 +58,11 @@ Das Wichtigste in Kürze:
 - PDFs beschreiben, Ausschnitte und Text daraus kopieren, auf Wunsch dunkel lesen
 - Jede PDF-Seite wird ein eigenes Blatt, auf Wunsch mit karierter, linierter oder leerer Notizspalte daneben; die Spalte lässt sich später ändern
 - Word, PowerPoint, Excel, OpenDocument, RTF und CSV werden beim Import auf dem Gerät in PDF umgewandelt
+- Hefte aus Goodnotes, Notability und Samsung Notes öffnen und mit denselben Strichen weiterschreiben; was nicht mitkommt, sagt die App
 - Quelltext mit Zeilennummern und Farben, Jupyter-Notizbücher mit ihren gespeicherten Ergebnissen
 - Marker, der unter der Schrift liegt, auch auf dunklen PDFs
 - Suche mit Strg+F: findet Wörter auch im Text der eingefügten PDFs, in Mindmaps, ER-Modellen und Quelltext und springt an die Stelle
+- Suche auf der Startseite: findet Wörter auf den Seiten aller Notizbücher, auch in PDFs, und öffnet das Heft auf der richtigen Seite
 - Eine zweite Seite im kleinen Fenster daneben, etwa die Formelsammlung
 - Laserpointer, dessen Spur nach einem Moment verglüht
 
@@ -72,6 +75,7 @@ Wer den Stift am Ende eines Strichs kurz still hält, bekommt eine gerade Linie 
 - A3-Papier mit Rand als Standard, dazu viele andere Papiere und Whiteboards ohne Rand
 - Eigene Seiten als Vorlage speichern und wiederverwenden
 - Alle Blätter eines Notizbuchs laufen durchgehend von oben nach unten
+- Mehrere Hefte offen: Tabs über dem Blatt wechseln mit einem Tipp oder Strg+Tab, jedes Heft merkt sich seine Stelle
 - Gestrichelte und gepunktete Linien, gefüllte Formen, Lineal und Geodreieck
 - Getippter Text genau auf den Linien des Papiers
 - Zum Zeichnen eine eigene Gruppe, die sonst nicht im Weg steht: Bleistift, Kreide, Pinsel und andere Spitzen, eine Pinselwerkstatt, ruhige Hand, Symmetrie und Mandala, Hilfen für die Perspektive, Flächen füllen und verwischen
@@ -83,7 +87,9 @@ Wer den Stift am Ende eines Strichs kurz still hält, bekommt eine gerade Linie 
 ![Geodreieck und wissenschaftlicher Taschenrechner](docs/bilder/clip-geodreieck.webp)
 
 - Taschenrechner über dem Blatt: Brüche, Wurzeln und Hochzahlen stehen da wie im Schulbuch, das Ergebnis zuerst genau und auf Wunsch als Dezimalzahl
-- Karteikarten aus Klebeband und aus allem, was sich auswählen lässt, mit Wiederholung nach Abstand und den fälligen Karten auf der Tagesseite
+- Karteikarten aus Klebeband und aus allem, was sich auswählen lässt, mit Wiederholung nach Abstand und den fälligen Karten auf der Tagesseite. Die Abstände richten sich nach jeder Karte und danach, wie schnell man ein Heft vergisst (FSRS)
+- Karteikarten als Stapel für Anki und AnkiDroid ausgeben, mit Bildern und Lernstand
+- KI-Hilfe ohne Anbindung: Inkaro schreibt den Prompt mit dem Text der Seiten, du fügst ihn in eine KI deiner Wahl ein und ihre Antwort zurück. Nach einer Vorschau werden daraus Markierungen im Skript, Lernzettel und Karteikarten
 - Funktionen eintippen und als Schaubild auf das Blatt legen, mit Nullstellen und Extrempunkten
 - Kleine Programme in Python oder JavaScript schreiben, ausführen und mit ihrer Ausgabe auf das Blatt legen. Sie laufen in einem eigenen, abgeschotteten Interpreter ohne Zugriff auf Dateien und Internet, und nur auf Knopfdruck
 - Begriffe einmal erklären und von jeder Stelle aus nachschlagen
@@ -117,7 +123,17 @@ Mindmaps, ER-Modelle und Tabellen lassen sich mit der Schrift zusammen verschieb
 - Eigene Aufgabenliste, auch mit Google Tasks und Aufgaben aus Obsidian
 - Sechs Widgets für den Android-Startbildschirm: Aufgaben, Kalender, Monat, Tage bis zur nächsten Klausur, Schnellstart und zuletzt geöffnete Notizbücher
 - Gewohnheiten zum Abhaken und ein Tagebuch, beides auf Wunsch auf der Tagesseite
-- Landkarte aller Notizen und ihrer Verknüpfungen
+- Landkarte aller Notizen: jeder Ordner eine Galaxie, mit Vorschau, Zeitreise und Vorschlägen. Verbindungen lassen sich von Stern zu Stern ziehen
+- Links auf einzelne Seiten, auf Wunsch mit Bild. Gedrückt halten zeigt die Seite oder stellt sie daneben, ein Knopf führt zurück
+- Schlagwörter für Notizbücher, im Menü vergeben oder als `#klausur` auf die Seite getippt
+
+### Am Handy
+
+- Eigene Startseite mit Leiste unten: Heute, Notizen, Lernen und mit einem Tipp etwas Neues
+- Schnellnotiz tippen, sie landet auf einem Blatt im Notizbuch „Schnellnotizen“ oder in einem anderen
+- Foto direkt in ein Notizbuch, begradigt wie beim Scannen
+- Fällige Karteikarten aus allen Notizbüchern im Vollbild, mit dem Daumen gewischt
+- Skripte und Getipptes als fließender Text in lesbarer Größe
 
 ### Sicher und überall
 
@@ -125,8 +141,10 @@ Mindmaps, ER-Modelle und Tabellen lassen sich mit der Schrift zusammen verschieb
 
 - Laufender Abgleich mit Google Drive, Nextcloud, WebDAV oder einem Ordner. Haben zwei Geräte dasselbe Notizbuch geändert, werden die Seiten zusammengeführt. Geht das nicht eindeutig, bleiben beide Fassungen erhalten
 - Zu Google Drive gehen bei großen Notizbüchern nur die Änderungen statt der ganzen Datei
-- Ältere Fassungen ansehen und zurückholen, Papierkorb für Gelöschtes
-- Notizbücher zusätzlich als lesbare PDFs in Google Drive und im Obsidian-Vault
+- Ältere Fassungen ansehen, zurückholen und Seite für Seite mit dem jetzigen Stand vergleichen, Papierkorb für Gelöschtes
+- Kapitel im Notizbuch mit Inhaltsverzeichnis an der Seite. Nach jedem Sprung führt ein Knopf zurück. Auf Wunsch schlägt Claude die Kapitel vor
+- Notizbücher zusätzlich als lesbare PDFs in Google Drive und im Obsidian-Vault, am Computer und auf dem Tablet. In Obsidian dazu die Landkarte als Canvas, die Karteikarten für das Plugin „Spaced Repetition“ und eine Liste aller Begriffe
+- Ein Notizbuch als Link teilen, zum Ansehen im Browser auch ohne Inkaro. Dahinter liegt ein PDF im eigenen Google Drive, das Teilen lässt sich jederzeit beenden
 - Seiten oder ganze Notizbücher als PDF oder Bild ausgeben, mit wählbarer Dateigröße
 - Abgabe als PDF: gewählte Seiten mit Name, Matrikelnummer, Fach und Seitenzahl im Kopf, Dateiname nach eigenem Muster, dunkle Blätter auf Wunsch weiß
 
@@ -178,34 +196,34 @@ Die Lizenz verlangt, dass eine weitergegebene Fassung ihren Quelltext ebenfalls 
 
 ## Wie der Code entstanden ist
 
-Die Änderungen gegenüber Butterfly sind per Vibe-Coding entstanden: Die Wünsche und Entscheidungen kommen von einem Menschen, programmiert hat sie Claude Code, ein KI-Werkzeug von Anthropic. Zu den neuen Teilen gehören automatische Tests, die bei jeder Änderung laufen. Eine Prüfung durch erfahrene Entwickler ersetzt das nicht. Wer Fehler findet, darf gern ein Issue öffnen.
+Die Änderungen gegenüber Butterfly sind per Vibe-Coding entstanden: Die Wünsche und Entscheidungen kommen von einem Menschen, programmiert hat sie Claude Code, ein KI-Werkzeug von Anthropic. Zu den neuen Teilen gehören automatische Tests, die bei jeder Änderung laufen. Eine Prüfung durch erfahrene Entwickler ersetzt das nicht. Wer Fehler findet, darf gern ein Issue öffnen. In der App stellt „Fehler melden“ in den Einstellungen unter „Allgemein“ dafür einen Bericht ohne Notizinhalte zusammen.
 
 ## Zahlen
 
 Diese Tabelle erneuert sich nach jeder Änderung von selbst.
 
 <!-- statistik:anfang -->
-Stand: 28.12.2026, gezählt ohne Leerzeilen und ohne erzeugten Code.
+Stand: 31.12.2026, gezählt ohne Leerzeilen und ohne erzeugten Code.
 
 | | |
 |---|---:|
-| Zeilen Quelltext | 213.375 |
-| Dateien | 852 |
-| Automatische Tests | 1.242 |
-| Seit der Abspaltung hinzugefügt | 109.131 Zeilen |
-| Seit der Abspaltung entfernt | 4.978 Zeilen |
-| Anteil, der seitdem neu ist | 51 % |
-| Neue Dateien | 355 |
+| Zeilen Quelltext | 233.287 |
+| Dateien | 921 |
+| Automatische Tests | 1.357 |
+| Seit der Abspaltung hinzugefügt | 129.861 Zeilen |
+| Seit der Abspaltung entfernt | 5.796 Zeilen |
+| Anteil, der seitdem neu ist | 56 % |
+| Neue Dateien | 426 |
 
 | Bereich | Zeilen | Anteil |
 |---|---:|---:|
-| Oberfläche und Zeichnen | 154.522 | 72 % |
-| Tests | 44.190 | 21 % |
+| Oberfläche und Zeichnen | 168.979 | 72 % |
+| Tests | 49.446 | 21 % |
 | Anbindung an Windows und Android, Werkzeuge | 6.203 | 3 % |
-| Dateiformat | 5.900 | 3 % |
-| Abgleich | 2.560 | 1 % |
+| Dateiformat | 5.913 | 3 % |
+| Abgleich | 2.746 | 1 % |
 
-Sprachen: Dart 97,7 %; Java 0,9 %; Python 0,7 %; C++ 0,6 %; Inno Setup 0,0 %.
+Sprachen: Dart 97,9 %; Java 0,9 %; Python 0,7 %; C++ 0,5 %; Inno Setup 0,0 %.
 <!-- statistik:ende -->
 
 ## Selbst bauen

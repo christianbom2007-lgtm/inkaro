@@ -199,7 +199,10 @@ class _LoadedViewport extends StatelessWidget {
               penOnly: cubit.inputCubit.effectivePenOnlyInput,
             ),
         ],
+        if (state case final DocumentLoadSuccess state)
+          ChapterFlags(state: state),
         PageBar(state: state),
+        if (state is DocumentLoadSuccess) const JumpBackButton(),
         if (state case final DocumentLoadSuccess state) PageJump(state: state),
       ],
     );

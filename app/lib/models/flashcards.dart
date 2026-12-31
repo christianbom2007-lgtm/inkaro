@@ -3,14 +3,19 @@ import 'dart:math';
 import 'dart:ui';
 
 import 'package:butterfly/handlers/handler.dart';
+import 'package:butterfly/models/memory.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 
 /// Where a notebook keeps what is asked and how well it is known already. It
 /// lies in the notebook itself, so that it comes along to every device.
 const flashcardsKey = 'karten';
 
-/// After how many days something is asked again, each time it was known.
+/// The fixed pauses from before the app learned how fast somebody forgets.
+/// Notebooks from then only know how often in a row something was known.
 const _pauses = [1, 3, 7, 16, 35, 80, 180];
+
+/// So many answers of a card are kept, enough to learn from.
+const _mostAnswers = 24;
 
 /// Days since 1970, the same number everywhere on earth.
 int dayNumber(DateTime day) =>
@@ -18,31 +23,82 @@ int dayNumber(DateTime day) =>
     Duration.millisecondsPerDay;
 
 enum Known {
-  no('Nochmal'),
-  yes('Gewusst'),
-  easy('Leicht');
+  no('Nochmal', forgotten),
+  yes('Gewusst', remembered),
+  easy('Leicht', easily);
 
   final String label;
-  const Known(this.label);
+  final int grade;
+  const Known(this.label, this.grade);
 }
 
 /// How well one card is known. [step] counts how often in a row it was.
 class Progress {
   final int step, due;
-  const Progress([this.step = 0, this.due = 0]);
 
-  Progress next(Known known, int today) {
-    final step = switch (known) {
-      Known.no => 0,
-      Known.yes => this.step + 1,
-      Known.easy => this.step + 2,
-    };
+  /// Null as long as it was never asked.
+  final Memory? memory;
+
+  /// The day of the last answer.
+  final int last;
+  final List<Answer> answers;
+  const Progress([
+    this.step = 0,
+    this.due = 0,
+    this.memory,
+    this.last = 0,
+    this.answers = const [],
+  ]);
+
+  /// [pace] is how much longer than usual this person remembers.
+  Progress next(Known known, int today, {double pace = 1}) {
+    final memory = this.memory, days = max(0, today - last);
+    Memory after(Known known) =>
+        memory?.next(known.grade, days, pace: pace) ??
+        Memory.first(known.grade);
+    final now = after(known);
+    final step = known == Known.no ? 0 : min(this.step + 1, _pauses.length);
     return Progress(
-      min(step, _pauses.length),
-      step == 0 ? today : today + _pauses[min(step, _pauses.length) - 1],
+      step,
+      today +
+          switch (known) {
+            Known.no => 0,
+            Known.yes => now.pause(pace),
+            // Always worth more than the button beside it.
+            Known.easy => max(
+              now.pause(pace),
+              min(after(Known.yes).pause(pace) + 1, longestPause),
+            ),
+          },
+      now,
+      today,
+      [
+        ...answers.skip(max(0, answers.length - _mostAnswers + 1)),
+        // The same evening again says nothing about forgetting.
+        if (memory != null && days > 0)
+          Answer(today, known.grade, days, memory.stability),
+      ],
     );
   }
+
+  /// What the notebook remembers. Older versions read only "n" and "d".
+  Map<String, dynamic> toEntry() => {
+    'n': step,
+    'd': due,
+    if (memory case final memory?)
+      'k': [_short(memory.stability), _short(memory.difficulty), last, due],
+    if (answers.isNotEmpty)
+      'v': [
+        for (final e in answers) [e.day, e.grade, e.days, _short(e.stability)],
+      ],
+  };
 }
+
+double _short(double value) => (value * 1000).round() / 1000;
+
+/// How much longer than usual the cards of a notebook are remembered.
+double paceOfCards(Iterable<Flashcard> cards) =>
+    paceOf([for (final card in cards) ...card.progress.answers]);
 
 /// "morgen", "in 3 Tagen" or "in 2 Monaten".
 String pauseText(int days) => switch (days) {
@@ -89,22 +145,72 @@ class Flashcard {
 Map<String, dynamic>? _entry(Object? json) =>
     json is Map ? {for (final e in json.entries) '${e.key}': e.value} : null;
 
+/// The piece of [part] that can be read on a phone. What is asked mostly
+/// stands before the answer, so more of that side stays.
+Rect readablePart(Rect part, Rect answer) {
+  const widest = 820.0;
+  if (part.width <= widest) return part;
+  final width = max(widest, answer.width + 80);
+  final left = min(
+    answer.right + 40 - width,
+    answer.left - 40,
+  ).clamp(part.left, max(part.left, part.right - width)).toDouble();
+  return Rect.fromLTWH(left, part.top, width, part.height);
+}
+
 /// Everything the notebook knows about its cards, by their ids.
 Map<String, Map<String, dynamic>> storedCards(Map<String, dynamic> extra) => {
   if (extra[flashcardsKey] case final Map cards)
     for (final MapEntry(:key, :value) in cards.entries) '$key': ?_entry(value),
 };
 
-Progress _progressOf(Map<String, dynamic> entry) => Progress(
-  switch (entry['n']) {
+Progress _progressOf(Map<String, dynamic> entry) {
+  final step = switch (entry['n']) {
     final int step => step.clamp(0, _pauses.length),
     _ => 0,
-  },
-  switch (entry['d']) {
+  };
+  final due = switch (entry['d']) {
     final int due => due,
     _ => 0,
-  },
-);
+  };
+  final answers = <Answer>[
+    if (entry['v'] case final List all)
+      for (final one in all)
+        if (one
+            case [
+              final int day,
+              final int grade,
+              final int days,
+              final num stability,
+            ]
+            when grade >= 1 && grade <= 4 && days > 0 && _isSound(stability))
+          Answer(day, grade, days, stability.toDouble()),
+  ];
+  // A device with an older version only moves "d". What stands in "k" is then
+  // no longer true.
+  if (entry['k']
+      case [
+        final num stability,
+        final num difficulty,
+        final int last,
+        final int of,
+      ]
+      when of == due && _isSound(stability) && _isSound(difficulty)) {
+    return Progress(
+      step,
+      due,
+      Memory(stability.toDouble(), difficulty.clamp(1, 10).toDouble()),
+      last,
+      answers,
+    );
+  }
+  if (step == 0) return Progress(0, due, null, 0, answers);
+  // Learned with the fixed pauses: nothing starts from the beginning.
+  final pause = _pauses[step - 1];
+  return Progress(step, due, Memory.fromPause(pause), due - pause, answers);
+}
+
+bool _isSound(num value) => value.isFinite && value > 0;
 
 /// The days on which something is asked. Notebooks nobody learns from have
 /// none, even if there is tape on their pages.

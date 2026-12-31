@@ -3,18 +3,19 @@ import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:butterfly/bloc/document_bloc.dart';
-import 'package:butterfly/handlers/handler.dart';
+import 'package:butterfly/dialogs/anki_export.dart';
+import 'package:butterfly/helpers/device_role.dart';
 import 'package:butterfly/models/flashcards.dart';
 import 'package:butterfly/renderers/renderer.dart';
+import 'package:butterfly/services/card_pictures.dart';
 import 'package:butterfly/services/logger.dart';
-import 'package:butterfly/services/note_export.dart';
-import 'package:butterfly/services/page_strip.dart';
 import 'package:butterfly/widgets/feel.dart';
 import 'package:butterfly/widgets/motion.dart';
+import 'package:butterfly/widgets/picture_viewer.dart';
+import 'package:butterfly/widgets/swipe_to_rate.dart';
 import 'package:butterfly/widgets/symbol.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:collection/collection.dart';
-import 'package:dart_leap/dart_leap.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -172,12 +173,16 @@ class FlashcardsDialog extends StatefulWidget {
   final int today;
   final void Function(String id, Map<String, dynamic> change) onChanged;
 
+  /// The notebook that follows. The dialog returns true to go on with it.
+  final String? next;
+
   const FlashcardsDialog({
     super.key,
     required this.note,
     required this.cards,
     required this.today,
     required this.onChanged,
+    this.next,
   });
 
   @override
@@ -189,6 +194,9 @@ class _FlashcardsDialogState extends State<FlashcardsDialog> {
   late final List<Flashcard> _open = _due;
   late int _count = _open.length;
   int _done = 0, _known = 0, _turn = 0;
+
+  /// Stays the same for one round, so that the buttons keep their promise.
+  late final double _pace = paceOfCards(widget.cards);
   bool _shown = false;
 
   /// Cards that are not due yet are only practised.
@@ -209,6 +217,9 @@ class _FlashcardsDialogState extends State<FlashcardsDialog> {
     super.dispose();
   }
 
+  /// On a phone a whole row of a large sheet would be too small to read.
+  bool _phone = false;
+
   Future<ui.Image?> _picture(Flashcard card, bool answer) =>
       _pictures.putIfAbsent(
         (card.id, answer),
@@ -221,50 +232,15 @@ class _FlashcardsDialogState extends State<FlashcardsDialog> {
         ),
       );
 
-  Future<ui.Image> _draw(Flashcard card, bool answer) {
-    final page = widget.note.getPage(card.page)!;
-    final sheet = sheetOf(page);
-    final alone = card.question.isNotEmpty;
-    // What stands around the answer is part of the question.
-    var part = alone
-        ? card.rect.inflate(24)
-        : Rect.fromLTRB(
-            sheet?.left ?? card.rect.left - 320,
-            card.rect.top - 190,
-            sheet?.right ?? card.rect.right + 320,
-            card.rect.bottom + 130,
-          );
-    if (sheet != null && part.overlaps(sheet)) part = part.intersect(sheet);
-    final cover = alone || card.isTape || answer
-        ? null
-        : createTape(
-            card.rect.centerLeft,
-            card.rect.centerRight,
-            width: card.rect.height,
-            color: SRGBColor(0xFFF3C969),
-          );
-    return drawPage(
-      widget.note,
-      page.copyWith(
-        layers: [
-          for (final (index, layer) in page.layers.indexed)
-            layer.copyWith(
-              content: [
-                for (final element in layer.content)
-                  if (element is ShapeElement && isTape(element))
-                    // The other answers are not given away.
-                    setTapeOpen(element, answer && element.id == card.id)
-                  else
-                    element,
-                if (index == page.layers.length - 1) ?cover,
-              ],
-            ),
-        ],
-      ),
-      part: part,
-      scaleFor: (bounds) => min(2, 2000 / bounds.longestSide),
-    );
-  }
+  Future<ui.Image> _draw(Flashcard card, bool answer, {bool whole = false}) =>
+      drawCard(widget.note, card, answer: answer, readable: _phone && !whole);
+
+  /// The whole row, to look closer with two fingers.
+  Future<void> _enlarge(Flashcard card) => showPicture(
+    context,
+    card.question.isEmpty ? 'Frage' : card.question,
+    _draw(card, _shown, whole: true),
+  );
 
   void _show() {
     if (_open.isEmpty || _shown) return;
@@ -280,12 +256,12 @@ class _FlashcardsDialogState extends State<FlashcardsDialog> {
       // after it was asked says nothing yet.
       final counts = !_practice || known == Known.no;
       final progress = counts
-          ? card.progress.next(known, widget.today)
+          ? card.progress.next(known, widget.today, pace: _pace)
           : card.progress;
       final after = card.withProgress(progress);
       _all = [for (final e in _all) e.id == card.id ? after : e];
       if (counts) {
-        widget.onChanged(card.id, {'n': progress.step, 'd': progress.due});
+        widget.onChanged(card.id, progress.toEntry());
       }
       if (known == Known.no) {
         // Not right away, or only the last seconds would be remembered.
@@ -339,6 +315,21 @@ class _FlashcardsDialogState extends State<FlashcardsDialog> {
     return KeyEventResult.handled;
   }
 
+  /// Tells why the pauses are not the usual ones.
+  String? get _paceText {
+    final percent = ((_pace - 1) * 20).round() * 5;
+    if (percent == 0) return null;
+    return percent > 0
+        ? 'Du merkst dir dieses Heft besser als üblich, '
+              'die Abstände sind $percent % länger.'
+        : 'Dieses Heft vergisst du schneller als üblich, '
+              'die Abstände sind ${-percent} % kürzer.';
+  }
+
+  void _toAnki() => unawaited(
+    showAnkiExport(context, note: widget.note, cards: _all, pace: _pace),
+  );
+
   Widget _end(BuildContext context) {
     final texts = TextTheme.of(context);
     final next = _all.isEmpty
@@ -359,6 +350,7 @@ class _FlashcardsDialogState extends State<FlashcardsDialog> {
                 '$_done ${_done == 1 ? 'Karte' : 'Karten'} gelernt'
                     '${_known > 0 ? ', $_known davon schon öfter gewusst' : ''}.',
               if (next != null) 'Die nächste Karte kommt ${pauseText(next)}.',
+              ?_paceText,
             ].join('\n'),
           );
     return Center(
@@ -379,6 +371,15 @@ class _FlashcardsDialogState extends State<FlashcardsDialog> {
               constraints: const BoxConstraints(maxWidth: 420),
               child: Text(text, textAlign: TextAlign.center),
             ),
+            if (widget.next case final next?) ...[
+              const SizedBox(height: 24),
+              Press(
+                child: FilledButton(
+                  onPressed: () => Navigator.pop(context, true),
+                  child: Text('Weiter mit „$next“'),
+                ),
+              ),
+            ],
             if (_all.isNotEmpty) ...[
               const SizedBox(height: 24),
               Press(
@@ -452,15 +453,18 @@ class _FlashcardsDialogState extends State<FlashcardsDialog> {
     final texts = TextTheme.of(context);
     final colors = ColorScheme.of(context);
     final card = _open.firstOrNull;
+    _phone = isPhone(context);
     if (_open.elementAtOrNull(1) case final next?) {
       // Ready before it is needed.
       unawaited(_picture(next, next.question.isNotEmpty));
     }
     if (card != null) unawaited(_picture(card, true));
-    return Dialog(
-      clipBehavior: Clip.antiAlias,
+    return _CardsFrame(
+      phone: _phone,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 860, maxHeight: 680),
+        constraints: _phone
+            ? const BoxConstraints()
+            : const BoxConstraints(maxWidth: 860, maxHeight: 680),
         child: Focus(
           autofocus: true,
           onKeyEvent: _key,
@@ -483,12 +487,45 @@ class _FlashcardsDialogState extends State<FlashcardsDialog> {
                           fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
-                      IconButton(
-                        tooltip: 'Diese Stelle nicht mehr abfragen',
-                        onPressed: _drop,
-                        icon: const PhosphorIcon(PhosphorIconsLight.eyeSlash),
-                      ),
+                      if (_phone && (_shown || card.question.isEmpty))
+                        IconButton(
+                          tooltip: 'Größer ansehen',
+                          onPressed: () => _enlarge(card),
+                          icon: const PhosphorIcon(
+                            PhosphorIconsLight.magnifyingGlassPlus,
+                          ),
+                        ),
                     ],
+                    if (_all.isNotEmpty)
+                      MenuAnchor(
+                        menuChildren: [
+                          if (card != null)
+                            MenuItemButton(
+                              leadingIcon: const PhosphorIcon(
+                                PhosphorIconsLight.eyeSlash,
+                              ),
+                              onPressed: _drop,
+                              child: const Text(
+                                'Diese Stelle nicht mehr abfragen',
+                              ),
+                            ),
+                          MenuItemButton(
+                            leadingIcon: const PhosphorIcon(
+                              PhosphorIconsLight.export,
+                            ),
+                            onPressed: _toAnki,
+                            child: const Text('Nach Anki ausgeben'),
+                          ),
+                        ],
+                        builder: (_, menu, _) => IconButton(
+                          tooltip: 'Mehr',
+                          onPressed: () =>
+                              menu.isOpen ? menu.close() : menu.open(),
+                          icon: const PhosphorIcon(
+                            PhosphorIconsLight.dotsThreeVertical,
+                          ),
+                        ),
+                      ),
                     IconButton(
                       tooltip: 'Schließen',
                       onPressed: () => Navigator.pop(context),
@@ -539,12 +576,17 @@ class _FlashcardsDialogState extends State<FlashcardsDialog> {
                             key: ValueKey(_turn),
                             button: !_shown,
                             label: _shown ? 'Antwort' : 'Frage, umdrehen',
-                            child: GestureDetector(
-                              onTap: _show,
-                              child: Flip(
-                                turned: _shown,
-                                front: _side(card, false),
-                                back: _side(card, true),
+                            child: SwipeToRate(
+                              enabled: _phone && _shown,
+                              onLeft: () => _rate(Known.no),
+                              onRight: () => _rate(Known.yes),
+                              child: GestureDetector(
+                                onTap: _show,
+                                child: Flip(
+                                  turned: _shown,
+                                  front: _side(card, false),
+                                  back: _side(card, true),
+                                ),
                               ),
                             ),
                           ),
@@ -598,6 +640,7 @@ class _FlashcardsDialogState extends State<FlashcardsDialog> {
                                                           .next(
                                                             known,
                                                             widget.today,
+                                                            pace: _pace,
                                                           )
                                                           .due -
                                                       widget.today,
@@ -624,6 +667,18 @@ class _FlashcardsDialogState extends State<FlashcardsDialog> {
       ),
     );
   }
+}
+
+/// On a phone the cards need the whole screen.
+class _CardsFrame extends StatelessWidget {
+  final bool phone;
+  final Widget child;
+  const _CardsFrame({required this.phone, required this.child});
+
+  @override
+  Widget build(BuildContext context) => phone
+      ? Dialog.fullscreen(child: SafeArea(child: child))
+      : Dialog(clipBehavior: Clip.antiAlias, child: child);
 }
 
 /// A card that turns over. It can be turned back halfway.

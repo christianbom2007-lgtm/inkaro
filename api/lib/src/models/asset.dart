@@ -20,6 +20,9 @@ enum AssetFileType {
 
   /// Source code. It is set as a PDF as well.
   code,
+
+  /// Notebooks of Goodnotes, Notability and Samsung Notes.
+  foreignNotes,
 }
 
 extension AssetLocationFileTypeExtension on AssetLocation {

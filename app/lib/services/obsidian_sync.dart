@@ -1,15 +1,23 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:butterfly/api/file_system.dart';
+import 'package:butterfly/models/flashcards.dart';
+import 'package:butterfly/services/card_pictures.dart';
 import 'package:butterfly/services/drive_sync.dart';
 import 'package:butterfly/services/logger.dart';
 import 'package:butterfly/services/note_export.dart';
+import 'package:butterfly/services/note_map.dart';
 import 'package:butterfly/services/obsidian.dart';
+import 'package:butterfly/services/terms.dart';
 import 'package:butterfly/services/trash.dart';
+import 'package:butterfly/services/vault_files.dart';
 import 'package:butterfly_api/butterfly_api.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:lw_sysapi/lw_sysapi.dart' show SystemFileDialogs;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ObsidianState {
@@ -40,11 +48,63 @@ class ObsidianState {
   );
 }
 
-/// Keeps the folder "Inkaro" in the Obsidian vault up to date (on a computer).
+/// What Obsidian shows of a notebook beside its PDF. [between] is awaited after
+/// each picture that was drawn.
+Future<VaultNote> describeNote(
+  String path,
+  Uint8List bytes,
+  NoteData note, {
+  Future<void> Function()? between,
+}) async {
+  final (cards, _) = await findCards(
+    note,
+    note.getInfo()?.extra ?? const {},
+    dayNumber(DateTime.now()),
+  );
+  Future<Uint8List> picture(Flashcard card, bool answer) async {
+    final image = await drawCard(note, card, answer: answer);
+    final png = await image.toByteData(format: ui.ImageByteFormat.png);
+    image.dispose();
+    await between?.call();
+    return png!.buffer.asUint8List();
+  }
+
+  return VaultNote(
+    pages: typedText(note),
+    star: await compute(readStar, (path, bytes)),
+    terms: [
+      for (final place in termsIn(note, path).meanings)
+        (term: cleanTerm(place.term), page: place.pageName),
+    ],
+    cards: [
+      for (final card in cards)
+        VaultCard(
+          id: card.id,
+          look: cardLook(note, card),
+          question: card.question,
+          draw: () async => (
+            question: card.question.isEmpty ? await picture(card, false) : null,
+            answer: await picture(card, true),
+          ),
+        ),
+    ],
+  );
+}
+
+/// Keeps the folder "Inkaro" in the Obsidian vault up to date.
 class ObsidianSync extends Cubit<ObsidianState> {
   static const _key = 'obsidian_vault';
-  static bool get isAvailable =>
+  static bool get isComputer =>
       Platform.isWindows || Platform.isLinux || Platform.isMacOS;
+  static bool get isAvailable => isComputer || Platform.isAndroid;
+
+  /// Going through a whole vault takes longer on Android.
+  static Duration get _pause =>
+      isComputer ? const Duration(seconds: 45) : const Duration(minutes: 5);
+
+  /// Asks for the vault. Null if nothing was chosen.
+  static Future<String?> pick() =>
+      isComputer ? SystemFileDialogs.getDirectoryPath() : PickedVault.pick();
 
   ObsidianVault? _vault;
   Timer? _timer;
@@ -72,7 +132,7 @@ class ObsidianSync extends Cubit<ObsidianState> {
 
   Future<void> _use(String path) async {
     _vault = ObsidianVault(
-      Directory(path),
+      VaultFiles.at(path),
       File('${await getButterflyDirectory()}/Sicherung/obsidian.json'),
     );
     emit(ObsidianState(path: path));
@@ -99,13 +159,21 @@ class ObsidianSync extends Cubit<ObsidianState> {
           final note = file.isEncrypted() ? null : file.load();
           if (note == null) return null;
           final old = pictures[path];
-          pictures[path] = await renderPdf(
-            note,
-            target,
-            before: old == null ? null : (vault.pdfOf(path), old),
-            between: _giveWay,
-          );
-          return typedText(note);
+          final copy = File('${target.path}.alt');
+          try {
+            final before = old == null
+                ? null
+                : await vault.vault.onDevice(vault.pdfOf(path), copy);
+            pictures[path] = await renderPdf(
+              note,
+              target,
+              before: before == null ? null : (before, old!),
+              between: _giveWay,
+            );
+          } finally {
+            if (await copy.exists()) await copy.delete();
+          }
+          return describeNote(path, bytes, note, between: _giveWay);
         },
         onError: (path, error) {
           message = '$path konnte nicht nach Obsidian gebracht werden.';
@@ -128,7 +196,7 @@ class ObsidianSync extends Cubit<ObsidianState> {
     await reloadTasks();
     if (isClosed || vault != _vault) return;
     _timer?.cancel();
-    _timer = Timer(const Duration(seconds: 45), updateNow);
+    _timer = Timer(_pause, updateNow);
   }
 
   /// Whoever writes meanwhile should not notice: the vault waits until the

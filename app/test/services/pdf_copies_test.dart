@@ -5,6 +5,7 @@ import 'package:butterfly/dialogs/connections.dart';
 import 'package:butterfly/models/defaults.dart';
 import 'package:butterfly/services/drive_sync.dart';
 import 'package:butterfly/services/obsidian_sync.dart';
+import 'package:butterfly/services/note_shares.dart';
 import 'package:butterfly/services/pdf_copies.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -225,12 +226,14 @@ void main() {
             BlocProvider.value(value: sync),
             BlocProvider.value(value: copies),
             BlocProvider(create: (_) => ObsidianSync()),
+            BlocProvider(create: (_) => NoteShares(sync)),
           ],
           child: const MaterialApp(home: Scaffold(body: ConnectionsDialog())),
         ),
       );
       await tester.pump();
       expect(find.textContaining('Inkaro PDF'), findsOneWidget);
+      expect(find.text('Geteilte Notizbücher'), findsOneWidget);
       await tester.tap(find.byType(Switch));
       await Future<void>.delayed(const Duration(milliseconds: 300));
       await tester.pump();

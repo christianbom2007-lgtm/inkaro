@@ -13,6 +13,9 @@ class const Waypoint(
   final String? name,
   @DoublePointJsonConverter() final Point<double> position, [
   final double? scale,
+
+  /// Whether it belongs to the chapter above it in the table of contents.
+  final bool sub = false,
 ]) with _$Waypoint {
   static const String? originName = null;
   static const Waypoint defaultOrigin = .new(originName, Point(0, 0), 1);

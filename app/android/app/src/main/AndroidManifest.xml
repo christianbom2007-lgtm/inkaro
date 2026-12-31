@@ -147,6 +147,22 @@
                     android:pathPattern=".*\\.onepkg" />
             </intent-filter>
 
+            <!-- Notebooks of Goodnotes, Notability and Samsung Notes -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+
+                <data android:scheme="file" />
+                <data android:scheme="content" />
+                <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/zip" />
+                <data android:mimeType="application/sdocx" />
+                <data android:pathPattern=".*\\.goodnotes" />
+                <data android:pathPattern=".*\\.sdocx" />
+                <data android:pathPattern=".*\\.note" />
+                <data android:pathPattern=".*\\.ntb" />
+            </intent-filter>
+
             <!-- ZIP files -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -271,6 +287,7 @@
                 <data android:mimeType="application/x-butterfly" />
                 <data android:mimeType="application/x-text-butterfly" />
                 <data android:mimeType="application/octet-stream" />
+                <data android:mimeType="application/sdocx" />
                 <data android:mimeType="application/zip" />
                 <data android:mimeType="application/pdf" />
                 <data android:mimeType="image/*" />

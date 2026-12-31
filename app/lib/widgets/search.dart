@@ -8,6 +8,7 @@ import 'package:butterfly/services/pdf_search.dart';
 import 'package:butterfly/src/generated/i18n/app_localizations.dart';
 import 'package:butterfly/visualizer/element.dart';
 import 'package:butterfly/visualizer/tool.dart';
+import 'package:butterfly/widgets/found_text.dart';
 import 'package:butterfly/widgets/symbol.dart';
 import 'package:butterfly_api/butterfly_api.dart';
 import 'package:flutter/foundation.dart';
@@ -252,26 +253,6 @@ class _SearchButtonState extends State<SearchButton> {
         : '$kind · ${pageName.isEmpty ? AppLocalizations.of(context).untitled : pageName}';
     final text = _getDisplay(result, context).replaceAll(RegExp(r'\s+'), ' ');
     final pattern = searchPattern(query);
-    final firstMatch = pattern.firstMatch(text);
-    final start = firstMatch == null || firstMatch.start < 48
-        ? 0
-        : firstMatch.start - 32;
-    final finish = start + 200 < text.length ? start + 200 : text.length;
-    final excerpt =
-        '${start > 0 ? '…' : ''}${text.substring(start, finish)}${finish < text.length ? '…' : ''}';
-    final spans = <TextSpan>[];
-    var end = 0;
-    for (final match in pattern.allMatches(excerpt)) {
-      spans.add(TextSpan(text: excerpt.substring(end, match.start)));
-      spans.add(
-        TextSpan(
-          text: excerpt.substring(match.start, match.end),
-          style: TextStyle(fontWeight: FontWeight.bold, color: colors.primary),
-        ),
-      );
-      end = match.end;
-    }
-    spans.add(TextSpan(text: excerpt.substring(end)));
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       child: ListTile(
@@ -288,11 +269,7 @@ class _SearchButtonState extends State<SearchButton> {
             color: colors.onPrimaryContainer,
           ),
         ),
-        title: Text.rich(
-          TextSpan(children: spans),
-          maxLines: 2,
-          overflow: TextOverflow.ellipsis,
-        ),
+        title: FoundText(text, pattern: pattern),
         subtitle: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis),
         trailing: PhosphorIcon(
           PhosphorIconsLight.arrowUpRight,

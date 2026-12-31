@@ -969,6 +969,73 @@ class DriveRemote implements StepwiseStore {
     accept: {404},
   );
 
+  static const _documentType = 'application/vnd.google-apps.document';
+
+  /// A Google document that the app made, for others to write into. Other
+  /// programs may not change the notes, but a document they may. It carries
+  /// [docMark] instead of the mark of the notes, so the sync leaves it alone.
+  Future<({String id, String version})?> findDocument(String docMark) async {
+    final items = await _listAll('files', 'files', {
+      'q':
+          "trashed = false and mimeType = '$_documentType' and "
+          "appProperties has { key='$docMark' and value='1' }",
+      'spaces': 'drive',
+      // Two devices may both have made one. Everybody takes the oldest.
+      'orderBy': 'createdTime',
+      'fields': 'nextPageToken,files(id,version)',
+    });
+    return switch (items.firstOrNull) {
+      final item? => (
+        id: item['id'] as String,
+        version: item['version'] as String,
+      ),
+      null => null,
+    };
+  }
+
+  Future<void> createDocument(String docMark, String name) async {
+    await _send(
+      'POST',
+      _uri('files', {'fields': 'id'}),
+      contentType: 'application/json; charset=utf-8',
+      body: utf8.encode(
+        jsonEncode({
+          'name': name,
+          'mimeType': _documentType,
+          'appProperties': {docMark: '1'},
+          'parents': [?_rootId],
+        }),
+      ),
+    );
+  }
+
+  Future<String> readDocument(String id) async => utf8.decode(
+    (await _send(
+      'GET',
+      _uri('files/$id/export', {'mimeType': 'text/plain'}),
+    )).bytes,
+    allowMalformed: true,
+  );
+
+  /// Anything else about a file of this app, asked and answered in JSON.
+  /// Repeated on temporary errors, so it must be safe to do twice.
+  Future<Map<String, dynamic>> ask(
+    String method,
+    String path, {
+    Map<String, String>? query,
+    Object? body,
+    Set<int> accept = const {},
+  }) async {
+    final response = await _send(
+      method,
+      _uri(path, query),
+      contentType: body == null ? null : 'application/json; charset=utf-8',
+      body: body == null ? null : utf8.encode(jsonEncode(body)),
+      accept: accept,
+    );
+    return response.bytes.isEmpty ? const {} : response.json;
+  }
+
   @override
   Future<bool> hasChanges() async {
     if (_changesToken == null) {

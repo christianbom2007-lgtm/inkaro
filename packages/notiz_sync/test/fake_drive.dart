@@ -13,6 +13,9 @@ class FakeFile {
   String? parent;
   Map<String, dynamic> properties;
   bool trashed = false;
+
+  /// Everybody with the link can read it.
+  bool open = false;
   int version;
   DateTime modified = DateTime.now();
   final revisions = <(String, Uint8List)>[];
@@ -72,6 +75,9 @@ class FakeDrive extends FakeCloud {
     (e) => e.properties['notiz'] == '1' && e.revisions.isNotEmpty,
   );
 
+  /// Schools and companies can forbid links for everybody.
+  bool canShare = true;
+
   @override
   RemoteStore remote(Directory folder) => DriveRemote(
     client: client(),
@@ -114,6 +120,11 @@ class FakeDrive extends FakeCloud {
     'modifiedTime': f.modified.toUtc().toIso8601String(),
     'trashed': isTrashed(f),
     'appProperties': f.properties,
+    'webViewLink': 'https://drive.google.com/file/d/${f.id}/view',
+    'permissions': [
+      {'type': 'user'},
+      if (f.open) {'type': 'anyone'},
+    ],
     if (f.revisions.isNotEmpty) ...{
       'md5Checksum': md5Of(f.revisions.last.$2),
       'headRevisionId': f.revisions.last.$1,
@@ -176,6 +187,7 @@ class FakeDrive extends FakeCloud {
       if (request.method == 'POST') {
         return _create(jsonDecode(request.body) as Map<String, dynamic>, null);
       }
+      final type = RegExp(r"mimeType = '(.+?)'").firstMatch(query['q']!);
       final parent = RegExp(r"'(.+)' in parents").firstMatch(query['q']!);
       final marks = [
         for (final mark in RegExp(r"key='(\w+)'").allMatches(query['q']!))
@@ -185,6 +197,7 @@ class FakeDrive extends FakeCloud {
         for (final file in files.values)
           if (!isTrashed(file) &&
               (marks.isEmpty || marks.any((e) => file.properties[e] == '1')) &&
+              (type == null || file.mimeType == type.group(1)) &&
               (parent == null || file.parent == parent.group(1)))
             _json(file),
       ];
@@ -212,6 +225,19 @@ class FakeDrive extends FakeCloud {
     }
     final file = files[path[1]];
     if (file == null) return http.Response('{}', 404);
+    if (request.method == 'DELETE') {
+      files.remove(file.id);
+      return http.Response('', 204);
+    }
+    if (path.length == 3 && path[2] == 'permissions') {
+      if (!canShare) return http.Response('{}', 403);
+      final json = jsonDecode(request.body) as Map<String, dynamic>;
+      if (json['type'] != 'anyone' || json['role'] != 'reader') {
+        return http.Response('{}', 400);
+      }
+      file.open = true;
+      return _ok({'id': 'anyoneWithLink'});
+    }
     if (path.length > 2) {
       if (path.length == 3) {
         return _ok({
@@ -263,6 +289,11 @@ class FakeDrive extends FakeCloud {
       metadata['appProperties'] as Map<String, dynamic>,
       0,
     );
+    if (data != null &&
+        data.length > 4 &&
+        ascii.decode(data.sublist(0, 4), allowInvalid: true) == '%PDF') {
+      file.mimeType = 'application/pdf';
+    }
     if (data != null) {
       sent += data.length;
       file.revisions.add(('r${_ids++}', data));
